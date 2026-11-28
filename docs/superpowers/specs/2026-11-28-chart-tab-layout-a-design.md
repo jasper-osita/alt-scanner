@@ -12,7 +12,9 @@ page in its own tab, with the + menu open" for "Show beside a chart instead").
 ## Decided by Jas
 - Layout A (Workstation) as the chart tab.
 - **Sell / Buy on the chart are Quick trade, always showing** (option B): a market order with the stop and target lines
-  drawn and the same two-click confirm as today; shown only when a trading account is connected; demo by default as today.
+  drawn and Quick trade's confirm; shown only when a trading account is connected; demo by default as today.
+  (Today Quick trade asks to confirm on live and MEXC, and not on demo, each switchable under "Ask to confirm on";
+  what the always-showing buttons do on demo: see "Open for Jas".)
 
 ## Calls I made (each can change)
 - **Journal waits.** The drawer's Journal tab (notes per trade, stats) is a feature of its own; it gets its own design later.
@@ -29,8 +31,23 @@ page in its own tab, with the + menu open" for "Show beside a chart instead").
   Ctrl/⌘-click opens it in a new chart tab.
 - **"Show beside a chart instead" closes that page's tab** and opens the chart tab you used last with the Boards panel on
   that board.
-- **The drawer is on by default** in the chart tab (it's the Trade watch, today off by default under Settings → Trading),
-  collapsible to its tab strip, and keeps its height per device.
+- **The drawer is the Trade watch as it is today**: on and open by default (Settings → Chart → Trading → Trade watch,
+  `CS_DEF.trWatch`), foldable to its tab strip with its own button, height remembered. Your own setting is kept; nothing is
+  migrated. "Less chart than today" (anti-goals) is measured with the Trade watch open, as it is by default today.
+- **Range buttons count trading days**: 1D is the current trading day (the session clock's day from 8:00, `tdStart`),
+  5D the last five trading days (days with candles, so forex weekends are skipped), 1M / 3M / 6M / 1Y calendar spans back
+  from now, YTD from 1 January.
+- **Buy/Sell show wherever Quick trade can trade the chart's market today** (`trVenue`: broker markets go to the cTrader
+  trading account you picked, crypto to MEXC futures when MEXC keys are set). The box names where the order goes (the
+  account, or "MEXC futures") so a Binance-priced chart never hides that the order goes to MEXC.
+- **The always-showing box is one compact line**, as in the mockup: Sell price · spread · Buy price · size, plus the gear.
+  Stop/target switches, reward-to-risk and the notes open from the gear, and the full box (lines on the chart, the confirm
+  row) shows once you click Sell or Buy, as today. The size stays visible before any click.
+- **The order ticket goes where you're looking.** It sits in the right panel while a chart tab with the ticket panel open
+  is on screen, and back on the Trade page whenever the Trade page is on screen (the way the Overview borrows the chart and
+  hands it back). In the panel its market is the chart's market: changing the chart's market changes the ticket's (and,
+  as on the Trade page today, clears a half-typed order for the old market); choosing a market in the ticket changes the
+  chart.
 - **Today's read** sits at the foot of the Watchlist panel for the chart's market when Fundamentals covers it (Gold,
   Silver, Nasdaq 100, the dollar, EUR/USD, USD/JPY, Oil, Bitcoin); for other markets the Trading day call if there is one;
   otherwise nothing.
@@ -69,10 +86,10 @@ page in its own tab, with the + menu open" for "Show beside a chart instead").
 - % / log / auto for the active pane's price scale (the same settings `chScaleMenu` changes today).
 
 ### Sell / Buy (Quick trade)
-- Quick trade's box (`qtBox`: Sell price, size, Buy price, stop/target switches) shows by itself whenever a trading account
-  is connected for the chart's market (cTrader trading for broker markets, MEXC keys for MEXC futures), between Sell and
-  Buy the spread. Everything else about Quick trade (two-click confirm, demo by default, "Allow live" + typing LIVE for
-  live, replay blocking orders) is unchanged.
+- Quick trade's box (`qtBox`) shows by itself, as one compact line (see calls), whenever Quick trade can trade the chart's
+  market (see calls), with the spread between Sell and Buy. Everything else about Quick trade (its confirm settings, demo
+  by default, "Allow live" + typing LIVE for live, replay blocking orders, how `qtPlace` builds and sends the order) is
+  unchanged, apart from what "Open for Jas" settles.
 - The toolbar's Quick trade button becomes show / hide; hiding it is remembered per device.
 - Not shown when no trading account is connected, in replay, on the Overview charts or in the coin window.
 
@@ -104,6 +121,10 @@ closes the panel (the chart takes the width). Panels:
 ### "Show beside a chart instead"
 - A button on the board page tabs (Day trade, Momentum, Swing, Trend starting, Forex · metals · indices momentum, Pair
   Picker): closes that page tab and opens the chart tab you used last with the Boards panel on that board (see calls).
+
+## Open for Jas
+- On demo, should the always-showing Sell/Buy ask to confirm (two clicks) by default? (Today Quick trade sends a demo
+  order on one click unless "Ask to confirm on: Demo" is switched on.)
 
 ## What stays as it is
 - Phones: unchanged until piece 3 (no icon strip, no drawer by default, no bottom bar; Quick trade as today).

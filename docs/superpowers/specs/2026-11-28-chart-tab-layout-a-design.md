@@ -13,8 +13,10 @@ page in its own tab, with the + menu open" for "Show beside a chart instead").
 - Layout A (Workstation) as the chart tab.
 - **Sell / Buy on the chart are Quick trade, always showing** (option B): a market order with the stop and target lines
   drawn and Quick trade's confirm; shown only when a trading account is connected; demo by default as today.
-  (Today Quick trade asks to confirm on live and MEXC, and not on demo, each switchable under "Ask to confirm on";
-  what the always-showing buttons do on demo: see "Open for Jas".)
+- **Demo asks twice too, by default.** Today Quick trade asks to confirm on live and MEXC but not on demo (each switchable
+  in its gear under "Ask to confirm on"). With the buttons always on screen, "Ask to confirm on: Demo" is switched on once
+  for everyone (a one-time flag, so turning it back off in the gear sticks). Nothing else about confirming or sending an
+  order changes.
 
 ## Calls I made (each can change)
 - **Journal waits.** The drawer's Journal tab (notes per trade, stats) is a feature of its own; it gets its own design later.
@@ -89,7 +91,7 @@ page in its own tab, with the + menu open" for "Show beside a chart instead").
 - Quick trade's box (`qtBox`) shows by itself, as one compact line (see calls), whenever Quick trade can trade the chart's
   market (see calls), with the spread between Sell and Buy. Everything else about Quick trade (its confirm settings, demo
   by default, "Allow live" + typing LIVE for live, replay blocking orders, how `qtPlace` builds and sends the order) is
-  unchanged, apart from what "Open for Jas" settles.
+  unchanged, apart from the one-time "Ask to confirm on: Demo" switch (see "Decided by Jas").
 - The toolbar's Quick trade button becomes show / hide; hiding it is remembered per device.
 - Not shown when no trading account is connected, in replay, on the Overview charts or in the coin window.
 
@@ -121,10 +123,6 @@ closes the panel (the chart takes the width). Panels:
 ### "Show beside a chart instead"
 - A button on the board page tabs (Day trade, Momentum, Swing, Trend starting, Forex · metals · indices momentum, Pair
   Picker): closes that page tab and opens the chart tab you used last with the Boards panel on that board (see calls).
-
-## Open for Jas
-- On demo, should the always-showing Sell/Buy ask to confirm (two clicks) by default? (Today Quick trade sends a demo
-  order on one click unless "Ask to confirm on: Demo" is switched on.)
 
 ## What stays as it is
 - Phones: unchanged until piece 3 (no icon strip, no drawer by default, no bottom bar; Quick trade as today).

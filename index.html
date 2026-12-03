@@ -8421,7 +8421,7 @@ function chOnCross(P, prm) {
 let chRangeT = 0;
 function chOnRange(P) {
   chDirty = true;
-  { const r = P.chart.timeScale().getVisibleLogicalRange(); if (r && r.from < 30 && P.t.length && !P.older && !P.noOlder && Date.now() - (P.olderErr || 0) > 15000 && !(typeof dkHeld === "function" && dkHeld(P))) chLoadOlder(P); }
+  { const r = P.chart.timeScale().getVisibleLogicalRange(), held = typeof dkHeld === "function" && dkHeld(P); if (r && r.from < 30 && P.t.length && !P.older && !P.noOlder && Date.now() - (P.olderErr || 0) > 15000 && !held) chLoadOlder(P); }
   if (chCS().hiLo && !P.hlRaf) P.hlRaf = requestAnimationFrame(() => { P.hlRaf = 0; chLevelLines(P); });
   if (!CH.sync || chSyncing || Date.now() < P.progUntil || !P.t.length || !(Date.now() - (P.userAt || 0) < 1500)) return;   // only follow your own scrolling
   clearTimeout(chRangeT);
@@ -12897,12 +12897,19 @@ async function dkRange(k) {                            // show a range on the ac
   if (i < 0) i = t.findIndex(x => x >= tdStart(tdKey(t[n - 1])));       // nothing since the start (a closed market's weekend): its last trading day
   const ts = P.chart.timeScale(), from = Math.max(0, i) - 0.5, to = n + 2.5, w = ts.width() || P.cv.clientWidth || 600;
   ts.applyOptions({ minBarSpacing: Math.min(0.5, w / (to - from) * 0.9) });   // a long range needs thinner candles than the default zoom-out limit
-  P.rangeHold = { tok: P.tok, at: Date.now() };          // a range near the first candle mustn't set off scroll-back loading (dkHeld)
+  const hold = P.rangeHold = { tok: P.tok };              // a range near the first candle mustn't set off scroll-back loading (dkHeld)
   P.progUntil = Date.now() + 400; ts.setVisibleLogicalRange({ from, to }); chDirty = true;
   await new Promise(r => { requestAnimationFrame(() => r()); setTimeout(r, 250); });   // the chart applies a range on its next frame: resolve once it's on screen
+  if (P.rangeHold === hold) { hold.bs = ts.options().barSpacing; hold.sp = ts.scrollPosition(); }   // the view it left: new candles and resizes keep both
 }
-function dkHeld(P) {                                   // chOnRange's scroll-back loader waits after a range click, until you scroll or zoom a chart (userAt) or the pane reloads (tok)
-  const h = P.rangeHold; return !!h && h.tok === P.tok && !chVis().some(Q => (Q.userAt || 0) > h.at);
+function dkHeld(P) {                                   // chOnRange's scroll-back loader waits while the view is still the one a range click left: the same bar spacing and
+  const h = P.rangeHold; if (!h) return false;         // distance from the newest candle (a new candle slides it along, a click or a resize keeps it). A scroll, a zoom, a fit,
+  if (h.tok === P.tok && P.chart) {                    // any other view or a reload (tok) lets go for good, and loading works as before
+    if (h.bs == null) return true;                     // still being applied: dkRange records it on the next frame
+    const ts = P.chart.timeScale();
+    if (Math.abs(ts.options().barSpacing - h.bs) <= h.bs * 1e-6 && Math.abs(ts.scrollPosition() - h.sp) < 0.01) return true;
+  }
+  P.rangeHold = null; return false;
 }
 function dkSetTf(tf) {                                 // a header button: the active pane's own timeframe select, as if picked there
   const P = chActP(), s = P && P.pane.querySelector(".chtf"); if (!s || !CH_IV[tf]) return;

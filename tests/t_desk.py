@@ -57,8 +57,12 @@ async def part2(pg, q, wait):
     r = await q(st)
     check("All on 15m shows everything loaded and loads no more", r[0] < n + 50 and r[1] <= 0.5 and r[2] >= r[0] - 2, [n] + r)
     box = await pg.locator(f"#chCv{await q('() => chActP().i')}").bounding_box(); x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    await pg.mouse.click(x, y); await asyncio.sleep(0.3)
+    await q("() => { const P = chActP(), n = P.t.length, c = P.c[n - 1]; chBar(P, { t: P.t[n - 1] + CH_IV[P.tf], o: c, h: c * 1.001, l: c * 0.999, c, v: 1 }); }"); await asyncio.sleep(1.5)
+    r2 = await q(st)
+    check("a plain click, then a new candle: still no more loaded", r2[0] == r[0] + 1 and r2[1] <= 1.5, [r[0]] + r2)
     await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x + 150, y, steps=5); await pg.mouse.up()
-    check("after you scroll, older candles load as before", await wait(f"() => chActP().t.length >= {r[0]} + 400", 15), [r[0], await q(st)])
+    check("after you scroll, older candles load as before", await wait(f"() => chActP().t.length >= {r2[0]} + 400", 15), [r2[0], await q(st)])
     await pg.click('#dkTf [data-dtf="1m"]'); await wait("() => chActP().tf === '1m' && chActP().t.length > 50")
     done = await q("() => Promise.race([dkRange('1Y').then(() => true), new Promise(r => setTimeout(() => r(false), 90000))])")
     check("a range past the 5000-candle cap stops and shows everything", done and await q("() => { const P = chActP(), r = P.chart.timeScale().getVisibleLogicalRange(); return P.t.length <= 5000 && r.from <= 0.5; }"))

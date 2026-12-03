@@ -12963,19 +12963,31 @@ DK_RENDER.cal = () => {
 };
 DK_BIND.cal = el => { const b = el.querySelector("[data-dkcal]"); if (b) b.onclick = () => { TB.home = "calendar"; tbActivate("home"); }; };
 let dkNewsL = [];                                      // the headlines as last drawn (data-ni indexes into it)
-const dkNewsMk = x => x.tag ? naMine().find(y => y.tag.includes(x.tag)) || null : null;
+const DK_NEWS_MK = { GOLD: "Gold", NDX: "Nasdaq 100", OIL: "WTI crude", JPY: "USD/JPY", EUR: "EUR/USD", GBP: "GBP/USD", USD: "US dollar", FED: "US dollar", CRYPTO: "Bitcoin" };   // a headline's tag → its brief (FB_MK keys)
+function dkFbMkOf(sym) {                               // the market brief (FB_MK entry) for a chart's market, or null: the scan's row for it, else its name
+  if (!sym) return null;
+  const nm = s => String(s).toUpperCase().replace(/^[A-Z]{2}:/, "").replace(/[^A-Z0-9]/g, "").replace(/USD[TC]$/, "USD"), b = nm(sym), cn = chName(sym);
+  return FB_MK.find(m => { const r = fbRow(m); return r && r.symbol && tbSameMkt(r.symbol, sym); })
+    || FB_MK.find(m => m.btc ? b === "BTCUSD" : (m.n || []).some(n => n === cn || nm(n) === b)) || null;
+}
+function dkNewsMk(x, own = dkFbMkOf(CH.sym)) {         // the chart's own market's brief when the headline is about it (MACRO: any economic news), else the tag's market's; null → the story
+  if (!x || !x.tag) return null;
+  if (own && (x.tag === "MACRO" || own.tag.includes(x.tag))) return own;
+  return DK_NEWS_MK[x.tag] ? fbMk(DK_NEWS_MK[x.tag]) || null : null;
+}
 DK_RENDER.news = () => {                               // Fundamentals' headlines, newest first; big ones marked; a click opens that market's brief, else the story
   const N = FUND.news, now = Date.now(), L = dkNewsL = N && N.items ? N.items.slice().sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 30) : [];
   if (!L.length) return `<div class="empty">${FUND.err && FUND.err.news ? "Couldn't load headlines: " + xEsc(FUND.err.news) + "." : N ? "No headlines right now." : "Loading headlines…"}</div>`;
-  return `<div class="dknews">${L.map((x, i) => { const m = dkNewsMk(x), big = newsBig(x.title);
+  const own = dkFbMkOf(CH.sym);
+  return `<div class="dknews">${L.map((x, i) => { const m = dkNewsMk(x, own), big = newsBig(x.title);
     return `<a class="dkni${big ? " big" : ""}" href="${xEsc(x.link)}" target="_blank" rel="noopener noreferrer" data-ni="${i}" title="${m ? `Open the ${xEsc(m.k)} brief` : "Open the story in a new tab"}">
       <span class="dknm"><span class="fam">${x.t ? phtHM(x.t) : ""}</span>${x.tag ? ` <span class="fk">${xEsc(x.tag)}</span>` : ""}${big ? ` <span class="fbnew" title="Could move markets">Big</span>` : ""}</span>
       <span class="fnt">${xEsc(x.title)}</span> <span class="mu">· ${xEsc(x.src)}</span></a>`; }).join("")}</div>`;
 };
 DK_BIND.news = el => el.querySelectorAll("[data-ni]").forEach(a => a.onclick = e => {
-  const x = dkNewsL[+a.dataset.ni], m = x && dkNewsMk(x);
-  if (!m || e.ctrlKey || e.metaKey || e.shiftKey) return;              // no brief for it (or a modifier click): the link opens the story in a new tab
-  e.preventDefault(); fbOpen(m.k, a);
+  const x = dkNewsL[+a.dataset.ni]; if (!x || e.ctrlKey || e.metaKey || e.shiftKey) return;   // a modifier click: the link as the browser does it
+  e.preventDefault(); const m = dkNewsMk(x);
+  if (m) fbOpen(m.k, a); else if (x.link) window.open(x.link, "_blank", "noopener");             // no brief for it: the story in a new tab
 });
 /* ---- the header timeframe buttons (the active pane) and the bar under the chart(s): range, clock, session, price scale ----
    Range buttons zoom the active chart at its own timeframe (they never change it), loading older candles up to CH_MAXBARS. */

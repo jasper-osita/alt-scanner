@@ -142,16 +142,30 @@ async def part4(pg, q, wait):
     await q("() => document.querySelector('#chWL [data-caid=\"a1\"] [data-ca=\"rm\"]').click()")
     check("delete from the panel", await q("() => !CHA.some(a => a.id === 'a1') && !document.querySelector('#chWL [data-caid=\"a1\"]')"))
     check("the Chart alerts dialog still lists and binds its rows", await q("() => { chaList(); const ok = !!document.querySelector('#chaListB [data-aid=\"a2\"] [data-ca=\"tog\"]'); chModalClose(); return ok; }"))
-    r = await q("""() => { const now = Date.now(), day = 864e5, k = ms => phtDayKey(ms); CAL.items = [{ id: 'e1', at: now + 2 * 3600e3, ccy: 'USD', title: 'GDP', impact: 'High', forecast: '2%', previous: '1%' }, { id: 'e2', at: now + 3600e3, ccy: 'USD', title: 'Low thing', impact: 'Low' },
+    r = await q("""() => { window.__calOrig = CAL.items; const now = Date.now(), day = 864e5, k = ms => phtDayKey(ms); CAL.items = [{ id: 'e1', at: now + 2 * 3600e3, ccy: 'USD', title: 'GDP', impact: 'High', forecast: '2%', previous: '1%' }, { id: 'e2', at: now + 3600e3, ccy: 'USD', title: 'Low thing', impact: 'Low' },
       { id: 'e3', at: now + day, ccy: 'EUR', title: 'CPI', impact: 'Medium' }, { id: 'e4', at: now + 3 * day, ccy: 'JPY', title: 'Later', impact: 'High' }];
       return dkCalItems(now).map(x => x.id).filter(id => id.startsWith('e')); }""")
     check("Calendar: today and tomorrow, medium and high, in time order", r == ["e1", "e3"], r)
     await q("() => dkOpen('cal')")
     r = await q("() => { const t = document.getElementById('chWL').innerText; return [/GDP/.test(t), /CPI/.test(t), !/Low thing/.test(t), /Forecast 2%/.test(t), /in (2h 0m|1h 59m)/.test(t), !!document.querySelector('#chWL [data-dkcal]')]; }")
     check("Calendar panel: events with forecast and countdown, and Open the calendar", r == [True] * 6, r)
-    await q("() => { FUND.news = { at: Date.now(), items: [{ title: 'Gold jumps on Fed cut bets', link: 'https://x/1', t: Date.now() - 60e3, src: 'T', tag: 'GOLD' }, { title: 'Older story', link: 'https://x/2', t: Date.now() - 3600e3, src: 'T', tag: '' }] }; window.__fb = null; window.fbOpen = fbOpen = k => { window.__fb = k; }; dkOpen('news'); }")
+    await q("() => { window.__fbOrig = fbOpen; window.__newsOrig = FUND.news; FUND.news = { at: Date.now(), items: [{ title: 'Gold jumps on Fed cut bets', link: 'https://x/1', t: Date.now() - 60e3, src: 'T', tag: 'GOLD' }, { title: 'Older story', link: 'https://x/2', t: Date.now() - 3600e3, src: 'T', tag: '' }] }; window.__fb = null; window.fbOpen = fbOpen = k => { window.__fb = k; }; dkOpen('news'); }")
     check("News: newest first", await q("() => document.querySelector('#chWL .dknews').innerText.indexOf('Gold jumps') < document.querySelector('#chWL .dknews').innerText.indexOf('Older story')"))
     await q("() => document.querySelector('#chWL .dknews [data-ni=\"0\"]').click()"); check("a headline opens its market's brief", await q("() => window.__fb === 'Gold'"))
+    # each tag opens its own market's brief; the chart's own market's brief first when its tags include the headline's; MACRO: the chart's market's brief, else the story
+    HL = """tag => { window.__fb = null; window.__open = null; FUND.news = { at: Date.now(), items: [{ title: 'A story', link: 'https://x/' + tag, t: Date.now() - 60e3, src: 'T', tag }] }; dkPanelRender();
+      document.querySelector('#chWL .dknews [data-ni="0"]').click(); return [window.__fb, window.__open]; }"""
+    await q("() => { window.__wo = window.open; window.open = u => { window.__open = u; return null; }; tbActivate(tbOpenChart('ETHUSDT', { reuse: true }).id); }")
+    await wait("() => tbSameMkt(CH.sym, 'ETHUSDT') && !!document.querySelector('#chWL .dknews')", 20)
+    T = {"GOLD": "Gold", "NDX": "Nasdaq 100", "OIL": "WTI crude", "JPY": "USD/JPY", "EUR": "EUR/USD", "GBP": "GBP/USD", "USD": "US dollar", "FED": "US dollar", "CRYPTO": "Bitcoin"}
+    r = {t: await pg.evaluate(HL, t) for t in list(T) + ["MACRO", ""]}
+    check("each tag opens its market's brief (a chart with no brief of its own)", all(r[t] == [T[t], None] for t in T), r)
+    check("a USD headline doesn't open Gold", r["USD"][0] != "Gold", r["USD"])
+    check("MACRO, or no tag, on a market without a brief: the story opens", r["MACRO"] == [None, "https://x/MACRO"] and r[""] == [None, "https://x/"], [r["MACRO"], r[""]])
+    await q("() => tbActivate(tbOpenChart('CT:XAUUSD', { reuse: true }).id)"); await wait("() => CH.sym === 'CT:XAUUSD' && !!document.querySelector('#chWL .dknews')", 20)
+    r = {t: await pg.evaluate(HL, t) for t in ["MACRO", "FED", "OIL", "EUR"]}
+    check("on a Gold chart: MACRO and FED open Gold's brief, OIL and EUR their own", r == {"MACRO": ["Gold", None], "FED": ["Gold", None], "OIL": ["WTI crude", None], "EUR": ["EUR/USD", None]}, r)
+    await q("() => { window.open = window.__wo; FUND.news = { at: Date.now(), items: [{ title: 'Older story', link: 'https://x/2', t: Date.now() - 3600e3, src: 'T', tag: '' }] }; dkPanelRender(); }")
     # carry-overs: dkSync doesn't redraw an unchanged panel; a redraw (the 15 s refresh) keeps the scroll and the focused control
     check("dkSync leaves an unchanged panel alone", await q("() => { const n = document.querySelector('#chWL .dknews'); n.dataset.keep = '1'; dkSync(); return document.querySelector('#chWL .dknews').dataset.keep === '1'; }"))
     r = await q("""() => { FUND.news.items = Array.from({ length: 30 }, (_, i) => ({ title: 'Story ' + i, link: 'https://x/' + i, t: Date.now() - i * 60e3, src: 'T', tag: '' })); dkPanelRender();
@@ -168,6 +182,8 @@ async def part4(pg, q, wait):
     tid = await q("() => TB.active"); await q("() => document.querySelector('#chWL .chaRow.dkgo[data-caid=\"a3\"]').click()")
     check("a click on another market's alert opens it in this tab", await wait(f"() => TB.active === '{tid}' && tbSameMkt(CH.sym, 'BTCUSDT') && tbFind('{tid}').ch.sym === CH.sym", 5))
     check("…and the panel follows", await q("() => document.querySelector('#chWL [data-caid]').dataset.caid === 'a3'"))
+    await q("() => { window.fbOpen = fbOpen = window.__fbOrig; CAL.items = window.__calOrig; FUND.news = window.__newsOrig; }")    # later parts see the real ones again
+    check("the brief, calendar and headlines are back", await q("() => fbOpen === window.__fbOrig && !CAL.items.some(x => /^e\\d$/.test(x.id))"))
 
 PARTS = [part1, part2, part3, part4]
 

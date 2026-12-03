@@ -52,6 +52,13 @@ async def part2(pg, q, wait):
     check("timeframe button sets the active chart", await q("() => chActP().pane.querySelector('.chtf').value === '15m' && document.querySelector('#dkTf [data-dtf=\"15m\"]').getAttribute('aria-pressed') === 'true'"))
     await pg.click('#dkBar [data-dr="1M"]'); await wait("() => chActP().t.length >= 2800", 60); await asyncio.sleep(0.5)
     check("1M loads older candles and shows the month", await q("() => { const P = chActP(), r = P.chart.timeScale().getVisibleLogicalRange(), s = dkRangeStart('1M', Date.now(), P.t); return Math.abs(P.t[Math.max(0, Math.ceil(r.from))] - s) <= 900e3 && r.to >= P.t.length - 2; }"))
+    n = await q("() => chActP().t.length"); await pg.click('#dkBar [data-dr="All"]'); await asyncio.sleep(1.5)
+    st = "() => { const P = chActP(), r = P.chart.timeScale().getVisibleLogicalRange(); return [P.t.length, Math.round(r.from * 10) / 10, Math.round(r.to * 10) / 10]; }"
+    r = await q(st)
+    check("All on 15m shows everything loaded and loads no more", r[0] < n + 50 and r[1] <= 0.5 and r[2] >= r[0] - 2, [n] + r)
+    box = await pg.locator(f"#chCv{await q('() => chActP().i')}").bounding_box(); x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x + 150, y, steps=5); await pg.mouse.up()
+    check("after you scroll, older candles load as before", await wait(f"() => chActP().t.length >= {r[0]} + 400", 15), [r[0], await q(st)])
     await pg.click('#dkTf [data-dtf="1m"]'); await wait("() => chActP().tf === '1m' && chActP().t.length > 50")
     done = await q("() => Promise.race([dkRange('1Y').then(() => true), new Promise(r => setTimeout(() => r(false), 90000))])")
     check("a range past the 5000-candle cap stops and shows everything", done and await q("() => { const P = chActP(), r = P.chart.timeScale().getVisibleLogicalRange(); return P.t.length <= 5000 && r.from <= 0.5; }"))

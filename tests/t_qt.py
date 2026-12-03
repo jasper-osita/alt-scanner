@@ -27,7 +27,7 @@ async def main():
         print("loaded:", await wait("() => !MACRO.running && MACRO.rows.some(r => r.ct)", 200))
         await q("() => { goPage('charts'); CH.layout = '1'; chApplyLayout(); chSetSym('CT:XAUUSD'); }")
         await wait("() => chVis()[0].sym === 'CT:XAUUSD' && chVis()[0].t.length > 50", 60)
-        await q("() => document.getElementById('chQtBtn').click()")
+        await q("() => { if (!document.getElementById('qtBox')) document.getElementById('chQtBtn').click(); }")
         print("box:", await wait("() => !!document.getElementById('qtBox')", 10), "| account:", await wait("() => CTT.state === 'ready' && String(CTT.acct.ctidTraderAccountId) === '777'", 30))
         await wait("() => { const x = cttSym('CT:XAUUSD'); return x && (CTT.spots[x.symbolId] || {}).bid > 0; }", 20); await asyncio.sleep(1)
         box = "() => document.getElementById('qtBox').innerText.replace(/\\s+/g, ' ').slice(0, 230)"

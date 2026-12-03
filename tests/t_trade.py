@@ -229,7 +229,7 @@ async def main():
         print("33) lock 1:2:", await q(f"() => {{ const d = CHD[CH.sym][0]; chRRSet(d, 2); const a = {R}; chPosDrag(d, 1, {{ t: d.pts[1].t, p: d.pts[0].p * 1.02 }}); const b = {R}; chPosDrag(d, 0, {{ t: d.pts[0].t, p: d.pts[0].p * 0.995 }}); return [a, b, {R}, chDS(d).rr]; }}"))
         print("34) drag target to ~3.2R:", await q(f"() => {{ const d = CHD[CH.sym][0], e = d.pts[0].p, s = d.pts[1].p; chPosDrag(d, 2, {{ t: d.pts[2].t, p: e + 3.2 * (e - s) }}); return [chDS(d).rr, {R}]; }}"))
         await q("() => chDrawSettings(CHD[CH.sym][0])"); await asyncio.sleep(0.5)
-        await q("() => document.querySelector('[data-rr=\"1\"]').click()"); r1 = await q(f"() => [{R}, [...document.querySelectorAll('[data-rr]')].map(b => b.innerText + (b.classList.contains('on') ? '*' : '')).join(' ')]")
+        await q("() => document.querySelector('.chrrseg [data-rr=\"1\"]').click()"); r1 = await q(f"() => [{R}, [...document.querySelectorAll('.chrrseg [data-rr]')].map(b => b.innerText + (b.classList.contains('on') ? '*' : '')).join(' ')]")
         await pg.fill("[data-rrv]", "2.5"); await pg.press("[data-rrv]", "Enter"); await asyncio.sleep(0.2)
         print("35) settings: 1:1 →", r1, "| custom 2.5 →", await q(f"() => [{R}, chDS(CHD[CH.sym][0]).rr]"))
         await pg.screenshot(path=f"{OUT}/trade_rr.png")

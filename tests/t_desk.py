@@ -75,7 +75,31 @@ async def part2(pg, q, wait):
     await pg.click('#dkBar [data-dsc="log"]'); check("log off again", await q("() => chCS().scMode === 0"))
     await pg.click('#dkTf [data-dtf="15m"]')
 
-PARTS = [part1, part2]
+async def part3(pg, q, wait):
+    print("3) Sell and Buy always on (Quick trade, one compact line)")
+    sent = lambda: [p for t, p in CT_TRADE["log"] if t == 2106]
+    await q("() => { document.getElementById('exF').value = 'mexc'; trSave({ ...trCfg(), acct: '777' }); goPage('macro'); macroScan(true); }")
+    await wait("() => !MACRO.running && MACRO.rows.some(r => r.ct)", 200)
+    await q("() => { tbActivate(tbOpenChart('CT:XAUUSD', { reuse: true }).id); CH.layout = '1'; chApplyLayout(); }")
+    check("Sell/Buy show by themselves", await wait("() => CTT.state === 'ready' && !!document.getElementById('qtBox')", 40))
+    await wait("() => { const x = cttSym('CT:XAUUSD'); return x && (CTT.spots[x.symbolId] || {}).bid > 0; }", 20); await asyncio.sleep(1)
+    r = await q("() => { const b = document.getElementById('qtBox'); return [b.classList.contains('compact'), !!(document.getElementById('qtSpread').textContent.trim()), /demo/i.test(document.getElementById('qtVenue').textContent)]; }")
+    check("one compact line with the spread and where the order goes", r == [True, True, True], r)
+    check("demo asks twice from now on", await q("() => QT.cfDemo === true && localStorage.getItem('finder-qt-cfdemo-v1') !== null"))
+    n = len(sent()); await q("() => document.querySelector('#qtBox [data-qs=\"buy\"]').click()"); await asyncio.sleep(1)
+    check("first click only arms (no order), the box opens up", len(sent()) == n and await q("() => !!QT.armed && !document.getElementById('qtBox').classList.contains('compact')"))
+    await q("() => { QT.armed = null; qtUpdate(); }")
+    await q("() => document.getElementById('chQtBtn').click()"); check("toolbar button hides it, remembered", await q("() => !document.getElementById('qtBox') && CH.qtHide === true && lsGet('finder-charts').qtHide === true"))
+    await q("() => document.getElementById('chQtBtn').click()"); await wait("() => !!document.getElementById('qtBox')")
+    await q("() => rpEnter()"); check("not in replay", await wait("() => !document.getElementById('qtBox')", 5)); await q("() => rpExit()")
+    await wait("() => !!document.getElementById('qtBox')", 10); await q("() => document.getElementById('qtX').click()"); await asyncio.sleep(1.5)
+    check("the box's × hides it too, and it stays hidden", await q("() => !document.getElementById('qtBox') && CH.qtHide === true"))
+    await q("() => document.getElementById('chQtBtn').click()"); await wait("() => !!document.getElementById('qtBox')")
+    await q("() => goPage('macroov')"); await asyncio.sleep(1); check("not on the Overview chart", await q("() => !document.getElementById('qtBox')"))
+    await q("() => { QT.cfDemo = false; qtSave(); }"); await pg.reload(); await ready(pg)
+    check("turning demo confirm off sticks", await q("() => QT.cfDemo === false"))
+
+PARTS = [part1, part2, part3]
 
 async def main():
     serve()

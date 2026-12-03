@@ -1065,6 +1065,14 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .qtrrc{width:46px;height:24px;border:1px solid var(--pill-b);border-radius:7px;background:var(--pill);color:var(--text);text-align:center}
 .qtpt{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:7px;background:rgba(41,98,255,.15);color:#8fb0ff;font-weight:600}
 .qtset{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:7px}.qtsr{display:flex;align-items:center;justify-content:space-between;gap:8px}.qtsr>span:last-child{display:flex;align-items:center;gap:4px}
+/* desk mode (a chart tab on desktop): Sell · spread · Buy · size · where the order goes · gear · ×; elsewhere the bar is as before (Sell · size · Buy) */
+.qtspr,.qtven{display:none}.qtbox:not(.dk) .qtb.sell{order:-2}.qtbox:not(.dk) .qtsz{order:-1}
+.qtbox.dk{max-width:calc(100% - 70px)}.qtbox.dk .qtbar{flex-wrap:wrap}.qtbox.dk .qtb{min-width:96px}
+.qtbox.dk .qtspr{display:flex;align-items:center;justify-content:center;min-width:38px;padding:0 6px;border:1px solid var(--pill-b);border-radius:8px;color:var(--text);font:600 12px var(--display)}
+.qtbox.dk .qtven{display:flex;flex-direction:column;justify-content:center;gap:2px;max-width:170px;font-size:10px;color:var(--mute);white-space:nowrap}
+.qtven b{overflow:hidden;text-overflow:ellipsis;color:var(--text);font:600 12px var(--font)}.qtven b.live{color:var(--red)}
+/* one compact line until Sell/Buy is clicked or the gear is open; a pending entry and a warning stay in sight */
+.qtbox.compact>:not(.qtbar):not(.qtset):not(#qtPend):not(#qtWarn),.qtbox.compact>#qtWarn:empty{display:none}
 #chQtBtn.on{border-color:var(--accent);color:var(--accent)}
 .trlevauto.on{border-color:var(--accent);color:var(--accent)}
 .rpctl{display:flex;align-items:center;gap:5px;padding:2px 6px;border:1px solid var(--accent, #2962ff);border-radius:8px}.rpctl[hidden]{display:none}
@@ -9548,6 +9556,7 @@ function rpUi() {
 function rpEnter() {
   if (OVC.on) return; RP.on = true; RP.t = 0; chVis().forEach(P => { if (P.t.length && !P.rp) rpTake(P); });
   rpPickMode(true); chToast("Bar replay: click the candle to start from. Orders are blocked until you leave replay.");
+  if (typeof dkSync === "function") dkSync();                   // desk mode: Sell and Buy step aside during replay
 }
 function rpPickMode(on) {
   RP.pick = on; if (on) rpPlay(false);
@@ -9594,6 +9603,7 @@ function rpExit() {
   rpPlay(false); RP.on = false; RP.pick = false; RP.t = 0;
   CHP.forEach(P => { if (P.wrap) P.wrap.classList.remove("rppick"); rpShade(P, null); if (P.rp) { P.rp = false; P.rpFull = null; if (P.chart && chVis().includes(P)) chLoad(P); } });
   rpUi();
+  if (typeof dkSync === "function") dkSync();
 }
 
 /* ===================== Chart alerts: price, a drawn line or an indicator, like TradingView's "Create alert" =====================
@@ -11898,8 +11908,10 @@ function qtBuild() {                             // the box, once per chart: the
     ["pointerdown", "wheel", "keydown"].forEach(ev => el.addEventListener(ev, e => e.stopPropagation())); }
   const rrs = [[0, "Off"], [1, "1:1"], [2, "1:2"], [3, "1:3"], ["c", "Custom"]];
   el.innerHTML = `<div class="qtbar"><button class="qtb sell" data-qs="sell"><span id="qtSellL">Sell</span><b id="qtSellP">—</b></button>
-      <label class="qtsz"><span id="qtSzL">Lots</span><input id="qtSize" inputmode="decimal" aria-label="Size"></label>
+      <span class="qtspr" id="qtSpread" title="Spread: the buy price minus the sell price"></span>
       <button class="qtb buy" data-qs="buy"><span id="qtBuyL">Buy</span><b id="qtBuyP">—</b></button>
+      <label class="qtsz"><span id="qtSzL">Lots</span><input id="qtSize" inputmode="decimal" aria-label="Size"></label>
+      <span class="qtven" title="Where the order goes"><span>Orders go to</span><b id="qtVenue"></b></span>
       <button class="qtic" id="qtGear" aria-label="Quick trade settings" aria-expanded="false">${chIco("gear", 15)}</button><button class="qtic" id="qtX" aria-label="Close quick trade">${chIco("x", 14)}</button></div>
     <div class="qtrow"><button class="qtsw sl ${QT.sl ? "on" : ""}" data-qt="sl" aria-pressed="${QT.sl}"><i></i>Stop loss <b id="qtSlD"></b></button><button class="qtsw ${QT.tp ? "on" : ""}" data-qt="tp" aria-pressed="${QT.tp}"><i></i>Take profit <b id="qtTpD"></b></button></div>
     <div class="qtrow"><span class="mute">Lock reward : risk</span>${rrs.map(([k, l]) => `<button class="qtchip ${String(QT.rr) === String(k) ? "on" : ""}" data-rr="${k}" aria-pressed="${String(QT.rr) === String(k)}">${l}</button>`).join("")}${QT.rr === "c" ? `<input id="qtRrC" class="qtrrc" inputmode="decimal" aria-label="Custom reward for 1 risk" value="${QT.rrC}">` : ""}</div>
@@ -11921,7 +11933,7 @@ function qtBuild() {                             // the box, once per chart: the
   el.querySelectorAll("[data-qx]").forEach(b => b.onclick = () => { QT[b.dataset.qx] = !QT[b.dataset.qx]; re(); $("qtSet").hidden = false; });
   const num = (id, k, min) => { const i = $(id); if (i) i.oninput = () => { const v = parseFloat(i.value); if (v >= min) { QT[k] = v; if (k === "atr") Object.values(QT.lv).forEach(st => { st.slD = 0; }); QT.sz = null; qtSave(); chDirty = true; qtUpdate(); } }; };
   num("qtRrC", "rrC", 0.1); num("qtRisk", "risk", 0.01); num("qtAtr", "atr", 0.1); num("qtLev", "lev", 1);
-  $("qtGear").onclick = () => { const p = $("qtSet"); p.hidden = !p.hidden; $("qtGear").setAttribute("aria-expanded", !p.hidden); };
+  $("qtGear").onclick = () => { const p = $("qtSet"); p.hidden = !p.hidden; $("qtGear").setAttribute("aria-expanded", !p.hidden); qtUpdate(); };
   $("qtX").onclick = () => { CH.qt = false; chSave(); qtBuild(); qtBtnSync(); };
   $("qtMkt").onclick = () => { const st = QT.lv[CH.sym]; if (st) st.e = null; QT.armed = null; chDirty = true; qtUpdate(); };
   if (!QT.timer) QT.timer = setInterval(() => { if (qtOn() && document.visibilityState === "visible") { qtUpdate(); chDirty = true; } }, 500);
@@ -11934,13 +11946,18 @@ async function qtPrep() {                        // live bid/ask for the chart's
 }
 function qtUpdate() {                            // the numbers in the box: prices, order types, distances, money, warnings
   if (!$("qtBox")) return; const sym = CH.sym, v = trVenue(sym), set = (id, t) => { const e = $(id); if (e && e.textContent !== t) e.textContent = t; };
+  { const box = $("qtBox"), dk = typeof dkOn === "function" && dkOn(), ps = $("qtSet"), ve = $("qtVenue"), live = v === "ct" && CTT.state === "ready" && !!CTT.live;   // desk mode: one compact line until Sell/Buy is clicked or the gear is open
+    box.classList.toggle("dk", dk); box.classList.toggle("compact", dk && !(QT.armed && QT.armed.until > Date.now()) && !(ps && !ps.hidden));
+    set("qtVenue", v === "ct" ? (CTT.state === "ready" ? `${trTitle(CTT.acct.brokerTitleShort || "Broker")} ${CTT.live ? "Live" : "Demo"} ${CTT.acct.traderLogin || CTT.acct.ctidTraderAccountId}` : "cTrader (not connected)") : "MEXC futures");
+    if (ve) ve.classList.toggle("live", live); }
   if (v === "mx" && !QT.tickBusy && Date.now() - ((MXT.tick[mxF(sym)] || {}).at || 0) > 3000) { QT.tickBusy = true; mxtTick(sym).finally(() => { QT.tickBusy = false; }); }
   const Lb = qtLevels(sym, "buy"), Ls = qtLevels(sym, "sell"), L = QT.side === "sell" ? Ls : Lb, unit = v === "ct" ? "Lots" : "Contracts";
   if (!L) { set("qtNote", "Waiting for a live price…"); return; }
   const F = x => chFmt(x, L.live), name = (lv, sd) => lv.type === "market" ? `${sd} market` : `${sd} ${lv.type}`, size = qtSize(sym, L), armed = QT.armed && QT.armed.until > Date.now() ? QT.armed.side : null;
   set("qtBuyL", armed === "buy" ? "Click again to send" : name(Lb, "Buy")); set("qtBuyP", F(Lb.type === "market" ? Lb.live : Lb.e));
   set("qtSellL", armed === "sell" ? "Click again to send" : name(Ls, "Sell")); set("qtSellP", F(Ls.type === "market" ? Ls.live : Ls.e));
-  set("qtSzL", QT.sizeBy === "risk" ? `${unit} · ${QT.risk}% risk` : `${unit} · spread ${F(Math.abs((L.q.ask || 0) - (L.q.bid || 0)))}`);
+  set("qtSpread", F(Math.max(0, Lb.live - Ls.live)));
+  set("qtSzL", QT.sizeBy === "risk" ? `${unit} · ${QT.risk}% risk` : $("qtBox").classList.contains("dk") ? unit : `${unit} · spread ${F(Math.abs((L.q.ask || 0) - (L.q.bid || 0)))}`);
   const inp = $("qtSize"); if (QT.sizeBy === "risk") { inp.readOnly = true; if (document.activeElement !== inp) inp.value = size > 0 ? size : "—"; } else inp.readOnly = false;
   set("qtSlD", QT.sl ? F(L.slD) : ""); set("qtTpD", QT.tp ? F(L.tpD) : "");
   const pend = L.type !== "market", pe = $("qtPend"); if (pe) pe.hidden = !pend;
@@ -12831,6 +12848,7 @@ function dkSync() {
   document.querySelectorAll("#dkStrip [data-dkp]").forEach(x => { const o = x.dataset.dkp === DK.panel; x.classList.toggle("on", o); x.setAttribute("aria-pressed", o); });
   if (on || was) dkPanelRender();                      // leaving desk mode puts the watchlist back as it was
   if (on !== was) requestAnimationFrame(() => { chResizeAll(); chDirty = true; });
+  dkQtSync();
 }
 function dkBuild(box) {                                // once: the strip after #chWL, and the grip on the panel's left edge
   const s = document.createElement("div"); s.id = "dkStrip"; s.className = "dkstrip"; s.setAttribute("role", "toolbar"); s.setAttribute("aria-label", "Panels");
@@ -12926,7 +12944,7 @@ function dkBarSync() {                                 // pressed states follow 
   const mb = $("dkTfMore"); if (mb) { const o = !!tf && !DK_TFS.includes(tf), l = (o ? CH_TFL[tf] + " " : "") + "▾"; press(mb, o); if (mb.textContent !== l) mb.textContent = l; }
   document.querySelectorAll("#dkBar [data-dsc]").forEach(b => press(b, b.dataset.dsc === "pct" ? m === 2 : b.dataset.dsc === "log" ? m === 1 : auto));
 }
-function dkClockTick() { const c = $("dkClock"); if (c) c.textContent = new Date(Date.now() + PHT_MS).toISOString().slice(11, 19) + " PHT"; dkBarSync(); }
+function dkClockTick() { const c = $("dkClock"); if (c) c.textContent = new Date(Date.now() + PHT_MS).toISOString().slice(11, 19) + " PHT"; dkBarSync(); dkQtSync(); }
 function dkSessTick() { const s = $("dkSess"); if (s) s.textContent = dkSessText(Date.now()); }
 function dkTimers(on) {                                // the clock (every second) and the session (every 15 s) run only in desk mode
   if (on && !dkClockT) { dkClockTick(); dkSessTick(); dkClockT = setInterval(dkClockTick, 1000); dkSessT = setInterval(dkSessTick, 15000); }
@@ -12954,6 +12972,28 @@ function dkBarBuild(box) {                             // once: the timeframe bu
   };
   const g = $("chGrid"); if (g && g.parentNode === box) g.after(b); else box.append(b);
 }
+/* ---- Sell / Buy always on: Quick trade's box (qtBox) shows by itself, one compact line, whenever Quick trade can trade the chart's market ----
+   In desk mode CH.qt follows dkQtWant(); your own toolbar choice waits in CH.dkQtOwn and comes back outside desk mode (phones, the Overview charts,
+   the coin window). The toolbar button shows / hides it and the box's × hides it (CH.qtHide, kept with the chart settings). Placing, confirming and
+   sending an order stay Quick trade's own (qtPlace); only "Ask to confirm on: Demo" is switched on once for everyone (finder-qt-cfdemo-v1). */
+function dkQtWant() {
+  if (!dkOn() || RP.on || CH.qtHide) return false;
+  const s = CH.sym; return trVenue(s) === "ct" ? CTT.state === "ready" && !!cttSym(s) : mxtOn();
+}
+function dkQtSync() {                                  // from dkSync and the clock tick: build or remove the box when the answer changes
+  if (dkOn()) { if (CH.dkQtOwn === undefined) CH.dkQtOwn = !!CH.qt; const w = dkQtWant(); if (!!CH.qt === w && !!$("qtBox") === w) return; CH.qt = w; }
+  else { if (CH.dkQtOwn === undefined) return; CH.qt = CH.dkQtOwn; delete CH.dkQtOwn; }
+  qtBuild(); qtBtnSync();
+}
+let dkQtWas = false;                                   // the box was on screen when the toolbar button was pressed (read before Quick trade's own click handler)
+window.addEventListener("click", e => { if (e.target.closest && e.target.closest("#chQtBtn")) dkQtWas = !!$("qtBox"); }, true);
+document.addEventListener("click", e => {              // after Quick trade's own handler (registered earlier), so this has the last word in desk mode
+  if (!e.target.closest || !dkOn()) return;
+  const btn = e.target.closest("#chQtBtn"); if (!btn && !e.target.closest("#qtX")) return;
+  CH.qtHide = btn ? dkQtWas : true; chSave(); dkQtSync();
+  if (!CH.qtHide && !CH.qt) chToast("Sell and Buy show here once a trading account can trade this market (cTrader, or MEXC futures with your API key).");
+});
+try { if (localStorage.getItem("finder-qt-cfdemo-v1") == null) { QT.cfDemo = true; qtSave(); localStorage.setItem("finder-qt-cfdemo-v1", "1"); } } catch (e) {}   // once: demo asks twice too
 window.addEventListener("resize", () => { if (dkOn() !== document.body.classList.contains("desk")) dkSync(); });   // phone ↔ desktop width
 dkSync();                                              // boot: the first page may already be a chart tab
 </script>

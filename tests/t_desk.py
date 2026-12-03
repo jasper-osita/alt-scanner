@@ -37,7 +37,31 @@ async def part1(pg, q, wait):
     check("phones: no desk mode", await q("() => !document.body.classList.contains('desk')"))
     await pg.set_viewport_size({"width": 1440, "height": 900}); await q("() => { DK.w = 260; dkSave(); dkSync(); }")
 
-PARTS = [part1]
+async def part2(pg, q, wait):
+    print("2) header timeframe buttons and the bottom bar")
+    check("session text, summer", await q("() => dkSessText(Date.UTC(2026, 6, 15, 5, 0))") == "London · 5h 00m left")
+    check("session text, New York winter (an hour later in PHT)", await q("() => dkSessText(Date.UTC(2026, 11, 15, 5, 0))") == "London · 6h 00m left")
+    check("between sessions", await q("() => dkSessText(Date.UTC(2026, 6, 15, 21, 30))") == "Next: Asia in 2h 30m")
+    r = await q("""() => { const now = Date.UTC(2026, 10, 28, 4, 0), H = 3600e3, t = []; for (let i = 240; i >= 0; i--) { const x = now - i * H, d = sessD(x).getUTCDay(); if (d !== 0 && d !== 6) t.push(x); }
+      const keys = [...new Set(t.map(tdKey))];
+      return [dkRangeStart('1D', now, t) === tdStart(tdKey(now)), dkRangeStart('5D', now, t) === tdStart(keys.at(-5)), dkRangeStart('5D', now, t.slice(-30)) === null,
+        dkRangeStart('1M', now, t) === Date.UTC(2026, 9, 28, 4, 0), dkRangeStart('YTD', now, t) === Date.UTC(2025, 11, 31, 16, 0), dkRangeStart('1Y', now, t) === Date.UTC(2025, 10, 28, 4, 0), dkRangeStart('All', now, t) === t[0]]; }""")
+    check("range starts", r == [True] * 7, r)
+    await q("() => { CH.layout = '1'; chApplyLayout(); chSetSym('BTCUSDT'); }"); await wait("() => chVis()[0].sym === 'BTCUSDT' && chVis()[0].t.length > 50")
+    await pg.click('#dkTf [data-dtf="15m"]'); await wait("() => chActP().tf === '15m' && chActP().t.length > 50")
+    check("timeframe button sets the active chart", await q("() => chActP().pane.querySelector('.chtf').value === '15m' && document.querySelector('#dkTf [data-dtf=\"15m\"]').getAttribute('aria-pressed') === 'true'"))
+    await pg.click('#dkBar [data-dr="1M"]'); await wait("() => chActP().t.length >= 2800", 60); await asyncio.sleep(0.5)
+    check("1M loads older candles and shows the month", await q("() => { const P = chActP(), r = P.chart.timeScale().getVisibleLogicalRange(), s = dkRangeStart('1M', Date.now(), P.t); return Math.abs(P.t[Math.max(0, Math.ceil(r.from))] - s) <= 900e3 && r.to >= P.t.length - 2; }"))
+    await pg.click('#dkTf [data-dtf="1m"]'); await wait("() => chActP().tf === '1m' && chActP().t.length > 50")
+    done = await q("() => Promise.race([dkRange('1Y').then(() => true), new Promise(r => setTimeout(() => r(false), 90000))])")
+    check("a range past the 5000-candle cap stops and shows everything", done and await q("() => { const P = chActP(), r = P.chart.timeScale().getVisibleLogicalRange(); return P.t.length <= 5000 && r.from <= 0.5; }"))
+    c1 = await q("() => document.getElementById('dkClock').textContent"); await asyncio.sleep(1.2); c2 = await q("() => document.getElementById('dkClock').textContent")
+    check("clock ticks", bool(re.match(r"^\d\d:\d\d:\d\d PHT$", c1)) and c1 != c2, [c1, c2])
+    await pg.click('#dkBar [data-dsc="log"]'); check("log scale", await q("() => chCS().scMode === 1"))
+    await pg.click('#dkBar [data-dsc="log"]'); check("log off again", await q("() => chCS().scMode === 0"))
+    await pg.click('#dkTf [data-dtf="15m"]')
+
+PARTS = [part1, part2]
 
 async def main():
     serve()

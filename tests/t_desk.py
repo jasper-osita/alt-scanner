@@ -85,6 +85,17 @@ async def part3(pg, q, wait):
     await wait("() => { const x = cttSym('CT:XAUUSD'); return x && (CTT.spots[x.symbolId] || {}).bid > 0; }", 20); await asyncio.sleep(1)
     r = await q("() => { const b = document.getElementById('qtBox'); return [b.classList.contains('compact'), !!(document.getElementById('qtSpread').textContent.trim()), /demo/i.test(document.getElementById('qtVenue').textContent)]; }")
     check("one compact line with the spread and where the order goes", r == [True, True, True], r)
+    # the indicator legend (20/50/100) and the OHLC line stay in sight and clickable below the box: elementFromPoint isn't the box
+    CLEAR = lambda i: q(f"""() => {{ const P = chVis()[{i}], row = P && P.wrap.querySelector('.chind > .chil:not(.osc) .chir'); if (!row) return 'no legend row';
+      const pt = el => {{ const b = el.getBoundingClientRect(), e = document.elementFromPoint(b.left + Math.min(8, b.width / 2), b.top + b.height / 2); return !!e && !e.closest('#qtBox') && el.contains(e); }};
+      return [pt(row), pt(document.getElementById('chLeg' + P.i))]; }}""")
+    async def hover_ctl(i):                         # hover the first legend row: its hide / settings / remove buttons show and are on top
+        xy = await q(f"() => {{ const r = chVis()[{i}].wrap.querySelector('.chind > .chil:not(.osc) .chir').getBoundingClientRect(); return [r.left + 10, r.top + r.height / 2]; }}")
+        await pg.mouse.move(xy[0], xy[1]); await asyncio.sleep(0.3)
+        ok = await q(f"() => {{ const b = chVis()[{i}].wrap.querySelector('.chind > .chil:not(.osc) .chir .chia button'), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 0 && !!e && b.contains(e); }}")
+        await pg.mouse.move(5, 5); return ok
+    r = await CLEAR(0); check("compact: the indicator legend and the OHLC line aren't under the box", r == [True, True], r)
+    check("compact: the legend's hover controls show and can be clicked", await hover_ctl(0))
     QL = "() => [qtLines(CH.sym, chCS()).map(l => l.role).join(), (chVis()[0].bk || []).filter(b => b.key.startsWith('qt:')).map(b => b.key).join()]"
     r = await q(QL); check("no Quick trade lines on the chart while compact (none to drag)", r == ["", ""], r)
     check("demo asks twice from now on", await q("() => QT.cfDemo === true && localStorage.getItem('finder-qt-cfdemo-v1') !== null"))
@@ -92,7 +103,17 @@ async def part3(pg, q, wait):
     check("first click only arms (no order), the box opens up", len(sent()) == n and await q("() => !!QT.armed && !document.getElementById('qtBox').classList.contains('compact')"))
     ok = await wait("() => qtLines(CH.sym, chCS()).map(l => l.role).join() === 'entry,sl,tp' && (chVis()[0].bk || []).some(b => b.key === 'qt:entry')", 3)
     check("after the first Buy click the entry, stop and target lines show; still no order", ok and len(sent()) == n, await q(QL))
+    r = await CLEAR(0); check("full box: the indicator legend and the OHLC line aren't under it", r == [True, True], r)
+    await q("() => { QT.armed = null; document.getElementById('qtGear').click(); }"); await asyncio.sleep(0.4)
+    r = await CLEAR(0); check("gear open (full box): legend and OHLC line clear, controls work", r == [True, True] and await hover_ctl(0), r)
+    await q("() => document.getElementById('qtGear').click()")
     await q("() => { QT.armed = null; qtUpdate(); }")
+    await q("() => { CH.layout = '2c'; chApplyLayout(); }"); await wait("() => chVis().length === 2 && chVis().every(P => P.t.length > 20)", 30); await asyncio.sleep(1.5)
+    r = await q("() => chVis().map(P => { const r = P.wrap.querySelector('.chind > .chil:not(.osc) .chir'); return r ? Math.round(r.getBoundingClientRect().top - P.wrap.getBoundingClientRect().top) : null; })")
+    r0 = await CLEAR(0)
+    check("two charts: the legend under the box moves down, the other chart's stays put", r0 == [True, True] and r[1] is not None and r[1] < 12 and r[0] > 40, [r0, r])
+    check("two charts: the other chart's legend controls work", await hover_ctl(1))
+    await q("() => { CH.layout = '1'; chApplyLayout(); }"); await wait("() => chVis().length === 1 && chVis()[0].t.length > 20", 30)
     await q("() => document.getElementById('chQtBtn').click()"); check("toolbar button hides it, remembered", await q("() => !document.getElementById('qtBox') && CH.qtHide === true && lsGet('finder-charts').qtHide === true"))
     await q("() => document.getElementById('chQtBtn').click()"); await wait("() => !!document.getElementById('qtBox')")
     await q("() => rpEnter()"); check("not in replay", await wait("() => !document.getElementById('qtBox')", 5)); await q("() => rpExit()")
@@ -100,6 +121,7 @@ async def part3(pg, q, wait):
     check("the box's × hides it too, and it stays hidden", await q("() => !document.getElementById('qtBox') && CH.qtHide === true"))
     await q("() => document.getElementById('chQtBtn').click()"); await wait("() => !!document.getElementById('qtBox')")
     await q("() => goPage('macroov')"); await asyncio.sleep(1); check("not on the Overview chart", await q("() => !document.getElementById('qtBox')"))
+    check("outside desk mode no legend is moved", await q("() => CHP.every(P => !P.wrap || !P.wrap.style.getPropertyValue('--dkqt'))"))
     await q("() => { QT.cfDemo = false; qtSave(); }"); await pg.reload(); await ready(pg)
     check("turning demo confirm off sticks", await q("() => QT.cfDemo === false"))
 

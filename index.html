@@ -1190,6 +1190,7 @@ body.desk #chGrid{grid-column:2;grid-row:1}
 body.desk #dkBar{display:flex;grid-column:2;grid-row:2;align-items:center;gap:10px;min-width:0;height:30px;box-sizing:border-box;padding:0 4px;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:12px;color:var(--mute)}
 .dkbar .dkrg,.dkbar .dksc{display:flex;gap:1px;flex:none}.dkbar .dkrg button,.dkbar .dksc button{font-size:12px;padding:3px 6px}
 .dkbar .dkfill{flex:1}
+.chind>.chil:not(.osc){margin-top:var(--dkqt,0px)}    /* the indicator legend of a chart under Sell/Buy starts below the box (dkQtLegend sets --dkqt; 0 elsewhere) */
 #dkClock{flex:none;font-variant-numeric:tabular-nums;color:var(--text)}
 #dkSess{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1100px){                         /* as today's watchlist: the panel under the chart, the strip lying flat above it */
@@ -12983,9 +12984,16 @@ function dkQtWant() {
   const s = CH.sym; return trVenue(s) === "ct" ? CTT.state === "ready" && !!cttSym(s) : mxtOn();
 }
 function dkQtSync() {                                  // from dkSync and the clock tick: build or remove the box when the answer changes
-  if (dkOn()) { if (CH.dkQtOwn === undefined) CH.dkQtOwn = !!CH.qt; const w = dkQtWant(); if (!!CH.qt === w && !!$("qtBox") === w) return; CH.qt = w; }
-  else { if (CH.dkQtOwn === undefined) return; CH.qt = CH.dkQtOwn; delete CH.dkQtOwn; }
-  qtBuild(); qtBtnSync();
+  if (dkOn()) { if (CH.dkQtOwn === undefined) CH.dkQtOwn = !!CH.qt; const w = dkQtWant(); if (!!CH.qt !== w || !!$("qtBox") !== w) { CH.qt = w; qtBuild(); qtBtnSync(); } }
+  else if (CH.dkQtOwn !== undefined) { CH.qt = CH.dkQtOwn; delete CH.dkQtOwn; qtBuild(); qtBtnSync(); }
+  dkQtLegend();
+}
+function dkQtLegend() {                                // the indicator legend (the 20/50/100 read) of a chart the box sits on starts below it, compact or full; other charts' stay put
+  const b = dkOn() && $("qtBox"), r = b && b.getBoundingClientRect(), V = chBuilt ? chVis() : [];
+  if (b && !b.dkRo && window.ResizeObserver) { b.dkRo = new ResizeObserver(() => dkQtLegend()); b.dkRo.observe(b); }   // compact ↔ full and the gear move it at once
+  CHP.forEach(P => { if (!P.wrap) return; let v = "";
+    if (r && r.height && V.includes(P)) { const w = P.wrap.getBoundingClientRect(); if (r.left < w.right && r.right > w.left && r.top < w.bottom && r.bottom > w.top) v = Math.ceil(r.bottom - w.top) + "px"; }
+    if (P.wrap.style.getPropertyValue("--dkqt") !== v) { if (v) P.wrap.style.setProperty("--dkqt", v); else P.wrap.style.removeProperty("--dkqt"); } });
 }
 let dkQtWas = false;                                   // the box was on screen when the toolbar button was pressed (read before Quick trade's own click handler)
 window.addEventListener("click", e => { if (e.target.closest && e.target.closest("#chQtBtn")) dkQtWas = !!$("qtBox"); }, true);

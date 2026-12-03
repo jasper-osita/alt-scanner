@@ -1065,12 +1065,12 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .qtrrc{width:46px;height:24px;border:1px solid var(--pill-b);border-radius:7px;background:var(--pill);color:var(--text);text-align:center}
 .qtpt{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:7px;background:rgba(41,98,255,.15);color:#8fb0ff;font-weight:600}
 .qtset{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:7px}.qtsr{display:flex;align-items:center;justify-content:space-between;gap:8px}.qtsr>span:last-child{display:flex;align-items:center;gap:4px}
-/* desk mode (a chart tab on desktop): Sell · spread · Buy · size · where the order goes · gear · ×; elsewhere the bar is as before (Sell · size · Buy) */
+/* desk mode (a chart tab on desktop): Sell · spread · Buy · size · gear · ×, where the order goes on the box's top edge (narrow enough to clear Quick trade's mid-chart line tags); elsewhere the bar is as before (Sell · size · Buy) */
 .qtspr,.qtven{display:none}.qtbox:not(.dk) .qtb.sell{order:-2}.qtbox:not(.dk) .qtsz{order:-1}
-.qtbox.dk{max-width:calc(100% - 70px)}.qtbox.dk .qtbar{flex-wrap:wrap}.qtbox.dk .qtb{min-width:96px}
+.qtbox.dk{max-width:calc(100% - 70px)}.qtbox.dk .qtb{min-width:92px}.qtbox.dk .qtsz input{width:70px}
 .qtbox.dk .qtspr{display:flex;align-items:center;justify-content:center;min-width:38px;padding:0 6px;border:1px solid var(--pill-b);border-radius:8px;color:var(--text);font:600 12px var(--display)}
-.qtbox.dk .qtven{display:flex;flex-direction:column;justify-content:center;gap:2px;max-width:170px;font-size:10px;color:var(--mute);white-space:nowrap}
-.qtven b{overflow:hidden;text-overflow:ellipsis;color:var(--text);font:600 12px var(--font)}.qtven b.live{color:var(--red)}
+.qtbox.dk .qtven{display:flex;align-items:baseline;gap:4px;position:absolute;top:-8px;left:12px;max-width:calc(100% - 24px);padding:0 6px;border-radius:6px;background:var(--panel);font-size:10px;line-height:15px;color:var(--mute);white-space:nowrap}
+.qtven b{overflow:hidden;text-overflow:ellipsis;color:var(--text);font:600 11px var(--font)}.qtven b.live{color:var(--red)}
 /* one compact line until Sell/Buy is clicked or the gear is open; a pending entry and a warning stay in sight */
 .qtbox.compact>:not(.qtbar):not(.qtset):not(#qtPend):not(#qtWarn),.qtbox.compact>#qtWarn:empty{display:none}
 #chQtBtn.on{border-color:var(--accent);color:var(--accent)}
@@ -11891,8 +11891,8 @@ function qtSize(sym, L) {                        // the size the buttons will se
     QT.szT = setTimeout(() => trSizeCalc(sym, L.e, L.sl, +QT.risk).then(r => { if (QT.sz === n) { n.val = r.qty; n.err = r.below ? "below the smallest size" : ""; qtUpdate(); } }, x => { if (QT.sz === n) { n.val = 0; n.err = x.message; qtUpdate(); } }), 250); }
   return QT.sz.val || 0;
 }
-function qtLines(sym, S) {                       // the preview lines (dashed) for the side you last pointed at
-  if (!qtOn() || sym !== CH.sym) return [];
+function qtLines(sym, S) {                       // the preview lines (dashed) for the side you last pointed at; none while the box is one compact line (desk mode)
+  if (!qtOn() || sym !== CH.sym || $("qtBox").classList.contains("compact")) return [];
   const d = TW.drag && TW.drag.l.it.kind === "qt" ? TW.drag : null, L = qtLevels(sym, QT.side, d ? { role: d.l.role, p: d.p } : null); if (!L) return [];
   const size = qtSize(sym, L), unit = trVenue(sym) === "ct" ? "lots" : "contracts", F = v => chFmt(v, L.live), it = { kind: "qt", dg: Math.max(0, Math.round(-Math.log10(L.tick))), buy: L.buy };
   const typeTxt = L.type === "market" ? "market" : `${L.type} ${F(L.e)}`, show = d ? 1 : 0, out = [];
@@ -11907,17 +11907,18 @@ function qtBuild() {                             // the box, once per chart: the
   if (!el) { el = document.createElement("div"); el.id = "qtBox"; el.className = "qtbox"; el.setAttribute("role", "group"); el.setAttribute("aria-label", "Quick trade"); body.appendChild(el);
     ["pointerdown", "wheel", "keydown"].forEach(ev => el.addEventListener(ev, e => e.stopPropagation())); }
   const rrs = [[0, "Off"], [1, "1:1"], [2, "1:2"], [3, "1:3"], ["c", "Custom"]];
+  const setOpen = el.classList.contains("dk") && !!$("qtSet") && !$("qtSet").hidden;   // desk mode: a change made with the gear open keeps it open (the box stays full)
   el.innerHTML = `<div class="qtbar"><button class="qtb sell" data-qs="sell"><span id="qtSellL">Sell</span><b id="qtSellP">—</b></button>
       <span class="qtspr" id="qtSpread" title="Spread: the buy price minus the sell price"></span>
       <button class="qtb buy" data-qs="buy"><span id="qtBuyL">Buy</span><b id="qtBuyP">—</b></button>
       <label class="qtsz"><span id="qtSzL">Lots</span><input id="qtSize" inputmode="decimal" aria-label="Size"></label>
       <span class="qtven" title="Where the order goes"><span>Orders go to</span><b id="qtVenue"></b></span>
-      <button class="qtic" id="qtGear" aria-label="Quick trade settings" aria-expanded="false">${chIco("gear", 15)}</button><button class="qtic" id="qtX" aria-label="Close quick trade">${chIco("x", 14)}</button></div>
+      <button class="qtic" id="qtGear" aria-label="Quick trade settings" aria-expanded="${setOpen}">${chIco("gear", 15)}</button><button class="qtic" id="qtX" aria-label="Close quick trade">${chIco("x", 14)}</button></div>
     <div class="qtrow"><button class="qtsw sl ${QT.sl ? "on" : ""}" data-qt="sl" aria-pressed="${QT.sl}"><i></i>Stop loss <b id="qtSlD"></b></button><button class="qtsw ${QT.tp ? "on" : ""}" data-qt="tp" aria-pressed="${QT.tp}"><i></i>Take profit <b id="qtTpD"></b></button></div>
     <div class="qtrow"><span class="mute">Lock reward : risk</span>${rrs.map(([k, l]) => `<button class="qtchip ${String(QT.rr) === String(k) ? "on" : ""}" data-rr="${k}" aria-pressed="${String(QT.rr) === String(k)}">${l}</button>`).join("")}${QT.rr === "c" ? `<input id="qtRrC" class="qtrrc" inputmode="decimal" aria-label="Custom reward for 1 risk" value="${QT.rrC}">` : ""}</div>
     <div class="qtrow qtpend" id="qtPend" hidden><span class="qtpt" id="qtPendT"></span><button class="qtchip" id="qtMkt">${chIco("M8 6L4 10l4 4M4 10h9a4 4 0 0 1 0 8h-2", 13)} Back to market</button></div>
     <div class="meta" id="qtNote"></div><div class="meta" id="qtLevNote" hidden></div><div class="meta dn" id="qtWarn" aria-live="polite"></div>
-    <div class="qtset" id="qtSet" hidden>
+    <div class="qtset" id="qtSet"${setOpen ? "" : " hidden"}>
       <div class="qtsr"><span>Size by</span><span><button class="qtchip ${QT.sizeBy !== "risk" ? "on" : ""}" data-sb="lots">Lots</button><button class="qtchip ${QT.sizeBy === "risk" ? "on" : ""}" data-sb="risk">Risk %</button>${QT.sizeBy === "risk" ? `<input id="qtRisk" class="qtrrc" inputmode="decimal" aria-label="Risk percent" value="${QT.risk}">` : ""}</span></div>
       <div class="qtsr"><span>Default stop</span><span><input id="qtAtr" class="qtrrc" inputmode="decimal" aria-label="Stop distance in ATRs" value="${QT.atr}"> × ATR (14)</span></div>
       <div class="qtsr"><span>Drag the entry for a limit or stop</span><button class="qtchip ${QT.drag ? "on" : ""}" data-qx="drag" aria-pressed="${QT.drag}">${QT.drag ? "On" : "Off"}</button></div>
@@ -11946,8 +11947,9 @@ async function qtPrep() {                        // live bid/ask for the chart's
 }
 function qtUpdate() {                            // the numbers in the box: prices, order types, distances, money, warnings
   if (!$("qtBox")) return; const sym = CH.sym, v = trVenue(sym), set = (id, t) => { const e = $(id); if (e && e.textContent !== t) e.textContent = t; };
-  { const box = $("qtBox"), dk = typeof dkOn === "function" && dkOn(), ps = $("qtSet"), ve = $("qtVenue"), live = v === "ct" && CTT.state === "ready" && !!CTT.live;   // desk mode: one compact line until Sell/Buy is clicked or the gear is open
-    box.classList.toggle("dk", dk); box.classList.toggle("compact", dk && !(QT.armed && QT.armed.until > Date.now()) && !(ps && !ps.hidden));
+  { const box = $("qtBox"), dk = typeof dkOn === "function" && dkOn(), ps = $("qtSet"), ve = $("qtVenue"), live = v === "ct" && CTT.state === "ready" && !!CTT.live;   // desk mode: one compact line (no lines on the chart) until Sell/Buy is clicked or the gear is open
+    const dragQt = !!(TW.drag && TW.drag.l && TW.drag.l.it && TW.drag.l.it.kind === "qt"), cp = dk && !(QT.armed && QT.armed.until > Date.now()) && !(ps && !ps.hidden) && !dragQt;   // a line being dragged stays until let go
+    box.classList.toggle("dk", dk); if (box.classList.contains("compact") !== cp) { box.classList.toggle("compact", cp); chDirty = true; }
     set("qtVenue", v === "ct" ? (CTT.state === "ready" ? `${trTitle(CTT.acct.brokerTitleShort || "Broker")} ${CTT.live ? "Live" : "Demo"} ${CTT.acct.traderLogin || CTT.acct.ctidTraderAccountId}` : "cTrader (not connected)") : "MEXC futures");
     if (ve) ve.classList.toggle("live", live); }
   if (v === "mx" && !QT.tickBusy && Date.now() - ((MXT.tick[mxF(sym)] || {}).at || 0) > 3000) { QT.tickBusy = true; mxtTick(sym).finally(() => { QT.tickBusy = false; }); }

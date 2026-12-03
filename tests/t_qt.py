@@ -14,7 +14,7 @@ async def main():
         await pg.route_web_socket("wss://contract.mexc.com/edge", mx_ws_handler)
         await pg.route_web_socket(re.compile(r"wss://(live|demo)\.ctraderapi\.com:5036.*"), ct_handler(OPTS))
         await pg.goto("http://localhost:8765/")
-        await pg.evaluate("() => { localStorage.clear(); localStorage.setItem('finder-ctrader', JSON.stringify({ clientId: 'cid', clientSecret: 'sec', accessToken: 'tok' })); }")
+        await pg.evaluate("() => { localStorage.clear(); localStorage.setItem('finder-qt-cfdemo-v1', '1'); localStorage.setItem('finder-ctrader', JSON.stringify({ clientId: 'cid', clientSecret: 'sec', accessToken: 'tok' })); }")
         await pg.reload(); await ready(pg)
         q = lambda js: pg.evaluate(js)
         async def wait(js, secs=60):
@@ -33,6 +33,7 @@ async def main():
         box = "() => document.getElementById('qtBox').innerText.replace(/\\s+/g, ' ').slice(0, 230)"
         lines = "() => { const L = qtLines(CH.sym, chCS()), q = trLivePrice(CH.sym), e = L.find(l => l.role === 'entry'), sl = L.find(l => l.role === 'sl'), tp = L.find(l => l.role === 'tp'); return { keys: L.map(l => l.key).join(','), entryIsAsk: e && Math.abs(e.p - q.ask) < 1e-9, rr: sl && tp ? +(Math.abs(tp.p - e.p) / Math.abs(e.p - sl.p)).toFixed(3) : null, entry: e && e.txt }; }"
         print("1) box:", await q(box))
+        await q("() => document.getElementById('qtGear').click()")   # desk mode: the full box and its lines show with the gear open (one compact line otherwise)
         print("2) lines:", await q(lines))
         await q("() => document.querySelector('#qtBox [data-qt=\"sl\"]').click()"); await asyncio.sleep(0.6)
         print("3) SL off:", await q(lines), "|", await q("() => document.getElementById('qtWarn').innerText"))

@@ -85,9 +85,13 @@ async def part3(pg, q, wait):
     await wait("() => { const x = cttSym('CT:XAUUSD'); return x && (CTT.spots[x.symbolId] || {}).bid > 0; }", 20); await asyncio.sleep(1)
     r = await q("() => { const b = document.getElementById('qtBox'); return [b.classList.contains('compact'), !!(document.getElementById('qtSpread').textContent.trim()), /demo/i.test(document.getElementById('qtVenue').textContent)]; }")
     check("one compact line with the spread and where the order goes", r == [True, True, True], r)
+    QL = "() => [qtLines(CH.sym, chCS()).map(l => l.role).join(), (chVis()[0].bk || []).filter(b => b.key.startsWith('qt:')).map(b => b.key).join()]"
+    r = await q(QL); check("no Quick trade lines on the chart while compact (none to drag)", r == ["", ""], r)
     check("demo asks twice from now on", await q("() => QT.cfDemo === true && localStorage.getItem('finder-qt-cfdemo-v1') !== null"))
     n = len(sent()); await q("() => document.querySelector('#qtBox [data-qs=\"buy\"]').click()"); await asyncio.sleep(1)
     check("first click only arms (no order), the box opens up", len(sent()) == n and await q("() => !!QT.armed && !document.getElementById('qtBox').classList.contains('compact')"))
+    ok = await wait("() => qtLines(CH.sym, chCS()).map(l => l.role).join() === 'entry,sl,tp' && (chVis()[0].bk || []).some(b => b.key === 'qt:entry')", 3)
+    check("after the first Buy click the entry, stop and target lines show; still no order", ok and len(sent()) == n, await q(QL))
     await q("() => { QT.armed = null; qtUpdate(); }")
     await q("() => document.getElementById('chQtBtn').click()"); check("toolbar button hides it, remembered", await q("() => !document.getElementById('qtBox') && CH.qtHide === true && lsGet('finder-charts').qtHide === true"))
     await q("() => document.getElementById('chQtBtn').click()"); await wait("() => !!document.getElementById('qtBox')")

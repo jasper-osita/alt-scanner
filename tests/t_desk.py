@@ -125,7 +125,51 @@ async def part3(pg, q, wait):
     await q("() => { QT.cfDemo = false; qtSave(); }"); await pg.reload(); await ready(pg)
     check("turning demo confirm off sticks", await q("() => QT.cfDemo === false"))
 
-PARTS = [part1, part2, part3]
+async def part4(pg, q, wait):
+    print("4) Today's read, and the Alerts, Calendar and News panels")
+    if not await q("() => MACRO.rows.some(r => r.ct)"): await q("() => { if (!MACRO.running) macroScan(true); }")    # part 3's reload: the forex scan again
+    await wait("() => !MACRO.running && MACRO.rows.some(r => r.ct)", 200)
+    await q("() => tbActivate(tbOpenChart('CT:XAUUSD', { reuse: true }).id)"); await wait("() => document.body.classList.contains('desk') && chVis()[0].sym === 'CT:XAUUSD' && chVis()[0].t.length > 20", 40)
+    g = await q("() => { const c = fundCardsData().find(c => c.k === 'Gold'); return c && c.sym ? [c.sym, c.v[1]] : null; }")
+    check("Today's read for Gold", bool(g) and g[1] in await q(f"() => dkReadHTML('{g[0]}')"), g)
+    check("nothing for a market Fundamentals and Trading day don't cover", await q("() => dkReadHTML('ZZZUSDT') === ''"))
+    check("Today's read at the foot of the Watchlist", await q("() => { dkOpen('wl'); chWLRender(); const r = document.querySelector('#chWL .dkread'); return !!r && !r.nextElementSibling && /Today's read/i.test(r.textContent); }"))
+    await q("() => { CHA = [{ id: 'a1', sym: 'ETHUSDT', tf: '15m', L: { k: 'price' }, op: 'cross', R: { k: 'val', v: 1 }, trig: 'once', on: true }, { id: 'a2', sym: CH.sym, tf: '15m', L: { k: 'price' }, op: 'cross', R: { k: 'val', v: 2 }, trig: 'once', on: true }]; chaSave(); dkOpen('alerts'); }")
+    check("Alerts: this market's first, with on/off and delete", await q("() => { const rows = [...document.querySelectorAll('#chWL [data-caid]')]; return rows[0].dataset.caid === 'a2' && !!document.querySelector('#chWL [data-ca=\"tog\"]') && !!document.querySelector('#chWL [data-ca=\"rm\"]'); }"))
+    check("the column is labelled for the open panel", await q("() => document.getElementById('chWL').getAttribute('aria-label') === 'Alerts'"))
+    await q("() => document.querySelector('#chWL [data-caid=\"a2\"] [data-ca=\"tog\"]').click()")
+    check("on/off from the panel", await q("() => CHA.find(a => a.id === 'a2').on === false && document.querySelector('#chWL [data-caid=\"a2\"]').classList.contains('off')"))
+    await q("() => document.querySelector('#chWL [data-caid=\"a1\"] [data-ca=\"rm\"]').click()")
+    check("delete from the panel", await q("() => !CHA.some(a => a.id === 'a1') && !document.querySelector('#chWL [data-caid=\"a1\"]')"))
+    check("the Chart alerts dialog still lists and binds its rows", await q("() => { chaList(); const ok = !!document.querySelector('#chaListB [data-aid=\"a2\"] [data-ca=\"tog\"]'); chModalClose(); return ok; }"))
+    r = await q("""() => { const now = Date.now(), day = 864e5, k = ms => phtDayKey(ms); CAL.items = [{ id: 'e1', at: now + 2 * 3600e3, ccy: 'USD', title: 'GDP', impact: 'High', forecast: '2%', previous: '1%' }, { id: 'e2', at: now + 3600e3, ccy: 'USD', title: 'Low thing', impact: 'Low' },
+      { id: 'e3', at: now + day, ccy: 'EUR', title: 'CPI', impact: 'Medium' }, { id: 'e4', at: now + 3 * day, ccy: 'JPY', title: 'Later', impact: 'High' }];
+      return dkCalItems(now).map(x => x.id).filter(id => id.startsWith('e')); }""")
+    check("Calendar: today and tomorrow, medium and high, in time order", r == ["e1", "e3"], r)
+    await q("() => dkOpen('cal')")
+    r = await q("() => { const t = document.getElementById('chWL').innerText; return [/GDP/.test(t), /CPI/.test(t), !/Low thing/.test(t), /Forecast 2%/.test(t), /in (2h 0m|1h 59m)/.test(t), !!document.querySelector('#chWL [data-dkcal]')]; }")
+    check("Calendar panel: events with forecast and countdown, and Open the calendar", r == [True] * 6, r)
+    await q("() => { FUND.news = { at: Date.now(), items: [{ title: 'Gold jumps on Fed cut bets', link: 'https://x/1', t: Date.now() - 60e3, src: 'T', tag: 'GOLD' }, { title: 'Older story', link: 'https://x/2', t: Date.now() - 3600e3, src: 'T', tag: '' }] }; window.__fb = null; window.fbOpen = fbOpen = k => { window.__fb = k; }; dkOpen('news'); }")
+    check("News: newest first", await q("() => document.querySelector('#chWL .dknews').innerText.indexOf('Gold jumps') < document.querySelector('#chWL .dknews').innerText.indexOf('Older story')"))
+    await q("() => document.querySelector('#chWL .dknews [data-ni=\"0\"]').click()"); check("a headline opens its market's brief", await q("() => window.__fb === 'Gold'"))
+    # carry-overs: dkSync doesn't redraw an unchanged panel; a redraw (the 15 s refresh) keeps the scroll and the focused control
+    check("dkSync leaves an unchanged panel alone", await q("() => { const n = document.querySelector('#chWL .dknews'); n.dataset.keep = '1'; dkSync(); return document.querySelector('#chWL .dknews').dataset.keep === '1'; }"))
+    r = await q("""() => { FUND.news.items = Array.from({ length: 30 }, (_, i) => ({ title: 'Story ' + i, link: 'https://x/' + i, t: Date.now() - i * 60e3, src: 'T', tag: '' })); dkPanelRender();
+      const el = document.getElementById('chWL'); el.scrollTop = 200; const a = el.querySelector('[data-ni="12"]'); a.focus({ preventScroll: true }); dkPanelRender();
+      return [el.scrollTop, document.activeElement && document.activeElement.dataset.ni, el.scrollHeight > el.clientHeight + 200]; }""")
+    check("a redraw keeps the panel's scroll and focus", r == [200, "12", True], r)
+    await q("() => { dkOpen('wl'); const b = tbOpenChart('BTCUSDT', { reuse: true }); tbActivate(b.id); }")
+    check("the panel follows the chart tab's market", await q("() => { const d = document.createElement('div'); d.innerHTML = dkReadHTML(CH.sym); const el = document.querySelector('#chWL .dkread'); return CH.sym === 'BTCUSDT' && (el ? el.textContent : '') === d.textContent; }"))
+    check("the Watchlist gets its own label back", await q("() => document.getElementById('chWL').getAttribute('aria-label') === 'Chart watchlist'"))
+    await q("() => { dkOpen('alerts'); chaAdd({ id: 'a3', sym: 'BTCUSDT', tf: '15m', L: { k: 'price' }, op: 'cross', R: { k: 'val', v: 3 }, trig: 'once', on: false }); }")
+    check("a new alert shows at once, this market's first", await q("() => document.querySelector('#chWL [data-caid]').dataset.caid === 'a3'"))
+    await q("() => tbActivate(tbOpenChart('CT:XAUUSD', { reuse: true }).id)")
+    check("Alerts follow the tab's market", await q("() => CH.sym === 'CT:XAUUSD' && document.querySelector('#chWL [data-caid]').dataset.caid === 'a2'"))
+    tid = await q("() => TB.active"); await q("() => document.querySelector('#chWL .chaRow.dkgo[data-caid=\"a3\"]').click()")
+    check("a click on another market's alert opens it in this tab", await wait(f"() => TB.active === '{tid}' && tbSameMkt(CH.sym, 'BTCUSDT') && tbFind('{tid}').ch.sym === CH.sym", 5))
+    check("…and the panel follows", await q("() => document.querySelector('#chWL [data-caid]').dataset.caid === 'a3'"))
+
+PARTS = [part1, part2, part3, part4]
 
 async def main():
     serve()

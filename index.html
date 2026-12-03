@@ -1193,6 +1193,21 @@ body.desk #dkBar{display:flex;grid-column:2;grid-row:2;align-items:center;gap:10
 .chind>.chil:not(.osc){margin-top:var(--dkqt,0px)}    /* the indicator legend of a chart under Sell/Buy starts below the box (dkQtLegend sets --dkqt; 0 elsewhere) */
 #dkClock{flex:none;font-variant-numeric:tabular-nums;color:var(--text)}
 #dkSess{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the panels: Today's read at the Watchlist's foot (stays in sight while the list scrolls), Alerts, Calendar, News */
+.dkread{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:0 10px 10px;display:flex;flex-direction:column;gap:5px;line-height:1.35}
+.dkread .chwg{padding:8px 0 0}.dkread .chwg span{text-transform:none;letter-spacing:0}.dkread p{margin:0;color:var(--text)}
+.dkv{align-self:flex-start;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--pill);color:var(--mute)}
+.dkv.up{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}.dkv.dn{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}.dkv.warn{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
+.dktop{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}.dktop kbd,.dktop .mu{color:var(--mute);font:11px var(--display)}
+#chWL .dkal .chaRow{flex-wrap:wrap;gap:4px 6px;padding:7px 10px}#chWL .dkal .chaTxt{flex:1 1 100%;font-size:12.5px}#chWL .dkal .chaRow .btn.sm{padding:3px 8px}#chWL .dkal .chaRow>.btn:first-of-type{margin-left:auto}
+.chaRow.dkgo{cursor:pointer}.chaRow.dkgo:hover{background:var(--hover)}
+#chWL .dkal>.empty,#chWL .dkcal>.empty{padding:8px 10px;border-top:0}
+.dkce{display:grid;grid-template-columns:auto 1fr auto;column-gap:8px;row-gap:1px;padding:6px 10px;border-bottom:1px solid var(--line)}.dkce.past{opacity:.6}
+.dkct{font-variant-numeric:tabular-nums;color:var(--strong)}.dkcw{color:var(--accent);white-space:nowrap}
+.dkcn,.dkcf{grid-column:1/-1}.dkcn{color:var(--strong)}.dkcf{color:var(--mute);font-size:11.5px}.dkcf b{color:var(--text);font-weight:600}
+.dkimp{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:1px}
+.dkni{display:block;padding:6px 10px;border-bottom:1px solid var(--line);color:var(--text);text-decoration:none;line-height:1.4}.dkni:hover{background:var(--hover)}.dkni:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.dknm{display:block;font-size:11.5px}.dkni.big .fnt{font-weight:600}
 @media (max-width:1100px){                         /* as today's watchlist: the panel under the chart, the strip lying flat above it */
   body.desk .chbody,body.desk.dkshut .chbody{grid-template-columns:40px minmax(0,1fr)}
   body.desk .chbody{grid-template-rows:minmax(0,1fr) auto auto minmax(0,1fr)}  /* chart | bar | strip | panel: chart and panel share the height as before */
@@ -7903,6 +7918,7 @@ function chSetSym(sym, exact) {                            // exact: picked from
   if (CHM && CHM.tw && CHM.list[0].sym !== sym) CHM = null;
   CH.sym = sym; CH.symExact = !!exact; CH.recent = [sym, ...(CH.recent || []).filter(x => x !== sym)].slice(0, 12); chSave(); chSel = null; chDraft = null; chMeasure = null; chUndo = []; chRedo = [];
   (OVC.on === "x" ? [CHP[OVC.act]] : chVis()).forEach(P => { if (OVC.on === "x") P.psym = sym; chLoad(P); }); chHeader(); chWLRender(); chSelBar();
+  if (typeof dkFollow === "function") dkFollow();      // a desk panel about the chart's market (Alerts, later the ticket) follows at once
   if (OVC.on) ovcRemember(sym);
   if (typeof liveSync === "function") liveSync();
 }
@@ -9062,6 +9078,7 @@ function chWLRender() {
   html += `<div class="chwcols"><span>Symbol</span><span>Last</span><span>Chg</span><span>Chg%</span></div>`;
   groups.forEach(g => { const L = items.filter(x => x.g === g); if (L.length) html += `<div class="chwg">${g}</div>${L.map(row).join("")}`; });
   if (!items.length) html += '<div class="meta">Add markets with + Add.</div>';
+  if (typeof dkOn === "function" && dkOn()) html += dkReadHTML(CH.sym);           // desk mode: Today's read for the chart's market at the foot
   el.innerHTML = html;
   el.querySelectorAll("[data-s]").forEach(r => { r.onclick = e => { if (e.target.closest("[data-rm]")) return; chSetSym(r.dataset.s); }; r.onkeydown = e => { if (e.key === "Enter") chSetSym(r.dataset.s); }; });
   el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { CHW = CHW.filter(s => s !== b.dataset.rm); chSaveWL(); chWLRender(); });
@@ -9690,7 +9707,7 @@ async function chaCheck() {
   } finally { chaBusy = false; }
 }
 setInterval(chaCheck, 3000);
-function chaAdd(a) { a = { id: chUid(), created: Date.now(), on: true, n: 0, fired: 0, bar: null, msg: "", ...a }; CHA.push(a); chaSave(); if (chOn) chVis().forEach(P => { P.alSig = null; chLevelLines(P); }); chaCheck(); return a; }
+function chaAdd(a) { a = { id: chUid(), created: Date.now(), on: true, n: 0, fired: 0, bar: null, msg: "", ...a }; CHA.push(a); chaSave(); if (chOn) chVis().forEach(P => { P.alSig = null; chLevelLines(P); }); chaListRender(); chaCheck(); return a; }
 function chaQuick(P, px) {                                        // right-click → "Add alert at …": price crossing that level, once
   if (!P || px == null) return; const sym = chPS(P), lv = +chPxFmt(P)(px).replace(/,/g, "");
   const a = chaAdd({ sym, tf: P.tf, L: { k: "price" }, op: "cross", R: { k: "val", v: isFinite(lv) ? lv : px }, trig: "once" });
@@ -9736,9 +9753,9 @@ function chaDialog(P, pre = {}) {
   };
   setTimeout(() => $("chaL") && $("chaL").focus(), 30);
 }
-function chaRows() {
+function chaRows(list = CHA.slice().reverse()) {                // newest first (the desk's Alerts panel passes its own order)
   const trig = k => (CHA_TRIG.find(t => t[0] === k) || CHA_TRIG[0])[1];
-  return !CHA.length ? `<div class="empty">No chart alerts yet. Right-click a chart or use the Alert button to make one.</div>` : CHA.slice().reverse().map(a => `<div class="chaRow ${a.on ? "" : "off"}" data-aid="${a.id}">
+  return !list.length ? `<div class="empty">No chart alerts yet. Right-click a chart or use the Alert button to make one.</div>` : list.map(a => `<div class="chaRow ${a.on ? "" : "off"}" data-aid="${a.id}" data-caid="${a.id}">
       <div class="chaTxt"><b>${chEsc(chName(a.sym))} · ${CH_TFL[a.tf]}</b> ${chEsc(chaDesc(a))}${a.msg ? `<small>“${chEsc(a.msg)}”</small>` : ""}
         <small>${a.on ? "Active" : "Stopped"} · ${trig(a.trig)}${a.fired ? ` · last fired ${fmtPHT(new Date(a.fired + PHT_MS)).replace(/^\w+, /, "")}${a.n > 1 ? ` (${a.n}×)` : ""}` : ""}</small></div>
       <button class="btn sm" data-ca="tog">${a.on ? "Stop" : "Restart"}</button><button class="btn sm" data-ca="go" title="Open the chart">Chart</button><button class="chx" data-ca="rm" aria-label="Delete alert">${chIco("trash", 15)}</button></div>`).join("");
@@ -9748,13 +9765,13 @@ function chaList() {
     <div class="chmf"><span class="meta">Price alerts made from a coin's Alerts &amp; Notes tab are on the Watchlist page.</span><span style="flex:1"></span><button class="btn" data-close2>Close</button></div>`, "chmal");
   box.querySelector("[data-close]").onclick = chModalClose; box.querySelector("[data-close2]").onclick = chModalClose; chaListBind();
 }
-function chaListBind() {
-  const B = $("chaListB"); if (!B) return;
+function chaListBind(B = $("chaListB"), go = a => { chModalClose(); openInCharts(a.sym); }) {   // B: the rows' container; go: the Chart button (the desk panel opens it in this tab)
+  if (!B) return;
   B.querySelectorAll("[data-aid]").forEach(row => row.querySelectorAll("[data-ca]").forEach(b => b.onclick = () => { const a = CHA.find(x => x.id === row.dataset.aid); if (!a) return;
-    if (b.dataset.ca === "rm") CHA = CHA.filter(x => x !== a); else if (b.dataset.ca === "tog") { a.on = !a.on; a.bar = null; delete CHA_ST[a.id]; } else { chModalClose(); openInCharts(a.sym); return; }
+    if (b.dataset.ca === "rm") CHA = CHA.filter(x => x !== a); else if (b.dataset.ca === "tog") { a.on = !a.on; a.bar = null; delete CHA_ST[a.id]; } else { go(a); return; }
     chaSave(); chaListRender(); if (chOn) chVis().forEach(P => { P.alSig = null; chLevelLines(P); }); }));
 }
-function chaListRender() { const B = $("chaListB"); if (B) { B.innerHTML = chaRows(); chaListBind(); } }
+function chaListRender() { const B = $("chaListB"); if (B) { B.innerHTML = chaRows(); chaListBind(); } if (typeof dkRefresh === "function") dkRefresh("alerts"); }
 </script>
 
 <script id="extras">/* ===================== Economic calendar · Phone alerts (Telegram) · Fundamentals ===================== */
@@ -12822,7 +12839,9 @@ document.addEventListener("click", e => { const m = $("tbMenu"); if (m && !m.con
 <script id="desk">/* ===================== Desk mode: a chart tab as a workstation (layout A) =====================
    On while a chart tab is on screen on desktop (dkOn): an icon strip down the right edge opens one panel between the chart and the strip,
    in the old watchlist column (#chWL). Phones, the Overview charts and the coin window look as before. The open panel, its width and the
-   chosen board are per device (finder-desk), not per tab and not synced. Panels other than the Watchlist register in DK_RENDER. */
+   chosen board are per device (finder-desk), not per tab and not synced. Panels other than the Watchlist register in DK_RENDER (their HTML)
+   and, for their clicks, DK_BIND (called with #chWL after each draw). A panel is drawn when it opens, when desk mode turns on, when the chart's
+   market changes and every 15 s; a redraw keeps its scroll and the focused control (dkPanelRender). */
 const DK_KEY = "finder-desk";
 const DK_PANELS = [["wl", "Watchlist"], ["alerts", "Alerts"], ["boards", "Scanner boards"], ["cal", "Economic calendar"], ["news", "News and fundamentals"], ["ticket", "Order ticket"]];
 const DK_ICO = {
@@ -12833,7 +12852,8 @@ const DK_ICO = {
   news: "M4 5h10v12H6a2 2 0 0 1-2-2zM14 8h3v7a2 2 0 0 1-2 2M7 8.5h4M7 11.5h4M7 14.5h4",
   ticket: "M5 3.5h11v14l-2-1.5-1.75 1.5-1.75-1.5-1.75 1.5L7 16l-2 1.5zM8 7.5h5M8 10.5h5M8 13.5h3",
 };
-const DK_RENDER = {};                                  // panel key → () => its HTML (later pieces register alerts, boards, cal, news)
+const DK_RENDER = {};                                  // panel key → () => its HTML
+const DK_BIND = {};                                    // panel key → (el) => bind its clicks after a draw (el = #chWL)
 const dkW = w => Math.max(240, Math.min(600, Math.round(+w || 260)));
 const DK = (() => { const s = lsGet(DK_KEY, {}), o = { panel: "wl", w: 260, board: "day", ...(s && typeof s === "object" ? s : {}) };
   if (o.panel !== null && !DK_PANELS.some(p => p[0] === o.panel)) o.panel = "wl";
@@ -12841,7 +12861,8 @@ const DK = (() => { const s = lsGet(DK_KEY, {}), o = { panel: "wl", w: 260, boar
 function dkSave() { lsSet(DK_KEY, { panel: DK.panel, w: DK.w, board: DK.board }); }
 function dkOn() { return !isPhone() && page === "charts" && !OVC.on && !CHDLG.on && chBuilt; }
 function dkOwnsPanel() { return dkOn() && DK.panel !== "wl"; }      // the column shows another panel (or none): the watchlist stays out
-function dkSync() {
+let dkShown = { panel: undefined, sym: null };        // what the column last drew: dkSync redraws only when desk mode, the panel or the market changes
+function dkSync(force) {
   const box = document.querySelector("#chPage .chbody"), b = document.body, on = dkOn(), was = b.classList.contains("desk");
   if (box && !$("dkStrip")) dkBuild(box);
   if (box) box.style.setProperty("--dkw", DK.w + "px");
@@ -12849,7 +12870,7 @@ function dkSync() {
   b.classList.toggle("desk", on); b.classList.toggle("dkshut", on && !DK.panel);
   dkTimers(on); if (on) dkBarSync();
   document.querySelectorAll("#dkStrip [data-dkp]").forEach(x => { const o = x.dataset.dkp === DK.panel; x.classList.toggle("on", o); x.setAttribute("aria-pressed", o); });
-  if (on || was) dkPanelRender();                      // leaving desk mode puts the watchlist back as it was
+  if (force || on !== was || (on && (dkShown.panel !== (dkOwnsPanel() ? DK.panel : "wl") || dkShown.sym !== CH.sym))) dkPanelRender();   // leaving desk mode puts the watchlist back
   if (on !== was) requestAnimationFrame(() => { chResizeAll(); chDirty = true; });
   dkQtSync();
 }
@@ -12868,19 +12889,94 @@ function dkBuild(box) {                                // once: the strip after 
   });
 }
 function dkOpen(k) {                                   // open a panel; null closes it and the chart takes the width
-  DK.panel = DK_PANELS.some(p => p[0] === k) ? k : null; dkSave(); dkSync();
+  DK.panel = DK_PANELS.some(p => p[0] === k) ? k : null; dkSave(); dkSync(true);
   requestAnimationFrame(() => { chResizeAll(); chDirty = true; });
 }
 function dkPanelRender() {
   const el = $("chWL"); if (!el) return;
-  if (!dkOwnsPanel()) { chWLRender(); return; }
+  const own = dkOwnsPanel(), k = own ? DK.panel : "wl", l = (DK_PANELS.find(p => p[0] === k) || [])[1] || "";
+  const lbl = own && k ? l : "Chart watchlist"; if (el.getAttribute("aria-label") !== lbl) el.setAttribute("aria-label", lbl);   // the column is named for what it shows
+  const same = dkShown.panel === k; dkShown = { panel: k, sym: CH.sym };
+  if (!own) { chWLRender(); return; }
   el.dataset.sig = "";                                 // the object tree redraws when the watchlist comes back
-  const k = DK.panel; if (!k) { el.innerHTML = ""; return; }
-  const l = (DK_PANELS.find(p => p[0] === k) || [])[1] || "", f = DK_RENDER[k];
+  if (!k) { el.innerHTML = ""; return; }
+  const f = DK_RENDER[k], top = same ? el.scrollTop : 0, fs = same ? dkFocusSel(document.activeElement, el) : null;   // a redraw of the same panel keeps its place
   el.innerHTML = `<div class="chwh"><b>${l}</b><span><button class="btn sm" data-dkx title="Close the panel" aria-label="Close the panel">›</button></span></div>`
     + (f ? f() : `<div class="empty">This panel is coming.</div>`);
   el.querySelector("[data-dkx]").onclick = () => dkOpen(null);
+  if (f && DK_BIND[k]) DK_BIND[k](el);
+  el.scrollTop = top;
+  const n = fs && el.querySelector(fs); if (n) n.focus({ preventScroll: true });
 }
+function dkFocusSel(a, root) {                         // a selector that finds the focused control again after a redraw: its id, or its data-* attributes under its nearest marked row
+  if (!a || a === root || !root.contains(a)) return null;
+  if (a.id) return "#" + CSS.escape(a.id);
+  const da = x => [...x.attributes].filter(t => t.name.startsWith("data-")).map(t => `[${t.name}="${CSS.escape(t.value)}"]`).join(""), own = da(a); if (!own) return null;
+  let p = a.parentElement; while (p && p !== root && !da(p)) p = p.parentElement;
+  return (p && p !== root ? da(p) + " " : "") + a.tagName.toLowerCase() + own;
+}
+function dkFollow() { if (dkOwnsPanel() && DK.panel && dkShown.sym !== CH.sym) dkPanelRender(); }   // chSetSym: a panel about the chart's market follows it
+function dkRefresh(k) { if (dkOwnsPanel() && DK.panel === k) dkPanelRender(); }                       // its data changed (chaListRender → "alerts")
+/* ---- Today's read (the Watchlist's foot) and the Alerts, Calendar and News panels ---- */
+function dkReadHTML(sym) {                             // Fundamentals' card for this market (its lean and first reason), else the Trading day call, else nothing
+  if (!sym) return "";
+  let c = null; try { c = fundCardsData().find(x => x.sym && tbSameMkt(x.sym, sym)); } catch (e) {}
+  const box = (h, src) => `<div class="dkread"><div class="chwg">Today's read <span>· ${src}</span></div>${h}</div>`;
+  if (c) return box(`<span class="dkv ${c.v[0]}">${xEsc(c.v[1])}</span>${c.L[0] ? `<p>${xEsc(c.L[0][1])}</p>` : ""}`, "Fundamentals");
+  const mk = tdMk(sym), m = mk && tdFresh() ? TD.markets.find(x => x.mk === mk) : null, t = m && m.call && TD_CALL[m.call];
+  return t ? box(`<span class="dkv ${t[1]}">${t[0]}</span>`, "Trading day") : "";
+}
+const dkHere = s => tbSameMkt(s, CH.sym);
+DK_RENDER.alerts = () => {                             // chart alerts (today's rows and buttons), then price alerts not yet hit; this market's first in each
+  const L = CHA.slice().reverse(), A = [...L.filter(a => dkHere(a.sym)), ...L.filter(a => !dkHere(a.sym))];
+  const P = WL.alerts.filter(a => !a.fired).sort((a, b) => dkHere(b.sym) - dkHere(a.sym) || (b.created || 0) - (a.created || 0));
+  const pRow = a => `<div class="chaRow" data-paid="${xEsc(a.id)}"><div class="chaTxt"><b>${xEsc(chName(a.sym))}</b> ${a.dir === "above" ? "above" : "below"} ${fmtPrice(a.price)}<small>Price alert · checked every 30 seconds</small></div>
+    <button class="btn sm" data-pa="go" title="Open the chart">Chart</button><button class="chx" data-pa="rm" aria-label="Delete alert">${chIco("trash", 15)}</button></div>`;
+  return `<div class="dktop"><button class="btn sm primary" data-dka="new" title="Create an alert on this chart (Alt+A)">+ Create alert</button><kbd>Alt+A</kbd></div>
+    <div class="dkal"><div class="chwg">Chart alerts</div>${chaRows(A)}<div class="chwg">Price alerts</div>${P.map(pRow).join("") || `<div class="empty">No price alerts waiting. Add one from a coin's Alerts &amp; Notes tab.</div>`}</div>`;
+};
+DK_BIND.alerts = el => {
+  const nb = el.querySelector('[data-dka="new"]'); if (nb) nb.onclick = () => chaDialog(chActP());
+  const go = a => { if (!dkHere(a.sym)) chSetSym(a.sym); };              // this tab changes market (dkFollow redraws the list)
+  chaListBind(el, go);                                                  // Stop / Restart, Chart and delete as in the Chart alerts list
+  el.querySelectorAll("[data-paid]").forEach(row => row.querySelectorAll("[data-pa]").forEach(b => b.onclick = () => { const a = WL.alerts.find(x => x.id === row.dataset.paid); if (!a) return;
+    if (b.dataset.pa === "go") { go(a); return; }
+    WL.alerts = WL.alerts.filter(x => x !== a); wlSave(); if (chOn) chVis().forEach(P => { P.alSig = null; chLevelLines(P); }); dkPanelRender(); }));
+  el.querySelectorAll("[data-caid],[data-paid]").forEach(row => { const a = row.dataset.caid ? CHA.find(x => x.id === row.dataset.caid) : WL.alerts.find(x => x.id === row.dataset.paid);
+    if (!a || dkHere(a.sym)) return; row.classList.add("dkgo"); row.title = `Open ${chName(a.sym)} on this chart`;
+    row.onclick = e => { if (!e.target.closest("button")) go(a); }; });
+};
+function dkCalItems(now = Date.now()) {                // today's and tomorrow's (PHT) medium- and high-impact events, in time order
+  const k = phtDayKey(now);
+  return calAll().filter(x => (x.impact === "High" || x.impact === "Medium") && (phtDayKey(x.at) === k || phtDayKey(x.at) === k + 1));
+}
+DK_RENDER.cal = () => {
+  const now = Date.now(), k = phtDayKey(now), L = dkCalItems(now);
+  const row = x => { const c = (CAL_IMPACTS.find(i => i[0] === x.impact) || CAL_IMPACTS[3])[1], a = x.at <= now ? calActual(x) : null;
+    const when = x.allDay ? "" : x.at > now ? "in " + inTxt(x.at - now) : now - x.at < 2 * 60e3 ? "just now" : "";
+    const nums = [a ? `<b>Actual ${xEsc(a.txt)}${a.word ? " (" + xEsc(a.word) + ")" : ""}</b>` : "", x.forecast ? "Forecast " + xEsc(x.forecast) : "", x.previous ? "Previous " + xEsc(x.previous) : ""].filter(Boolean).join(" · ");
+    return `<div class="dkce${x.at < now - 2 * 60e3 ? " past" : ""}"><span class="dkct">${x.allDay ? "All day" : x.timeLbl || phtHM(x.at)}</span><span><i class="dkimp" style="background:${c}" role="img" aria-label="${xEsc(x.impact)} impact" title="${xEsc(x.impact)} impact"></i> <b>${xEsc(x.ccy)}</b></span><span class="dkcw">${when}</span>
+      <span class="dkcn">${xEsc(x.title)}</span>${nums ? `<span class="dkcf">${nums}</span>` : ""}</div>`; };
+  const day = (d, lbl) => { const E = L.filter(x => phtDayKey(x.at) === d); return `<div class="chwg">${lbl} · ${phtDay(calDayMs(d))}</div>` + (E.map(row).join("") || `<div class="empty">No medium- or high-impact events.</div>`); };
+  return `<div class="dktop"><button class="btn sm" data-dkcal>Open the calendar</button><span class="mu">PHT</span></div>`
+    + (!L.length && CAL.err && !calAll().length ? `<div class="empty">Couldn't load the calendar: ${xEsc(CAL.err)}.</div>` : `<div class="dkcal">${day(k, "Today")}${day(k + 1, "Tomorrow")}</div>`);
+};
+DK_BIND.cal = el => { const b = el.querySelector("[data-dkcal]"); if (b) b.onclick = () => { TB.home = "calendar"; tbActivate("home"); }; };
+let dkNewsL = [];                                      // the headlines as last drawn (data-ni indexes into it)
+const dkNewsMk = x => x.tag ? naMine().find(y => y.tag.includes(x.tag)) || null : null;
+DK_RENDER.news = () => {                               // Fundamentals' headlines, newest first; big ones marked; a click opens that market's brief, else the story
+  const N = FUND.news, now = Date.now(), L = dkNewsL = N && N.items ? N.items.slice().sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 30) : [];
+  if (!L.length) return `<div class="empty">${FUND.err && FUND.err.news ? "Couldn't load headlines: " + xEsc(FUND.err.news) + "." : N ? "No headlines right now." : "Loading headlines…"}</div>`;
+  return `<div class="dknews">${L.map((x, i) => { const m = dkNewsMk(x), big = newsBig(x.title);
+    return `<a class="dkni${big ? " big" : ""}" href="${xEsc(x.link)}" target="_blank" rel="noopener noreferrer" data-ni="${i}" title="${m ? `Open the ${xEsc(m.k)} brief` : "Open the story in a new tab"}">
+      <span class="dknm"><span class="fam">${x.t ? phtHM(x.t) : ""}</span>${x.tag ? ` <span class="fk">${xEsc(x.tag)}</span>` : ""}${big ? ` <span class="fbnew" title="Could move markets">Big</span>` : ""}</span>
+      <span class="fnt">${xEsc(x.title)}</span> <span class="mu">· ${xEsc(x.src)}</span></a>`; }).join("")}</div>`;
+};
+DK_BIND.news = el => el.querySelectorAll("[data-ni]").forEach(a => a.onclick = e => {
+  const x = dkNewsL[+a.dataset.ni], m = x && dkNewsMk(x);
+  if (!m || e.ctrlKey || e.metaKey || e.shiftKey) return;              // no brief for it (or a modifier click): the link opens the story in a new tab
+  e.preventDefault(); fbOpen(m.k, a);
+});
 /* ---- the header timeframe buttons (the active pane) and the bar under the chart(s): range, clock, session, price scale ----
    Range buttons zoom the active chart at its own timeframe (they never change it), loading older candles up to CH_MAXBARS. */
 const DK_TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"];
@@ -12889,7 +12985,7 @@ const DK_RANGE_T = { "1D": "Show today's trading day (from 8 AM on the session c
   "6M": "Show the last 6 months", "YTD": "Show the year so far", "1Y": "Show the last year", "All": "Show every candle loaded" };
 const DK_SESS = [["Asia", 8, 12], ["London", 12, 18], ["London lunch", 18, 19.5], ["Pre-NY", 19.5, 21.5], ["NY AM", 21.5, 24], ["NY PM", 0, 4]];   // session-clock hours (CLAUDE.md)
 const dkTfName = tf => { const n = parseInt(tf, 10), u = { m: "minute", h: "hour", d: "day", w: "week" }[tf.slice(-1)]; return `${n} ${u}${n === 1 ? "" : "s"}`; };
-let dkClockT = 0, dkSessT = 0, dkRangeN = 0;
+let dkClockT = 0, dkSessT = 0, dkPanelT = 0, dkRangeN = 0;
 function dkSessText(ms = Date.now()) {                 // "London · 3h 18m left", or "Next: Asia in 2h 30m" between NY PM and Asia; on the session clock, so NY winter time shifts it
   const d = sessD(ms), m = d.getUTCHours() * 60 + d.getUTCMinutes(), hm = x => `${Math.floor(x / 60)}h ${String(x % 60).padStart(2, "0")}m`;
   const s = DK_SESS.find(([, a, b]) => m >= a * 60 && m < b * 60);
@@ -12949,10 +13045,11 @@ function dkBarSync() {                                 // pressed states follow 
 }
 function dkClockTick() { const c = $("dkClock"); if (c) c.textContent = new Date(Date.now() + PHT_MS).toISOString().slice(11, 19) + " PHT"; dkBarSync(); dkQtSync(); }
 function dkSessTick() { const s = $("dkSess"); if (s) s.textContent = dkSessText(Date.now()); }
-function dkTimers(on) {                                // the clock (every second) and the session (every 15 s) run only in desk mode
-  if (on && !dkClockT) { dkClockTick(); dkSessTick(); dkClockT = setInterval(dkClockTick, 1000); dkSessT = setInterval(dkSessTick, 15000); }
-  else if (!on && dkClockT) { clearInterval(dkClockT); clearInterval(dkSessT); dkClockT = dkSessT = 0; }
+function dkTimers(on) {                                // the clock (every second), the session and the open panel (every 15 s) run only in desk mode
+  if (on && !dkClockT) { dkClockTick(); dkSessTick(); dkClockT = setInterval(dkClockTick, 1000); dkSessT = setInterval(dkSessTick, 15000); dkPanelT = setInterval(dkPanelTick, 15000); }
+  else if (!on && dkClockT) { clearInterval(dkClockT); clearInterval(dkSessT); clearInterval(dkPanelT); dkClockT = dkSessT = dkPanelT = 0; }
 }
+function dkPanelTick() { if (dkOwnsPanel() && DK.panel && document.visibilityState === "visible") dkPanelRender(); }   // countdowns, new headlines, fired alerts (the Watchlist redraws itself every 2 s)
 function dkBarBuild(box) {                             // once: the timeframe buttons right after the market picker, the bar under the chart(s)
   const pw = document.querySelector("#chPage .chbar .chpickw");
   if (pw && !$("dkTf")) {

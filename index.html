@@ -6570,15 +6570,17 @@ function chApplyCS(P) {
   const S = chCS(), line = cssVar("--line"), mute = cssVar("--mute");
   const bg = S.bgType === "gradient" ? { type: "gradient", topColor: S.bg || "#131722", bottomColor: S.bg2 || "#1e222d" } : { type: "solid", color: S.bg || "transparent" };
   const xh = { color: S.xhC, style: +S.xhStyle, width: 1, labelBackgroundColor: "#363a45" };
+  const rb = Math.max(0, +S.rightBars || 0), tsO = { borderColor: S.scaleC || line, tickMarkFormatter: chTick };
+  if (P.rbSet !== rb) tsO.rightOffset = rb;            // only when the right margin itself changed: setting it again moves the view (after a scroll or a range)
   try {
     P.chart.applyOptions({
       layout: { background: bg, textColor: S.textC || mute, fontSize: +S.fontSize || 11 },
       grid: { vertLines: { visible: S.vGrid, color: S.vGridC || line }, horzLines: { visible: S.hGrid, color: S.hGridC || line } },
       crosshair: { vertLine: xh, horzLine: xh },
-      rightPriceScale: { borderColor: S.scaleC || line, mode: P.cmp && Object.keys(P.cmp).length && !(+S.scMode >= 2) ? 2 : +S.scMode || 0, invertScale: !!S.scInv }, timeScale: { borderColor: S.scaleC || line, rightOffset: Math.max(0, +S.rightBars || 0), tickMarkFormatter: chTick },
+      rightPriceScale: { borderColor: S.scaleC || line, mode: P.cmp && Object.keys(P.cmp).length && !(+S.scMode >= 2) ? 2 : +S.scMode || 0, invertScale: !!S.scInv }, timeScale: tsO,
       localization: { locale: "en-US", timeFormatter: chTimeFmt, priceFormatter: chPxFmt(P) },
       watermark: { visible: S.wm !== "off" && !!chPS(P), text: S.wm === "symtf" ? `${chName(chPS(P))}, ${CH_TFL[P.tf]}` : chName(chPS(P)), color: S.wmC, fontSize: 52, horzAlign: "center", vertAlign: "center" } });
-    P.cs.applyOptions(chTypeOpts(P, S));
+    P.rbSet = rb; P.cs.applyOptions(chTypeOpts(P, S));
   } catch (e) {}
   const ph = P.pane && P.pane.querySelector(".chph"); if (ph) ph.classList.toggle("slbg", !!S.slBg);
 }

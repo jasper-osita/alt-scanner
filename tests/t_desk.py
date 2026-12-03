@@ -56,6 +56,9 @@ async def part2(pg, q, wait):
     st = "() => { const P = chActP(), r = P.chart.timeScale().getVisibleLogicalRange(); return [P.t.length, Math.round(r.from * 10) / 10, Math.round(r.to * 10) / 10]; }"
     r = await q(st)
     check("All on 15m shows everything loaded and loads no more", r[0] < n + 50 and r[1] <= 0.5 and r[2] >= r[0] - 2, [n] + r)
+    await pg.click('#dkBar [data-dsc="log"]'); await asyncio.sleep(0.8); await pg.click('#dkBar [data-dsc="log"]'); await asyncio.sleep(1.2)
+    r1 = await q(st)
+    check("log on and off after All: no more loaded, the first candle still in view", r1[0] == r[0] and r1[1] <= 0, [r[0]] + r1)
     box = await pg.locator(f"#chCv{await q('() => chActP().i')}").bounding_box(); x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     await pg.mouse.click(x, y); await asyncio.sleep(0.3)
     await q("() => { const P = chActP(), n = P.t.length, c = P.c[n - 1]; chBar(P, { t: P.t[n - 1] + CH_IV[P.tf], o: c, h: c * 1.001, l: c * 0.999, c, v: 1 }); }"); await asyncio.sleep(1.5)

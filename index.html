@@ -13078,7 +13078,9 @@ function dkHitsShow(B, H) {                            // twRender's Scanner hit
   const h = dkHitsHTML(H), c = B.firstElementChild;
   if (c && c.classList.contains("dkhits") && B.dkH === h) return;
   B.innerHTML = h; B.dkH = h;
-  dkPickBind(B, (r, e) => { if (e.detail > 0) { r.blur(); twRender(); } });   // a mouse click left focus in the drawer, which pauses its refresh: let go, and show the new order now
+  dkPickBind(B, (r, e) => { if (e.detail > 0) twRender(); });                   // a mouse pick: the new order and highlight at once
+  B.querySelectorAll("[data-dks]").forEach(r => r.onmousedown = e => {         // a mouse press never leaves focus on a hit (focus in the drawer pauses its refresh); Tab + Enter/Space still reach them
+    e.preventDefault(); const a = document.activeElement; if (a && B.contains(a)) a.blur(); });
 }
 function dkBeside(pg) {                                // a board page's "Show beside a chart instead": the chart tab you used last, with this board in the Boards panel
   const b = DK_BESIDE[pg]; if (!b) return;

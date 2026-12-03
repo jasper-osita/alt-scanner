@@ -205,11 +205,25 @@ async def part5(pg, q, wait):
       return [CH.sym === '{s}', !!f && f.dataset.dks === CH.sym, !!on && on.dataset.dks === CH.sym, document.getElementById('twSum').textContent !== 'STALE']; }}""")
     check("a click on a hit: this market first and highlighted, and the drawer keeps refreshing", r == [True] * 4, r)
     n1 = await q("() => TB.list.length")
-    for where, sel in [("a hit", "#twBody [data-dks]"), ("a Boards panel row", "#chWL [data-dks]")]:   # cTrader habit: double-click a symbol to open it
-        s = await q(f"() => [...document.querySelectorAll('{sel}')].map(x => x.dataset.dks).filter(x => !tbSameMkt(x, CH.sym))[1]")
-        await pg.dblclick(f"{sel}[data-dks=\"{s}\"]"); await asyncio.sleep(1.5)
-        r = await q(f"() => [CH.sym, TB.list.length === {n1}]")
-        check(f"a double-click on {where} ends on that market, no extra tab", r == [s, True], [s, r])
+    other = lambda sel: q(f"() => [...document.querySelectorAll('{sel}')].map(x => x.dataset.dks).filter(x => !tbSameMkt(x, CH.sym))[1]")
+    for how, n in [("double-click", 2), ("triple-click", 3)]:          # cTrader habit: double-click a symbol to open it; no mouse press may leave the drawer paused
+        s = await other("#twBody [data-dks]"); sel = f'#twBody [data-dks="{s}"]'
+        if n == 2: await pg.dblclick(sel)
+        else: await pg.click(sel, click_count=3)
+        await q("() => { document.getElementById('twSum').textContent = 'STALE'; }"); await asyncio.sleep(1.5)
+        r = await q(f"() => [CH.sym, TB.list.length === {n1}, !document.getElementById('trWatch').contains(document.activeElement), document.getElementById('twSum').textContent !== 'STALE']")
+        check(f"a {how} on a hit picks it once, no extra tab, and the drawer keeps refreshing", r == [s, True, True, True], [s, r])
+    s = await other("#chWL [data-dks]"); await pg.dblclick(f'#chWL [data-dks="{s}"]'); await asyncio.sleep(1.5)
+    r = await q(f"() => [CH.sym, TB.list.length === {n1}]")
+    check("a double-click on a Boards panel row ends on that market, no extra tab", r == [s, True], [s, r])
+    await pg.focus('#trWatch [data-twt="hits"]')
+    for _ in range(12):
+        if await q("() => document.activeElement.matches('#twBody [data-dks]') && !tbSameMkt(document.activeElement.dataset.dks, CH.sym)"): break
+        await pg.keyboard.press("Tab")
+    s = await q("() => document.activeElement.matches('#twBody [data-dks]') ? document.activeElement.dataset.dks : null")
+    await pg.keyboard.press("Enter"); await asyncio.sleep(0.5)
+    check("keyboard: Tab to a hit and Enter picks it", bool(s) and await q(f"() => CH.sym === '{s}'"), s)
+    await q("() => document.activeElement.blur()")
     await q("() => { window.__mr = MACRO.rows; MACRO.rows = []; DK.board = 'xmomo'; dkPanelRender(); }")
     check("forex board before the forex scan: a note", "Open Forex, metals" in await q("() => document.getElementById('chWL').innerText"))
     await q("() => { MACRO.rows = window.__mr; MACRO.by = Object.fromEntries(MACRO.rows.map(r => [r.symbol, r])); }")

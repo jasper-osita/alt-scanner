@@ -1208,6 +1208,17 @@ body.desk #dkBar{display:flex;grid-column:2;grid-row:2;align-items:center;gap:10
 .dkimp{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:1px}
 .dkni{display:block;padding:6px 10px;border-bottom:1px solid var(--line);color:var(--text);text-decoration:none;line-height:1.4}.dkni:hover{background:var(--hover)}.dkni:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .dknm{display:block;font-size:11.5px}.dkni.big .fnt{font-weight:600}
+/* the Boards panel (a board picker and its rows: market, direction, the play, day range used) and Scanner hits in the drawer */
+.dktop .dkbsel{flex:1;min-width:0}
+.dkbr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:2px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+.dkbr:hover{background:var(--hover)}.dkbr.on{background:var(--active)}.dkbr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.dkbr .tag,.dkbd{margin:0;justify-self:end}.dkbn{color:var(--strong);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dkbr.on .dkbn{color:var(--accent)}
+.dkbp{color:var(--mute);font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dkbd{color:var(--mute);font-size:11.5px;white-space:nowrap}.dkbd.full{color:var(--amber)}
+#chWL .dkbl>.empty{padding:8px 10px;border-top:0}
+.dkhits tr[data-dks]{cursor:pointer}.dkhits tr.on td{background:var(--active)}.dkhits th{cursor:default}.dkhits .tag{margin:0}
+.dkhits .dkhn{color:var(--mute);font-size:12px;padding:6px 8px}
+.besiderow{display:none;justify-content:flex-end;margin:-6px 0 6px}  /* "Show beside a chart instead": desktop page tabs only (not inside Home, not on phones) */
+@media (min-width:761px){body:not(.homeon) .besiderow:not(.pg-off){display:flex}}
 @media (max-width:1100px){                         /* as today's watchlist: the panel under the chart, the strip lying flat above it */
   body.desk .chbody,body.desk.dkshut .chbody{grid-template-columns:40px minmax(0,1fr)}
   body.desk .chbody{grid-template-rows:minmax(0,1fr) auto auto minmax(0,1fr)}  /* chart | bar | strip | panel: chart and panel share the height as before */
@@ -1259,6 +1270,12 @@ body.desk #dkBar{display:flex;grid-column:2;grid-row:2;align-items:center;gap:10
   <div class="ownrow" data-page="tday"><button class="btn sm" data-owntab="tday">Open in its own tab</button></div>
   <div class="ownrow" data-page="calendar"><button class="btn sm" data-owntab="calendar">Open in its own tab</button></div>
   <div class="ownrow" data-page="fund"><button class="btn sm" data-owntab="fund">Open in its own tab</button></div>
+  <div class="besiderow" data-page="day"><button class="btn sm" data-beside="day">Show beside a chart instead</button></div>
+  <div class="besiderow" data-page="momentum"><button class="btn sm" data-beside="momentum">Show beside a chart instead</button></div>
+  <div class="besiderow" data-page="swing"><button class="btn sm" data-beside="swing">Show beside a chart instead</button></div>
+  <div class="besiderow" data-page="aots"><button class="btn sm" data-beside="aots">Show beside a chart instead</button></div>
+  <div class="besiderow" data-page="macromomo"><button class="btn sm" data-beside="macromomo">Show beside a chart instead</button></div>
+  <div class="besiderow" data-page="macropair"><button class="btn sm" data-beside="macropair">Show beside a chart instead</button></div>
 
   <div class="pills" data-page="overview playbook momentum day swing aots sessions screener watch backtest macroov macromomo macropair macro">   <!-- scan settings: only where they change what you see -->
     <button class="pillsum" id="pillSum" aria-expanded="false" aria-controls="exF"><span id="pillSumT">Scan settings</span><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>
@@ -12153,12 +12170,14 @@ function twRender() {
   const el = $("trWatch"); if (!el) return; const st = TWS(), tab = st.tab, ccy = CTT.info ? CTT.info.ccy || "" : "";
   const ctV = twVenue() === "cTrader", nPos = ctV ? (CTT.state === "ready" ? CTT.positions.length : 0) : (mxtOn() ? MXT.positions.length : 0), nOrd = ctV ? (CTT.state === "ready" ? CTT.orders.filter(o => +o.orderType !== 4 && !o.closingOrder).length : 0) : (mxtOn() ? MXT.orders.length : 0);
   el.classList.toggle("shut", !st.open); $("twToggle").innerHTML = chIco(st.open ? "M5 8l5 5 5-5" : "M5 12l5-5 5 5", 15); $("twToggle").title = st.open ? "Hide" : "Show";
-  el.querySelector(".trwtabs").innerHTML = [["pos", "Positions", nPos], ["ord", "Orders", nOrd], ["hist", "History"]].map(([k, l, n]) => `<button role="tab" data-twt="${k}" class="${k === tab ? "on" : ""}" aria-selected="${k === tab}">${l}${n ? ` <i>${n}</i>` : ""}</button>`).join("");
+  const hits = typeof dkHits === "function" ? dkHits() : [];                        // Scanner hits: the boards' current markets (desk script)
+  el.querySelector(".trwtabs").innerHTML = [["pos", "Positions", nPos], ["ord", "Orders", nOrd], ["hist", "History"], ["hits", "Scanner hits", hits.length]].map(([k, l, n]) => `<button role="tab" data-twt="${k}" class="${k === tab ? "on" : ""}" aria-selected="${k === tab}">${l}${n ? ` <i>${n}</i>` : ""}</button>`).join("");
   el.querySelectorAll("[data-twt]").forEach(b => b.onclick = () => { twSave({ tab: b.dataset.twt, open: true }); $("twColPop").hidden = true; if (b.dataset.twt === "hist") twLoadHist(); twRender(); window.dispatchEvent(new Event("resize")); });
   const pnl = CTT.positions.reduce((a, p) => a + (CTT.pnl[p.positionId] || 0), 0), bal = CTT.info ? CTT.info.balance : null, mx = MXT.asset;
   $("twSum").innerHTML = [ctV && CTT.state === "ready" && bal != null ? `${chEsc(trTitle(CTT.acct.brokerTitleShort || "cTrader"))} ${CTT.live ? "<b class='dn'>LIVE</b>" : "demo"} ${chEsc(String(CTT.acct.traderLogin || ""))} · Balance <b>${fmtNum(bal)} ${ccy}</b> · Equity <b>${fmtNum(bal + pnl)}</b> · P&amp;L ${twMoney(pnl)}` : "", !ctV && mxtOn() && mx ? `MEXC futures · equity <b>${fmtNum(+(mx.equity || 0))} USDT</b>${MXT.positions.length ? ` · P&amp;L ${twMoney(MXT.positions.reduce((a, p) => a + (mxtUpnl(p) || 0), 0))}` : ""}` : ""].filter(Boolean).join(" &nbsp;|&nbsp; ") || (ctV ? (ctConfigured() ? "Link a trading account from the account menu (top right of the chart)" : "Connect cTrader to see this account's trades here") : "Add a MEXC key in Trade settings to see your MEXC trades here");
-  $("twRange").hidden = $("twReload").hidden = tab !== "hist"; $("twRange").value = st.range;
+  $("twRange").hidden = $("twReload").hidden = tab !== "hist"; $("twRange").value = st.range; el.querySelector(".trwcolw").hidden = tab === "hits";
   const B = $("twBody"); B.style.height = st.h + "px"; if (!st.open) return;
+  if (tab === "hits") { if (typeof dkHitsShow === "function") dkHitsShow(B, hits); return; }
   if (TW.arm && TW.arm.until < Date.now()) TW.arm = null;
   const cols = twCols(tab), rows = twRows(tab), so = st.sort[tab];
   const head = `<tr>${cols.map(([k, l]) => `<th data-tws="${k}" class="${so && so[0] === k ? "srt" : ""}">${trEsc(l)}${so && so[0] === k ? (so[1] > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}${tab !== "hist" ? "<th></th>" : ""}</tr>`;
@@ -12989,6 +13008,82 @@ DK_BIND.news = el => el.querySelectorAll("[data-ni]").forEach(a => a.onclick = e
   e.preventDefault(); const m = dkNewsMk(x);
   if (m) fbOpen(m.k, a); else if (x.link) window.open(x.link, "_blank", "noopener");             // no brief for it: the story in a new tab
 });
+/* ---- the Boards panel, Scanner hits in the drawer, and "Show beside a chart instead" ----
+   Each board's rows come from the functions its page renders from, in the page's order. A click changes this tab's market; Ctrl/⌘-click opens a new chart tab. */
+const DK_BOARDS = [["day", "Day trade"], ["momentum", "Momentum"], ["swing", "Swing"], ["aots", "Trend starting"], ["xmomo", "Forex · metals · indices momentum"], ["pair", "Pair Picker"]];
+const DK_BESIDE = { day: "day", momentum: "momentum", swing: "swing", aots: "aots", macromomo: "xmomo", macropair: "pair" };   // board page → its board here
+const dkFxBoard = b => b === "xmomo" || b === "pair";
+function dkBoardList(b) {                              // [{ sym, dir, r }] as the board's page shows them; null when its scan hasn't run (crypto scan, or the forex scan)
+  const one = (sym, dir, r) => ({ sym, dir, r: r || rowOf(sym) }), stages = R => [...R.momentum, ...R.awaiting, ...R.breakout];
+  if (dkFxBoard(b)) {
+    if (!MACRO.rows.length) return null;
+    const rows = xRows();
+    if (b === "xmomo") return X_CLASSES.filter(([k]) => XMOMO_TAB === "all" || XMOMO_TAB === k)          // renderXMomo: per asset class (the page's tab), each class's three stages
+      .flatMap(([k]) => stages(xMomoRows(rows.filter(r => xClassOf(r) === k)))).map(x => one(x.r.symbol, x.m.dir, x.r));
+    const seen = new Set();                                                                               // renderPP: each card's pick (a leg in two cards shows once)
+    return ppGroups(rows).filter(x => x.pick && !seen.has(x.pick.l.r.symbol) && seen.add(x.pick.l.r.symbol)).map(x => one(x.pick.l.r.symbol, x.pick.dir, x.pick.l.r));
+  }
+  if (!data || !data.all) return null;
+  if (b === "day") return (mkOn() ? mkDay() : data.day || []).map(p => one(p.symbol, p.dir));             // renderDay
+  if (b === "swing") return (mkOn() ? mkSwing() : data.swing || []).map(p => one(p.symbol, p.dir));       // renderSwing
+  if (b === "aots") return mkMix(aotsList(true), 5, e => rowOf(e.symbol)).map(e => one(e.symbol, e.a.dir));   // renderAots (the Trend starting board, not On deck)
+  if (b === "momentum") return stages(momoRows(true)).map(x => one(x.r.symbol, x.m.dir, x.r));          // renderMomentum: in momentum, awaiting, breaking out
+  return [];
+}
+const dkDayUsed = r => r ? dayUsed(r.day, r.price) : null;
+function dkBoardRows(b, L = dkBoardList(b)) {         // the board's rows in compact form: market, direction, the play, day range used
+  return (L || []).map(x => { let play = ""; try { play = x.r ? coinPlay(x.r).short || "" : ""; } catch (e) {}
+    const u = dkDayUsed(x.r); return { sym: x.sym, dir: x.dir, play, day: u ? `Day range ${u.pct}%` : "" }; });
+}
+function dkBoardNote(b, L) {                           // the plain note instead of rows, or ""
+  return L ? (L.length ? "" : "Nothing on this board right now.") : dkFxBoard(b) ? "Open Forex, metals &amp; indices once to scan them." : "Run a scan to fill the boards.";
+}
+DK_RENDER.boards = () => {
+  const b = DK_BOARDS.some(x => x[0] === DK.board) ? DK.board : "day", fx = MACRO.rows.length > 0;
+  const opts = DK_BOARDS.filter(([k]) => fx || !dkFxBoard(k) || k === b);                       // the forex boards once the forex scan has run (or the one you're on, with its note)
+  const L = dkBoardList(b), note = dkBoardNote(b, L), R = note ? [] : dkBoardRows(b, L);
+  const row = x => { const u = dkDayUsed(rowOf(x.sym)), nm = chName(x.sym);
+    return `<div class="dkbr${dkHere(x.sym) ? " on" : ""}" data-dks="${xEsc(x.sym)}" role="button" tabindex="0" title="Show ${xEsc(nm)} on this chart (Ctrl or ⌘-click: a new chart tab)">
+      <span class="dkbn">${xEsc(nm)}</span>${biasTag(x.dir)}<span class="dkbp">${xEsc(x.play)}</span><span class="dkbd${u && u.pct >= 90 ? " full" : ""}"${u ? ` title="Today's high to low so far is ${u.pct}% of an average day"` : ""}>${xEsc(x.day)}</span></div>`; };
+  return `<div class="dktop"><select id="dkBoard" class="trwsel dkbsel" aria-label="Board">${opts.map(([k, l]) => `<option value="${k}"${k === b ? " selected" : ""}>${xEsc(l)}</option>`).join("")}</select></div>
+    <div class="dkbl">${note ? `<div class="empty">${note}</div>` : R.map(row).join("")}</div>`;
+};
+DK_BIND.boards = el => {
+  const s = el.querySelector("#dkBoard"); if (s) s.onchange = () => { DK.board = s.value; dkSave(); dkPanelRender(); };
+  dkPickBind(el);
+};
+function dkPickBind(root) {                            // board rows and Scanner hits: click or Enter (with Ctrl/⌘: a new chart tab)
+  root.querySelectorAll("[data-dks]").forEach(r => { r.onclick = e => dkPick(r.dataset.dks, e); r.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); dkPick(r.dataset.dks, e); } }; });
+}
+function dkPick(sym, ev) {                             // like a TradingView watchlist: this tab changes market; Ctrl/⌘ opens it in a new chart tab
+  if (!sym) return;
+  if (ev && (ev.ctrlKey || ev.metaKey)) { const t = tbOpenChart(ctEquiv(sym) || sym); if (t) tbActivate(t.id); return; }   // the broker's version as chSetSym picks it; null at the 12-tab cap: its toast says why
+  if (!dkHere(sym)) chSetSym(sym);
+}
+function dkHits() {                                    // every board's markets once (the first board wins), the chart's market first
+  const out = [];
+  DK_BOARDS.forEach(([b, l]) => (dkBoardList(b) || []).forEach(x => { if (!out.some(o => tbSameMkt(o.sym, x.sym))) out.push({ sym: x.sym, dir: x.dir, board: l }); }));
+  return [...out.filter(o => dkHere(o.sym)), ...out.filter(o => !dkHere(o.sym))];
+}
+function dkHitsHTML(H = dkHits()) {
+  const notes = [!data || !data.all ? "Run a scan to fill the boards." : "", !MACRO.rows.length ? "Open Forex, metals &amp; indices once to scan them." : ""].filter(Boolean);
+  if (!H.length && !notes.length) notes.push("Nothing on the boards right now.");
+  const rows = H.map(x => `<tr data-dks="${xEsc(x.sym)}" class="${dkHere(x.sym) ? "on" : ""}" tabindex="0" title="Show ${xEsc(chName(x.sym))} on this chart (Ctrl or ⌘-click: a new chart tab)"><td>${xEsc(chName(x.sym))}</td><td>${biasTag(x.dir)}</td><td>${xEsc(x.board)}</td></tr>`).join("");
+  return `<div class="dkhits">${H.length ? `<table class="trwt"><thead><tr><th>Market</th><th>Direction</th><th>Board</th></tr></thead><tbody>${rows}</tbody></table>` : ""}${notes.map(t => `<div class="dkhn">${t}</div>`).join("")}</div>`;
+}
+function dkHitsShow(B, H) {                            // twRender's Scanner hits tab: redrawn only when it changed (the drawer refreshes every second)
+  const h = dkHitsHTML(H), c = B.firstElementChild;
+  if (c && c.classList.contains("dkhits") && B.dkH === h) return;
+  B.innerHTML = h; B.dkH = h; dkPickBind(B);
+}
+function dkBeside(pg) {                                // a board page's "Show beside a chart instead": the chart tab you used last, with this board in the Boards panel
+  const b = DK_BESIDE[pg]; if (!b) return;
+  DK.panel = "boards"; DK.board = b; dkSave();
+  const t = TB.list.find(x => x.kind === "page" && x.page === pg);
+  goPage("charts");                                    // first, so closing the page tab doesn't show another tab on the way
+  if (t) tbClose(t.id);
+}
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-beside]"); if (b) dkBeside(b.dataset.beside); });
 /* ---- the header timeframe buttons (the active pane) and the bar under the chart(s): range, clock, session, price scale ----
    Range buttons zoom the active chart at its own timeframe (they never change it), loading older candles up to CH_MAXBARS. */
 const DK_TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"];
@@ -13061,7 +13156,11 @@ function dkTimers(on) {                                // the clock (every secon
   if (on && !dkClockT) { dkClockTick(); dkSessTick(); dkClockT = setInterval(dkClockTick, 1000); dkSessT = setInterval(dkSessTick, 15000); dkPanelT = setInterval(dkPanelTick, 15000); }
   else if (!on && dkClockT) { clearInterval(dkClockT); clearInterval(dkSessT); clearInterval(dkPanelT); dkClockT = dkSessT = dkPanelT = 0; }
 }
-function dkPanelTick() { if (dkOwnsPanel() && DK.panel && document.visibilityState === "visible") dkPanelRender(); }   // countdowns, new headlines, fired alerts (the Watchlist redraws itself every 2 s)
+function dkPanelTick() {                               // countdowns, new headlines, fired alerts, the latest scan (the Watchlist redraws itself every 2 s)
+  if (!dkOwnsPanel() || !DK.panel || document.visibilityState !== "visible") return;
+  const a = document.activeElement, w = $("chWL"); if (a && a.tagName === "SELECT" && w && w.contains(a)) return;   // a redraw would close a list you have open (the board picker)
+  dkPanelRender();
+}
 function dkBarBuild(box) {                             // once: the timeframe buttons right after the market picker, the bar under the chart(s)
   const pw = document.querySelector("#chPage .chbar .chpickw");
   if (pw && !$("dkTf")) {

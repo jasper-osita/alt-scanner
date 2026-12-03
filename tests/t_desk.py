@@ -185,7 +185,27 @@ async def part4(pg, q, wait):
     await q("() => { window.fbOpen = fbOpen = window.__fbOrig; CAL.items = window.__calOrig; FUND.news = window.__newsOrig; }")    # later parts see the real ones again
     check("the brief, calendar and headlines are back", await q("() => fbOpen === window.__fbOrig && !CAL.items.some(x => /^e\\d$/.test(x.id))"))
 
-PARTS = [part1, part2, part3, part4]
+async def part5(pg, q, wait):
+    print("5) The Boards panel, Scanner hits in the drawer, and Show beside a chart instead")
+    await q("() => { DK.panel = null; data = null; dkOpen('boards'); }"); await asyncio.sleep(0.3)
+    check("no scan yet: a plain note", "Run a scan" in await q("() => document.getElementById('chWL').innerText"))
+    await q("() => run()"); await wait("() => !document.getElementById('runBtn').disabled && data && data.all.length", 200)
+    await q("() => goPage('day')"); await asyncio.sleep(0.5); n = await q("() => document.querySelectorAll('#dayBoard .row').length")
+    check("Day trade rows match the board", await q("() => dkBoardRows('day').length") == n and n > 0, n)
+    await q("() => goPage('charts')"); await q("() => { DK.board = 'day'; dkOpen('boards'); }")
+    s = await q("() => { const r = document.querySelector('#chWL [data-dks]'); r.click(); return r.dataset.dks; }"); n0 = await q("() => TB.list.length")
+    check("a click changes this tab's market", await q(f"() => CH.sym === '{s}' && TB.list.length === {n0}"))
+    await pg.click("#chWL [data-dks] >> nth=1", modifiers=["Control"])
+    check("Ctrl-click opens a new chart tab", await q(f"() => TB.list.length === {n0} + 1"))
+    await q("() => { twSave({ tab: 'hits', open: true }); twRender(); }")
+    check("Scanner hits in the drawer", await q("() => !!document.querySelector('#trWatch [data-twt=\"hits\"]') && document.querySelectorAll('#twBody [data-dks]').length === dkHits().length && dkHits().length > 0"))
+    await q("() => { window.__mr = MACRO.rows; MACRO.rows = []; DK.board = 'xmomo'; dkPanelRender(); }")
+    check("forex board before the forex scan: a note", "Open Forex, metals" in await q("() => document.getElementById('chWL').innerText"))
+    await q("() => { MACRO.rows = window.__mr; MACRO.by = Object.fromEntries(MACRO.rows.map(r => [r.symbol, r])); }")
+    await q("() => goPage('day')"); await pg.click('[data-page="day"] [data-beside="day"]')
+    check("Show beside a chart instead", await q("() => page === 'charts' && !TB.list.some(t => t.page === 'day') && DK.panel === 'boards' && DK.board === 'day'"))
+
+PARTS = [part1, part2, part3, part4, part5]
 
 async def main():
     serve()

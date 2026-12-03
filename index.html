@@ -1150,6 +1150,31 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
   .topbar{flex-wrap:nowrap}
   .tabrow{display:flex}.tbsrch{display:grid}.tbstat{display:flex}.mmore{display:grid;place-items:center;width:34px;padding:0}
 }
+/* ---- desk mode (a chart tab on desktop): the icon strip down the right edge, its panel in the old watchlist column ----
+   The strip sits flush against the panel, so panel + strip take the old 300 px column and the chart keeps its width. */
+#dkStrip,#dkGrip{display:none}
+body.desk .chbody{grid-template-columns:40px minmax(0,1fr) var(--dkw,260px) 32px}
+body.desk.dkshut .chbody{grid-template-columns:40px minmax(0,1fr) 0 32px}
+body.desk #chWL{grid-column:3;height:auto;border-radius:10px 0 0 10px}
+body.desk.dkshut #chWL{display:none}
+body.desk #chWL>.empty{border-top:0;padding:12px 10px}
+body.desk #chWL .chwh{padding:8px 6px 8px 8px;flex-wrap:wrap;row-gap:4px}body.desk #chWL .chwh>span:last-child{margin-left:auto;white-space:nowrap}
+body.desk #chWL .chstabs button{padding:4px 5px}body.desk #chWL .chwh .btn.sm{padding:4px 7px}
+body.desk #dkStrip{grid-column:4;margin-left:-8px;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-left:0;border-radius:0 10px 10px 0;padding:4px 3px;overflow:auto;min-height:0}
+body.desk.dkshut #dkStrip{border-left:1px solid var(--line);border-radius:10px}
+.dkstrip button{width:32px;height:32px;flex:none;display:grid;place-items:center;background:transparent;border:0;border-radius:6px;color:var(--mute);cursor:pointer}
+.dkstrip button:hover{background:var(--hover);color:var(--text)}.dkstrip button.on{background:var(--active);color:var(--accent)}
+.dkstrip button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+body.desk:not(.dkshut) #dkGrip{display:block;position:absolute;top:0;bottom:0;right:calc(var(--dkw,260px) + 40px);width:8px;cursor:col-resize;z-index:5;border-radius:3px;touch-action:none}
+#dkGrip:hover,#dkGrip.on{background:var(--accent);opacity:.6}
+body.desk.chfocus .chbody{grid-template-columns:40px minmax(0,1fr)}
+body.desk.chfocus #chWL,body.chfocus #dkStrip,body.chfocus #dkGrip{display:none!important}
+@media (max-width:1100px){                         /* as today's watchlist: the panel under the chart, the strip lying flat above it */
+  body.desk .chbody,body.desk.dkshut .chbody{grid-template-columns:40px minmax(0,1fr)}
+  body.desk #chWL{grid-column:1/-1;order:2;border-radius:10px}
+  body.desk #dkStrip,body.desk.dkshut #dkStrip{grid-column:1/-1;order:1;margin-left:0;flex-direction:row;justify-content:center;border-left:1px solid var(--line);border-radius:10px;padding:3px 4px}
+  body.desk:not(.dkshut) #dkGrip{display:none}
+}
 </style>
 </head>
 <body>
@@ -5738,6 +5763,7 @@ function pgShow(id, keepTab) {                        // show one page's section
   if (changed) window.scrollTo(0, 0);
   // charts sized while hidden need a nudge once their page shows
   requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+  if (typeof dkSync === "function") dkSync();          // desk mode (icon strip and panel) only while a chart tab is on screen
 }
 function goPage(id, keepTab) { if (id === "filters") { pgShow("screener", true); togglePanel(true); return; } pgShow(id, keepTab); }   // replaced by the tab router once the tabs script loads
 window.goPage = goPage;
@@ -7822,7 +7848,7 @@ function chFit(P) {
   P.chart.priceScale("right").applyOptions({ autoScale: true }); P.chart.priceScale("rsi").applyOptions({ autoScale: true });
   const n = P.t.length; P.progUntil = Date.now() + 400; P.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 140), to: n + 8 }); chDirty = true;
 }
-function chFocus(on) { document.body.classList.toggle("chfocus", on); const b = $("chFocus"); if (b) { b.classList.toggle("on", on); b.textContent = on ? "⛶ Exit focus" : "⛶ Focus"; } requestAnimationFrame(() => { chResizeAll(); chDirty = true; }); }
+function chFocus(on) { document.body.classList.toggle("chfocus", on); const b = $("chFocus"); if (b) { b.classList.toggle("on", on); b.textContent = on ? "⛶ Exit focus" : "⛶ Focus"; } requestAnimationFrame(() => { chResizeAll(); chDirty = true; }); if (typeof dkSync === "function") dkSync(); }
 function chIndicators() {
   [["chSync", CH.sync]].forEach(([id, on]) => $(id) && $(id).classList.toggle("on", on));
   chIndSyncAll(); chToolbarState(); chDirty = true;
@@ -7835,6 +7861,7 @@ async function chPageShown(on) {
   try { await ensureLWC(); } catch (e) { return; }
   { const eq = CH.symExact ? null : ctEquiv(CH.sym); if (eq) CH.sym = eq; }          // a source picked by hand stays
   chBuild(); chIndicators(); chApplyLayout(); chHeader(); chWLRender(); chQuotesFetch();
+  if (typeof dkSync === "function") dkSync();
   if (ctPrefer() && CT.state !== "ready" && !CT.connecting) ctConnect().then(() => { if (!chOn) return; const eq = CH.symExact ? null : ctEquiv(CH.sym); if (eq) chSetSym(eq); else chWLRender(); }).catch(() => {});
 }
 function chSetSym(sym, exact) {                            // exact: picked from a specific source in the picker, so don't swap in the broker's version
@@ -8005,6 +8032,7 @@ async function chDlgStart(host, sym, tf) {
   if (CHDLG.ro) CHDLG.ro.disconnect();
   if (window.ResizeObserver) { CHDLG.ro = new ResizeObserver(() => { if (CHDLG.on) { chResizeAll(); chDirty = true; } }); CHDLG.ro.observe(host); }
   if (typeof liveSync === "function") liveSync();
+  if (typeof dkSync === "function") dkSync();
 }
 function chDlgEnd(nextSym) {
   if (!CHDLG.on) return;
@@ -8021,6 +8049,7 @@ function chDlgEnd(nextSym) {
   if (chOn) { chIndicators(); chApplyLayout(); chHeader(); chWLRender(); }
   if (typeof liveSync === "function") liveSync();
   { const m = OVC.resume; OVC.resume = null; if (m && page === OVC_PAGE[m]) ovcHost(m); }
+  if (typeof dkSync === "function") dkSync();
 }
 window.chDlgStart = chDlgStart; window.chDlgEnd = chDlgEnd;
 /* ---- the overview pages borrow this chart too: Bitcoin on the crypto overview, the dollar and Nasdaq 100 side by side on the forex one ---- */
@@ -8083,6 +8112,7 @@ async function ovcHost(mode) {
   if (!OVC.ro && window.ResizeObserver) OVC.ro = new ResizeObserver(() => { if (OVC.on) { chResizeAll(); chDirty = true; } });
   if (OVC.ro) { OVC.ro.disconnect(); OVC.ro.observe(host); }
   if (typeof liveSync === "function") liveSync();
+  if (typeof dkSync === "function") dkSync();
 }
 function ovcPark() {                               // hand the chart back to the Charts page exactly as it was
   if (!OVC.on) return; ovcRemember();
@@ -8099,6 +8129,7 @@ function ovcPark() {                               // hand the chart back to the
   document.querySelectorAll(".ovchost").forEach(h => { if (!h.children.length) h.innerHTML = `<div class="empty">Loading the chart…</div>`; });
   chOn = page === "charts";
   if (typeof liveSync === "function") liveSync();
+  if (typeof dkSync === "function") dkSync();
 }
 function ovcPick(sym) {                            // a small overview chart clicked: show it in the main chart (on the forex page, the one you last clicked)
   if (!OVC.on || page !== OVC_PAGE[OVC.on] || !sym) return false;
@@ -8353,7 +8384,7 @@ function chLegend(P, prm) {
 function chIdx(P, t) { const T = P.t; let lo = 0, hi = T.length - 1, a = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (T[m] <= t) { a = m; lo = m + 1; } else hi = m - 1; } return a; }
 function chOnCross(P, prm) {
   P.hover = !!(prm && prm.time != null); chLegend(P, P.hover ? prm : null);
-  if (CH.side === "data" && CH.wl) chDataWin(P, P.hover ? chIdx(P, prm.time * 1000) : null);
+  if (CH.side === "data" && (CH.wl || document.body.classList.contains("desk"))) chDataWin(P, P.hover ? chIdx(P, prm.time * 1000) : null);
   P.mouse = prm && prm.point ? prm.point : null;
   if (chSyncing) return;
   chSyncing = true;
@@ -8978,11 +9009,13 @@ function chWLItems() {
 }
 function chWLRender() {
   const el = $("chWL"); if (!el || !chOn) return;
+  if (typeof dkOwnsPanel === "function" && dkOwnsPanel()) return;             // another desk panel has the column
+  const wl = CH.wl || (typeof dkOn === "function" && dkOn());                  // in desk mode the strip opens and closes it
   const items = chWLItems(), groups = ["Starred", "Crypto", "Metals & Energy", "US Indices", "Indices", "Forex & CFDs", "Stocks"];
   const row = x => { const q = chQuote(x.sym), p = q && q.price, c = q && q.chg, abs = p != null && c != null ? p - p / (1 + c / 100) : null;
     return `<div class="chwr ${x.sym === CH.sym ? "on" : ""}" data-s="${x.sym}" role="button" tabindex="0"><span class="n">${chName(x.sym)}</span><span class="v">${chFmt(p)}</span><span class="v ${c >= 0 ? "up" : "dn"}">${abs == null ? "" : (abs >= 0 ? "+" : "") + chFmt(abs, p)}</span><span class="v ${c >= 0 ? "up" : "dn"}">${c == null ? "—" : (c >= 0 ? "+" : "") + c.toFixed(2) + "%"}</span>${x.user ? `<button class="x" data-rm="${x.orig || x.sym}" aria-label="Remove ${chName(x.sym)}">×</button>` : ""}</div>`; };
-  document.querySelector(".chbody").classList.toggle("nowl", !CH.wl);
-  if (!CH.wl) { el.innerHTML = `<button class="chwlopen" id="chWLOpen" title="Show the watchlist" aria-label="Show the watchlist">‹ <span>Watchlist</span></button>`; $("chWLOpen").onclick = () => { CH.wl = true; chSave(); chWLRender(); requestAnimationFrame(chResizeAll); }; return; }
+  document.querySelector(".chbody").classList.toggle("nowl", !wl);
+  if (!wl) { el.innerHTML = `<button class="chwlopen" id="chWLOpen" title="Show the watchlist" aria-label="Show the watchlist">‹ <span>Watchlist</span></button>`; $("chWLOpen").onclick = () => { CH.wl = true; chSave(); chWLRender(); requestAnimationFrame(chResizeAll); }; return; }
   if (CH.side === "obj" || CH.side === "data") { chSideRender(el); return; }
   let html = `<div class="chwh">${chSideTabs()}<span><button class="btn sm" id="chWLAddB">${chWLAdd ? "Done" : "+ Add"}</button> <button class="btn sm" id="chWLHide" title="Hide the watchlist" aria-label="Hide the watchlist">›</button></span></div>`;
   if (chWLAdd) {
@@ -9000,7 +9033,7 @@ function chWLRender() {
   el.innerHTML = html;
   el.querySelectorAll("[data-s]").forEach(r => { r.onclick = e => { if (e.target.closest("[data-rm]")) return; chSetSym(r.dataset.s); }; r.onkeydown = e => { if (e.key === "Enter") chSetSym(r.dataset.s); }; });
   el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { CHW = CHW.filter(s => s !== b.dataset.rm); chSaveWL(); chWLRender(); });
-  $("chWLHide").onclick = () => { CH.wl = false; chSave(); chWLRender(); requestAnimationFrame(chResizeAll); }; chSideBind(el);
+  $("chWLHide").onclick = () => { if (typeof dkOn === "function" && dkOn()) { dkOpen(null); return; } CH.wl = false; chSave(); chWLRender(); requestAnimationFrame(chResizeAll); }; chSideBind(el);
   $("chWLAddB").onclick = () => { chWLAdd = !chWLAdd; chWLQ = ""; chWLRender(); if (chWLAdd && $("chWLQ")) $("chWLQ").focus(); };
   if ($("chWLQ")) $("chWLQ").oninput = () => { chWLQ = $("chWLQ").value; const pos = $("chWLQ").selectionStart; chWLRender(); const n = $("chWLQ"); n.focus(); n.setSelectionRange(pos, pos); };
   el.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { const s = b.dataset.add; CHW = CHW.includes(s) ? CHW.filter(x => x !== s) : [...CHW, s]; if (MACRO_INFO[chBase(s)] && !s.startsWith("CT:")) TRADFI_SYMS.add(s); chSaveWL(); chWLRender(); chQuotesFetch(); });
@@ -9364,7 +9397,7 @@ function psEditor(id) {
 const chSideTabs = () => `<span class="chstabs" role="tablist">${[["wl", "Watchlist"], ["obj", "Objects"], ["data", "Data"]].map(([k, l]) => `<button role="tab" data-side="${k}" class="${(CH.side || "wl") === k ? "on" : ""}" aria-selected="${(CH.side || "wl") === k}">${l}</button>`).join("")}</span>`;
 function chSideBind(el) {
   el.querySelectorAll("[data-side]").forEach(b => b.onclick = () => { CH.side = b.dataset.side; chSave(); el.dataset.sig = ""; chWLRender(); });
-  const h = el.querySelector("#chSideHide"); if (h) h.onclick = () => { CH.wl = false; chSave(); chWLRender(); requestAnimationFrame(chResizeAll); };
+  const h = el.querySelector("#chSideHide"); if (h) h.onclick = () => { if (typeof dkOn === "function" && dkOn()) { dkOpen(null); return; } CH.wl = false; chSave(); chWLRender(); requestAnimationFrame(chResizeAll); };
 }
 function chSideRender(el) {
   if (CH.side === "data") { if (!el.querySelector("#chDW")) { el.innerHTML = `<div class="chwh">${chSideTabs()}<span><button class="btn sm" id="chSideHide" title="Hide the panel" aria-label="Hide the panel">›</button></span></div><div id="chDW" class="chdw"></div>`; chSideBind(el); el.dataset.sig = ""; }
@@ -12741,6 +12774,69 @@ document.addEventListener("click", e => { const m = $("tbMenu"); if (m && !m.con
   else tbActivate(TB.active);
   mirrorSide();
 })();
+</script>
+
+<script id="desk">/* ===================== Desk mode: a chart tab as a workstation (layout A) =====================
+   On while a chart tab is on screen on desktop (dkOn): an icon strip down the right edge opens one panel between the chart and the strip,
+   in the old watchlist column (#chWL). Phones, the Overview charts and the coin window look as before. The open panel, its width and the
+   chosen board are per device (finder-desk), not per tab and not synced. Panels other than the Watchlist register in DK_RENDER. */
+const DK_KEY = "finder-desk";
+const DK_PANELS = [["wl", "Watchlist"], ["alerts", "Alerts"], ["boards", "Scanner boards"], ["cal", "Economic calendar"], ["news", "News and fundamentals"], ["ticket", "Order ticket"]];
+const DK_ICO = {
+  wl: "M8 6h9M8 10.5h9M8 15h9M4.5 6h.01M4.5 10.5h.01M4.5 15h.01",
+  alerts: "M10.5 3.5a5 5 0 0 1 5 5v3l1.5 2.5h-13L5.5 11.5v-3a5 5 0 0 1 5-5zM8.5 17a2 2 0 0 0 4 0",
+  boards: "M4 4h5v5H4zM12 4h5v5h-5zM4 12h5v5H4zM12 12h5v5h-5z",
+  cal: "M4 5.5h13v11.5H4zM4 9h13M7.5 3.5v3M13.5 3.5v3",
+  news: "M4 5h10v12H6a2 2 0 0 1-2-2zM14 8h3v7a2 2 0 0 1-2 2M7 8.5h4M7 11.5h4M7 14.5h4",
+  ticket: "M5 3.5h11v14l-2-1.5-1.75 1.5-1.75-1.5-1.75 1.5L7 16l-2 1.5zM8 7.5h5M8 10.5h5M8 13.5h3",
+};
+const DK_RENDER = {};                                  // panel key → () => its HTML (later pieces register alerts, boards, cal, news)
+const dkW = w => Math.max(240, Math.min(600, Math.round(+w || 260)));
+const DK = (() => { const s = lsGet(DK_KEY, {}), o = { panel: "wl", w: 260, board: "day", ...(s && typeof s === "object" ? s : {}) };
+  if (o.panel !== null && !DK_PANELS.some(p => p[0] === o.panel)) o.panel = "wl";
+  o.w = dkW(o.w); if (typeof o.board !== "string") o.board = "day"; return o; })();
+function dkSave() { lsSet(DK_KEY, { panel: DK.panel, w: DK.w, board: DK.board }); }
+function dkOn() { return !isPhone() && page === "charts" && !OVC.on && !CHDLG.on && chBuilt; }
+function dkOwnsPanel() { return dkOn() && DK.panel !== "wl"; }      // the column shows another panel (or none): the watchlist stays out
+function dkSync() {
+  const box = document.querySelector("#chPage .chbody"), b = document.body, on = dkOn(), was = b.classList.contains("desk");
+  if (box && !$("dkStrip")) dkBuild(box);
+  if (box) box.style.setProperty("--dkw", DK.w + "px");
+  b.classList.toggle("desk", on); b.classList.toggle("dkshut", on && !DK.panel);
+  document.querySelectorAll("#dkStrip [data-dkp]").forEach(x => { const o = x.dataset.dkp === DK.panel; x.classList.toggle("on", o); x.setAttribute("aria-pressed", o); });
+  if (on || was) dkPanelRender();                      // leaving desk mode puts the watchlist back as it was
+  if (on !== was) requestAnimationFrame(() => { chResizeAll(); chDirty = true; });
+}
+function dkBuild(box) {                                // once: the strip after #chWL, and the grip on the panel's left edge
+  const s = document.createElement("div"); s.id = "dkStrip"; s.className = "dkstrip"; s.setAttribute("role", "toolbar"); s.setAttribute("aria-label", "Panels");
+  s.innerHTML = DK_PANELS.map(([k, l]) => `<button data-dkp="${k}" title="${l}" aria-label="${l}" aria-pressed="false">${chIco(DK_ICO[k], 18)}</button>`).join("");
+  s.onclick = e => { const x = e.target.closest("[data-dkp]"); if (x) dkOpen(DK.panel === x.dataset.dkp ? null : x.dataset.dkp); };   // the open icon again closes it
+  const g = document.createElement("div"); g.id = "dkGrip"; g.setAttribute("role", "separator"); g.setAttribute("aria-label", "Panel width"); g.title = "Drag to resize the panel";
+  const wl = $("chWL"); if (wl && wl.parentNode === box) wl.after(s, g); else box.append(s, g);
+  g.addEventListener("pointerdown", e => {
+    if (e.button) return; e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add("on");
+    const x0 = e.clientX, w0 = DK.w;
+    const mv = ev => { const w = dkW(w0 + x0 - ev.clientX); if (w === DK.w) return; DK.w = w; box.style.setProperty("--dkw", w + "px"); chDirty = true; };
+    const up = () => { g.removeEventListener("pointermove", mv); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up); g.classList.remove("on"); dkSave(); chResizeAll(); chDirty = true; };
+    g.addEventListener("pointermove", mv); g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
+  });
+}
+function dkOpen(k) {                                   // open a panel; null closes it and the chart takes the width
+  DK.panel = DK_PANELS.some(p => p[0] === k) ? k : null; dkSave(); dkSync();
+  requestAnimationFrame(() => { chResizeAll(); chDirty = true; });
+}
+function dkPanelRender() {
+  const el = $("chWL"); if (!el) return;
+  if (!dkOwnsPanel()) { chWLRender(); return; }
+  el.dataset.sig = "";                                 // the object tree redraws when the watchlist comes back
+  const k = DK.panel; if (!k) { el.innerHTML = ""; return; }
+  const l = (DK_PANELS.find(p => p[0] === k) || [])[1] || "", f = DK_RENDER[k];
+  el.innerHTML = `<div class="chwh"><b>${l}</b><span><button class="btn sm" data-dkx title="Close the panel" aria-label="Close the panel">›</button></span></div>`
+    + (f ? f() : `<div class="empty">This panel is coming.</div>`);
+  el.querySelector("[data-dkx]").onclick = () => dkOpen(null);
+}
+window.addEventListener("resize", () => { if (dkOn() !== document.body.classList.contains("desk")) dkSync(); });   // phone ↔ desktop width
+dkSync();                                              // boot: the first page may already be a chart tab
 </script>
 
 

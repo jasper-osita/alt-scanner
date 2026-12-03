@@ -204,6 +204,12 @@ async def part5(pg, q, wait):
     r = await q(f"""() => {{ const f = document.querySelector('#twBody [data-dks]'), on = document.querySelector('#twBody tr.on');
       return [CH.sym === '{s}', !!f && f.dataset.dks === CH.sym, !!on && on.dataset.dks === CH.sym, document.getElementById('twSum').textContent !== 'STALE']; }}""")
     check("a click on a hit: this market first and highlighted, and the drawer keeps refreshing", r == [True] * 4, r)
+    n1 = await q("() => TB.list.length")
+    for where, sel in [("a hit", "#twBody [data-dks]"), ("a Boards panel row", "#chWL [data-dks]")]:   # cTrader habit: double-click a symbol to open it
+        s = await q(f"() => [...document.querySelectorAll('{sel}')].map(x => x.dataset.dks).filter(x => !tbSameMkt(x, CH.sym))[1]")
+        await pg.dblclick(f"{sel}[data-dks=\"{s}\"]"); await asyncio.sleep(1.5)
+        r = await q(f"() => [CH.sym, TB.list.length === {n1}]")
+        check(f"a double-click on {where} ends on that market, no extra tab", r == [s, True], [s, r])
     await q("() => { window.__mr = MACRO.rows; MACRO.rows = []; DK.board = 'xmomo'; dkPanelRender(); }")
     check("forex board before the forex scan: a note", "Open Forex, metals" in await q("() => document.getElementById('chWL').innerText"))
     await q("() => { MACRO.rows = window.__mr; MACRO.by = Object.fromEntries(MACRO.rows.map(r => [r.symbol, r])); }")

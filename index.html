@@ -13054,7 +13054,9 @@ DK_BIND.boards = el => {
   dkPickBind(el);
 };
 function dkPickBind(root, clicked) {                   // board rows and Scanner hits: click or Enter (with Ctrl/⌘: a new chart tab); clicked(row, e) after a click
-  root.querySelectorAll("[data-dks]").forEach(r => { r.onclick = e => { dkPick(r.dataset.dks, e); if (clicked) clicked(r, e); }; r.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); dkPick(r.dataset.dks, e); } }; });
+  root.querySelectorAll("[data-dks]").forEach(r => { r.onclick = e => {
+    if (e.detail > 1) return;                          // a double-click picks once: its second click may land on a row that just moved under the pointer (or open a second tab)
+    dkPick(r.dataset.dks, e); if (clicked) clicked(r, e); }; r.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); dkPick(r.dataset.dks, e); } }; });
 }
 function dkPick(sym, ev) {                             // like a TradingView watchlist: this tab changes market; Ctrl/⌘ opens it in a new chart tab
   if (!sym) return;

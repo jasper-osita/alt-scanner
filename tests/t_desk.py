@@ -199,11 +199,20 @@ async def part5(pg, q, wait):
     check("Ctrl-click opens a new chart tab", await q(f"() => TB.list.length === {n0} + 1"))
     await q("() => { twSave({ tab: 'hits', open: true }); twRender(); }")
     check("Scanner hits in the drawer", await q("() => !!document.querySelector('#trWatch [data-twt=\"hits\"]') && document.querySelectorAll('#twBody [data-dks]').length === dkHits().length && dkHits().length > 0"))
+    s = await q("() => document.querySelectorAll('#twBody [data-dks]')[2].dataset.dks")
+    await pg.click("#twBody [data-dks] >> nth=2"); await q("() => { document.getElementById('twSum').textContent = 'STALE'; }"); await asyncio.sleep(1.5)
+    r = await q(f"""() => {{ const f = document.querySelector('#twBody [data-dks]'), on = document.querySelector('#twBody tr.on');
+      return [CH.sym === '{s}', !!f && f.dataset.dks === CH.sym, !!on && on.dataset.dks === CH.sym, document.getElementById('twSum').textContent !== 'STALE']; }}""")
+    check("a click on a hit: this market first and highlighted, and the drawer keeps refreshing", r == [True] * 4, r)
     await q("() => { window.__mr = MACRO.rows; MACRO.rows = []; DK.board = 'xmomo'; dkPanelRender(); }")
     check("forex board before the forex scan: a note", "Open Forex, metals" in await q("() => document.getElementById('chWL').innerText"))
     await q("() => { MACRO.rows = window.__mr; MACRO.by = Object.fromEntries(MACRO.rows.map(r => [r.symbol, r])); }")
     await q("() => goPage('day')"); await pg.click('[data-page="day"] [data-beside="day"]')
     check("Show beside a chart instead", await q("() => page === 'charts' && !TB.list.some(t => t.page === 'day') && DK.panel === 'boards' && DK.board === 'day'"))
+    await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.6)
+    r = await q("() => { twSave({ tab: 'hits', open: true }); const el = twMount(); twRender(); return el ? [...el.querySelectorAll('[data-twt]')].map(b => b.dataset.twt + (b.classList.contains('on') ? '*' : '')) : null; }")
+    check("phones: the Trade watch keeps its three tabs, a saved Scanner hits shows Positions", r == ["pos*", "ord", "hist"], r)
+    await pg.set_viewport_size({"width": 1440, "height": 900}); await asyncio.sleep(0.6)
 
 PARTS = [part1, part2, part3, part4, part5]
 

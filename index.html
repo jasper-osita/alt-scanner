@@ -12167,11 +12167,12 @@ function twColPop() {
   $("twColReset").onclick = () => { const c = { ...TWS().cols }; delete c[tab]; twSave({ cols: c }); twColPop(); twRender(); };
 }
 function twRender() {
-  const el = $("trWatch"); if (!el) return; const st = TWS(), tab = st.tab, ccy = CTT.info ? CTT.info.ccy || "" : "";
+  const el = $("trWatch"); if (!el) return; const ph = isPhone(); if (ph && TWS().tab === "hits") twSave({ tab: "pos" });   // phones keep the three tabs (Scanner hits is desktop only)
+  const st = TWS(), tab = st.tab, ccy = CTT.info ? CTT.info.ccy || "" : "";
   const ctV = twVenue() === "cTrader", nPos = ctV ? (CTT.state === "ready" ? CTT.positions.length : 0) : (mxtOn() ? MXT.positions.length : 0), nOrd = ctV ? (CTT.state === "ready" ? CTT.orders.filter(o => +o.orderType !== 4 && !o.closingOrder).length : 0) : (mxtOn() ? MXT.orders.length : 0);
   el.classList.toggle("shut", !st.open); $("twToggle").innerHTML = chIco(st.open ? "M5 8l5 5 5-5" : "M5 12l5-5 5 5", 15); $("twToggle").title = st.open ? "Hide" : "Show";
-  const hits = typeof dkHits === "function" ? dkHits() : [];                        // Scanner hits: the boards' current markets (desk script)
-  el.querySelector(".trwtabs").innerHTML = [["pos", "Positions", nPos], ["ord", "Orders", nOrd], ["hist", "History"], ["hits", "Scanner hits", hits.length]].map(([k, l, n]) => `<button role="tab" data-twt="${k}" class="${k === tab ? "on" : ""}" aria-selected="${k === tab}">${l}${n ? ` <i>${n}</i>` : ""}</button>`).join("");
+  const hits = !ph && typeof dkHits === "function" ? dkHits() : null;               // Scanner hits: the boards' current markets (desk script), desktop only
+  el.querySelector(".trwtabs").innerHTML = [["pos", "Positions", nPos], ["ord", "Orders", nOrd], ["hist", "History"], ...(hits ? [["hits", "Scanner hits", hits.length]] : [])].map(([k, l, n]) => `<button role="tab" data-twt="${k}" class="${k === tab ? "on" : ""}" aria-selected="${k === tab}">${l}${n ? ` <i>${n}</i>` : ""}</button>`).join("");
   el.querySelectorAll("[data-twt]").forEach(b => b.onclick = () => { twSave({ tab: b.dataset.twt, open: true }); $("twColPop").hidden = true; if (b.dataset.twt === "hist") twLoadHist(); twRender(); window.dispatchEvent(new Event("resize")); });
   const pnl = CTT.positions.reduce((a, p) => a + (CTT.pnl[p.positionId] || 0), 0), bal = CTT.info ? CTT.info.balance : null, mx = MXT.asset;
   $("twSum").innerHTML = [ctV && CTT.state === "ready" && bal != null ? `${chEsc(trTitle(CTT.acct.brokerTitleShort || "cTrader"))} ${CTT.live ? "<b class='dn'>LIVE</b>" : "demo"} ${chEsc(String(CTT.acct.traderLogin || ""))} · Balance <b>${fmtNum(bal)} ${ccy}</b> · Equity <b>${fmtNum(bal + pnl)}</b> · P&amp;L ${twMoney(pnl)}` : "", !ctV && mxtOn() && mx ? `MEXC futures · equity <b>${fmtNum(+(mx.equity || 0))} USDT</b>${MXT.positions.length ? ` · P&amp;L ${twMoney(MXT.positions.reduce((a, p) => a + (mxtUpnl(p) || 0), 0))}` : ""}` : ""].filter(Boolean).join(" &nbsp;|&nbsp; ") || (ctV ? (ctConfigured() ? "Link a trading account from the account menu (top right of the chart)" : "Connect cTrader to see this account's trades here") : "Add a MEXC key in Trade settings to see your MEXC trades here");
@@ -13052,8 +13053,8 @@ DK_BIND.boards = el => {
   const s = el.querySelector("#dkBoard"); if (s) s.onchange = () => { DK.board = s.value; dkSave(); dkPanelRender(); };
   dkPickBind(el);
 };
-function dkPickBind(root) {                            // board rows and Scanner hits: click or Enter (with Ctrl/⌘: a new chart tab)
-  root.querySelectorAll("[data-dks]").forEach(r => { r.onclick = e => dkPick(r.dataset.dks, e); r.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); dkPick(r.dataset.dks, e); } }; });
+function dkPickBind(root, clicked) {                   // board rows and Scanner hits: click or Enter (with Ctrl/⌘: a new chart tab); clicked(row, e) after a click
+  root.querySelectorAll("[data-dks]").forEach(r => { r.onclick = e => { dkPick(r.dataset.dks, e); if (clicked) clicked(r, e); }; r.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); dkPick(r.dataset.dks, e); } }; });
 }
 function dkPick(sym, ev) {                             // like a TradingView watchlist: this tab changes market; Ctrl/⌘ opens it in a new chart tab
   if (!sym) return;
@@ -13074,7 +13075,8 @@ function dkHitsHTML(H = dkHits()) {
 function dkHitsShow(B, H) {                            // twRender's Scanner hits tab: redrawn only when it changed (the drawer refreshes every second)
   const h = dkHitsHTML(H), c = B.firstElementChild;
   if (c && c.classList.contains("dkhits") && B.dkH === h) return;
-  B.innerHTML = h; B.dkH = h; dkPickBind(B);
+  B.innerHTML = h; B.dkH = h;
+  dkPickBind(B, (r, e) => { if (e.detail > 0) { r.blur(); twRender(); } });   // a mouse click left focus in the drawer, which pauses its refresh: let go, and show the new order now
 }
 function dkBeside(pg) {                                // a board page's "Show beside a chart instead": the chart tab you used last, with this board in the Boards panel
   const b = DK_BESIDE[pg]; if (!b) return;

@@ -19,6 +19,18 @@
 - A 1440 px laptop must show no less chart than before with the panel open: the panel's default width is 260 px (260 + the 40 px strip = the old 300 px watchlist column).
 - Per device (localStorage `finder-desk`): the open panel, its width, the chosen board. Not synced.
 
+## Known traps (learned building the tabs, piece 1)
+
+- **Load-time code and `const`/`let`.** A later script's top-level function replaces an earlier one with the same name, but a `const`/`let` used before its line runs throws ("Cannot access … before initialization") and **aborts the rest of that script** (the whole tab row once vanished this way). In `<script id="desk">`, don't call anything at load that reaches a `const` defined further down; render from a boot step at the end of the script.
+- **The chart engine is shared.** `OVC.on` (the Overview borrows the chart) and `CHDLG.on` (the coin window borrows it) put `CH` into someone else's state: never read the chart tab's settings, save views or show desk chrome while either is on. `chSave()` already calls `tbSyncActiveChart()` and `chLoad()` calls `tbViewHook(P)`; don't break those hooks.
+- **Late candles.** Every pane has `P.tok`; `chLoad` and pollers drop results whose token changed. Keep that guard on anything async that writes into a pane.
+- **Test waits.** Wait on the pane's loaded market (`chVis()[i].sym === …` and `.t.length`), not only `CH.sym`, which changes before the candles arrive (a part-4 race in `t_tabs`).
+- **Observers.** `mirrorSide` runs on every attribute change of `#liveBadge`; anything it calls must set attributes only when the value differs, or it loops.
+- **`ncAdd` is wrapped twice already** (Telegram in extras, the tab 🔔 in tabs). Wrap again only by reassigning `ncAdd` the same way.
+- **Test noise.** `tests/runall.sh` drops lines containing "Failed to load resource" (relay URLs the static test server doesn't serve, e.g. in `t_chx`); a test fails only on a Traceback, `errors: [...]`, or a `*Error:` line. Run one test file at a time with `bash tests/runall.sh <name>` (port 8765), or in parallel only inside separate network namespaces.
+- **Orders in tests.** The mocked cTrader trading socket logs every sent message in `CT_TRADE["log"]` (payload 2106 = a new order); trading tests assert that count doesn't move unless the test means to place a mock order.
+- **Commits.** As Jas: `git -c user.email=jasperosita18@gmail.com -c user.name="Jasper Osita" commit`, message ending with the Co-Authored-By and Claude-Session lines the session gives you.
+
 ## Review Focus
 
 1. **Narrow desktop windows (761–1100 px)**, where today's watchlist drops under the chart → the panel drops under the chart as today and the strip lies flat above it; the chart column never goes below 600 px and the page never scrolls sideways. Test in Task 1.

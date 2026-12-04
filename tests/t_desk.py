@@ -27,6 +27,19 @@ async def part1(pg, q, wait):
     check("drag the edge to widen the panel", await q("() => DK.w >= 350 && DK.w <= 370 && lsGet('finder-desk').w === DK.w"))
     await pg.reload(); await ready(pg); await wait("() => document.body.classList.contains('desk') && chBuilt")
     check("open panel and width remembered", await q("() => DK.panel === 'wl' && DK.w >= 350"))
+    # the watchlist's › (and the Data tab's) closes the panel in desk mode; the old "hide the watchlist" setting (CH.wl) is left as it was
+    WLS = "() => [DK.panel, CH.wl, (lsGet('finder-charts') || {}).wl, !!document.getElementById('chWLOpen'), !!document.querySelector('#chWL .chwr')]"
+    wl0 = await q(WLS); await pg.click('#chWLHide'); await asyncio.sleep(0.3); a = await q(WLS)
+    await pg.click('#dkStrip [data-dkp="wl"]'); await pg.click('#chWL [data-side="data"]'); await pg.click('#chSideHide'); await asyncio.sleep(0.3); b = await q(WLS)
+    await pg.click('#dkStrip [data-dkp="wl"]'); await pg.click('#chWL [data-side="wl"]')
+    check("the watchlist's › closes the panel and leaves CH.wl alone", wl0[:2] == ["wl", True] and a == [None, True, wl0[2], False, False] and b == a, [wl0, a, b])
+    async def drag_grip(dx):
+        g = await q("() => { const r = document.getElementById('dkGrip').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+        await pg.mouse.move(g[0], g[1]); await pg.mouse.down(); await pg.mouse.move(g[0] + dx, g[1], steps=8); await pg.mouse.up(); await asyncio.sleep(0.3)
+        return await q("() => [DK.w, lsGet('finder-desk').w, Math.round(document.getElementById('chWL').getBoundingClientRect().width)]")
+    w1 = await q("() => DK.w"); wide = await drag_grip(-500); narrow = await drag_grip(450)
+    check("the panel width stops at 600 and 240 px", wide[:2] == [600, 600] and abs(wide[2] - 600) <= 2 and narrow[:2] == [240, 240] and abs(narrow[2] - 240) <= 2, [w1, wide, narrow])
+    await q(f"() => {{ DK.w = {w1}; dkSave(); dkSync(); }}")
     await q("() => goPage('overview')"); await wait("() => OVC.on === 'c'")
     check("no desk chrome on the Overview chart", await q("() => !document.body.classList.contains('desk') && getComputedStyle(document.getElementById('dkStrip')).display === 'none'"))
     await q("() => goPage('charts')"); await wait("() => document.body.classList.contains('desk')")
@@ -264,8 +277,12 @@ async def part6(pg, q, wait):
     await q("() => chFocus(false)"); check("leaving focus mode: back in the panel", await q(IN))
     await q("() => openDetail(data.all[0].symbol)"); ok = await wait("() => CHDLG.on", 15)
     check("the coin window borrowing the chart never takes the ticket", ok and await q(HOME + " && !document.querySelector('#dlg .trticket')"))
+    # desk frame (here, not in part 1: the coin window needs a scanned row): desk mode is off while the coin window has the chart, and on again after
+    DESK = "() => [document.body.classList.contains('desk'), getComputedStyle(document.getElementById('dkStrip')).display !== 'none', getComputedStyle(document.getElementById('dkBar')).display !== 'none']"
+    r = await q(DESK); check("the coin window turns desk mode off (no strip, no bar)", ok and r == [False, False, False], r)
     await q("() => document.getElementById('dlg').close()"); await wait("() => !CHDLG.on && DK.ticketIn", 10)
     check("the coin window closed: back in the panel", await q(IN))
+    r = await q(DESK); check("…and desk mode is back on", r == [True, True, True], r)
     await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.5); check("phones: the ticket stays on the Trade page", await q(HOME))
     await pg.set_viewport_size({"width": 1440, "height": 900}); await asyncio.sleep(0.5); check("desktop again: back in the panel", await q(IN))
     await q("() => { const i = document.getElementById('trSym'); i.value = 'XAUUSD'; i.dispatchEvent(new Event('change', { bubbles: true })); }")
@@ -293,6 +310,25 @@ async def part6(pg, q, wait):
     await q("() => trPosClose()"); await pg.set_viewport_size({"width": 1440, "height": 900}); await asyncio.sleep(0.5)
     await q("() => { CHD[CH.sym] = chList().filter(x => x.id !== 'lp1'); chSaveDraw(); chDirty = true; }")
     check("no order was sent", len(sent()) == n, len(sent()) - n)
+    # with the ticket beside the chart, a new chart market clears a half-typed order and disarms an armed confirm (as a new market does on the Trade page)
+    ARM = "() => [TR.sym, document.getElementById('trPrice').value, document.getElementById('trSize').value, TR.armed > Date.now(), /^Confirm/.test(document.getElementById('trGo').textContent.trim())]"
+    pre = await q(IN); await pg.click('#trSide [data-side="buy"]'); await pg.click('#trType [data-type="limit"]')
+    px = await q("() => { const x = cttSym(TR.sym), s = x && CTT.spots[x.symbolId]; return (((s && s.bid) || chVis()[0].c.at(-1)) * 0.99).toFixed(2); }")
+    await pg.fill("#trPrice", px); await pg.fill("#trSize", "0.1"); await pg.click("#trGo"); a = await q(ARM)
+    await q("() => chSetSym('CT:EURUSD')"); await wait("() => TR.sym === 'CT:EURUSD'", 10); b = await q(ARM)
+    check("ticket in the panel: a new chart market clears the typed price and size and disarms the confirm", pre and a[1:] == [px, "0.1", True, True] and b == ["CT:EURUSD", "", "", False, False] and len(sent()) == n, [a, b])
+    # …and two clicks on the ticket in the panel send exactly one order to the mocked cTrader socket: the ticket's market, side and size, on the demo account
+    await pg.click('#trSide [data-side="sell"]'); await pg.click('#trType [data-type="market"]'); await pg.fill("#trSize", "0.1")
+    n1 = len(sent()); await pg.click("#trGo"); await asyncio.sleep(0.5)
+    a = await q("() => [TR.armed > Date.now(), document.getElementById('trGo').textContent.trim()]"); first = len(sent()) - n1
+    await pg.click("#trGo")
+    for _ in range(40):
+        if len(sent()) > n1: break
+        await asyncio.sleep(0.25)
+    await asyncio.sleep(1.5); S = sent()[n1:]; sid = await q("() => cttSym('CT:EURUSD').symbolId")
+    check("the first click on the hosted ticket only arms it", first == 0 and a[0] and a[1].startswith("Confirm sell 0.1"), [first, a])
+    got = {k: S[0].get(k) for k in ("symbolId", "tradeSide", "orderType", "volume")} | {"acct": str(S[0].get("ctidTraderAccountId"))} if S else None
+    check("the second click sends exactly one order: the ticket's market, side and size, on the demo account", len(S) == 1 and got == {"symbolId": int(sid), "tradeSide": 2, "orderType": 1, "volume": 1000000, "acct": "777"}, [len(S), got])
 
 PARTS = [part1, part2, part3, part4, part5, part6]
 

@@ -1173,7 +1173,7 @@ body.desk.dkshut #dkStrip{border-left:1px solid var(--line);border-radius:10px}
 .dkstrip button{width:32px;height:32px;flex:none;display:grid;place-items:center;background:transparent;border:0;border-radius:6px;color:var(--mute);cursor:pointer}
 .dkstrip button:hover{background:var(--hover);color:var(--text)}.dkstrip button.on{background:var(--active);color:var(--accent)}
 .dkstrip button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-body.desk:not(.dkshut) #dkGrip{display:block;position:absolute;top:0;bottom:0;right:calc(var(--dkw,260px) + 40px);width:8px;cursor:col-resize;z-index:5;border-radius:3px;touch-action:none}
+body.desk:not(.dkshut) #dkGrip,body.desk:not(.chfocus) .chbody.trdock #dkGrip{display:block;position:absolute;top:0;bottom:0;right:calc(var(--dkw,260px) + 40px);width:8px;cursor:col-resize;z-index:5;border-radius:3px;touch-action:none}
 #dkGrip:hover,#dkGrip.on{background:var(--accent);opacity:.6}
 body.desk.chfocus .chbody{grid-template-columns:40px minmax(0,1fr)}
 body.desk.chfocus #chWL,body.chfocus #dkStrip,body.chfocus #dkGrip{display:none!important}
@@ -1219,6 +1219,21 @@ body.desk #dkBar{display:flex;grid-column:2;grid-row:2;align-items:center;gap:10
 .dkhits .dkhn{color:var(--mute);font-size:12px;padding:6px 8px}
 .besiderow{display:none;justify-content:flex-end;margin:-6px 0 6px}  /* "Show beside a chart instead": desktop page tabs only (not inside Home, not on phones) */
 @media (min-width:761px){body:not(.homeon) .besiderow:not(.pg-off){display:flex}}
+/* the Order ticket (the Trade page's own card, moved in) and the Long/Short order panel (trFromPos, .chbody.trdock): it takes the panel's place, in the
+   panel column right of the chart, beside the strip; the column opens while it shows (even with no panel open) and closes again with it */
+body.desk #chWL>.trticket{border:0;border-radius:0;background:none;padding:10px;gap:9px}
+body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket .trgrid{gap:8px}
+.dktkhome{color:var(--mute);font-size:13px}
+@media (min-width:1101px){
+  body.desk:not(.chfocus) .chbody.trdock{grid-template-columns:40px minmax(0,1fr) var(--dkw,260px) 32px!important}
+  body.desk:not(.chfocus) .chbody.trdock #trPosPanel{position:relative;inset:auto;z-index:6;grid-column:3;grid-row:1/span 2;width:auto;min-width:0;border-radius:10px 0 0 10px;box-shadow:none}
+  body.desk.dkshut:not(.chfocus) .chbody.trdock #dkStrip{border-left:0;border-radius:0 10px 10px 0}
+}
+@media (min-width:901px) and (max-width:1100px){    /* narrow: under the chart, where the panel goes */
+  body.desk:not(.chfocus) .chbody.trdock{grid-template-columns:40px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) auto auto minmax(0,1fr)}
+  body.desk:not(.chfocus) .chbody.trdock #chWL{display:none}
+  body.desk:not(.chfocus) .chbody.trdock #trPosPanel{position:relative;inset:auto;z-index:6;grid-column:1/-1;order:2;width:auto;min-width:0;box-shadow:none}
+}
 @media (max-width:1100px){                         /* as today's watchlist: the panel under the chart, the strip lying flat above it */
   body.desk .chbody,body.desk.dkshut .chbody{grid-template-columns:40px minmax(0,1fr)}
   body.desk .chbody{grid-template-rows:minmax(0,1fr) auto auto minmax(0,1fr)}  /* chart | bar | strip | panel: chart and panel share the height as before */
@@ -1226,7 +1241,7 @@ body.desk #dkBar{display:flex;grid-column:2;grid-row:2;align-items:center;gap:10
   body.desk #chWL,body.desk #dkStrip{grid-row:auto}
   body.desk #chWL{grid-column:1/-1;order:2;border-radius:10px}
   body.desk #dkStrip,body.desk.dkshut #dkStrip{grid-column:1/-1;order:1;margin-left:0;flex-direction:row;justify-content:center;border-left:1px solid var(--line);border-radius:10px;padding:3px 4px}
-  body.desk:not(.dkshut) #dkGrip{display:none}
+  body.desk:not(.dkshut) #dkGrip,body.desk:not(.chfocus) .chbody.trdock #dkGrip{display:none}
 }
 </style>
 </head>
@@ -11365,6 +11380,7 @@ const TR_KEY = "finder-trade", MXT_KEY = "finder-mexc-trade";
 const trCfg = () => ({ live: false, acct: null, confirm: true, risk: 0.5, levAuto: true, levCap: 20, levBuf: 3, ...(lsGet(TR_KEY, {}) || {}) });
 const trSave = c => { try { localStorage.setItem(TR_KEY, JSON.stringify(c)); } catch (e) {} };
 const TR = { sym: null, side: "buy", type: "market", armed: 0, log: [], busy: false, poll: null };
+const trLive = () => page === "trade" || (typeof DK !== "undefined" && DK.ticketIn);   // the ticket is on screen: the Trade page, or beside a chart tab (desk: dkTicketHost)
 const trEsc = v => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function trLog(msg, bad) { TR.log.unshift({ at: Date.now(), msg, bad: !!bad }); TR.log = TR.log.slice(0, 30); if (page === "trade") trRenderLog(); }
 
@@ -11393,7 +11409,7 @@ async function cttOpen(live) {
   ws.onmessage = ev => {
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
     const p = m.payload || {};
-    if (m.payloadType === 2131) { const x = CTT.byId[p.symbolId] || CTT.byId[+p.symbolId]; if (x) { const d = 10 ** 5; CTT.spots[p.symbolId] = { bid: p.bid != null ? p.bid / d : (CTT.spots[p.symbolId] || {}).bid, ask: p.ask != null ? p.ask / d : (CTT.spots[p.symbolId] || {}).ask, at: Date.now() }; if (page === "trade") trQuote(); } return; }
+    if (m.payloadType === 2131) { const x = CTT.byId[p.symbolId] || CTT.byId[+p.symbolId]; if (x) { const d = 10 ** 5; CTT.spots[p.symbolId] = { bid: p.bid != null ? p.bid / d : (CTT.spots[p.symbolId] || {}).bid, ask: p.ask != null ? p.ask / d : (CTT.spots[p.symbolId] || {}).ask, at: Date.now() }; if (trLive()) trQuote(); } return; }
     if (m.payloadType !== 2114 && m.payloadType !== 2117) cttNum(p);
     const pend = m.clientMsgId && CTT.pending.get(m.clientMsgId);
     if (pend) { CTT.pending.delete(m.clientMsgId); clearTimeout(pend.t);
@@ -11403,7 +11419,7 @@ async function cttOpen(live) {
     else if (m.payloadType === 2132 && !pend) trLog(`cTrader: ${p.description || p.errorCode}`, true);
     else if (m.payloadType === 2147 || m.payloadType === 2148) { CTT.state = "closed"; cttClose(); trLog("cTrader closed the trading session; reconnecting…", true); setTimeout(() => cttConnect().catch(() => {}), 2000); }
   };
-  ws.onclose = () => { if (CTT.ws !== ws) return; cttClose(); if (CTT.state === "ready") { CTT.state = "closed"; setTimeout(() => { if (page === "trade") cttConnect().catch(() => {}); }, 3000); } if (page === "trade") trRender(); };
+  ws.onclose = () => { if (CTT.ws !== ws) return; cttClose(); if (CTT.state === "ready") { CTT.state = "closed"; setTimeout(() => { if (trLive()) cttConnect().catch(() => {}); }, 3000); } if (trLive()) trRender(); };
   CTT.hb = setInterval(() => { try { ws.send(JSON.stringify({ payloadType: 51, payload: {} })); } catch (e) {} }, 10000);
 }
 const cttTradeScope = ps => ps === 1 || ps === "SCOPE_TRADE";
@@ -11576,7 +11592,7 @@ async function mxtTick(s) {                     // MEXC's own bid/ask for the ti
     if (x) MXT.tick[mxF(s)] = { bid: +(x.bid1 || x.lastPrice), ask: +(x.ask1 || x.lastPrice), at: Date.now() }; } catch (e) {}
 }
 const trName = s => String(s || "").startsWith("CT:") ? (typeof chName === "function" ? chName(s) : s.slice(3)) : s;
-function trSetSym(s) { if (TR.sym !== s) ["trPrice", "trSL", "trTP", "trSize"].forEach(id => { if ($(id)) $(id).value = ""; }); TR.sym = s; TR.armed = 0; const i = $("trSym"); if (i) i.value = trName(s); if (page === "trade") { trPrep(); trRender(); } }
+function trSetSym(s) { if (TR.sym !== s) ["trPrice", "trSL", "trTP", "trSize"].forEach(id => { if ($(id)) $(id).value = ""; }); TR.sym = s; TR.armed = 0; const i = $("trSym"); if (i) i.value = trName(s); if (trLive()) { trPrep(); trRender(); } }
 window.openTrade = s => { if ($("dlg") && $("dlg").open) $("dlg").close(); goPage("trade"); trSetSym(s); };
 document.addEventListener("click", e => { const b = e.target.closest("[data-trade]"); if (b) { e.preventDefault(); openTrade(b.dataset.trade); } });
 async function trPrep() {
@@ -12393,7 +12409,7 @@ async function trStart() {
   trRender();
   if (ctConfigured() && CTT.state !== "ready" && CTT.state !== "connecting") cttConnect().then(() => { if (TR.sym) trPrep(); trRender(); }, () => trRender());
   if (mxtOn()) mxtRefresh();
-  clearInterval(TR.poll); TR.poll = setInterval(() => { if (page !== "trade" || document.visibilityState !== "visible") return; cttRefresh(); mxtRefresh(); if (TR.sym && trVenue(TR.sym) === "mx") mxtTick(TR.sym); trQuote(); trPreview(); }, 4000);
+  clearInterval(TR.poll); TR.poll = setInterval(() => { if (!trLive() || document.visibilityState !== "visible") return; cttRefresh(); mxtRefresh(); if (TR.sym && trVenue(TR.sym) === "mx") mxtTick(TR.sym); trQuote(); trPreview(); }, 4000);
   if (!TR.sym) { const s = (typeof CH !== "undefined" && CH.sym) || null; if (s) trSetSym(s); }
 }
 function trShown() { trStart(); }
@@ -12861,7 +12877,8 @@ document.addEventListener("click", e => { const m = $("tbMenu"); if (m && !m.con
    in the old watchlist column (#chWL). Phones, the Overview charts and the coin window look as before. The open panel, its width and the
    chosen board are per device (finder-desk), not per tab and not synced. Panels other than the Watchlist register in DK_RENDER (their HTML)
    and, for their clicks, DK_BIND (called with #chWL after each draw). A panel is drawn when it opens, when desk mode turns on, when the chart's
-   market changes and every 15 s; a redraw keeps its scroll and the focused control (dkPanelRender). */
+   market changes and, for the panels in DK_TICK, every 15 s; a redraw keeps its scroll and the focused control (dkPanelRender). The Order ticket
+   is the Trade page's own ticket moved in, never redrawn (dkTicketHost / dkTicketPark). */
 const DK_KEY = "finder-desk";
 const DK_PANELS = [["wl", "Watchlist"], ["alerts", "Alerts"], ["boards", "Scanner boards"], ["cal", "Economic calendar"], ["news", "News and fundamentals"], ["ticket", "Order ticket"]];
 const DK_ICO = {
@@ -12874,10 +12891,11 @@ const DK_ICO = {
 };
 const DK_RENDER = {};                                  // panel key → () => its HTML
 const DK_BIND = {};                                    // panel key → (el) => bind its clicks after a draw (el = #chWL)
+const DK_TICK = new Set(["alerts", "boards", "cal", "news"]);   // the panels the 15 s refresh redraws (opt-in: never the ticket, a redraw would blur its inputs)
 const dkW = w => Math.max(240, Math.min(600, Math.round(+w || 260)));
 const DK = (() => { const s = lsGet(DK_KEY, {}), o = { panel: "wl", w: 260, board: "day", ...(s && typeof s === "object" ? s : {}) };
   if (o.panel !== null && !DK_PANELS.some(p => p[0] === o.panel)) o.panel = "wl";
-  o.w = dkW(o.w); if (typeof o.board !== "string") o.board = "day"; return o; })();
+  o.w = dkW(o.w); if (typeof o.board !== "string") o.board = "day"; o.ticketIn = false; return o; })();   // ticketIn: the ticket is beside the chart (runtime, not saved)
 function dkSave() { lsSet(DK_KEY, { panel: DK.panel, w: DK.w, board: DK.board }); }
 function dkOn() { return !isPhone() && page === "charts" && !OVC.on && !CHDLG.on && chBuilt; }
 function dkOwnsPanel() { return dkOn() && DK.panel !== "wl"; }      // the column shows another panel (or none): the watchlist stays out
@@ -12890,7 +12908,8 @@ function dkSync(force) {
   b.classList.toggle("desk", on); b.classList.toggle("dkshut", on && !DK.panel);
   dkTimers(on); if (on) dkBarSync();
   document.querySelectorAll("#dkStrip [data-dkp]").forEach(x => { const o = x.dataset.dkp === DK.panel; x.classList.toggle("on", o); x.setAttribute("aria-pressed", o); });
-  if (force || on !== was || (on && (dkShown.panel !== (dkOwnsPanel() ? DK.panel : "wl") || dkShown.sym !== CH.sym))) dkPanelRender();   // leaving desk mode puts the watchlist back
+  const tk = dkTicketWant(); if (!tk) dkTicketPark();  // first: the Trade page, another panel, the Overview, the coin window, phones and focus mode get the ticket back
+  if (force || on !== was || (on && (dkShown.panel !== (dkOwnsPanel() ? DK.panel : "wl") || dkShown.sym !== CH.sym)) || (tk && !DK.ticketIn)) dkPanelRender();   // leaving desk mode puts the watchlist back
   if (on !== was) requestAnimationFrame(() => { chResizeAll(); chDirty = true; });
   dkQtSync();
 }
@@ -12920,6 +12939,7 @@ function dkPanelRender() {
   if (!own) { chWLRender(); return; }
   el.dataset.sig = "";                                 // the object tree redraws when the watchlist comes back
   if (!k) { el.innerHTML = ""; return; }
+  if (k === "ticket") { if (!dkTicketHost(el)) { dkTicketPark(); el.replaceChildren(); } return; }   // the ticket itself, never rebuilt: a new market goes through trSetSym
   const f = DK_RENDER[k], top = same ? el.scrollTop : 0, fs = same ? dkFocusSel(document.activeElement, el) : null;   // a redraw of the same panel keeps its place
   el.innerHTML = `<div class="chwh"><b>${l}</b><span><button class="btn sm" data-dkx title="Close the panel" aria-label="Close the panel">›</button></span></div>`
     + (f ? f() : `<div class="empty">This panel is coming.</div>`);
@@ -12937,6 +12957,27 @@ function dkFocusSel(a, root) {                         // a selector that finds 
 }
 function dkFollow() { if (dkOwnsPanel() && DK.panel && dkShown.sym !== CH.sym) dkPanelRender(); }   // chSetSym: a panel about the chart's market follows it
 function dkRefresh(k) { if (dkOwnsPanel() && DK.panel === k) dkPanelRender(); }                       // its data changed (chaListRender → "alerts")
+/* ---- the Order ticket: the Trade page's own ticket (the same node, moved, never a copy) sits in the panel while a chart tab with this panel open is
+   on screen, and is back in its place on the Trade page in every other case. Building, confirming and sending an order stay the Trade page's
+   own (trSubmit); trLive() keeps its quotes, checks and connection going while it's here. In the panel its market is the chart's market. */
+let dkTkEl = null;                                     // the node, kept: a watchlist redraw can detach it from the column before dkSync parks it
+const dkTk = () => dkTkEl || (dkTkEl = document.querySelector("#tradePage .trticket"));
+function dkTicketWant() { return dkOn() && DK.panel === "ticket" && !document.body.classList.contains("chfocus"); }
+function dkTicketHost(el = $("chWL")) {               // into the panel, on the chart's market (a new market clears a half-typed order, as on the Trade page) → hosted?
+  const t = dkTk(); if (!t || !el || !dkTicketWant()) return false;
+  if (!DK.ticketIn) {
+    const h = document.createElement("div"); h.id = "dkTkHome"; h.className = "card dktkhome"; h.textContent = "The order ticket is beside your chart.";
+    t.before(h); DK.ticketIn = true; el.replaceChildren(t); trStart();
+  } else if (t.parentNode !== el) el.replaceChildren(t);
+  if (CH.sym && TR.sym !== CH.sym) trSetSym(CH.sym);
+  return true;
+}
+function dkTicketPark() {                              // back exactly where it was on the Trade page
+  if (!DK.ticketIn) return;
+  const t = dkTk(), h = $("dkTkHome"); DK.ticketIn = false; if (!t) return;
+  if (h) h.replaceWith(t); else { const pg = $("tradePage"); if (pg) pg.prepend(t); }
+}
+{ const i = $("trSym"); if (i) i.addEventListener("change", () => { if (DK.ticketIn && dkOn() && TR.sym && TR.sym !== CH.sym) chSetSym(TR.sym, true); }); }   // after trBind's onchange (TR.sym is set): a market chosen in the ticket changes the chart, exactly that one
 /* ---- Today's read (the Watchlist's foot) and the Alerts, Calendar and News panels ---- */
 function dkReadHTML(sym) {                             // Fundamentals' card for this market (its lean and first reason), else the Trading day call, else nothing
   if (!sym) return "";
@@ -13163,7 +13204,7 @@ function dkTimers(on) {                                // the clock (every secon
   else if (!on && dkClockT) { clearInterval(dkClockT); clearInterval(dkSessT); clearInterval(dkPanelT); dkClockT = dkSessT = dkPanelT = 0; }
 }
 function dkPanelTick() {                               // countdowns, new headlines, fired alerts, the latest scan (the Watchlist redraws itself every 2 s)
-  if (!dkOwnsPanel() || !DK.panel || document.visibilityState !== "visible") return;
+  if (!dkOwnsPanel() || !DK_TICK.has(DK.panel) || document.visibilityState !== "visible") return;
   const a = document.activeElement, w = $("chWL"); if (a && a.tagName === "SELECT" && w && w.contains(a)) return;   // a redraw would close a list you have open (the board picker)
   dkPanelRender();
 }

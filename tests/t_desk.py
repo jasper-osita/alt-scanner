@@ -234,7 +234,67 @@ async def part5(pg, q, wait):
     check("phones: the Trade watch keeps its three tabs, a saved Scanner hits shows Positions", r == ["pos*", "ord", "hist"], r)
     await pg.set_viewport_size({"width": 1440, "height": 900}); await asyncio.sleep(0.6)
 
-PARTS = [part1, part2, part3, part4, part5]
+async def part6(pg, q, wait):
+    print("6) The order ticket in the panel (the Trade page's own, moved; never a copy)")
+    sent = lambda: [p for t, p in CT_TRADE["log"] if t == 2106]; n = len(sent())
+    IN = "() => !!document.querySelector('#chWL .trticket') && document.querySelectorAll('.trticket').length === 1 && DK.ticketIn"
+    HOME = "() => !!document.querySelector('#tradePage .trticket') && !document.querySelector('#chWL .trticket') && !DK.ticketIn && !document.getElementById('dkTkHome')"
+    await q("() => { tbActivate(tbOpenChart('CT:XAUUSD', { reuse: true }).id); dkOpen('ticket'); }"); await asyncio.sleep(0.5)
+    check("the ticket sits in the panel on the chart's market", await q(IN + " && TR.sym === 'CT:XAUUSD'"))
+    check("the Trade page says the ticket is beside your chart", await q("() => /beside your chart/i.test(document.getElementById('tradePage').textContent)"))
+    tid = await q("() => TB.active")
+    await q("() => chSetSym('CT:EURUSD')"); check("it follows the chart's market", await wait("() => TR.sym === 'CT:EURUSD'", 10))
+    # carry-over: the 15 s refresh never redraws or re-hosts the ticket (a caret in it stays put)
+    r = await q("""() => { const t = document.querySelector('#chWL .trticket'), i = document.getElementById('trSize'); i.value = '0.37'; i.focus(); i.setSelectionRange(2, 2); dkPanelTick(); dkSync();
+      return [document.querySelector('#chWL .trticket') === t, document.activeElement === i, i.selectionStart, i.value, DK_TICK.has('ticket')]; }""")
+    check("the 15 s refresh leaves the ticket alone (focus and caret kept)", r == [True, True, 2, "0.37", False], r)
+    await q("() => { document.activeElement.blur(); document.getElementById('trSize').value = ''; }")
+    await q("() => tbActivate(tbOpenChart('CT:XAUUSD', { reuse: true }).id)")
+    check("another chart tab: the ticket follows its market at once", await q(IN + " && TR.sym === 'CT:XAUUSD' && CH.sym === 'CT:XAUUSD'"))
+    await q(f"() => tbActivate('{tid}')"); check("…and back", await q(IN + " && TR.sym === 'CT:EURUSD'"))
+    await q("() => { document.getElementById('trPrice').value = '1.2345'; }")
+    await q("() => goPage('trade')"); await asyncio.sleep(0.3)
+    check("on the Trade page it's back there, half-typed order kept", await q(HOME + " && page === 'trade' && document.getElementById('trPrice').value === '1.2345'"))
+    await q("() => goPage('charts')"); await asyncio.sleep(0.3); check("back to the chart: back in the panel", await q(IN + " && document.getElementById('trPrice').value === '1.2345'"))
+    await q("() => goPage('overview')"); await asyncio.sleep(0.5); check("the Overview borrowing the chart never keeps the ticket", await q(HOME))
+    await q("() => goPage('charts')"); await wait("() => DK.ticketIn", 5)
+    await q("() => dkOpen('alerts')"); check("another panel: the ticket goes home", await q(HOME))
+    await q("() => dkOpen('ticket')"); check("the ticket panel again: back beside the chart", await q(IN))
+    await q("() => chFocus(true)"); check("focus mode: the ticket goes home", await q(HOME))
+    await q("() => chFocus(false)"); check("leaving focus mode: back in the panel", await q(IN))
+    await q("() => openDetail(data.all[0].symbol)"); ok = await wait("() => CHDLG.on", 15)
+    check("the coin window borrowing the chart never takes the ticket", ok and await q(HOME + " && !document.querySelector('#dlg .trticket')"))
+    await q("() => document.getElementById('dlg').close()"); await wait("() => !CHDLG.on && DK.ticketIn", 10)
+    check("the coin window closed: back in the panel", await q(IN))
+    await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.5); check("phones: the ticket stays on the Trade page", await q(HOME))
+    await pg.set_viewport_size({"width": 1440, "height": 900}); await asyncio.sleep(0.5); check("desktop again: back in the panel", await q(IN))
+    await q("() => { const i = document.getElementById('trSym'); i.value = 'XAUUSD'; i.dispatchEvent(new Event('change', { bubbles: true })); }")
+    check("a market chosen in the ticket changes the chart", await wait("() => CH.sym === TR.sym && /XAU/.test(CH.sym)", 10))
+    await wait("() => chVis()[0].sym === CH.sym && chVis()[0].t.length > 20", 30)
+    # the Long position tool's drawing as chPosFinish stores it: entry, stop (below for a long), target (on the drawing's list, or trFromPos's timer closes the panel)
+    POS = """() => { const P = chVis()[0], p = P.c.at(-1), d = { id: 'lp1', type: 'long', pts: [{ t: P.t.at(-5), p }, { t: P.t.at(-1), p: p * 0.99 }, { t: P.t.at(-1), p: p * 1.02 }] };
+      CHD[CH.sym] = [...chList().filter(x => x.id !== 'lp1'), d]; trFromPos(d); }"""
+    GEO = """() => { const a = document.getElementById('trPosPanel'), s = document.getElementById('dkStrip').getBoundingClientRect(), g = document.getElementById('chGrid').getBoundingClientRect(), k = document.getElementById('dkGrip');
+      if (!a) return 'no order panel'; const r = a.getBoundingClientRect(), kr = k.getBoundingClientRect(), kOn = getComputedStyle(k).display !== 'none';
+      return [r.right <= s.left + 1, r.left >= g.right - 1, r.width > 200, !kOn || kr.right <= r.left + 1, document.documentElement.scrollWidth <= innerWidth + 1]; }"""
+    await q(POS); await wait("() => !!document.getElementById('trPosPanel')", 5); await asyncio.sleep(0.5)
+    r = await q(GEO); check("the Long/Short order panel opens in the panel's place (strip and grip clear of it)", r == [True] * 5, r)
+    await q("() => trPosClose()"); check("closed: the ticket is back in sight", await q(IN + " && getComputedStyle(document.getElementById('chWL')).visibility === 'visible'"))
+    w0 = await q("() => { dkOpen(null); return document.getElementById('chGrid').getBoundingClientRect().width; }"); await asyncio.sleep(0.3)
+    await q(POS); await wait("() => !!document.getElementById('trPosPanel')", 5); await asyncio.sleep(0.5)
+    r = await q(GEO); check("with the panel closed the order panel opens the column", r == [True] * 5, r)
+    await q("() => trPosClose()"); await asyncio.sleep(0.4)
+    check("…and gives the chart its width back", await q(f"() => DK.panel === null && Math.abs(document.getElementById('chGrid').getBoundingClientRect().width - {w0}) < 2"))
+    await q("() => dkOpen('ticket')"); await pg.set_viewport_size({"width": 1000, "height": 800}); await asyncio.sleep(0.5)
+    await q(POS); await wait("() => !!document.getElementById('trPosPanel')", 5); await asyncio.sleep(0.5)
+    r = await q("""() => { const a = document.getElementById('trPosPanel').getBoundingClientRect(), g = document.getElementById('chGrid').getBoundingClientRect();
+      return [a.top >= g.bottom - 1, a.width > 400, a.height >= g.height - 4, g.width >= 600, document.documentElement.scrollWidth <= innerWidth + 1]; }""")
+    check("narrow window: the order panel takes the panel's place under the chart (the height shared with the chart, as the panel)", r == [True] * 5, r)
+    await q("() => trPosClose()"); await pg.set_viewport_size({"width": 1440, "height": 900}); await asyncio.sleep(0.5)
+    await q("() => { CHD[CH.sym] = chList().filter(x => x.id !== 'lp1'); chSaveDraw(); chDirty = true; }")
+    check("no order was sent", len(sent()) == n, len(sent()) - n)
+
+PARTS = [part1, part2, part3, part4, part5, part6]
 
 async def main():
     serve()

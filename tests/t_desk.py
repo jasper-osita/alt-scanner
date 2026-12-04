@@ -377,14 +377,20 @@ async def part7(pg, q, wait):
     await q("() => trSettings()"); await wait("() => document.getElementById('dlg').open && !!document.getElementById('tsSave')", 5)
     await q("() => document.getElementById('tsSave').click()"); await asyncio.sleep(0.6)
     check("Trade settings → Save keeps you on the chart (ticket beside it)", await q(IN), await q("() => [page, DK.ticketIn]"))
-    # "Open in ticket" on the Long/Short panel fills the ticket beside the chart instead of going to the Trade page
-    await q("""() => { const P = chVis()[0], p = P.c.at(-1), d = { id: 'lp7', type: 'long', pts: [{ t: P.t.at(-5), p }, { t: P.t.at(-1), p: p * 0.99 }, { t: P.t.at(-1), p: p * 1.02 }] };
+    # "Open in ticket" on the Long/Short panel fills the ticket beside the chart instead of going to the Trade page:
+    # a planned buy limit below the price, on a ticket set to sell at market and armed for that order
+    await pg.click('#trSide [data-side="sell"]'); await pg.click('#trType [data-type="market"]')
+    await q("""() => { const P = chVis()[0], p = P.c.at(-1), d = { id: 'lp7', type: 'long', pts: [{ t: P.t.at(-5), p: p * 0.98 }, { t: P.t.at(-1), p: p * 0.97 }, { t: P.t.at(-1), p: p * 1.01 }] };
       CHD[CH.sym] = [...chList().filter(x => x.id !== 'lp7'), d]; trFromPos(d); }""")
     await wait("() => !!document.getElementById('tpTicket')", 5); await asyncio.sleep(0.5)
-    await q("() => { TR.side = 'sell'; TR.armed = Date.now() + 5000; }")   # the ticket beside the chart was armed for another order: "Open in ticket" must not keep that confirm
+    pt = await q("() => { const s = document.getElementById('tpType'); s.value = 'limit'; s.dispatchEvent(new Event('change')); return s.value; }")
+    await q("() => { TR.armed = Date.now() + 5000; }")   # the ticket beside the chart was armed for another order: "Open in ticket" must not keep that confirm
     await q("() => document.getElementById('tpTicket').click()"); await asyncio.sleep(0.6)
     r = await q("() => [page, DK.panel, DK.ticketIn, TR.side, !!document.getElementById('trPosPanel'), document.getElementById('trSL').value !== '', TR.sym === CH.sym, !(TR.armed > Date.now()), !/^Confirm/.test(document.getElementById('trGo').textContent.trim())]")
     check("Open in ticket: the ticket beside the chart, filled from the position, not armed", r == ["charts", "ticket", True, "buy", False, True, True, True, True], r)
+    r = await q("() => [TR.type, document.querySelector('#trSide .on')?.dataset.side, document.querySelector('#trType .on')?.dataset.type, document.getElementById('trPrice').disabled]")
+    check("Open in ticket copies the plan's order type (a buy limit stays a limit) and redraws the ticket's buttons", pt == "limit" and r == ["limit", "buy", "limit", False], [pt, r])
+    await q("() => { TR.type = 'market'; trRender(); }")
     await q("() => { CHD[CH.sym] = chList().filter(x => x.id !== 'lp7'); chSaveDraw(); chDirty = true; ['trPrice', 'trSL', 'trTP', 'trSize'].forEach(i => document.getElementById(i).value = ''); trPreview(); }")
     # in focus mode the ticket isn't beside the chart: "Open in ticket" goes to the Trade page on this market, as before
     await q("""() => { chFocus(true); TR.side = 'sell'; const P = chVis()[0], p = P.c.at(-1), d = { id: 'lp7f', type: 'long', pts: [{ t: P.t.at(-5), p }, { t: P.t.at(-1), p: p * 0.99 }, { t: P.t.at(-1), p: p * 1.02 }] };
@@ -413,6 +419,16 @@ async def part7(pg, q, wait):
     ok = await wait("() => !!document.getElementById('dk7b')", 3)
     await q("() => { DK_RENDER.boards = window._dk7b; dkPanelRender(); }")
     check("the Boards panel shows a new scan at once", ok)
+    # picking a market lower down the Boards panel (keyboard) keeps the list where it was and the focus on the picked row
+    s0 = await q("() => CH.sym"); o7 = "CT:XAUUSD" if s0 != "CT:XAUUSD" else "CT:EURUSD"
+    await q(f"""() => {{ window._dk7b = DK_RENDER.boards; DK_RENDER.boards = () => '<div class="dkbl"><div style="height:2400px"></div>' +
+        ['{s0}', '{o7}'].map(s => `<div class="dkbr${{dkHere(s) ? ' on' : ''}}" data-dks="${{s}}" role="button" tabindex="0">${{s}}</div>`).join('') + '</div>'; dkPanelRender(); }}""")
+    await q(f"() => {{ const el = document.getElementById('chWL'); el.scrollTop = el.scrollHeight; el.querySelector('[data-dks=\"{o7}\"]').focus(); }}")
+    top = await q("() => document.getElementById('chWL').scrollTop")
+    await pg.keyboard.press("Enter"); ok = await wait(f"() => CH.sym === '{o7}'", 10); await asyncio.sleep(0.6)
+    r = await q("() => [document.getElementById('chWL').scrollTop, document.activeElement && document.activeElement.dataset.dks]")
+    await q("() => { DK_RENDER.boards = window._dk7b; dkPanelRender(); }")
+    check("a pick lower down the Boards panel keeps its place and focus", ok and top > 1000 and r == [top, o7], [ok, top, r])
     # the drawer's P&L keeps updating with focus left on one of its buttons (the hide/show button after a click)
     marked = await q("() => { twSave({ tab: 'pos', open: true }); twRender(); document.getElementById('twToggle').focus(); const t = document.querySelector('#twBody table'); if (t) t.dataset.dk7 = '1'; return !!t; }")
     await asyncio.sleep(2.2)

@@ -28,10 +28,12 @@ a group with large, clean daily moves is worth more than one that's drifting the
     Wednesday and it's Wednesday's).
   - A row only knows today's range and the 14-day average, not the last five days.
 - **B. Its own daily candles (picked).**
-  - Daily and 4-hour candles for each group's markets, through `klines`. The scan already fetches 130 daily and 160 4-hour
-    candles per forex, metals and index market and keeps the closed ones in the cache, so after a scan these are cache hits.
-  - The call is cut at the week's open.
-  - The live read uses the same candles plus the scan's current states.
+  - The week's call fetches each group's daily and 4-hour candles once a week, cut exactly at the week's open (cTrader:
+    `ctKlines(sym, tf, limit, false, weekOpen)`; exchange markets: `klines`, cut locally).
+  - The live read uses the daily candles the scan already loads (`analyse` fetches 130 per market). The rows keep a short
+    slice of them, the way they already keep `c1`/`c4` closes.
+  - Broker candles are not cached by `klines` (only coin scans are), so the weekly fetch is real network traffic. It's
+    about 36 markets × 2 requests, throttled by `ctThrottle` (~20 s in the background), once per week per device.
 - **C. The cloud watcher makes the call at Monday's open and sends it to Telegram.** Dropped: the watcher has no cTrader
   login, only exchange data, so it can't see the broker's metals and indices.
 
@@ -157,7 +159,9 @@ This week: Wed 8:30 PM US CPI · Thu 2:00 AM Fed decision · Fri 8:30 PM US jobs
   visible. It never starts a scan by itself; if there are no rows yet it says "Run a scan to read the week".
 - **The call** is stored per week in localStorage `finder-focus` (the last 8 weeks), so it stays the same even if the broker
   revises a candle.
-- **If the stored call is missing** it's recomputed from candles (same answer), so it isn't synced between devices.
+- **If the stored call is missing** it's recomputed from candles fetched up to the week's open (same answer), so it isn't
+  synced between devices.
+- **While the call's candles are still loading:** the card shows the live ranking with "Working out this week's call…".
 - **Shift state:** the shift's first-seen time and the alerts already sent are stored per week in the same key.
 
 ## Constraints
@@ -165,7 +169,10 @@ This week: Wed 8:30 PM US CPI · Thu 2:00 AM Fed decision · Fri 8:30 PM US jobs
   them synthetic candles.
 - All session times through the session clock (`sessD`/`tdKey`/`tdStart`), never plain PHT (CLAUDE.md).
 - Plain-language copy, sentence case, a hint on "normal range" ("the average day over the 4 weeks before").
-- No new network calls beyond `klines` (cache hits after a scan) and the existing fund-position fetch.
+- Keep it light (Claude's call after the builder check):
+  - The only new network traffic is the week's call fetch (once per week per device, in the background, behind the
+    charts' requests) and the existing fund-position fetch.
+  - The live read adds none: it uses the rows' daily slice from the scan.
 - Tests: a new `t_focus`.
   - Synthetic candles with known answers: range ratio, trending share, score order.
   - The cut-off leaves out Monday's candle, and the weekend shows next week's call.

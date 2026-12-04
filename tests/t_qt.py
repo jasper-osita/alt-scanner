@@ -79,7 +79,25 @@ async def main():
         await q("() => document.querySelector('#qtBox [data-qs=\"buy\"]').click()"); await asyncio.sleep(0.4)
         print("13) armed:", await q("() => document.getElementById('qtBuyL').innerText"), "| sent yet:", len(sent()) - n)
         await q("() => document.querySelector('#qtBox [data-qs=\"buy\"]').click()"); await asyncio.sleep(2.5)
-        print("    after second click sent:", len(sent()) - n); await q("() => { QT.cfDemo = false; }")
+        print("    after second click sent:", len(sent()) - n)
+        # an armed click belongs to its market: armed on Gold, the market changes at once (before the 400 ms check), and Buy only arms on the new market; a second click sends once, there
+        LIVE = lambda s: f"() => QT.sym === '{s}' && chVis()[0].sym === '{s}' && chVis()[0].t.length > 20 && (CTT.spots[cttSym('{s}').symbolId] || {{}}).ask > 0 && !!CTT.specs[cttSym('{s}').symbolId]"
+        await q("() => chSetSym('CT:EURUSD')"); w1 = await wait(LIVE("CT:EURUSD"), 30)     # EUR/USD's live price and spec first, so a send there would go through
+        await q("() => chSetSym('CT:XAUUSD')"); w2 = await wait(LIVE("CT:XAUUSD"), 30); await asyncio.sleep(0.5)
+        await q("() => { QT.side = 'buy'; QT.armed = null; }"); n = len(sent()); sid = await q("() => cttSym('CT:EURUSD').symbolId")
+        r = await q("""() => { const b = () => document.querySelector('#qtBox [data-qs="buy"]'); b().click(); const a = !!QT.armed && QT.armed.side === 'buy' && QT.sym === 'CT:XAUUSD';
+          chSetSym('CT:EURUSD'); b().click(); return [a, CH.sym, QT.armed && QT.armed.sym, !!QT.armed && QT.armed.until > Date.now(), document.getElementById('qtBuyL').textContent]; }""")
+        await asyncio.sleep(1.5); first = len(sent()) - n
+        check("13b) armed on Gold, then a new market: Buy only arms there, nothing sent", w1 and w2 and r[:4] == [True, "CT:EURUSD", "CT:EURUSD", True] and r[4] == "Click again to send" and first == 0, [w1, w2, r, first, await q("() => QT.err")])
+        await q("() => document.querySelector('#qtBox [data-qs=\"buy\"]').click()")
+        for _ in range(40):
+            if len(sent()) > n: break
+            await asyncio.sleep(0.25)
+        await asyncio.sleep(1.5); S = sent()[n:]
+        check("13c) a second click within 5 s sends exactly one order, on the new market", len(S) == 1 and int(S[0].get("symbolId")) == int(sid), [len(S), [s.get("symbolId") for s in S], sid, await q("() => QT.err")])
+        await q("() => { QT.cfDemo = false; chSetSym('CT:XAUUSD'); }")
+        await wait("() => chVis()[0].sym === 'CT:XAUUSD' && chVis()[0].t.length > 50 && QT.sym === 'CT:XAUUSD'", 30)
+        await wait("() => { const x = cttSym('CT:XAUUSD'); return x && (CTT.spots[x.symbolId] || {}).bid > 0; }", 20); await asyncio.sleep(0.5)
         # size from risk %
         await q("() => { document.getElementById('qtGear').click(); document.querySelector('#qtBox [data-sb=\"risk\"]').click(); }")
         await wait("() => QT.sz && QT.sz.val > 0", 15)

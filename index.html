@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.04.1859">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.04.1911">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -4681,7 +4681,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.04.1859";
+const APP_VERSION = "2026.12.04.1911";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -12007,14 +12007,14 @@ async function qtPrep() {                        // live bid/ask for the chart's
 function qtUpdate() {                            // the numbers in the box: prices, order types, distances, money, warnings
   if (!$("qtBox")) return; const sym = CH.sym, v = trVenue(sym), set = (id, t) => { const e = $(id); if (e && e.textContent !== t) e.textContent = t; };
   { const box = $("qtBox"), dk = typeof dkOn === "function" && dkOn(), ps = $("qtSet"), ve = $("qtVenue"), live = v === "ct" && CTT.state === "ready" && !!CTT.live;   // desk mode: one compact line (no lines on the chart) until Sell/Buy is clicked (qtKeep) or the gear is open
-    const dragQt = !!(TW.drag && TW.drag.l && TW.drag.l.it && TW.drag.l.it.kind === "qt"), keep = qtKeep(), cp = dk && !keep && !(QT.armed && QT.armed.until > Date.now()) && !(ps && !ps.hidden) && !dragQt;   // a line being dragged stays until let go
+    const dragQt = !!(TW.drag && TW.drag.l && TW.drag.l.it && TW.drag.l.it.kind === "qt"), keep = qtKeep(), cp = dk && !keep && !(QT.armed && QT.armed.sym === sym && QT.armed.until > Date.now()) && !(ps && !ps.hidden) && !dragQt;   // a line being dragged stays until let go
     box.classList.toggle("dk", dk); if (box.classList.contains("compact") !== cp) { box.classList.toggle("compact", cp); chDirty = true; }
     set("qtVenue", v === "ct" ? (CTT.state === "ready" ? `${trTitle(CTT.acct.brokerTitleShort || "Broker")} ${CTT.live ? "Live" : "Demo"} ${CTT.acct.traderLogin || CTT.acct.ctidTraderAccountId}` : "cTrader (not connected)") : "MEXC futures");
     if (ve) ve.classList.toggle("live", live); }
   if (v === "mx" && !QT.tickBusy && Date.now() - ((MXT.tick[mxF(sym)] || {}).at || 0) > 3000) { QT.tickBusy = true; mxtTick(sym).finally(() => { QT.tickBusy = false; }); }
   const Lb = qtLevels(sym, "buy"), Ls = qtLevels(sym, "sell"), L = QT.side === "sell" ? Ls : Lb, unit = v === "ct" ? "Lots" : "Contracts";
   if (!L) { set("qtNote", "Waiting for a live price…"); return; }
-  const F = x => chFmt(x, L.live), name = (lv, sd) => lv.type === "market" ? `${sd} market` : `${sd} ${lv.type}`, size = qtSize(sym, L), armed = QT.armed && QT.armed.until > Date.now() ? QT.armed.side : null;
+  const F = x => chFmt(x, L.live), name = (lv, sd) => lv.type === "market" ? `${sd} market` : `${sd} ${lv.type}`, size = qtSize(sym, L), armed = QT.armed && QT.armed.sym === sym && QT.armed.until > Date.now() ? QT.armed.side : null;   // "Click again to send" only where the next click does
   set("qtBuyL", armed === "buy" ? "Click again to send" : name(Lb, "Buy")); set("qtBuyP", F(Lb.type === "market" ? Lb.live : Lb.e));
   set("qtSellL", armed === "sell" ? "Click again to send" : name(Ls, "Sell")); set("qtSellP", F(Ls.type === "market" ? Ls.live : Ls.e));
   set("qtSpread", F(Math.max(0, Lb.live - Ls.live)));
@@ -12038,7 +12038,7 @@ async function qtPlace(side) {
   const size = qtSize(sym, L), live = v === "ct" ? CTT.live : true, ask = live ? QT.cfLive : QT.cfDemo;
   if (!(size > 0)) { QT.err = QT.sizeBy === "risk" ? "Size isn't worked out yet: turn on the stop, or wait a second." : "Type a size first."; qtUpdate(); return; }
   if (v === "mx" && L.type === "stop") { qtUpdate(); return; }
-  if (ask && !(QT.armed && QT.armed.side === side && QT.armed.until > Date.now())) { QT.armed = { side, until: Date.now() + 5000 }; qtUpdate(); setTimeout(qtUpdate, 5100); return; }
+  if (ask && !(QT.armed && QT.armed.side === side && QT.armed.sym === sym && QT.armed.until > Date.now())) { QT.armed = { side, sym, until: Date.now() + 5000 }; qtUpdate(); setTimeout(qtUpdate, 5100); return; }   // an arm counts only on the market it was made on
   QT.armed = null; const o = { side, type: L.type, price: L.e, sl: QT.sl ? L.sl : null, tp: QT.tp ? L.tp : null }, unit = v === "ct" ? "lots" : "contracts";
   qtBusy(true);
   try {
@@ -12061,7 +12061,7 @@ document.addEventListener("click", e => { if (!e.target.closest("#chQtBtn")) ret
 setInterval(() => {                              // keep the box with the chart: built when the chart shows, rebuilt for a new symbol
   const body = document.querySelector("#chPage .chbody"); if (!body) return; qtBtnSync();
   if (CH.qt && !$("qtBox")) qtBuild(); else if (!CH.qt && $("qtBox")) qtBuild();
-  if ($("qtBox") && QT.sym !== CH.sym) { QT.sym = CH.sym; QT.armed = null; QT.err = ""; QT.sz = null; qtPrep(); qtUpdate(); }
+  if ($("qtBox") && QT.sym !== CH.sym) { QT.sym = CH.sym; if (QT.armed && QT.armed.sym !== CH.sym) QT.armed = null; QT.err = ""; QT.sz = null; qtPrep(); qtUpdate(); }   // an arm made on the new market already stays
 }, 400);
 async function trLineX(l) {                     // × on a line: close the position or cancel the order (asks once when "confirm" is on)
   if (trCfg().confirm && !(TW.arm && TW.arm.key === l.key && TW.arm.until > Date.now())) { TW.arm = { key: l.key, until: Date.now() + 4000 }; chDirty = true; setTimeout(() => { chDirty = true; }, 4100); return; }

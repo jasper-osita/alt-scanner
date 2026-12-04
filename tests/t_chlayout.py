@@ -22,7 +22,7 @@ async def main():
         # watchlist collapse (desktop has no sidebar now: tabs across the top)
         w0 = await q("() => CHP[0].pane.getBoundingClientRect().width")
         await pg.click("#chWLHide"); await asyncio.sleep(0.4)
-        print("2) no sidebar on desktop:", await q("() => getComputedStyle(document.getElementById('side')).display"), "| watchlist strip:", await q("() => !!document.getElementById('chWLOpen')"), "| pane 0 width", round(w0), "→", await q("() => Math.round(CHP[0].pane.getBoundingClientRect().width)"), "| chart canvas width follows:", await q("() => CHP[0].chart.timeScale().width() > 0 && Math.abs(CHP[0].cv.clientWidth - CHP[0].pane.clientWidth) < 4"))
+        print("2) no sidebar on desktop:", await q("() => getComputedStyle(document.getElementById('side')).display"), "| ‹ Watchlist tab left after › (desk mode: › closes the side panel, so False):", await q("() => !!document.getElementById('chWLOpen')"), "| pane 0 width", round(w0), "→", await q("() => Math.round(CHP[0].pane.getBoundingClientRect().width)"), "| chart canvas width follows:", await q("() => CHP[0].chart.timeScale().width() > 0 && Math.abs(CHP[0].cv.clientWidth - CHP[0].pane.clientWidth) < 4"))
         # layout picker
         await pg.click("#chLayBtn"); await asyncio.sleep(0.2)
         print("3) picker rows:", await q("() => [...document.querySelectorAll('#chLayPop .chlr')].map(r => r.querySelector('span').textContent + ':' + r.querySelectorAll('button').length).join(' ')"))

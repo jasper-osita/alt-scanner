@@ -12,7 +12,7 @@ Never compare session times with plain PHT: use the session clock in core (`sess
 
 ## Files
 - `index.html` (~850 KB, everything). Scripts in order: `<script id="core">` (DOM-free, also run by cloud/watch.mjs in Node),
-  UI script, `<script id="charts">`, `<script id="extras">` (calendar, Telegram, Fundamentals, overview charts), `<script id="trade">`, `<script id="tabs">` (tabs, router, first page), SW registration.
+  UI script, `<script id="charts">`, `<script id="extras">` (calendar, Telegram, Fundamentals, overview charts), `<script id="trade">`, `<script id="tabs">` (tabs, router, first page), `<script id="desk">` (a chart tab as a workstation), SW registration.
   Grep for the function you need and read only that range; never read the whole file.
 - `server.py` local app on http://localhost:8787 (LaunchAgent, auto-pulls from GitHub). Relays: /proxy/ff, /proxy/earnings.
 - `vercel.json` (CSP + rewrites), `sw.js` (skips /proxy, /api, version.json), `cloud/` (GitHub Actions watcher), `tests/`.
@@ -80,6 +80,13 @@ Never compare session times with plain PHT: use the session clock in core (`sess
   Chart tabs share the one chart: `tbShowChart`/`tbSnapChart`/`tbLeaveChart`, `chSave` → `tbSyncActiveChart`, views back via `tbViewHook`; hidden tabs live in `TB.mem` (`tbBgTick` every 15 s,
   one fetch per market and timeframe, `tbMerge`, `tbMemFor`), labels `tbLabel`, 🔔 `tbBell`. Board Chart buttons `openChart` ("Open charts in", `#chartMode`); sync `SYNC_PARTS.tabs`
   (`tbSyncGet`/`tbSyncSet`, `finder-tabs-in`, quiet on phones). Phones keep the bottom bar and More sheet (no new tabs). Test `t_tabs`.
+- Desk (a chart tab as a workstation; `<script id="desk">`, spec `docs/superpowers/specs/2026-11-28-chart-tab-layout-a-design.md`): state `DK` (`panel`, `w` 240–600 `dkW`, `board`; `finder-desk`, per device, not synced),
+  `body.desk` only while `dkOn()` (desktop, Charts, not `OVC.on`/`CHDLG.on`), `dkSync`; icon strip `#dkStrip`, grip `#dkGrip`; panels `DK_PANELS` in the old watchlist column `#chWL`: `dkOpen(k|null)`,
+  `dkPanelRender` (keeps scroll and focus), `dkOwnsPanel`, a panel = `DK_RENDER[k]` + `DK_BIND[k]` (its clicks), `DK_TICK` redrawn every 15 s by `dkPanelTick`, `dkFollow` (the chart's market), `dkRefresh`.
+  Watchlist (its › closes the panel, `CH.wl` untouched) + Today's read `dkReadHTML`; Calendar `dkCalItems`; News `DK_NEWS_MK`/`dkNewsMk` (a headline → its market's brief); Boards `DK_BOARDS`/`dkBoardList`/`dkBoardRows`,
+  `dkPick` (Ctrl: new tab); Scanner hits in the Trade watch `dkHits`; "Show beside a chart instead" `dkBeside`. Order ticket = the Trade page's own, moved: `dkTicketHost`/`dkTicketPark` (a new market → `trSetSym`), `trLive()`.
+  Header timeframes `#dkTf`/`dkSetTf`; bar under the chart `#dkBar`: `dkRange`/`dkRangeStart` (`P.rangeHold`/`dkHeld`: no scroll-back loading while the view is the range's; `P.rbSet`), `dkSessText`, % / log / auto `chScaleSet`.
+  Sell/Buy always on: `dkQtWant`/`dkQtSync` (`CH.qtHide`, `finder-qt-cfdemo-v1`). Test `t_desk`.
 - Trading day page (`tday`, Home › Trading day; spec `docs/superpowers/specs/2026-11-27-trading-day-design.md`, piece 1 built): core `tdKey`/`tdBin`/`tdStart`
   (session-clock day from 8:00, so 3 AM PHT is still yesterday), holiday rules `holRules`/`HOL_TABLE` (HK, KR 2026–2027 only), `holEntries`, broker list
   `ctHolidays`/`brokerHolidays` (`finder-hol`); profiles `tdDays`/`tdProfile`/`tdFx`/`tdDow`/`tdSeries`; forecast and calls `TD_CENTRES`/`tdMk`/`tdForecast`/`tdCall`

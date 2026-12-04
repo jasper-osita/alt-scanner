@@ -1,0 +1,181 @@
+# Focus this week: metals, forex or US indices — design
+
+Asked for by Jas on 4 Dec 2026: "find where the money flow is, because I want to know where to focus in a certain week,
+whether metals, forex or US indices."
+
+## Intent
+At the start of each week The Finder tells Jas which of three groups to hunt NBB setups in: **metals, forex or US indices**.
+The answer is where the moves are (big ranges, clean trends), plus which way the money leans and why. It saves him reading
+three sets of charts before he knows where to look. His trades are entered on 15m in Asia and London and held for the day, so
+a group with large, clean daily moves is worth more than one that's drifting the right way slowly.
+
+## Decided by Jas
+- **What "the money is there" means (C):** rank the groups by *where the moves are*: how big this week's ranges are against
+  their own normal, and how many markets trend cleanly. Explain with *where the money is going*: risk-on/off, the dollar,
+  what funds added. He picked C from: A (moves only), B (direction of capital only), C (rank by A, explain with B).
+- **Both a weekly call and a live read:**
+  - The live ranking updates with each scan.
+  - The week's call is made from the data as of the week's open and stays fixed.
+  - When the live leader clearly differs from the call, the card says "The flow has shifted to … since Monday", and the
+    bell gets it once.
+- **How it gets its data (approach B, below):** its own daily candles, so the week's call uses only candles closed before
+  the week opened. It comes out the same whenever the app is first opened that week.
+
+## Approaches considered
+- **A. Use only the scan's rows.**
+  - Cheapest.
+  - But the "Monday call" would be made from whatever the rows say when the app is first opened that week (open it on
+    Wednesday and it's Wednesday's).
+  - A row only knows today's range and the 14-day average, not the last five days.
+- **B. Its own daily candles (picked).**
+  - Daily and 4-hour candles for each group's markets, through `klines`. The scan already fetches 130 daily and 160 4-hour
+    candles per forex, metals and index market and keeps the closed ones in the cache, so after a scan these are cache hits.
+  - The call is cut at the week's open.
+  - The live read uses the same candles plus the scan's current states.
+- **C. The cloud watcher makes the call at Monday's open and sends it to Telegram.** Dropped: the watcher has no cTrader
+  login, only exchange data, so it can't see the broker's metals and indices.
+
+## Goals
+1. A **"Focus this week"** card that ranks metals, forex and US indices, names the leader, gives the reason and direction,
+   and lists the 3 markets to watch in the leader.
+2. **The week's call**, fixed for the week, made from candles closed before the week's open.
+3. **A live ranking** next to it, and a shift note plus one bell alert when the live leader clearly overtakes the call.
+4. One line in the Trading day page's **This week** view.
+
+## Non-goals
+- No orders and no trade decisions: it says where to look, not what to trade.
+- No crypto (the coin boards have their own Money Flow card).
+- No scorecard of past calls (Scorecard was removed on purpose in Nov 2026).
+- No weekly Telegram push from the cloud. The bell alert reaches the phone only if Jas turns on that kind's Phone column.
+- The existing Money Flow cards (Overview and forex overview) stay as they are.
+
+## Anti-goals (fails even if it works)
+- **A pick that flips back and forth.** A shift needs a clear margin and must hold for a while (below).
+- **A black-box score.** Each group shows the two numbers it was ranked on, in words.
+- **A stale call passed off as current.** The call says when it was made; the live line says "now".
+- **A group ranked on one or two markets** as if that were the whole group.
+
+## The groups (Claude's call; Jas didn't object)
+- **Metals:** Gold, Silver, Platinum, Palladium (precious metals). Copper and the other industrial metals are left out:
+  they aren't what Jas trades, and they follow growth, not the dollar.
+- **Forex:** the 28 pairs in `FX_PAIRS` (group "Forex"). `FX_MORE` exotics are left out.
+- **US indices:** S&P 500, Nasdaq 100, Dow Jones, Russell 2000.
+- **Rows:** `xRows()`, so the broker's market wins when both sources list it.
+- **Minimum to be ranked:** at least 2 metals, 2 indices and 8 forex pairs with enough candles. Otherwise the group shows
+  "Not enough markets loaded" and isn't ranked.
+
+## The week
+- The week opens at **Monday's Asia open**: session-clock Monday 8:00 (`tdStart` of that Monday's `tdKey`). That's 8 AM PHT
+  in New York summer time and 9 AM in winter.
+- **The week's call** uses only candles whose close time is at or before that moment. For the broker (5 PM New York daily
+  close), that is up to Friday's daily candle.
+- **From Friday's daily close until Monday's Asia open**, the card shows **next week's call** ("Next week: …"), so Jas can
+  plan over the weekend. The live line is hidden then; there's nothing new to read.
+- **Fund positions** (`FUND.cotf`, weekly CFTC): the call uses the latest report published before the week's open. The live
+  read uses the latest report.
+
+## How a group is scored (Claude's proposal; the builder may tune the numbers, not the rule)
+Per market:
+- **Range vs normal:** the average high−low of the last 5 full daily candles, divided by the average of the 20 full daily
+  candles before those. Leave out stub days the way `adrOf` does.
+- **Clean trend:** `macroTrend` says Uptrend or Downtrend (4H and Daily stacked the same way), or the 4H is AOTS.
+
+Per group:
+- **Range** = the median of its markets' range vs normal.
+- **Trending** = the share of its markets in a clean trend.
+- **Score, 0–100:**
+  - range part 0–60: 50% of normal or less = 0, 100% = 30, 150% or more = 60, straight line between;
+  - plus trending share × 40.
+- **Shown as words:** "ranges 140% of normal · 3 of 4 trending up".
+
+Live read:
+- Uses the 5 most recent full daily candles and the scan's current `s4h`/`s1d`/AOTS.
+- Today's unfinished candle counts for range only once its range so far beats that market's 5-day average, so a big day
+  shows up at once and a young day doesn't drag the score down.
+
+For the call: the same, on candles cut at the week's open, with trend states recomputed by `structure` on the cut 4H and
+daily candles (same moving-average settings as the scan).
+
+## Which way, and why (B)
+Each group gets a direction (leaning up, leaning down, or two-way) from the majority of its clean-trend markets, plus up to
+two reasons:
+- **Metals:**
+  - Gold's and Silver's 5-day change.
+  - The dollar's 5-day change against the other majors (`xCcy`-style, from the 28 pairs' daily closes).
+  - Funds' (managed money) weekly change in Gold.
+- **Forex:**
+  - The strongest and weakest currency over the 5 days.
+  - The pair made of them when it's in `FX_PAIRS` ("GBP strongest, JPY weakest: GBP/JPY").
+  - The biggest weekly change in funds' currency positions.
+- **US indices:**
+  - Risk tone (S&P and Nasdaq trend).
+  - The 5-day change of the Nasdaq 100 and S&P 500.
+  - Volatility (VIX via UVXY) rising or falling.
+  - Leveraged funds' weekly change in the Nasdaq 100.
+
+A reason with no data is left out, never shown as "—".
+
+## Markets to watch
+- **Which:** the top 3 markets in the leading group, by the same score per market (range part + 40 if in a clean trend).
+- **Each one shows:** its name, an arrow for its trend, and its range vs normal.
+- **Clicking one:** opens its chart through `openChart` (respects "Open charts in").
+
+## This week's events
+- The next 3 high-impact events this week from `calAll()`, listed under the card as context. They aren't scored.
+- US events (CPI, jobs, Fed) move all three groups, so they aren't tied to one group.
+
+## The shift note and alert
+- **The shift:** the live leader differs from the call's leader, and its live score beats the call group's live score by
+  at least 15 points.
+- **It must hold for at least 60 minutes** across refreshes before it shows.
+- **The note:** "The flow has shifted to US indices since Monday" (the group's name), with both scores.
+- **The alert:** once per week per new leader, through `ncAdd`, as a new bell kind **"Money flow"** (added to
+  `NC_KINDS`). It's on in the app; Phone (Telegram) stays off until Jas switches it on in Notification settings. It carries
+  an action that opens the card.
+- **Shifting back:** the note clears when the call's group leads again; no alert for that.
+
+## Where it shows
+1. **The forex overview** (`macroov`): a "Focus this week" card above the Money Flow card, at full width on desktop,
+   stacked on phones.
+2. **Trading day → This week** (`tdWeekHTML`): one line at the top, e.g. "Focus this week: Metals (Gold, Silver). Since
+   Monday: still metals." or "… shifted to US indices." Clicking it opens the forex overview at the card.
+
+Text sketch (desktop):
+```
+Focus this week                              Call made Mon 8:00 AM · Metals
+Metals      ████████░░ 78  ranges 140% of normal · 3 of 4 trending up
+US indices  █████░░░░░ 52  ranges 105% · 2 of 4 trending, mixed
+Forex       ███░░░░░░░ 31  ranges 80% · 6 of 28 trending
+Why metals, leaning up: dollar −0.9% on the week · funds added to gold longs
+Watch: Gold ↑ 152% · Silver ↑ 141% · Platinum ↑ 118%
+Now: metals still lead (live 81 · 49 · 35)
+This week: Wed 8:30 PM US CPI · Thu 2:00 AM Fed decision · Fri 8:30 PM US jobs
+```
+
+## Refresh and storage
+- **When it recomputes:** when a forex scan finishes (`MACRO.at` changes), and every 15 minutes while the page is
+  visible. It never starts a scan by itself; if there are no rows yet it says "Run a scan to read the week".
+- **The call** is stored per week in localStorage `finder-focus` (the last 8 weeks), so it stays the same even if the broker
+  revises a candle.
+- **If the stored call is missing** it's recomputed from candles (same answer), so it isn't synced between devices.
+- **Shift state:** the shift's first-seen time and the alerts already sent are stored per week in the same key.
+
+## Constraints
+- Single file `index.html`. The pure scoring and cut-off functions are kept apart from the drawing, so a test can feed
+  them synthetic candles.
+- All session times through the session clock (`sessD`/`tdKey`/`tdStart`), never plain PHT (CLAUDE.md).
+- Plain-language copy, sentence case, a hint on "normal range" ("the average day over the 4 weeks before").
+- No new network calls beyond `klines` (cache hits after a scan) and the existing fund-position fetch.
+- Tests: a new `t_focus`.
+  - Synthetic candles with known answers: range ratio, trending share, score order.
+  - The cut-off leaves out Monday's candle, and the weekend shows next week's call.
+  - The shift needs both the margin and the hour, and alerts once.
+  - The card and the Trading day line render.
+  - Mocks only, no network.
+- After changes: `TZ=Asia/Manila bash bump-version.sh`; CLAUDE.md gets a line naming the new functions and test.
+
+## Left to the builder
+- Function names, the card's exact CSS (reuse the Money Flow card's classes and bar style), and the exact score curve
+  within the rule above.
+- How the 15-minute refresh hooks in (alongside the forex overview's own refresh).
+- Exact wording of reasons, within plain-language rules.

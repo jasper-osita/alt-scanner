@@ -381,10 +381,27 @@ async def part7(pg, q, wait):
     await q("""() => { const P = chVis()[0], p = P.c.at(-1), d = { id: 'lp7', type: 'long', pts: [{ t: P.t.at(-5), p }, { t: P.t.at(-1), p: p * 0.99 }, { t: P.t.at(-1), p: p * 1.02 }] };
       CHD[CH.sym] = [...chList().filter(x => x.id !== 'lp7'), d]; trFromPos(d); }""")
     await wait("() => !!document.getElementById('tpTicket')", 5); await asyncio.sleep(0.5)
+    await q("() => { TR.side = 'sell'; TR.armed = Date.now() + 5000; }")   # the ticket beside the chart was armed for another order: "Open in ticket" must not keep that confirm
     await q("() => document.getElementById('tpTicket').click()"); await asyncio.sleep(0.6)
-    r = await q("() => [page, DK.panel, DK.ticketIn, TR.side, !!document.getElementById('trPosPanel'), document.getElementById('trSL').value !== '', TR.sym === CH.sym]")
-    check("Open in ticket: the ticket beside the chart, filled from the position", r == ["charts", "ticket", True, "buy", False, True, True], r)
+    r = await q("() => [page, DK.panel, DK.ticketIn, TR.side, !!document.getElementById('trPosPanel'), document.getElementById('trSL').value !== '', TR.sym === CH.sym, !(TR.armed > Date.now()), !/^Confirm/.test(document.getElementById('trGo').textContent.trim())]")
+    check("Open in ticket: the ticket beside the chart, filled from the position, not armed", r == ["charts", "ticket", True, "buy", False, True, True, True, True], r)
     await q("() => { CHD[CH.sym] = chList().filter(x => x.id !== 'lp7'); chSaveDraw(); chDirty = true; ['trPrice', 'trSL', 'trTP', 'trSize'].forEach(i => document.getElementById(i).value = ''); trPreview(); }")
+    # in focus mode the ticket isn't beside the chart: "Open in ticket" goes to the Trade page on this market, as before
+    await q("""() => { chFocus(true); TR.side = 'sell'; const P = chVis()[0], p = P.c.at(-1), d = { id: 'lp7f', type: 'long', pts: [{ t: P.t.at(-5), p }, { t: P.t.at(-1), p: p * 0.99 }, { t: P.t.at(-1), p: p * 1.02 }] };
+      CHD[CH.sym] = [...chList().filter(x => x.id !== 'lp7f'), d]; trFromPos(d); }""")
+    await wait("() => !!document.getElementById('tpTicket')", 5); await asyncio.sleep(0.3); sym7 = await q("() => CH.sym")
+    await q("() => document.getElementById('tpTicket').click()"); await asyncio.sleep(0.6)
+    r = await q(f"() => [page, TR.sym === '{sym7}', TR.side, document.getElementById('trSL').value !== '']")
+    check("Open in ticket in focus mode: the Trade page on this market", r == ["trade", True, "buy", True], r)
+    await q("() => { goPage('charts'); chFocus(false); CHD[CH.sym] = chList().filter(x => x.id !== 'lp7f'); chSaveDraw(); ['trPrice', 'trSL', 'trTP', 'trSize'].forEach(i => document.getElementById(i).value = ''); trPreview(); }")
+    await wait(IN, 10)
+    # the Alerts panel follows a market change even when its rows keep the same order (one alert): the row for another market opens it
+    await q("() => { window._dk7c = CHA.splice(0); window._dk7w = WL.alerts; WL.alerts = [{ id: 'dk7a', sym: 'CT:XAUUSD', dir: 'above', price: 1, fired: false, created: Date.now() }]; chSetSym('CT:XAUUSD'); dkOpen('alerts'); }"); await asyncio.sleep(0.5)
+    a = await q("() => { const r = document.querySelector('#chWL [data-paid=\"dk7a\"]'); return r && r.classList.contains('dkgo'); }")
+    await q("() => chSetSym('CT:EURUSD')"); await wait("() => CH.sym === 'CT:EURUSD'", 10); await asyncio.sleep(0.5)
+    b = await q("() => { const r = document.querySelector('#chWL [data-paid=\"dk7a\"]'); return r && r.classList.contains('dkgo') && /Gold|XAU/.test(r.title); }")
+    await q("() => { WL.alerts = window._dk7w; CHA.push(...window._dk7c); dkPanelRender(); }")
+    check("the Alerts panel follows a market change with one alert (its row opens Gold)", a is False and b is True, [a, b])
     # a panel's 15 s refresh leaves it alone when nothing changed (a click across a redraw was lost), and redraws when something did
     await q("() => dkOpen('alerts')"); await asyncio.sleep(0.3)
     r = await q("""() => { const h = document.querySelector('#chWL .chwh'); dkPanelTick(); const kept = document.querySelector('#chWL .chwh') === h;
@@ -397,10 +414,10 @@ async def part7(pg, q, wait):
     await q("() => { DK_RENDER.boards = window._dk7b; dkPanelRender(); }")
     check("the Boards panel shows a new scan at once", ok)
     # the drawer's P&L keeps updating with focus left on one of its buttons (the hide/show button after a click)
-    await q("() => { twSave({ tab: 'pos', open: true }); twRender(); document.getElementById('twToggle').focus(); const t = document.querySelector('#twBody table'); if (t) t.dataset.dk7 = '1'; }")
+    marked = await q("() => { twSave({ tab: 'pos', open: true }); twRender(); document.getElementById('twToggle').focus(); const t = document.querySelector('#twBody table'); if (t) t.dataset.dk7 = '1'; return !!t; }")
     await asyncio.sleep(2.2)
     r = await q("() => [document.activeElement && document.activeElement.id, !document.querySelector('#twBody table[data-dk7]')]")
-    check("the drawer keeps refreshing with focus on its hide/show button", r == ["twToggle", True], r)
+    check("the drawer keeps refreshing with focus on its hide/show button", marked and r == ["twToggle", True], [marked, r])
     await q("() => document.activeElement.blur()")
     # the 1D button says when the trading day starts in PHT today (9 AM in New York winter time)
     r = await q("() => [document.querySelector('#dkBar [data-dr=\"1D\"]').title, sessLbl(8)]")

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.04.2200">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.04.2221">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -1224,7 +1224,7 @@ body.desk #dkBar{display:flex;grid-column:2;grid-row:2;align-items:center;gap:10
 body.desk #chWL>.trticket{border:0;border-radius:0;background:none;padding:10px;gap:9px}
 body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket .trgrid{gap:8px}
 .dktkhome{color:var(--mute);font-size:13px}
-.dktklog{margin:8px 2px 0;padding-top:6px;border-top:1px solid var(--line);font-size:12px;line-height:1.5}.dktklog:empty{display:none}
+.dktklog{margin:8px 2px 0;padding-top:6px;border-top:1px solid var(--line);font-size:12px;line-height:1.5}.dktklog:not(.on){display:none}
 @media (min-width:1101px){
   body.desk:not(.chfocus) .chbody.trdock{grid-template-columns:40px minmax(0,1fr) var(--dkw,260px) 32px!important}
   body.desk:not(.chfocus) .chbody.trdock #trPosPanel{position:relative;inset:auto;z-index:6;grid-column:3;grid-row:1/span 2;width:auto;min-width:0;border-radius:10px 0 0 10px;box-shadow:none}
@@ -4682,7 +4682,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.04.2200";
+const APP_VERSION = "2026.12.04.2221";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -12049,7 +12049,7 @@ async function qtPlace(side) {
   QT.armed = null; const o = { side, type: L.type, price: L.e, sl: QT.sl ? L.sl : null, tp: QT.tp ? L.tp : null }, unit = v === "ct" ? "lots" : "contracts";
   qtBusy(true);
   try {
-    if (v === "ct") { if (CTT.state !== "ready") await cttConnect(); const x = cttSym(sym); if (!x) throw new Error(`${trName(sym)} isn't on the trading account`);
+    if (v === "ct") { if (CTT.state !== "ready") throw new Error("not connected to cTrader, so nothing was sent"); const x = cttSym(sym); if (!x) throw new Error(`${trName(sym)} isn't on the trading account`);
       if (CTT.live && !trCfg().live) throw new Error("this is a live account and live trading is off (Trade settings)"); await cttPlace({ ...o, x, lots: size }); }
     else { const r = mxtLev(sym, L.e, o.sl, size), auto = trCfg().levAuto !== false;
       if (auto && !r) throw new Error("still working out the leverage; try again in a second"); if (auto && r.block) throw new Error(r.warn);
@@ -12296,8 +12296,9 @@ async function trFromPos(d) {                   // a Long/Short position on the 
   $("tpRisk").oninput = () => { manual = false; const rv = parseFloat($("tpRisk").value); if (rv > 0) { d.s = { ...(d.s || {}), risk: rv }; chSaveDraw(); chDirty = true; } clearTimeout(TR.posSz); TR.posSz = setTimeout(sizeIt, 300); };
   $("tpSize").oninput = () => { manual = true; check(); };
   $("tpTicket").onclick = () => { const { e, sl, tp } = lv(), size = $("tpSize").value, risk = $("tpRisk").value, type = $("tpType").value; trPosClose();
-    if (typeof dkOn === "function" && dkOn() && sym === CH.sym) dkOpen("ticket"); else openTrade(sym);   // a chart tab: the ticket beside the chart (on this market)
-    TR.side = side; TR.type = type; trRender();
+    const beside = typeof dkOn === "function" && dkOn() && sym === CH.sym && !document.body.classList.contains("chfocus");   // a chart tab: the ticket beside the chart (on this market)
+    if (beside) dkOpen("ticket"); if (!beside || !DK.ticketIn) openTrade(sym);
+    TR.armed = 0; TR.side = side;   // a new order in the ticket: a confirm armed for the last one never carries over TR.type = type; trRender();
     $("trPrice").value = f(e); $("trSL").value = f(sl); if (tp) $("trTP").value = f(tp); $("trSize").value = size; $("trRisk").value = risk; trPreview(); };
   $("tpGo").onclick = async () => {
     const { e, sl, tp } = lv(), type = $("tpType").value, size = parseFloat($("tpSize").value), ref = type === "market" ? now() : e; check(); if ($("tpGo").disabled) return;
@@ -12341,7 +12342,7 @@ async function trSubmit() {
   TR.armed = 0; TR.busy = true; trPreview();
   const s = TR.sym, size = trNum("trSize"), o = { side: TR.side, type: TR.type, price: trNum("trPrice"), sl: trNum("trSL"), tp: trNum("trTP") };
   try {
-    if (trVenue(s) === "ct") { if (CTT.state !== "ready") await cttConnect(); const x = cttSym(s); if (!x) throw new Error(`${trName(s)} isn't on this trading account`);
+    if (trVenue(s) === "ct") { if (CTT.state !== "ready") throw new Error("not connected to cTrader, so nothing was sent"); const x = cttSym(s); if (!x) throw new Error(`${trName(s)} isn't on this trading account`);
       if (CTT.live && !tc.live) throw new Error("this is a live account but live trading is off"); await cttPlace({ ...o, x, lots: size }); }
     else { const e = o.type === "market" ? trEntry() : o.price, r = mxtLev(s, e, o.sl, size), auto = tc.levAuto !== false;
       if (auto && !r) throw new Error("still working out the leverage; try again in a second"); if (auto && r.block) throw new Error(r.warn);
@@ -12960,7 +12961,7 @@ function dkPanelRender() {
   const el = $("chWL"); if (!el) return;
   const own = dkOwnsPanel(), k = own ? DK.panel : "wl", l = (DK_PANELS.find(p => p[0] === k) || [])[1] || "";
   const lbl = own && k ? l : "Chart watchlist"; if (el.getAttribute("aria-label") !== lbl) el.setAttribute("aria-label", lbl);   // the column is named for what it shows
-  const same = dkShown.panel === k; dkShown = { panel: k, sym: CH.sym, scan: dkScanSig() };
+  const same = dkShown.panel === k && dkShown.sym === CH.sym; dkShown = { panel: k, sym: CH.sym, scan: dkScanSig() };
   if (!own) { el.dkH = null; chWLRender(); return; }
   el.dataset.sig = "";                                 // the object tree redraws when the watchlist comes back
   if (!k) { el.dkH = null; el.innerHTML = ""; return; }
@@ -13000,10 +13001,14 @@ function dkTicketHost(el = $("chWL")) {               // into the panel, on the 
   if (CH.sym && TR.sym !== CH.sym) trSetSym(CH.sym);
   return true;
 }
-function dkTkLogEl() { const e = document.createElement("div"); e.id = "dkTkLog"; e.className = "dktklog meta"; e.setAttribute("aria-live", "polite"); e.setAttribute("aria-label", "Order activity"); return e; }
-function dkTkLog() {                                   // the ticket beside the chart: its latest activity (on the Trade page it's the Activity card)
+function dkTkLogEl() { const e = document.createElement("div"); e.id = "dkTkLog"; e.className = "dktklog meta"; e.setAttribute("role", "group"); e.setAttribute("aria-label", "Order activity");
+  e.innerHTML = '<div class="dktknew" aria-live="polite"></div><div class="dktkold"></div>'; return e; }
+function dkTkLog() {                                   // the ticket beside the chart: its latest activity (on the Trade page it's the Activity card); only a new line is read out
   const e = $("dkTkLog"); if (!e) return;
-  e.innerHTML = TR.log.slice(0, 3).map(l => `<div class="${l.bad ? "dn" : ""}"><span class="mute">${new Date(l.at + PHT_MS).toISOString().slice(11, 19)}</span> ${trEsc(l.msg)}</div>`).join("");
+  const ln = l => `<div class="${l.bad ? "dn" : ""}"><span class="mute">${new Date(l.at + PHT_MS).toISOString().slice(11, 19)}</span> ${trEsc(l.msg)}</div>`, a = TR.log[0], nw = e.querySelector(".dktknew"), k = a ? a.at + "|" + a.msg : "";
+  if (nw.dataset.k !== k) { nw.dataset.k = k; nw.innerHTML = a ? ln(a) : ""; }
+  e.querySelector(".dktkold").innerHTML = TR.log.slice(1, 3).map(ln).join("");
+  e.classList.toggle("on", !!a);
 }
 function dkTicketPark() {                              // back exactly where it was on the Trade page
   if (!DK.ticketIn) return;

@@ -95,6 +95,15 @@ async def main():
             await asyncio.sleep(0.25)
         await asyncio.sleep(1.5); S = sent()[n:]
         check("13c) a second click within 5 s sends exactly one order, on the new market", len(S) == 1 and int(S[0].get("symbolId")) == int(sid), [len(S), [s.get("symbolId") for s in S], sid, await q("() => QT.err")])
+        # ...and to its account: armed on the demo account (777), then the account turns live (4242, "Allow live" on) on the same market: Buy only arms there, nothing sent (mocks only)
+        await q("() => { QT.side = 'buy'; QT.armed = null; QT.cfLive = true; }"); n = len(sent())
+        r = await q("""() => { const b = () => document.querySelector('#qtBox [data-qs="buy"]'); window._keep = { acct: CTT.acct, live: CTT.live, cfg: trCfg() };
+          b().click(); const a = !!QT.armed && String(CTT.acct.ctidTraderAccountId) === '777' && !CTT.live;
+          CTT.acct = CTT.accounts.find(x => String(x.ctidTraderAccountId) === '4242') || { ...CTT.acct, ctidTraderAccountId: 4242 }; CTT.live = true; trSave({ ...window._keep.cfg, live: true });
+          b().click(); return [a, !!QT.armed && QT.armed.until > Date.now(), document.getElementById('qtBuyL').textContent]; }""")
+        await asyncio.sleep(1.5); got = len(sent()) - n
+        await q("() => { const k = window._keep; CTT.acct = k.acct; CTT.live = k.live; trSave(k.cfg); QT.armed = null; }")
+        check("13d) armed on demo, then the account turns live on the same market: Buy only arms there, nothing sent", r[0] and r[1] and r[2] == "Click again to send" and got == 0, [r, got, await q("() => QT.err")])
         await q("() => { QT.cfDemo = false; chSetSym('CT:XAUUSD'); }")
         await wait("() => chVis()[0].sym === 'CT:XAUUSD' && chVis()[0].t.length > 50 && QT.sym === 'CT:XAUUSD'", 30)
         await wait("() => { const x = cttSym('CT:XAUUSD'); return x && (CTT.spots[x.symbolId] || {}).bid > 0; }", 20); await asyncio.sleep(0.5)

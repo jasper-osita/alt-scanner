@@ -6,11 +6,9 @@ and the small things left for later survive the build notes. Spec: `2026-11-28-c
 ## Decided by Jas during the build
 - **An armed Sell/Buy belongs to its market** (yes, 4 Dec): after a market change the next click arms on the new market
   instead of sending. Fixed in 3b1284a.
-
-## Open for Jas
-- **An armed Sell/Buy and an account switch** (pre-existing): nothing clears the arm when the cTrader account or demo/live
-  changes on the same market. Arm on demo, switch to a live account (with "Allow live" on) and reconnect within 5 s, and the
-  next click sends on live without asking again. Same kind of fix as the market one (the arm carries the account).
+- **...and to its account** (yes, 4 Dec): if the cTrader account or demo/live changes between the two clicks (e.g. armed on
+  demo, then a live account with "Allow live" on), the next click arms on the new account instead of sending.
+  `qtArmKey`/`qtArmedOn`; test `t_qt` 13d.
 
 ## Calls I made (in order), each with what it costs if wrong
 1. Plan named a test `t_trlines` that doesn't exist; `t_qt` and `t_trade` ran instead. Cost: none.

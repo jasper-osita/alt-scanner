@@ -117,6 +117,26 @@ async def part3(pg, q, wait):
     ok = await wait("() => qtLines(CH.sym, chCS()).map(l => l.role).join() === 'entry,sl,tp' && (chVis()[0].bk || []).some(b => b.key === 'qt:entry')", 3)
     check("after the first Buy click the entry, stop and target lines show; still no order", ok and len(sent()) == n, await q(QL))
     r = await CLEAR(0); check("full box: the indicator legend and the OHLC line aren't under it", r == [True, True], r)
+    # the full box and its lines stay from the first click until the market changes, × or the order is sent; after 5 s the confirm only un-arms
+    FULL = "() => { const b = document.getElementById('qtBox'); return b ? [!b.classList.contains('compact'), qtLines(CH.sym, chCS()).map(l => l.role).join(), (chVis()[0].bk || []).some(b => b.key === 'qt:sl')] : 'no box'; }"
+    await asyncio.sleep(5.3)
+    a = await q("() => [!(QT.armed && QT.armed.until > Date.now()), document.getElementById('qtBuyL').textContent]"); f = await q(FULL)
+    check("5 s later the confirm has un-armed, but the full box and its lines stay (no order)", a[0] and "again" not in a[1] and f == [True, "entry,sl,tp", True] and len(sent()) == n, [a, f])
+    await q("() => { const L = qtLevels(CH.sym, QT.side); window.__slD = L.slD; qtDrop('sl', L.buy ? L.e - L.slD * 1.5 : L.e + L.slD * 1.5); }"); await asyncio.sleep(0.6)
+    f = await q(FULL); d = await q("() => +(qtLevels(CH.sym, QT.side).slD / window.__slD).toFixed(2)")
+    check("after a stop line is dragged and let go, the full box and its lines stay, at the new stop", f == [True, "entry,sl,tp", True] and d == 1.5 and len(sent()) == n, [f, d])
+    EUR = "() => CH.sym === 'CT:EURUSD' && chVis()[0].sym === 'CT:EURUSD' && chVis()[0].t.length > 20 && !!document.getElementById('qtBox')"   # loaded: its lines (if any) drawn
+    await q("() => chSetSym('CT:EURUSD')"); await wait(EUR, 30); await asyncio.sleep(0.8); a = await q(FULL)
+    await q("() => chSetSym('CT:XAUUSD')"); await wait("() => chVis()[0].sym === 'CT:XAUUSD' && chVis()[0].t.length > 20", 30); await asyncio.sleep(0.8); b = await q(FULL)
+    check("a new market: back to one compact line with no lines, and still compact back on the first market", a == [False, "", False] and b == [False, "", False], [a, b])
+    tid = await q("() => TB.active"); await q("() => document.querySelector('#qtBox [data-qs=\"buy\"]').click()"); await asyncio.sleep(0.3); f0 = await q(FULL)
+    t2 = await q("() => { const t = tbOpenChart('CT:EURUSD'); tbActivate(t.id); return t.id; }"); await wait(EUR, 30); await asyncio.sleep(0.8); a = await q(FULL)
+    await q(f"() => {{ tbActivate('{tid}'); tbClose('{t2}'); }}"); await wait("() => CH.sym === 'CT:XAUUSD' && chVis()[0].sym === 'CT:XAUUSD' && chVis()[0].t.length > 20", 30); await asyncio.sleep(0.8); b = await q(FULL)
+    check("a chart tab with another market: compact there, and compact back on the first tab", f0[0] and a == [False, "", False] and b == [False, "", False] and len(sent()) == n, [f0, a, b])
+    await q("() => document.querySelector('#qtBox [data-qs=\"buy\"]').click()"); await asyncio.sleep(5.3); a = await q(FULL)
+    await q("() => document.getElementById('qtX').click()"); await asyncio.sleep(0.6)
+    await q("() => document.getElementById('chQtBtn').click()"); await wait("() => !!document.getElementById('qtBox')", 10); await asyncio.sleep(0.6); b = await q(FULL)
+    check("× closes it; shown again it's one compact line", a == [True, "entry,sl,tp", True] and b == [False, "", False] and len(sent()) == n, [a, b])
     await q("() => { QT.armed = null; document.getElementById('qtGear').click(); }"); await asyncio.sleep(0.4)
     r = await CLEAR(0); check("gear open (full box): legend and OHLC line clear, controls work", r == [True, True] and await hover_ctl(0), r)
     await q("() => document.getElementById('qtGear').click()")
@@ -237,6 +257,14 @@ async def part5(pg, q, wait):
     await pg.keyboard.press("Enter"); await asyncio.sleep(0.5)
     check("keyboard: Tab to a hit and Enter picks it", bool(s) and await q(f"() => CH.sym === '{s}'"), s)
     await q("() => document.activeElement.blur()")
+    # Scanner hits take forex, metals and index momentum hits whatever tab the Forex momentum page was left on; the Boards panel keeps following that tab
+    r = await q("""() => { const was = XMOMO_TAB; XMOMO_TAB = 'all'; const all = dkBoardList('xmomo') || [], per = {}; all.forEach(x => { const k = xClassOf(x.r); per[k] = (per[k] || 0) + 1; });
+      XMOMO_TAB = 'cmd'; const H = dkHits(), one = dkBoardList('xmomo') || []; DK.board = 'xmomo'; dkOpen('boards'); dkPanelRender(); twSave({ tab: 'hits', open: true }); twRender();
+      const panel = [...document.querySelectorAll('#chWL [data-dks]')].map(r => r.dataset.dks), drawer = [...document.querySelectorAll('#twBody [data-dks]')].map(r => r.dataset.dks);
+      const out = [per, all.filter(x => xClassOf(x.r) !== 'cmd').length > 0, all.every(x => H.some(h => tbSameMkt(h.sym, x.sym))), all.every(x => drawer.some(s => tbSameMkt(s, x.sym))),
+        one.length === (per.cmd || 0) && one.every(x => xClassOf(x.r) === 'cmd'), panel.length === one.length && panel.every(s => one.some(x => x.sym === s))];
+      XMOMO_TAB = was; dkPanelRender(); return out; }""")
+    check("Forex momentum left on Commodities: Scanner hits still have its forex and index hits; the Boards panel shows Commodities only", r[1:] == [True] * 5, r)
     await q("() => { window.__mr = MACRO.rows; MACRO.rows = []; DK.board = 'xmomo'; dkPanelRender(); }")
     check("forex board before the forex scan: a note", "Open Forex, metals" in await q("() => document.getElementById('chWL').innerText"))
     await q("() => { MACRO.rows = window.__mr; MACRO.by = Object.fromEntries(MACRO.rows.map(r => [r.symbol, r])); }")

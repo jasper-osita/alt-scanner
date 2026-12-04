@@ -23,6 +23,9 @@ async def main():
                 await asyncio.sleep(0.25)
             return False
         sent = lambda: [p for t, p in CT_TRADE["log"] if t == 2106]
+        def check(name, ok, detail=""):
+            print(("   ok " if ok else "   FAIL ") + name + (" · " + str(detail) if detail else ""))
+            if not ok: errs.append("check: " + name)
         await q("() => { document.getElementById('exF').value = 'mexc'; trSave({ ...trCfg(), acct: '777' }); goPage('macro'); macroScan(true); }")
         print("loaded:", await wait("() => !MACRO.running && MACRO.rows.some(r => r.ct)", 200))
         await q("() => { goPage('charts'); CH.layout = '1'; chApplyLayout(); chSetSym('CT:XAUUSD'); }")
@@ -44,6 +47,7 @@ async def main():
         n = len(sent()); await q("() => document.querySelector('#qtBox [data-qs=\"buy\"]').click()")
         await wait(f"() => true", 1); await asyncio.sleep(2.5)
         s = sent()[n:]; print("5) market buy sent:", len(s), {k: s[-1].get(k) for k in ("orderType", "tradeSide", "volume")} if s else None, "| sl/tp relative:", bool(s and s[-1].get("relativeStopLoss") and s[-1].get("relativeTakeProfit")))
+        check("5b) desk mode: once the order is sent the box no longer stays open for it (QT.full cleared)", len(s) == 1 and await q("() => dkOn() && QT.full === null"), await q("() => [dkOn(), QT.full]"))
         # drag the entry below the price: buy limit (and the sell side would be a sell stop); SL/TP move with it
         await q("() => { const L = qtLevels(CH.sym, 'buy'); window._slD = L.slD; qtDrop('entry', L.live - 40 * L.tick); }"); await asyncio.sleep(0.6)
         print("6) entry below:", await q("() => [document.getElementById('qtBuyL').innerText, document.getElementById('qtSellL').innerText, document.getElementById('qtPendT').innerText]"))

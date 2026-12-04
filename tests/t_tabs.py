@@ -66,6 +66,7 @@ async def part4(pg, q, wait):
     await q("() => { TB.list = []; TB.active = 'home'; const a = tbOpenChart('BTCUSDT'), b = tbOpenChart('ETHUSDT'); b.ch.tfs = ['15m','1h','4h','1d']; b.ch.layout = '1'; window.__a = a.id; window.__b = b.id; tbActivate(a.id); }")
     await wait("() => CH.sym === 'BTCUSDT' && chVis()[0].t.length > 50")
     await q("() => { const P = chVis()[0]; P.chart.timeScale().setVisibleLogicalRange({ from: P.t.length - 60, to: P.t.length - 30 }); }")
+    await q("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")    # the chart applies a zoom on its next frame; a person never switches tabs within it
     await q("() => tbActivate(window.__b)"); await wait("() => CH.sym === 'ETHUSDT' && CH.layout === '1' && chVis()[0].tf === '15m' && chVis()[0].sym === 'ETHUSDT' && chVis()[0].t.length > 50")
     await q("() => tbActivate(window.__a)"); await wait("() => CH.sym === 'BTCUSDT' && chVis()[0].sym === 'BTCUSDT' && chVis()[0].t.length > 50")
     await asyncio.sleep(0.5)

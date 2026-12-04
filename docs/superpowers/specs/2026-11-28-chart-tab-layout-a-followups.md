@@ -9,6 +9,9 @@ and the small things left for later survive the build notes. Spec: `2026-11-28-c
 - **...and to its account** (yes, 4 Dec): if the cTrader account or demo/live changes between the two clicks (e.g. armed on
   demo, then a live account with "Allow live" on), the next click arms on the new account instead of sending.
   `qtArmKey`/`qtArmedOn`; test `t_qt` 13d.
+- **...and nothing is sent while cTrader is connecting** (yes, 4 Dec): a Sell/Buy click while the trading connection isn't
+  ready only connects and says which account it reached ("Nothing was sent: click again to trade"); live or demo, the
+  confirm and the arm are then judged on that account. Test `t_qt` 13e.
 
 ## Calls I made (in order), each with what it costs if wrong
 1. Plan named a test `t_trlines` that doesn't exist; `t_qt` and `t_trade` ran instead. Cost: none.
@@ -93,6 +96,9 @@ and the small things left for later survive the build notes. Spec: `2026-11-28-c
 - If the chart refuses a market typed in the ticket (e.g. cTrader not ready), the ticket keeps it and the chart only toasts.
 - Quote subscriptions pile up as the ticket follows each chart market; extra MEXC refreshes while the panel is open.
 - Old line hit areas linger on the cleared canvas while a new market loads (pre-existing).
+- The Trade page ticket (also the one beside the chart) confirms before it connects, so if cTrader is reconnecting the
+  account is picked after the confirm (milder than Quick trade's was: its confirm is the same on demo and live, and
+  "Allow live" still applies).
 
 **Tests**
 - `t_desk` doesn't test All, %, auto, More timeframes, the header/bar hidden on phones/Overview/coin window, the box hidden

@@ -45,6 +45,15 @@ and the small things left for later survive the build notes. Spec: `2026-11-28-c
     scan sizes not tested (mocks only, by rule). macOS: ⌘-click for a new tab (Ctrl-click opens the context menu).
     Deeper accessibility left for later.
 
+## Fixed after the merge (polish, 4 Dec)
+- The Trade page ticket (also beside the chart) connects first while cTrader is connecting and sends nothing on that click.
+- The ticket beside the chart shows its latest activity (orders sent, accepted, refused); Trade settings → Save and the
+  Long/Short panel's "Open in ticket" keep you on the chart, with the ticket beside it.
+- Panels aren't redrawn by the 15 s refresh when nothing changed; the Boards panel shows a new scan within a second.
+- Focus left on a drawer button (hide/show, Columns, Reload) no longer freezes the P&L.
+- The 1D hint names today's start in PHT (9 AM in New York winter time).
+Tests: `t_desk` part 7.
+
 ## Follow-ups (small, none blocking)
 **Layout and sizes**
 - 761–1100 px wide windows: the chart gets much shorter (about 178 px tall at 900–1100 wide, 123 px at 770, window 860
@@ -60,9 +69,6 @@ and the small things left for later survive the build notes. Spec: `2026-11-28-c
 - Code nit: a redundant `chResizeAll` in `dkOpen`/`dkSync`.
 
 **Panels and drawer**
-- The 15 s panel refresh redraws Boards/Alerts/Calendar/News even when nothing changed, so a click can be lost
-  mid-redraw; skip when unchanged.
-- The Boards panel sees a new scan only on that 15 s refresh (which also pauses while its board picker has focus).
 - A market change keeps the panel's scroll; the "Chart" button on this market's alert rows does nothing; the Alerts empty
   text says "use the Alert button" (the panel's is "+ Create alert"); "News and fundamentals" promises more than headlines.
 - On a dollar-index chart before the forex scan, a MACRO headline opens the story instead of the dollar's brief.
@@ -71,16 +77,13 @@ and the small things left for later survive the build notes. Spec: `2026-11-28-c
 - The drawer works out Scanner hits every second even when that tab is closed (~2–4 ms on test data); cache per scan.
 - Day range worked out twice per Boards row.
 - Narrowing a desktop window below 761 px saves the drawer tab as Positions, so widening again loses Scanner hits.
-- Focus: Enter on a hit (keyboard) pauses the drawer until focus leaves; a hit click doesn't free focus left on the
-  drawer's hide/show button; any drawer control that keeps focus after a click pauses the 1 s refresh (pre-existing,
-  stale P&L until focus leaves the drawer).
 - macOS might count a fast click on a different row as a double-click and drop it (can't be tested here).
+- Keyboard: Enter on a Scanner hit, or Tab through the drawer's rows, still pauses its refresh until focus leaves them.
 
 **Ranges and the bottom bar**
 - The range load wait reads chLoad's "Couldn't…" text (a flag would be sturdier).
 - `minBarSpacing` stays lowered on a pane after a long range.
 - Month/YTD ranges use today's date in bar replay (should use the last replayed candle).
-- The 1D tooltip says "from 8 AM on the session clock" (9 AM PHT in New York winter time).
 - In a hidden browser tab the 250 ms fallback can record the view before the range lands (one extra load may follow).
 - `chFit` hard-codes `to: n + 8`, so the right-margin setting doesn't change a fresh load's view (pre-existing); changing
   the right margin after a range click ends the hold.
@@ -89,16 +92,9 @@ and the small things left for later survive the build notes. Spec: `2026-11-28-c
 - After a cTrader reconnect or account switch mid-trade, the box comes back compact with no lines (display only).
 - Fix 1 knows an order was sent because `qtPlace` disables the buttons before its first wait; re-check if `qtPlace` is
   restructured.
-- No message in the ticket beside the chart when a limit/stop order is accepted (the Orders tab and fill/reject
-  notifications still show it).
-- Trade settings → Save and "Open in ticket" on the Long/Short panel go to the Trade page even when the ticket is beside
-  the chart.
 - If the chart refuses a market typed in the ticket (e.g. cTrader not ready), the ticket keeps it and the chart only toasts.
 - Quote subscriptions pile up as the ticket follows each chart market; extra MEXC refreshes while the panel is open.
 - Old line hit areas linger on the cleared canvas while a new market loads (pre-existing).
-- The Trade page ticket (also the one beside the chart) confirms before it connects, so if cTrader is reconnecting the
-  account is picked after the confirm (milder than Quick trade's was: its confirm is the same on demo and live, and
-  "Allow live" still applies).
 
 **Tests**
 - `t_desk` doesn't test All, %, auto, More timeframes, the header/bar hidden on phones/Overview/coin window, the box hidden

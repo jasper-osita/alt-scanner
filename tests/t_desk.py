@@ -358,7 +358,56 @@ async def part6(pg, q, wait):
     got = {k: S[0].get(k) for k in ("symbolId", "tradeSide", "orderType", "volume")} | {"acct": str(S[0].get("ctidTraderAccountId"))} if S else None
     check("the second click sends exactly one order: the ticket's market, side and size, on the demo account", len(S) == 1 and got == {"symbolId": int(sid), "tradeSide": 2, "orderType": 1, "volume": 1000000, "acct": "777"}, [len(S), got])
 
-PARTS = [part1, part2, part3, part4, part5, part6]
+async def part7(pg, q, wait):
+    print("7) Daily-use polish: the ticket beside the chart, panels that keep still, the drawer's P&L, the 1D hint")
+    sent = lambda: [p for t, p in CT_TRADE["log"] if t == 2106]; n = len(sent())
+    IN = "() => !!document.querySelector('#chWL .trticket') && DK.ticketIn && page === 'charts'"
+    await q("() => { goPage('charts'); dkOpen('ticket'); }"); await wait(IN, 10); await wait("() => chVis()[0].t.length > 20 && CTT.state === 'ready'", 30)
+    # the ticket's activity shows beside it (on the Trade page it's the Activity card)
+    await q("() => trLog('Part 7: a line for the ticket beside the chart')")
+    check("the ticket beside the chart shows its latest activity", await q("() => { const e = document.getElementById('dkTkLog'); return !!e && /Part 7: a line/.test(e.textContent) && document.getElementById('chWL').contains(e); }"))
+    # a click while cTrader is connecting only connects: nothing is sent, and the ticket says so (two clicks: the old code armed on the first and sent on the second)
+    await pg.click('#trSide [data-side="buy"]'); await pg.click('#trType [data-type="market"]'); await pg.fill("#trSize", "0.1")
+    await q("() => { CTT.state = 'closed'; document.getElementById('trGo').click(); setTimeout(() => document.getElementById('trGo').click(), 300); }")
+    ok = await wait("() => CTT.state === 'ready'", 30); await asyncio.sleep(2.5)
+    check("the ticket while cTrader is connecting: it connects and sends nothing", ok and len(sent()) == n and await q("() => /Nothing was sent/.test(document.getElementById('dkTkLog').textContent)"),
+          [ok, len(sent()) - n, await q("() => [CTT.state, TR.log.slice(0, 2).map(l => l.msg)]")])
+    await q("() => { TR.armed = 0; trPreview(); }")
+    # Trade settings → Save keeps you on the chart while the ticket is beside it
+    await q("() => trSettings()"); await wait("() => document.getElementById('dlg').open && !!document.getElementById('tsSave')", 5)
+    await q("() => document.getElementById('tsSave').click()"); await asyncio.sleep(0.6)
+    check("Trade settings → Save keeps you on the chart (ticket beside it)", await q(IN), await q("() => [page, DK.ticketIn]"))
+    # "Open in ticket" on the Long/Short panel fills the ticket beside the chart instead of going to the Trade page
+    await q("""() => { const P = chVis()[0], p = P.c.at(-1), d = { id: 'lp7', type: 'long', pts: [{ t: P.t.at(-5), p }, { t: P.t.at(-1), p: p * 0.99 }, { t: P.t.at(-1), p: p * 1.02 }] };
+      CHD[CH.sym] = [...chList().filter(x => x.id !== 'lp7'), d]; trFromPos(d); }""")
+    await wait("() => !!document.getElementById('tpTicket')", 5); await asyncio.sleep(0.5)
+    await q("() => document.getElementById('tpTicket').click()"); await asyncio.sleep(0.6)
+    r = await q("() => [page, DK.panel, DK.ticketIn, TR.side, !!document.getElementById('trPosPanel'), document.getElementById('trSL').value !== '', TR.sym === CH.sym]")
+    check("Open in ticket: the ticket beside the chart, filled from the position", r == ["charts", "ticket", True, "buy", False, True, True], r)
+    await q("() => { CHD[CH.sym] = chList().filter(x => x.id !== 'lp7'); chSaveDraw(); chDirty = true; ['trPrice', 'trSL', 'trTP', 'trSize'].forEach(i => document.getElementById(i).value = ''); trPreview(); }")
+    # a panel's 15 s refresh leaves it alone when nothing changed (a click across a redraw was lost), and redraws when something did
+    await q("() => dkOpen('alerts')"); await asyncio.sleep(0.3)
+    r = await q("""() => { const h = document.querySelector('#chWL .chwh'); dkPanelTick(); const kept = document.querySelector('#chWL .chwh') === h;
+      const f = DK_RENDER.alerts; DK_RENDER.alerts = () => f() + '<i id="dk7m"></i>'; dkPanelTick(); const changed = !!document.getElementById('dk7m'); DK_RENDER.alerts = f; dkPanelTick(); return [kept, changed]; }""")
+    check("an unchanged panel isn't redrawn by the 15 s refresh; a changed one is", r == [True, True], r)
+    # the Boards panel shows a new scan within a second or two (not on the next 15 s refresh)
+    await q("() => dkOpen('boards')"); await asyncio.sleep(0.3)
+    await q("() => { window._dk7b = DK_RENDER.boards; DK_RENDER.boards = () => window._dk7b() + '<i id=\"dk7b\"></i>'; MACRO.at = Date.now(); }")
+    ok = await wait("() => !!document.getElementById('dk7b')", 3)
+    await q("() => { DK_RENDER.boards = window._dk7b; dkPanelRender(); }")
+    check("the Boards panel shows a new scan at once", ok)
+    # the drawer's P&L keeps updating with focus left on one of its buttons (the hide/show button after a click)
+    await q("() => { twSave({ tab: 'pos', open: true }); twRender(); document.getElementById('twToggle').focus(); const t = document.querySelector('#twBody table'); if (t) t.dataset.dk7 = '1'; }")
+    await asyncio.sleep(2.2)
+    r = await q("() => [document.activeElement && document.activeElement.id, !document.querySelector('#twBody table[data-dk7]')]")
+    check("the drawer keeps refreshing with focus on its hide/show button", r == ["twToggle", True], r)
+    await q("() => document.activeElement.blur()")
+    # the 1D button says when the trading day starts in PHT today (9 AM in New York winter time)
+    r = await q("() => [document.querySelector('#dkBar [data-dr=\"1D\"]').title, sessLbl(8)]")
+    check("the 1D hint names today's start in PHT", r[1] in r[0] and "PHT" in r[0], r)
+    check("part 7 sent no order", len(sent()) == n, len(sent()) - n)
+
+PARTS = [part1, part2, part3, part4, part5, part6, part7]
 
 async def main():
     serve()

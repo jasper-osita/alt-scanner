@@ -106,12 +106,12 @@ async def main():
         check("13d) armed on demo, then the account turns live on the same market: Buy only arms there, nothing sent", r[0] and r[1] and r[2] == "Click again to send" and got == 0, [r, got, await q("() => QT.err")])
         # ...and while cTrader is (re)connecting: a click only connects and sends nothing, even with demo confirm off and the account turning out live ("Allow live" on);
         # no stop or target, so the old code's send would go through after the reconnect (mocks only)
-        await q("() => { QT.side = 'buy'; QT.armed = null; QT.cfDemo = false; QT.cfLive = true; window._sltp = [QT.sl, QT.tp]; QT.sl = false; QT.tp = false; window._cfg = trCfg(); trSave({ ...window._cfg, live: true, acct: '4242' }); CTT.state = 'closed'; }"); n = len(sent())
-        await q("() => document.querySelector('#qtBox [data-qs=\"buy\"]').click()")
+        await q("() => { QT.side = 'buy'; QT.armed = null; QT.cfDemo = false; QT.cfLive = true; window._sltp = [QT.sl, QT.tp]; QT.sl = false; QT.tp = false; window._cfg = trCfg(); trSave({ ...window._cfg, live: true, acct: '4242' }); }"); n = len(sent())
+        await q("() => { const b = document.querySelector('#qtBox [data-qs=\"buy\"]'); CTT.state = 'closed'; b.click(); }")   # one step: the desk clock removes the box once the connection isn't ready
         cn = await wait("() => CTT.state === 'ready' && String(CTT.acct.ctidTraderAccountId) === '4242' && CTT.live", 30); await asyncio.sleep(2); got = len(sent()) - n
         check("13e) a click while cTrader is connecting only connects: nothing sent, even when the account turns out live", cn and got == 0 and "Nothing was sent" in await q("() => QT.err"), [cn, got, await q("() => [CTT.state, CTT.live, QT.err]")])
         await q("() => { trSave(window._cfg); [QT.sl, QT.tp] = window._sltp; QT.armed = null; QT.err = ''; CTT.state = 'closed'; cttConnect().catch(() => {}); }")   # back on the demo account for the rest
-        print("    back on demo:", await wait("() => CTT.state === 'ready' && String(CTT.acct.ctidTraderAccountId) === '777' && !CTT.live", 30))
+        check("13f) back on the demo account for the rest of the test", await wait("() => CTT.state === 'ready' && String(CTT.acct.ctidTraderAccountId) === '777' && !CTT.live", 30), await q("() => [CTT.state, CTT.acct && CTT.acct.ctidTraderAccountId, CTT.live]"))
         await q("() => { QT.cfDemo = false; chSetSym('CT:XAUUSD'); }")
         await wait("() => chVis()[0].sym === 'CT:XAUUSD' && chVis()[0].t.length > 50 && QT.sym === 'CT:XAUUSD'", 30)
         await wait("() => { const x = cttSym('CT:XAUUSD'); return x && (CTT.spots[x.symbolId] || {}).bid > 0; }", 20); await asyncio.sleep(0.5)

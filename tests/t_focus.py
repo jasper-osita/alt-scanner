@@ -366,10 +366,16 @@ TDW = LN + """
     const ok = t === "Focus this week: Metals (Gold, Silver). Since Monday: still metals." && t2 === "Focus this week: Metals (Gold, Silver). Since Monday: shifted to US indices." && tdWeekHTML().startsWith(fcWeekLine());
     b.click(); return ok || [t, t2]; } finally { done(); }"""
 TDNONE = LN + """
-  prep(); try { FC.day = { top: [], since: {} }; FC.call = null; const a = [fcTodayLine(), fcWeekLine()]; FC.day = null; return a.concat([fcTodayLine()]); } finally { done(); }"""
+  prep(); try { FC.day = { top: [], since: {} }; FC.call = null; const a = [fcTodayLine(), fcWeekLine()]; FC.day = null; MACRO.rows = []; return a.concat([fcTodayLine()]); } finally { done(); }"""
 TDWK = LN + """
   const sat = Date.UTC(2026, 11, 12, 2, 0), ws = fcWeek(sat); prep(sat); try { full(); FC.call = call({ key: ws.key, open: ws.open, at: sat }); FC.shift.key = ws.key;
     return tx(box(fcWeekLine(sat))); } finally { done(); }"""
+STORED = LN + """
+  const O2 = { na: window.ncAdd, dt: window.fcDayTop, lc: window.fcLoadCall }, got = [], loads = []; prep(); MACRO.rows = [{ symbol: "CT:XAUUSD", name: "Gold", group: "Metals", ct: true }];
+  Object.assign(window, { ncAdd: n => { got.push(n.title); return n; }, fcDayTop: () => day().top, fcLoadCall: () => { loads.push(1); return Promise.resolve(null); } });
+  try { FC.call = FC.day = null; localStorage.setItem("finder-focus", JSON.stringify({ weeks: { [w.key]: { call: call() } }, day: { key: null, since: {}, alerted: [], top: [] } }));
+    const a = tx(box(fcTodayLine())), b = tx(box(fcWeekLine())), saved = localStorage.getItem("finder-focus");
+    return [a, b, got.length, loads.length, FC.call, FC.day, fcStore().weeks[w.key] && !!fcStore().weeks[w.key].call]; } finally { Object.assign(window, { ncAdd: O2.na, fcDayTop: O2.dt, fcLoadCall: O2.lc }); done(); }"""
 async def part6(pg, q, wait):
     print("6) Trading day: the top 3 line and the week's focus line")
     j = lambda js, _q=q: _q("() => { " + js + " }")
@@ -377,6 +383,7 @@ async def part6(pg, q, wait):
     r = await j(TDW); await asyncio.sleep(0.5); pgn = await q("() => page")
     check("Trading day This week: the focus line, click goes to the card", [r, pgn] == [True, "macroov"], [r, pgn])
     r = await j(TDNONE); check("no focus data: no line", r == ["", "", ""], r)
+    r = await j(STORED); check("Trading day lines fill from the stored call and the rows without the overview", r == ["Top 3 today: Gold ↑ · GBP/JPY ↑ · Nasdaq 100 ↓", "Focus this week: Metals (Gold, Silver). Since Monday: still metals.", 0, 0, None, None, True], r)
     r = await j(TDWK); check("weekend: the week line says Next week, without Since Monday", r == "Next week: Metals (Gold, Silver).", r)
 
 PARTS = [part1, part2, part3, part3b, part4, part5, part6]

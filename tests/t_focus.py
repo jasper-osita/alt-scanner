@@ -88,7 +88,7 @@ async def part2(pg, q, wait):
 # ---- part 3: the week's call, the live read and the reasons (stubbed fetches; synthetic rows) ----
 # candles end at the week's open; a giant Monday candle (stamped at the open) is added unless G is off. JPY pairs rise (GBP/JPY fastest), the rest sit flat.
 F3 = """const NOW = Date.UTC(2026, 11, 9, 2, 0), O = { ck: window.ctKlines, k: window.klines, rows: MACRO.rows, ct: new Set(CT_SYMS) }, W = { n: 0, to: [], G: true, bad: new Set(), all: false };
-  const SL = { GBPJPY: 2, XAU: 1, XAG: 1, SPX: 1, NDX: 1 }, RG = { UVXY: 200, XAU: 15, XAG: 15, SPX: 12, NDX: 12 };
+  const SL = { UVXY: 5, GBPJPY: 2, XAU: 1, XAG: 1, SPX: 1, NDX: 1 }, RG = { UVXY: 200, XAU: 15, XAG: 15, SPX: 12, NDX: 12 };
   const nm = s => s.replace(/^CT:/, "");
   const slope = s => SL[nm(s)] != null ? SL[nm(s)] : /JPY/.test(nm(s)) ? 1 : 0, rng = s => RG[nm(s)] || (/JPY/.test(nm(s)) ? 14 : 10);
   const gen = (sym, tf, limit, toMs) => { if (W.all || W.bad.has(sym)) throw new Error("no candles"); W.n++;

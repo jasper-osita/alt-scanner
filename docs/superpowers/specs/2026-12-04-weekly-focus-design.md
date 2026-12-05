@@ -9,7 +9,14 @@ The answer is where the moves are (big ranges, clean trends), plus which way the
 three sets of charts before he knows where to look. His trades are entered on 15m in Asia and London and held for the day, so
 a group with large, clean daily moves is worth more than one that's drifting the right way slowly.
 
+Added on 5 Dec, after he approved the weekly design: "create a top 3 assets to trade for that day, and for the week. I
+usually scan trades for the day and always try to find the most meaningful asset to trade that day, because I don't want to
+be in a wrong market with low momentum and volatility when there's already a runner I can participate in."
+
 ## Decided by Jas
+- **The weekly design below: approved** ("yes", 5 Dec).
+- **A top 3 to trade today and a top 3 for the week**, across the markets, so he's in the market that's running, not a
+  quiet one. The proposals for how are in "Top 3 today" and "Top 3 this week" below.
 - **What "the money is there" means (C):** rank the groups by *where the moves are*: how big this week's ranges are against
   their own normal, and how many markets trend cleanly. Explain with *where the money is going*: risk-on/off, the dollar,
   what funds added. He picked C from: A (moves only), B (direction of capital only), C (rank by A, explain with B).
@@ -43,10 +50,11 @@ a group with large, clean daily moves is worth more than one that's drifting the
 
 ## Goals
 1. A **"Focus this week"** card that ranks metals, forex and US indices, names the leader, gives the reason and direction,
-   and lists the 3 markets to watch in the leader.
+   and lists the top 3 markets for the week.
 2. **The week's call**, fixed for the week, made from candles closed before the week's open.
 3. **A live ranking** next to it, and a shift note plus one bell alert when the live leader clearly overtakes the call.
-4. One line in the Trading day page's **This week** view.
+4. **A live top 3 for today**: the markets running today, with an alert when a new one joins during Asia or London.
+5. One line in the Trading day page's **This week** view and one in its **Today** view.
 
 ## Non-goals
 - No orders and no trade decisions: it says where to look, not what to trade.
@@ -135,11 +143,35 @@ two reasons:
 
 A reason with no data is left out, never shown as "—".
 
-## Markets to watch
-- **Which:** the top 3 markets in the leading group, by the same score per market (range part + 40 if in a clean trend).
-  For forex, the top 3 pairs of the currency in play.
+## Top 3 this week (Claude's proposal)
+- **Which:** the 3 best markets across all three groups (the 4 metals, the 28 pairs, the 4 indices), by the same score per
+  market: range part + 40 if in a clean trend. They usually come from the leading group, but a runner elsewhere still
+  shows (e.g. "Gold, Silver, GBP/JPY").
+- **When:** made with the week's call, from the same candles cut at the week's open, and kept for the week. The live
+  ranking's own top 3 shows in the "Now" line only when it differs.
 - **Each one shows:** its name, an arrow for its trend, and its range vs normal.
 - **Clicking one:** opens its chart through `openChart` (respects "Open charts in").
+
+## Top 3 today (Claude's proposal)
+The market that's running today, so the day isn't spent in a quiet one.
+- **Pool:** all three groups, whatever the week's focus is. Markets closed today (e.g. US indices on a US holiday) are left
+  out.
+- **Live:** re-ranked with each forex scan (about every 15 minutes while a forex page is open) and with live prices between
+  scans. It follows the broker's daily candle, like the "Day range" tags elsewhere.
+- **Score, 0–100:**
+  - **Pace, 0–50.** Today's range so far against what that market usually covers by this hour: 1× its usual pace = 25,
+    2× or more = 50. The usual pace is the typical share of a day's range done by this hour, from its last 20 days of 1H
+    candles. The scan works it out while it has the candles and keeps 24 numbers on the row.
+  - **Momentum, 0–35.** 1H and 4H trending the same way = 20. Plus 15 if the momentum read is in its "momentum" stage
+    (`r.momo`) or the 1H or 4H is AOTS. Minus 10 if the move is stretched (`momo.stretched`).
+  - **Room left, 0–15.** Day range used (`dayUsed`): up to 100% = 15, falling to 0 at 150%. A market that has already
+    done one and a half normal days is mostly spent for a trade held for the day.
+- **Shown as:** "Gold ↑ · moving 1.8× its usual pace · 1H and 4H up · 65% of a day used".
+- **Since:** each one says when it entered today's top 3 ("since 12:40 PM"), so a new runner stands out.
+- **New runner alert:** when a market enters today's top 3 during Asia or London (session 8:00–18:00, his entry windows),
+  the bell says "New in today's top 3: GBP/JPY ↑, moving 2.1× its usual pace". At most once per market per day, kind
+  "Money flow", in-app, Phone off until switched on.
+- **Not a trade signal:** it says where the movement is, not where to enter. The NBB setup is still his to find on 15m.
 
 ## This week's events
 - The next 3 high-impact events this week from `calAll()`, listed under the card as context. They aren't scored.
@@ -156,19 +188,26 @@ A reason with no data is left out, never shown as "—".
 - **Shifting back:** the note clears when the call's group leads again; no alert for that.
 
 ## Where it shows
-1. **The forex overview** (`macroov`): a "Focus this week" card above the Money Flow card, at full width on desktop,
-   stacked on phones.
+1. **The forex overview** (`macroov`): a card above the Money Flow card, at full width on desktop, stacked on phones. Top
+   3 today comes first (it's what he checks every day), then the week's focus.
 2. **Trading day → This week** (`tdWeekHTML`): one line at the top, e.g. "Focus this week: Metals (Gold, Silver). Since
    Monday: still metals." or "… shifted to US indices." Clicking it opens the forex overview at the card.
+3. **Trading day → Today** (`tdTodayHTML`): one line at the top, e.g. "Top 3 today: Gold ↑ · GBP/JPY ↑ · Nasdaq 100 ↓".
+   Each name opens its chart.
 
 Text sketch (desktop):
 ```
+Top 3 today                                                     live · 2:15 PM
+1  Gold ↑        moving 1.8× its usual pace · 1H and 4H up · 65% of a day used   since 9:10 AM
+2  GBP/JPY ↑     moving 2.1× · 1H and 4H up, momentum · 80% used                 since 12:40 PM
+3  Nasdaq 100 ↓  moving 1.3× · 1H and 4H down · 40% used                         since 8:00 AM
+
 Focus this week                              Call made Mon 8:00 AM · Metals
 Metals      ████████░░ 78  ranges 140% of normal · 3 of 4 trending up
 US indices  █████░░░░░ 52  ranges 105% · 2 of 4 trending, mixed
 Forex       ███░░░░░░░ 31  the dollar, weaker: ranges 80% · 3 of 7 USD pairs trending
 Why metals, leaning up: dollar −0.9% on the week · funds added to gold longs
-Watch: Gold ↑ 152% · Silver ↑ 141% · Platinum ↑ 118%
+Top 3 this week: Gold ↑ 152% · Silver ↑ 141% · GBP/JPY ↑ 133%
 Now: metals still lead (live 81 · 49 · 35)
 This week: Wed 8:30 PM US CPI · Thu 2:00 AM Fed decision · Fri 8:30 PM US jobs
 ```
@@ -182,6 +221,10 @@ This week: Wed 8:30 PM US CPI · Thu 2:00 AM Fed decision · Fri 8:30 PM US jobs
   synced between devices.
 - **While the call's candles are still loading:** the card shows the live ranking with "Working out this week's call…".
 - **Shift state:** the shift's first-seen time and the alerts already sent are stored per week in the same key.
+- **Today's top 3:** each market's "since" time and the new-runner alerts already sent are stored per trading day
+  (today only) in the same key, so a reload doesn't alert again.
+- **The usual pace by hour:** worked out by the scan from the 1H candles it already fetches (`analyse` has 400), so
+  there's no new fetching.
 
 ## Constraints
 - Single file `index.html`. The pure scoring and cut-off functions are kept apart from the drawing, so a test can feed
@@ -195,6 +238,8 @@ This week: Wed 8:30 PM US CPI · Thu 2:00 AM Fed decision · Fri 8:30 PM US jobs
 - Tests: a new `t_focus`.
   - Synthetic candles with known answers: range ratio, trending share, score order.
   - A yen week (only the JPY pairs moving) puts forex first, with the yen named. A quiet forex week doesn't.
+  - Top 3 today: a fast, aligned market outranks a quiet one; a spent one (150%+ of a day) drops; a closed market is left
+    out; a new entrant during Asia or London alerts once and gets its "since" time.
   - The cut-off leaves out Monday's candle, and the weekend shows next week's call.
   - The shift needs both the margin and the hour, and alerts once.
   - The card and the Trading day line render.

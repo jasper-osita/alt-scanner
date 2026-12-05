@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.05.1458">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.05.1506">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -4772,7 +4772,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.05.1458";
+const APP_VERSION = "2026.12.05.1506";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -13396,6 +13396,113 @@ document.addEventListener("click", e => {              // after Quick trade's ow
 try { if (localStorage.getItem("finder-qt-cfdemo-v1") == null) { QT.cfDemo = true; qtSave(); localStorage.setItem("finder-qt-cfdemo-v1", "1"); } } catch (e) {}   // once: demo asks twice too
 window.addEventListener("resize", () => { if (dkOn() !== document.body.classList.contains("desk")) dkSync(); });   // phone ↔ desktop width
 dkSync();                                              // boot: the first page may already be a chart tab
+</script>
+
+<script id="focus">/* ===================== Focus this week and top 3 today ===================== */
+/* The week's call (cut at the week's open, stored), the live read from the scan, and the reasons for each group's direction. */
+const FC_KEY = "finder-focus";
+const FC = { call: null, live: null, day: null, err: null, loading: null, retryAt: 0 };
+const FC_FUNDS = { metals: "088691", idx: "209742", USD: "098662", EUR: "099741", GBP: "096742", JPY: "097741", AUD: "232741", NZD: "112741", CAD: "090741", CHF: "092741" };
+const FC_NAME = { USD: "Dollar", EUR: "Euro", GBP: "Pound", JPY: "Yen", AUD: "Aussie dollar", NZD: "Kiwi dollar", CAD: "Canadian dollar", CHF: "Swiss franc" };
+function fcStore() {                                  // { weeks: { [key]: { call, shift } }, day: { key, since, alerted, top } }; never throws
+  let s = null; try { s = JSON.parse(localStorage.getItem(FC_KEY) || "null"); } catch (e) {}
+  s = s && typeof s === "object" ? s : {};
+  if (!s.weeks || typeof s.weeks !== "object") s.weeks = {};
+  if (!s.day || typeof s.day !== "object") s.day = { key: null, since: {}, alerted: [], top: [] };
+  return s;
+}
+function fcStoreSave(s) {                             // the newest 8 weeks are kept
+  const keys = Object.keys(s.weeks).map(Number).sort((a, b) => b - a).slice(8); keys.forEach(k => delete s.weeks[k]);
+  try { localStorage.setItem(FC_KEY, JSON.stringify(s)); } catch (e) {}
+}
+const fcMaFn = () => { const m = typeof $ === "function" && $("maType"); return m && m.value === "sma" ? sma : ema; };
+const fcChg5 = c => c && c.length >= 6 && c[c.length - 6] > 0 ? (c[c.length - 1] / c[c.length - 6] - 1) * 100 : null;   // % over the last 5 daily closes
+function fcPool(rows) {                               // the markets that count: one forex feed, one row per market (the broker's wins), plus the volatility row
+  const fxg = rows.some(r => r.group === "Forex") ? "Forex" : "MEXC Forex", by = new Map();
+  rows.forEach(r => { const k = fcGroupOf(r) ? (fcGroupOf(r) === "fx" && r.group !== fxg ? null : "g|" + (r.name || r.symbol)) : r.name === "Volatility (VIX)" ? "vol" : null; if (!k) return;
+    const o = by.get(k); if (!o || (r.ct && !o.ct)) by.set(k, r); });
+  return [...by.values()];
+}
+const fcItem = (r, kd, range, trend, mt) => ({ sym: r.symbol, name: r.name, k: fcGroupOf(r) || "vol", pair: fcGroupOf(r) === "fx" ? (r.pair || coin(r.symbol)) : undefined, range, trend, chg5: fcChg5(kd && kd.c), mt });
+function fcCut(k, ms, cut) {                          // the closed candles that ended by `cut`
+  const n = k.t.filter(t => t + ms <= cut).length, o = {}; Object.keys(k).forEach(x => o[x] = Array.isArray(k[x]) ? k[x].slice(0, n) : k[x]); return o;
+}
+async function fcFetch(sym, tf, limit, open) {
+  const k = CT_SYMS.has(sym) ? await ctKlines(sym, tf, limit, false, open) : await klines(sym, tf, limit);
+  return fcCut(k, tf === "1d" ? 864e5 : 144e5, open);
+}
+const fcClean = i => ({ sym: i.sym, name: i.name, k: i.k, pair: i.pair, range: i.range, trend: i.trend, chg5: i.chg5 });
+function fcPack(rank, items, cut) {
+  const groups = rank.groups.map(g => ({ k: g.k, label: g.label, score: g.score, range: g.range == null ? null : g.range, n: g.n || 0, trending: g.trending || 0, dir: g.dir || null, ccy: g.ccy || null, move: g.move == null ? null : g.move }));
+  const fx = rank.groups.find(g => g.k === "fx");
+  return { groups, leader: rank.leader, top3: rank.top3.map(fcClean), ccy: fx && fx.score != null ? fx.ccy : null, why: fcWhy(rank, items, cut) };
+}
+async function fcLoadCall(force = false, now = Date.now()) {
+  const w = fcWeek(now), st = fcStore(), kept = st.weeks[w.key];
+  if (!force && kept && kept.call) return FC.call = kept.call;
+  if (FC.loading) return FC.loading;                  // one load at a time: join the one in flight
+  if (!force && FC.retryAt > now) return null;
+  FC.loading = (async () => {
+    try {
+      const maFn = fcMaFn(), pool = fcPool(MACRO.rows), items = [];
+      const one = async r => { try {
+        const vol = r.name === "Volatility (VIX)", kd = await fcFetch(r.symbol, "1d", 130, w.open), k4 = vol ? null : await fcFetch(r.symbol, "4h", 160, w.open);
+        if (vol) return items.push(fcItem(r, kd, null, null, null));
+        const s4 = structure(k4, maFn), s1 = structure(kd, maFn), up = s => ["Bull stack", "Pullback in bull"].includes(s.state), dn = s => ["Bear stack", "Pullback in bear"].includes(s.state);
+        items.push(fcItem(r, kd, fcRangeRatio(kd, w.open), fcTrend(s4, s1, aots(k4, maFn, "4H")), up(s4) && up(s1) ? "Uptrend" : dn(s4) && dn(s1) ? "Downtrend" : "Mixed"));
+      } catch (e) { /* this market is skipped */ } };
+      for (let i = 0; i < pool.length; i += 4) await Promise.all(pool.slice(i, i + 4).map(one));
+      const rank = fcRank(items);
+      if (rank.leader == null) { FC.err = "Not enough candles to read this week yet"; FC.retryAt = now + 10 * 60e3; return null; }
+      const call = Object.assign({ key: w.key, open: w.open, at: now }, fcPack(rank, items, w.open));
+      const s2 = fcStore(); s2.weeks[w.key] = { call, shift: (s2.weeks[w.key] && s2.weeks[w.key].shift) || { since: null, alerted: [] } }; fcStoreSave(s2);
+      FC.err = null; FC.retryAt = 0; return FC.call = call;
+    } finally { FC.loading = null; }
+  })();
+  return FC.loading;
+}
+function fcLiveRead(rows, now = Date.now()) {         // the ranking from the scan's rows as they are now (today's range counts at once)
+  const items = fcPool(rows).map(r => {
+    const d = r.d1 && r.d1.t && r.d1.t.length >= 25 ? r.d1 : null, u = dayUsed(r.day, r.price);
+    let mt = null; try { mt = macroTrend(r); } catch (e) {}
+    return fcItem(r, d, d ? fcRangeRatio(d, Infinity, u) : null, r.s4h && r.s1d ? fcTrend(r.s4h, r.s1d, r.aots4h) : null, mt);
+  });
+  const rank = fcRank(items), live = Object.assign(fcPack(rank, items, Infinity), { at: MACRO.at });
+  return FC.live = live;
+}
+const fcSgn = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + "%";
+function fcFunds(code, cut, what) {                   // "Funds added to gold longs": the weekly change in the managed-money (or leveraged funds) position; a report out after the cut is left out
+  const f = FUND.cotf && FUND.cotf.rows && FUND.cotf.rows[code]; if (!f || !f.chg) return null;
+  if (cut !== Infinity && !(f.t && f.t + 3 * 864e5 + 20.5 * 3600e3 <= cut)) return null;
+  return `Funds ${f.chg > 0 ? "added to" : "cut"} ${what} longs`;
+}
+function fcWhy(rank, items, cut) {                    // up to 2 reasons per group; a reason with no data is left out
+  const by = n => items.find(i => i.name === n), chg = n => { const i = by(n); return i && i.chg5 != null ? i.chg5 : null; }, out = {};
+  const grp = k => rank.groups.find(g => g.k === k) || {}, two = a => a.filter(Boolean).slice(0, 2);
+  const usd = items.filter(i => i.k === "fx" && i.pair && i.chg5 != null && (i.pair.startsWith("USD") || i.pair.endsWith("USD"))).map(i => (i.pair.startsWith("USD") ? 1 : -1) * i.chg5);
+  const dollar = usd.length >= 3 ? usd.reduce((a, b) => a + b, 0) / usd.length : null, g5 = chg("Gold"), s5 = chg("Silver");
+  out.metals = { dir: grp("metals").dir || null, reasons: two([
+    g5 != null && s5 != null ? `Gold ${fcSgn(g5)}, Silver ${fcSgn(s5)} on the week` : g5 != null ? `Gold ${fcSgn(g5)} on the week` : null,
+    dollar != null ? `Dollar ${fcSgn(dollar)} on the week` : null, fcFunds(FC_FUNDS.metals, cut, "gold")]) };
+  const fx = grp("fx"), rs = [];
+  if (fx.ccy && fx.all) {
+    const c = fx.ccy, nm = FC_NAME[c] || c;
+    if (fx.move != null) rs.push(`${nm} ${fcSgn(fx.move)} on the week`);
+    const ord = [...fx.all].sort((a, b) => a.move - b.move), weak = ord[0], strong = ord.at(-1), other = fx.dir === "weaker" ? strong : weak;
+    if (other && other.ccy !== c) {
+      const me = fx.dir === "weaker" ? (weak.ccy === c ? "weakest" : "weaker") : (strong.ccy === c ? "strongest" : "stronger"), you = fx.dir === "weaker" ? "strongest" : "weakest";
+      const p = FX_PAIRS.find(x => x === c + other.ccy || x === other.ccy + c);
+      rs.push(`${c} ${me}, ${other.ccy} ${you}${p ? ": " + p.slice(0, 3) + "/" + p.slice(3) : ""}`);
+    }
+    rs.push(fcFunds(FC_FUNDS[c], cut, nm.toLowerCase().replace(/^dollar$/, "dollar index")));
+  }
+  out.fx = { dir: fx.dir || null, ccy: fx.ccy || null, reasons: two(rs) };
+  const sp = by("S&P 500"), nq = by("Nasdaq 100"), tone = sp && nq && sp.mt === "Uptrend" && nq.mt === "Uptrend" ? "Risk-on: S&P 500 and Nasdaq 100 both in uptrends"
+    : sp && nq && sp.mt === "Downtrend" && nq.mt === "Downtrend" ? "Risk-off: S&P 500 and Nasdaq 100 both in downtrends" : null;
+  const vx = items.find(i => i.k === "vol"), vol = vx && vx.chg5 != null && Math.abs(vx.chg5) >= 5 ? `Volatility ${vx.chg5 > 0 ? "rising" : "falling"} (${fcSgn(vx.chg5)} on the week)` : null;
+  out.idx = { dir: grp("idx").dir || null, reasons: two([tone, sp && nq && sp.chg5 != null && nq.chg5 != null ? `Nasdaq 100 ${fcSgn(nq.chg5)}, S&P 500 ${fcSgn(sp.chg5)} on the week` : null, vol, fcFunds(FC_FUNDS.idx, cut, "Nasdaq")]) };
+  return out;
+}
 </script>
 
 

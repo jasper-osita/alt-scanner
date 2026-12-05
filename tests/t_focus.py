@@ -164,7 +164,58 @@ async def part3b(pg, q, wait):
     r = await j(LIVEVIX); check("VIX row is kept out of the live ranking", r == [True, True, True], r)
     r = await j(TOMS); check("toMs is the open on a weekday and not in the future on a weekend", r == [True, True], r)
 
-PARTS = [part1, part2, part3, part3b]
+
+# ---- part 4: the shift, new runners, the Money flow bell kind (clock passed in; nothing is sent anywhere) ----
+# Dec 2026 is New York winter time: the session clock is PHT - 1h, so 13:00 UTC = sessH 20 and 02:00 UTC = sessH 9
+F4 = """const M = 60e3, T0 = Date.UTC(2026, 11, 8, 13, 0), call = { leader: "metals" };
+  const lv = (idx, met = 62, leader = "idx") => ({ leader, groups: [{ k: "idx", score: idx }, { k: "metals", score: met }, { k: "fx", score: 40 }] });
+  const chk = (l, t, st) => { const r = fcShiftCheck(call, l, T0 + t * M, st); return [r.to, r.alert]; };"""
+S14 = F4 + """
+  const st = { since: null, alerted: [] }; chk(lv(76), 0, st); return chk(lv(76), 120, st);"""
+S59 = F4 + """
+  const st = { since: null, alerted: [] }; chk(lv(77), 0, st); return chk(lv(77), 59, st);"""
+S60 = F4 + """
+  const st = { since: null, alerted: [] }; chk(lv(77), 0, st); const a = chk(lv(77), 60, st), b = chk(lv(77), 90, st); return [a, b];"""
+SBACK = F4 + """
+  const st = { since: null, alerted: [] }; chk(lv(77), 0, st); chk(lv(77), 60, st); const a = chk(lv(55, 62, "metals"), 70, st);
+  const b = chk(lv(77), 80, st), c = chk(lv(77), 100, st);   // back again: the clock restarts at 80, so 20 minutes is not shown yet
+  return [a, b, c].every(x => x[0] === null && x[1] === false) ? [null, false] : [a, b, c];"""
+R4 = """const M = 60e3, H = 3600e3, T9 = Date.UTC(2026, 11, 8, 2, 0), T20 = Date.UTC(2026, 11, 8, 13, 0);
+  const it = (sym, o = {}) => Object.assign({ sym, name: sym, dir: "up", pace: 2.1, used: 80 }, o), top = (...a) => a.map(x => it(x));
+  const fresh = () => ({ key: null, since: {}, alerted: [], top: [] });"""
+R20 = R4 + """
+  if (sessH(T20) !== 20) return "clock " + sessH(T20); const st = fresh(); fcDayCheck(top("A", "B", "C"), T20, st, T20);
+  const r = fcDayCheck(top("A", "B", "D"), T20 + 5 * M, st, T20 + 5 * M); return [r.since.D === T20 + 5 * M, r.alerts.length];"""
+R9 = R4 + """
+  if (sessH(T9) !== 9) return "clock " + sessH(T9); let st = fresh(); fcDayCheck(top("A", "B", "C"), T9, st, T9);
+  const r = fcDayCheck(top("A", "B", "D"), T9 + 5 * M, st, T9 + 5 * M);
+  st = JSON.parse(JSON.stringify(st));                            // a reload
+  fcDayCheck(top("A", "B", "C"), T9 + 10 * M, st, T9 + 10 * M);   // D drops out ...
+  const again = fcDayCheck(top("A", "B", "D"), T9 + 15 * M, st, T9 + 15 * M);   // ... and comes back: new since, no second alert
+  return [r.alerts.length + (r.alerts[0] && r.alerts[0].sym === "D" ? 0 : 99), again.alerts.length + (again.since.D === T9 + 15 * M ? 0 : 99)];"""
+ROLD = R4 + """
+  const mk = ago => { const st = fresh(); fcDayCheck(top("A", "B", "C"), T9, st, T9); const n = T9 + 40 * M; return fcDayCheck(top("A", "B", "D"), n, st, n - ago * M).alerts.length; };
+  const old = mk(31), edge = mk(30); return old === 0 && edge === 1 ? 0 : [old, edge];"""
+NCK = """return [NC_KINDS.includes("Money flow"), ncPref("Money flow").on, tgKind(null, "Money flow")];"""
+NOTE = """const O = ncAdd, got = []; window.ncAdd = n => { got.push(n); return n; };
+  try { fcNotify({ to: "idx", alert: true, score: 81, vs: 62, from: "metals" }, [{ sym: "GBPJPY", name: "GBP/JPY", dir: "up", pace: 2.14, used: 80.4 }, { sym: "XAU", name: "Gold", dir: null, pace: 1.5, used: null }]);
+    fcNotify({ to: "idx", alert: false }, []); return got.map(n => [n.kind, n.action, n.sym || null, n.title, n.detail]); } finally { window.ncAdd = O; }"""
+async def part4(pg, q, wait):
+    print("4) the shift, new runners, the Money flow bell kind")
+    j = lambda js, _q=q: _q("() => { " + js + " }")
+    r = await j(S14); check("shift: a 14-point lead isn't a shift", r == [None, False], r)
+    r = await j(S59); check("shift: 15 points but only 59 minutes isn't shown yet", r == [None, False], r)
+    r = await j(S60); check("shift: after 60 minutes, shown and alerted once", r == [["idx", True], ["idx", False]], r)
+    r = await j(SBACK); check("shift: back to the call's group clears it, no alert", r == [None, False], r)
+    r = await j(R20); check("runner outside Asia/London: since recorded, no alert", r == [True, 0], r)
+    r = await j(R9); check("runner during Asia: one alert, not again after a reload", r == [1, 0], r)
+    r = await j(ROLD); check("runner from rows 31 minutes old: no alert", r == 0, r)
+    r = await j(NCK); check("Money flow is a bell kind, on in the app, off on the phone by default", r == [True, True, False], r)
+    r = await j(NOTE); check("the alerts read plainly", r == [["Money flow", "focus", None, "The flow has shifted to US indices", "Live 81 vs metals 62 \u00b7 this week's call was metals"],
+        ["Money flow", "chart", "GBPJPY", "New in today's top 3: GBP/JPY \u2191", "Moving 2.1\u00d7 its usual pace \u00b7 1H and 4H up \u00b7 80% of a day used"],
+        ["Money flow", "chart", "XAU", "New in today's top 3: Gold", "Moving 1.5\u00d7 its usual pace"]], r)
+
+PARTS = [part1, part2, part3, part3b, part4]
 async def main():
     serve()
     async with async_playwright() as pw:

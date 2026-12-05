@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.05.1520">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.05.1528">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -4772,7 +4772,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.05.1520";
+const APP_VERSION = "2026.12.05.1528";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -5720,7 +5720,7 @@ run();
 /* ===================== Notification center: bell + drawer + toast cards ===================== */
 const NC_KEY = "finder-notifs", NC_DAYS = 7, NC_STATE = { filter: "All", ctErr: null, toasts: [] };
 const NC_TONE = { up: "var(--green)", down: "var(--red)", gold: "var(--accent)", blue: "var(--blue)", warn: "var(--amber)" };
-const NC_KINDS = ["All", "Event risk", "News", "Breakouts", "Setups", "Price", "System"];
+const NC_KINDS = ["All", "Event risk", "News", "Breakouts", "Setups", "Price", "Money flow", "System"];
 let NC = [];
 try { NC = JSON.parse(localStorage.getItem(NC_KEY) || "[]"); } catch (e) { NC = []; }
 const ncSave = () => { try { localStorage.setItem(NC_KEY, JSON.stringify(NC)); } catch (e) {} };
@@ -5735,7 +5735,7 @@ function ncAgo(t) {
 /* Notification settings: per kind, on/off plus banner, sound and pop-up (phone = Telegram, kept in its own settings) */
 const NC_PREF_KEY = "finder-nc-prefs", NC_QUIET = ["System"];   // starts without sound or pop-up
 const NC_TYPES = [["News", "News", "Calendar reminders, big headlines and release reads"], ["Setups", "Setups", "Watchlist, forex and gold triggers"],
-  ["Breakouts", "Breakouts", "Price breaking its 20/50/100"], ["Price", "Price alerts", "Your price levels and chart alerts"], ["System", "System", "cTrader connection and orders"]];
+  ["Breakouts", "Breakouts", "Price breaking its 20/50/100"], ["Price", "Price alerts", "Your price levels and chart alerts"], ["Money flow", "Money flow", "Where to focus this week and new runners today"], ["System", "System", "cTrader connection and orders"]];
 const NC_WAYS = [["on", "On", "Keep it in the bell. Off mutes it everywhere."], ["banner", "Banner", "The card in the corner of The Finder."], ["sound", "Sound", "A short beep."],
   ["device", "Pop-up", "Your computer's or phone's own notification, seen even when The Finder is in the background."], ["phone", "Phone", "A Telegram message."]];
 let NC_PREF = {}; try { NC_PREF = JSON.parse(localStorage.getItem(NC_PREF_KEY) || "{}") || {}; } catch (e) { NC_PREF = {}; }
@@ -5823,6 +5823,7 @@ function ncGo(id) {                                  // open the market behind a
   if (n.action === "ctrader") { goPage("macro"); openCTSettings(); return; }
   if (n.action === "chart" && n.sym && typeof openInCharts === "function") { openInCharts(n.sym); return; }
   if (n.action === "ctsignin") { ctSignIn(); return; }                  // cTrader signed this device out: straight back to its sign-in page
+  if (n.action === "focus") { goPage("macroov"); setTimeout(() => { const el = $("xFocus"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); }, 120); return; }   // the focus card on Overview
   if (n.action === "brief") { goPage("fund"); if (typeof fbOpen === "function") setTimeout(() => fbOpen(n.mk), 60); return; }      // a headline or a release read: that market's brief
   if (!n.sym) return;
   if (bySym[n.sym] || MACRO.by[n.sym]) { openDetail(n.sym); return; }
@@ -5833,7 +5834,7 @@ function ncToast(n) {
   const box = $("ncToasts"), el = document.createElement("div");
   el.className = "nctoast"; el.dataset.t = n.id; el.style.setProperty("--nc", NC_TONE[n.tone] || NC_TONE.gold); el.setAttribute("role", "status");
   el.innerHTML = `<span class="ncic" aria-hidden="true">${ncEsc(n.icon)}</span><div class="ncbody"><div class="nct">${n.sym ? `<b>${ncEsc(coin(n.sym))}</b>` : ""}${ncEsc(n.title)}</div>${n.detail ? `<div class="ncd">${ncEsc(n.detail)}</div>` : ""}
-    <div class="ncacts">${n.sym || n.action ? `<button class="go">${n.action === "ctrader" ? "Open settings" : n.action === "ctsignin" ? "Sign in again" : n.action === "brief" ? "Open brief" : "Open market"}</button>` : ""}<button class="no">Dismiss</button></div></div><span class="ncmeta">now</span>`;
+    <div class="ncacts">${n.sym || n.action ? `<button class="go">${n.action === "ctrader" ? "Open settings" : n.action === "ctsignin" ? "Sign in again" : n.action === "brief" ? "Open brief" : n.action === "focus" ? "Open focus" : "Open market"}</button>` : ""}<button class="no">Dismiss</button></div></div><span class="ncmeta">now</span>`;
   const go = el.querySelector(".go"); if (go) go.onclick = () => ncGo(n.id);
   el.querySelector(".no").onclick = () => ncDropToast(n.id);
   let timer = null; const arm = () => { clearTimeout(timer); timer = setTimeout(() => ncDropToast(n.id), matchMedia("(max-width:760px)").matches ? 5000 : 8000); };
@@ -10383,8 +10384,8 @@ setInterval(riskTick, 60e3); setTimeout(riskTick, 8000);
 
 /* ===================== Phone alerts: Telegram (your own bot; token kept in this browser only) ===================== */
 const TG_KEY = "finder-telegram";
-const TG_KINDS = [["Event risk", "Event risk and protect-your-trade warnings"], ["News", "News reminders"], ["Setups", "Setup triggers (coins, forex, gold)"], ["Breakouts", "Momentum breakouts"], ["Price", "Price alerts"], ["System", "System messages"]];
-const tgCfg = () => lsGet(TG_KEY, null), TG_OFF = ["Breakouts", "System"];      // noisy kinds start switched off
+const TG_KINDS = [["Event risk", "Event risk and protect-your-trade warnings"], ["News", "News reminders"], ["Setups", "Setup triggers (coins, forex, gold)"], ["Breakouts", "Momentum breakouts"], ["Price", "Price alerts"], ["Money flow", "Money flow (focus shifts, new runners)"], ["System", "System messages"]];
+const tgCfg = () => lsGet(TG_KEY, null), TG_OFF = ["Breakouts", "Money flow", "System"];      // noisy kinds start switched off
 const tgKind = (c, k) => { const v = ((c || {}).kinds || {})[k]; return v == null ? !TG_OFF.includes(k) : !!v; };
 const tgOn = () => { const c = tgCfg(); return !!(c && c.token && c.chat); };
 const TGQ = []; let tgBusy = false;
@@ -13471,6 +13472,39 @@ function fcLiveRead(rows, now = Date.now()) {         // the ranking from the sc
   });
   const rank = fcRank(items), live = Object.assign(fcPack(rank, items, Infinity), { at: MACRO.at });
   return FC.live = live;
+}
+/* ---- The shift and new runners: checked on each refresh by the card (fcTick); they change the `st` they are given, the caller saves the store ---- */
+function fcShiftCheck(call, live, now, st) {          // the live leader differs from the call's and leads its group by 15+ points; shown after holding 60 min, alerted once per group per week
+  const sc = (k) => { const g = live && live.groups && live.groups.find(x => x.k === k); return g && g.score != null ? g.score : null; };
+  const to = call && live && call.leader && live.leader && live.leader !== call.leader ? live.leader : null;
+  const a = to ? sc(to) : null, b = to ? sc(call.leader) : null;
+  if (a == null || b == null || a - b < 15) { st.since = null; st.lead = null; return { to: null, alert: false }; }   // no lead (or back to the call): the clock resets
+  if (st.since == null || st.lead !== to) { st.since = now; st.lead = to; }                  // a new candidate restarts the clock
+  if (now - st.since < 60 * 60e3) return { to: null, alert: false };
+  if (!Array.isArray(st.alerted)) st.alerted = [];
+  const alert = !st.alerted.includes(to); if (alert) st.alerted.push(to);
+  return { to, alert, score: a, vs: b, from: call.leader };
+}
+function fcDayCheck(top, now, st, rowsAt) {           // st = the store's day, reset on a new trading day; the first read of a day only seeds, later entrants alert in Asia and London on fresh rows
+  const key = tdKey(now); if (st.key !== key) { st.key = key; st.since = {}; st.alerted = []; st.top = []; }
+  if (!st.since || typeof st.since !== "object") st.since = {}; if (!Array.isArray(st.alerted)) st.alerted = [];
+  const seed = !Object.keys(st.since).length, h = sessH(now), live = h >= 8 && h < 18 && now - rowsAt <= 30 * 60e3, since = {}, alerts = [];
+  top.forEach(i => {
+    if (st.since[i.sym] != null) { since[i.sym] = st.since[i.sym]; return; }
+    since[i.sym] = now;                                // a market that left and came back starts again, but never alerts twice in a day
+    if (!seed && live && !st.alerted.includes(i.sym)) { alerts.push(i); st.alerted.push(i.sym); }
+  });
+  st.since = since; st.top = top.map(i => i.sym);
+  return { since, alerts };
+}
+const fcGroupWord = k => { const l = FC_GROUPS[k] ? FC_GROUPS[k].label : String(k); return l === "US indices" ? l : l.toLowerCase(); };
+function fcNotify(shift, dayAlerts) {                 // the bell cards: the shift, then each new runner
+  if (shift && shift.alert && shift.to) ncAdd({ kind: "Money flow", icon: "🧭", action: "focus", title: `The flow has shifted to ${FC_GROUPS[shift.to].label}`,
+    detail: `Live ${shift.score} vs ${fcGroupWord(shift.from)} ${shift.vs} · this week's call was ${fcGroupWord(shift.from)}` });
+  (dayAlerts || []).forEach(i => {
+    const bits = [i.pace != null ? `Moving ${(Math.round(i.pace * 10) / 10).toFixed(1)}× its usual pace` : null, i.dir ? `1H and 4H ${i.dir}` : null, i.used != null ? `${Math.round(i.used)}% of a day used` : null].filter(Boolean);
+    ncAdd({ kind: "Money flow", icon: "🏃", action: "chart", sym: i.sym, title: `New in today's top 3: ${i.name}${i.dir ? " " + (i.dir === "up" ? "↑" : "↓") : ""}`, detail: bits.join(" · ") });
+  });
 }
 const fcSgn = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + "%";
 function fcFunds(code, cut, what) {                   // "Funds added to gold longs": the weekly change in the managed-money (or leveraged funds) position; a report out after the cut is left out

@@ -20,6 +20,10 @@ a group with large, clean daily moves is worth more than one that's drifting the
     bell gets it once.
 - **How it gets its data (approach B, below):** its own daily candles, so the week's call uses only candles closed before
   the week opened. It comes out the same whenever the app is first opened that week.
+- **Forex is scored by the currency in play** (Claude's pick after the builder check; Jas said "continue"). Each of the 8
+  currencies is scored on its 7 pairs, and forex takes the score of the currency moving most. Scoring all 28 pairs together
+  would almost never let forex lead: a dollar or yen week moves only the 7 pairs containing it. The alternative, its best
+  4 pairs, would let forex lead too often (the best 4 of 28 nearly always beat all 4 metals).
 
 ## Approaches considered
 - **A. Use only the scan's rows.**
@@ -60,11 +64,12 @@ a group with large, clean daily moves is worth more than one that's drifting the
 ## The groups (Claude's call; Jas didn't object)
 - **Metals:** Gold, Silver, Platinum, Palladium (precious metals). Copper and the other industrial metals are left out:
   they aren't what Jas trades, and they follow growth, not the dollar.
-- **Forex:** the 28 pairs in `FX_PAIRS` (group "Forex"). `FX_MORE` exotics are left out.
+- **Forex:** the 28 pairs in `FX_PAIRS` (group "Forex"), read as 8 currencies (USD, EUR, GBP, JPY, CHF, CAD, AUD, NZD),
+  each with its 7 pairs. `FX_MORE` exotics are left out.
 - **US indices:** S&P 500, Nasdaq 100, Dow Jones, Russell 2000.
 - **Rows:** `xRows()`, so the broker's market wins when both sources list it.
-- **Minimum to be ranked:** at least 2 metals, 2 indices and 8 forex pairs with enough candles. Otherwise the group shows
-  "Not enough markets loaded" and isn't ranked.
+- **Minimum to be ranked:** at least 2 metals and 2 indices with enough candles; for forex, at least one currency with 5
+  of its 7 pairs. Otherwise the group shows "Not enough markets loaded" and isn't ranked.
 
 ## The week
 - The week opens at **Monday's Asia open**: session-clock Monday 8:00 (`tdStart` of that Monday's `tdKey`). That's 8 AM PHT
@@ -90,6 +95,17 @@ Per group:
   - plus trending share × 40.
 - **Shown as words:** "ranges 140% of normal · 3 of 4 trending up".
 
+Forex, by the currency in play:
+- **For each currency:** range = the median range vs normal of its pairs; trending = the larger of two shares: its pairs in
+  a clean trend with the currency rising, or with it falling. A pair rises with the currency when the currency is first in
+  the pair (EUR in EUR/USD) and falls with it when it's second.
+- **Score:** same formula as a group. Forex's score is the best currency's; a tie goes to the bigger 5-day move.
+- **Shown as:** "Forex · the yen, weaker: ranges 135% of normal · 5 of 7 JPY pairs trending".
+- **Cost accepted:** the best of 8 overlapping currencies gives forex a small edge over metals or indices that move as
+  much. Each currency is still averaged over 7 pairs, so a quiet forex week can't lead.
+- **When forex leads both the call and the live read but the currency changes** (the yen, then the dollar): the live
+  line says "Forex · now the dollar". That's not a shift, so there's no alert.
+
 Live read:
 - Uses the 5 most recent full daily candles and the scan's current `s4h`/`s1d`/AOTS.
 - Today's unfinished candle counts for range only once its range so far beats that market's 5-day average, so a big day
@@ -105,10 +121,12 @@ two reasons:
   - Gold's and Silver's 5-day change.
   - The dollar's 5-day change against the other majors (`xCcy`-style, from the 28 pairs' daily closes).
   - Funds' (managed money) weekly change in Gold.
-- **Forex:**
-  - The strongest and weakest currency over the 5 days.
-  - The pair made of them when it's in `FX_PAIRS` ("GBP strongest, JPY weakest: GBP/JPY").
-  - The biggest weekly change in funds' currency positions.
+- **Forex** (direction = the currency in play's: stronger or weaker):
+  - Its 5-day change against the others.
+  - The currency at the other end (strongest or weakest), and the pair made of the two when it's in `FX_PAIRS` ("JPY
+    weakest, GBP strongest: GBP/JPY").
+  - Funds' weekly change in that currency's futures (`COT_MK`: Euro, Pound, Yen, Aussie, Kiwi, Canadian dollar, Swiss
+    franc, US dollar index).
 - **US indices:**
   - Risk tone (S&P and Nasdaq trend).
   - The 5-day change of the Nasdaq 100 and S&P 500.
@@ -119,6 +137,7 @@ A reason with no data is left out, never shown as "—".
 
 ## Markets to watch
 - **Which:** the top 3 markets in the leading group, by the same score per market (range part + 40 if in a clean trend).
+  For forex, the top 3 pairs of the currency in play.
 - **Each one shows:** its name, an arrow for its trend, and its range vs normal.
 - **Clicking one:** opens its chart through `openChart` (respects "Open charts in").
 
@@ -147,7 +166,7 @@ Text sketch (desktop):
 Focus this week                              Call made Mon 8:00 AM · Metals
 Metals      ████████░░ 78  ranges 140% of normal · 3 of 4 trending up
 US indices  █████░░░░░ 52  ranges 105% · 2 of 4 trending, mixed
-Forex       ███░░░░░░░ 31  ranges 80% · 6 of 28 trending
+Forex       ███░░░░░░░ 31  the dollar, weaker: ranges 80% · 3 of 7 USD pairs trending
 Why metals, leaning up: dollar −0.9% on the week · funds added to gold longs
 Watch: Gold ↑ 152% · Silver ↑ 141% · Platinum ↑ 118%
 Now: metals still lead (live 81 · 49 · 35)
@@ -175,6 +194,7 @@ This week: Wed 8:30 PM US CPI · Thu 2:00 AM Fed decision · Fri 8:30 PM US jobs
   - The live read adds none: it uses the rows' daily slice from the scan.
 - Tests: a new `t_focus`.
   - Synthetic candles with known answers: range ratio, trending share, score order.
+  - A yen week (only the JPY pairs moving) puts forex first, with the yen named. A quiet forex week doesn't.
   - The cut-off leaves out Monday's candle, and the weekend shows next week's call.
   - The shift needs both the margin and the hour, and alerts once.
   - The card and the Trading day line render.

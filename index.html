@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.05.1506">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.05.1515">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -4772,7 +4772,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.05.1506";
+const APP_VERSION = "2026.12.05.1515";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -13428,7 +13428,7 @@ function fcCut(k, ms, cut) {                          // the closed candles that
   const n = k.t.filter(t => t + ms <= cut).length, o = {}; Object.keys(k).forEach(x => o[x] = Array.isArray(k[x]) ? k[x].slice(0, n) : k[x]); return o;
 }
 async function fcFetch(sym, tf, limit, open) {
-  const k = CT_SYMS.has(sym) ? await ctKlines(sym, tf, limit, false, open) : await klines(sym, tf, limit);
+  const k = CT_SYMS.has(sym) ? await ctKlines(sym, tf, limit, false, Math.min(open, Date.now())) : await klines(sym, tf, limit);
   return fcCut(k, tf === "1d" ? 864e5 : 144e5, open);
 }
 const fcClean = i => ({ sym: i.sym, name: i.name, k: i.k, pair: i.pair, range: i.range, trend: i.trend, chg5: i.chg5 });
@@ -13442,9 +13442,10 @@ async function fcLoadCall(force = false, now = Date.now()) {
   if (!force && kept && kept.call) return FC.call = kept.call;
   if (FC.loading) return FC.loading;                  // one load at a time: join the one in flight
   if (!force && FC.retryAt > now) return null;
-  FC.loading = (async () => {
+  const p = (async () => {
     try {
       const maFn = fcMaFn(), pool = fcPool(MACRO.rows), items = [];
+      if (!pool.length) { FC.err = "Run a scan to read the week"; FC.retryAt = now + 10 * 60e3; return null; }
       const one = async r => { try {
         const vol = r.name === "Volatility (VIX)", kd = await fcFetch(r.symbol, "1d", 130, w.open), k4 = vol ? null : await fcFetch(r.symbol, "4h", 160, w.open);
         if (vol) return items.push(fcItem(r, kd, null, null, null));
@@ -13457,15 +13458,16 @@ async function fcLoadCall(force = false, now = Date.now()) {
       const call = Object.assign({ key: w.key, open: w.open, at: now }, fcPack(rank, items, w.open));
       const s2 = fcStore(); s2.weeks[w.key] = { call, shift: (s2.weeks[w.key] && s2.weeks[w.key].shift) || { since: null, alerted: [] } }; fcStoreSave(s2);
       FC.err = null; FC.retryAt = 0; return FC.call = call;
-    } finally { FC.loading = null; }
+    } catch (e) { FC.err = "Couldn't read the week: " + (e && e.message || e); FC.retryAt = now + 10 * 60e3; return null; }
   })();
-  return FC.loading;
+  FC.loading = p; const clear = () => { if (FC.loading === p) FC.loading = null; }; p.then(clear, clear);
+  return p;
 }
 function fcLiveRead(rows, now = Date.now()) {         // the ranking from the scan's rows as they are now (today's range counts at once)
   const items = fcPool(rows).map(r => {
     const d = r.d1 && r.d1.t && r.d1.t.length >= 25 ? r.d1 : null, u = dayUsed(r.day, r.price);
     let mt = null; try { mt = macroTrend(r); } catch (e) {}
-    return fcItem(r, d, d ? fcRangeRatio(d, Infinity, u) : null, r.s4h && r.s1d ? fcTrend(r.s4h, r.s1d, r.aots4h) : null, mt);
+    return fcItem(r, d, d && r.name !== "Volatility (VIX)" ? fcRangeRatio(d, Infinity, u) : null, r.s4h && r.s1d ? fcTrend(r.s4h, r.s1d, r.aots4h) : null, mt);
   });
   const rank = fcRank(items), live = Object.assign(fcPack(rank, items, Infinity), { at: MACRO.at });
   return FC.live = live;

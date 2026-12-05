@@ -87,8 +87,8 @@ async def part2(pg, q, wait):
 
 # ---- part 3: the week's call, the live read and the reasons (stubbed fetches; synthetic rows) ----
 # candles end at the week's open; a giant Monday candle (stamped at the open) is added unless G is off. JPY pairs rise (GBP/JPY fastest), the rest sit flat.
-F3 = """const NOW = Date.UTC(2026, 11, 9, 2, 0), O = { ck: window.ctKlines, k: window.klines, rows: MACRO.rows, ct: new Set(CT_SYMS) }, W = { n: 0, G: true, bad: new Set(), all: false };
-  const SL = { GBPJPY: 2, XAU: 1, XAG: 1, SPX: 1, NDX: 1 }, RG = { XAU: 15, XAG: 15, SPX: 12, NDX: 12 };
+F3 = """const NOW = Date.UTC(2026, 11, 9, 2, 0), O = { ck: window.ctKlines, k: window.klines, rows: MACRO.rows, ct: new Set(CT_SYMS) }, W = { n: 0, to: [], G: true, bad: new Set(), all: false };
+  const SL = { GBPJPY: 2, XAU: 1, XAG: 1, SPX: 1, NDX: 1 }, RG = { UVXY: 200, XAU: 15, XAG: 15, SPX: 12, NDX: 12 };
   const nm = s => s.replace(/^CT:/, "");
   const slope = s => SL[nm(s)] != null ? SL[nm(s)] : /JPY/.test(nm(s)) ? 1 : 0, rng = s => RG[nm(s)] || (/JPY/.test(nm(s)) ? 14 : 10);
   const gen = (sym, tf, limit, toMs) => { if (W.all || W.bad.has(sym)) throw new Error("no candles"); W.n++;
@@ -101,8 +101,8 @@ F3 = """const NOW = Date.UTC(2026, 11, 9, 2, 0), O = { ck: window.ctKlines, k: w
     { symbol: "XAU", name: "Gold", group: "Metals", ct: true }, { symbol: "XAG", name: "Silver", group: "Metals", ct: true },
     { symbol: "SPX", name: "S&P 500", group: "Indices", ct: true }, { symbol: "NDX", name: "Nasdaq 100", group: "Indices", ct: true }];
   const prep = () => { localStorage.removeItem("finder-focus"); Object.assign(FC, { call: null, live: null, day: null, err: null, loading: null, retryAt: 0 });
-    W.n = 0; W.G = true; W.bad = new Set(); W.all = false; MACRO.rows = rowsOf(); CT_SYMS.clear(); MACRO.rows.forEach(r => { if (!/^X|^S|^N/.test(r.symbol) || r.symbol.startsWith("CT:")) CT_SYMS.add(r.symbol); });
-    window.ctKlines = async (sym, tf, limit, keep, toMs) => gen(sym, tf, limit, toMs);
+    W.n = 0; W.to = []; W.G = true; W.bad = new Set(); W.all = false; MACRO.rows = rowsOf(); CT_SYMS.clear(); MACRO.rows.forEach(r => { if (!/^X|^S|^N/.test(r.symbol) || r.symbol.startsWith("CT:")) CT_SYMS.add(r.symbol); });
+    window.ctKlines = async (sym, tf, limit, keep, toMs) => { W.to.push(toMs); return gen(sym, tf, limit, toMs); };
     window.klines = async (sym, tf, limit) => gen(sym, tf, limit, 0); };      // non-broker: ignores the cut, the page must do it
   const done = () => { window.ctKlines = O.ck; window.klines = O.k; MACRO.rows = O.rows; CT_SYMS.clear(); O.ct.forEach(x => CT_SYMS.add(x)); localStorage.removeItem("finder-focus"); Object.assign(FC, { call: null, live: null, err: null, loading: null, retryAt: 0 }); };
   const strip = c => JSON.stringify(Object.assign({}, c, { at: 0 }));"""
@@ -142,7 +142,29 @@ async def part3(pg, q, wait):
     r = await j(WHY); check("why: the yen week names the weak yen and GBP/JPY", r == True, r)
     r = await j(COT); check("funds published after the week's open are left out of the call", r == [True, True, True, True, True], r)
 
-PARTS = [part1, part2, part3]
+EMPTY = F3 + """
+  prep(); try { MACRO.rows = []; const a = await fcLoadCall(false, NOW), idle = FC.loading === null, err = !!FC.err && FC.retryAt === NOW + 600e3;
+    MACRO.rows = rowsOf(); const b = await fcLoadCall(true, NOW), n1 = W.n; localStorage.removeItem("finder-focus"); W.n = 0;
+    const p1 = fcLoadCall(true, NOW), p2 = fcLoadCall(false, NOW), [x, y] = await Promise.all([p1, p2]);
+    return [a === null, idle, err, !!b && !!b.leader, !!x && x === y && W.n === n1, FC.loading === null]; } finally { done(); }"""
+LIVEVIX = F3 + """
+  prep(); try { const d1 = sym => { const k = gen(sym, "1d", 40, fcWeek(NOW).open); return { t: k.t, h: k.h, l: k.l, c: k.c }; };
+    const st = s => ({ state: s }), mk = r => { const up = slope(r.symbol) > 0; return Object.assign({}, r, { price: 150, day: null, s4h: st(up ? "Bull stack" : "Mixed"), s1d: st(up ? "Bull stack" : "Mixed"), aots4h: null, d1: d1(r.symbol) }); };
+    const base = rowsOf().map(mk), vix = mk({ symbol: "UVXY", name: "Volatility (VIX)", group: "Indices" });
+    const a = fcLiveRead(base, NOW), b = fcLiveRead([...base, vix], NOW);
+    return [!b.top3.some(i => /VIX|UVXY/.test(i.name + i.sym)), JSON.stringify(a.groups) === JSON.stringify(b.groups), JSON.stringify(a.top3) === JSON.stringify(b.top3)]; } finally { done(); }"""
+TOMS = F3 + """
+  prep(); const dn = Date.now; try { Date.now = () => NOW; await fcLoadCall(true, NOW); const wk = W.to.length > 0 && W.to.every(t => t === fcWeek(NOW).open);
+    W.to = []; const sat = Date.UTC(2026, 11, 11, 22, 30); Date.now = () => sat; await fcLoadCall(true, sat); const we = W.to.length > 0 && W.to.every(t => t <= Date.now() && t > 0);
+    return [wk, we]; } finally { Date.now = dn; done(); }"""
+async def part3b(pg, q, wait):
+    print("3b) fix round 1: empty pool, VIX out of the ranking, no future toMs")
+    j = lambda js, _q=q: _q("async () => { " + js + " }")
+    r = await j(EMPTY); check("empty pool: error + retry, not stuck; a forced call after rows arrive works; one load in flight", r == [True, True, True, True, True, True], r)
+    r = await j(LIVEVIX); check("VIX row is kept out of the live ranking", r == [True, True, True], r)
+    r = await j(TOMS); check("toMs is the open on a weekday and not in the future on a weekend", r == [True, True], r)
+
+PARTS = [part1, part2, part3, part3b]
 async def main():
     serve()
     async with async_playwright() as pw:

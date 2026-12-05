@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.04.2238">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.05.1439">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -2320,9 +2320,12 @@ function momentum(r) {                             // 0–100: RSI alignment 40,
 }
 
 /* ---- per-coin analysis (1H / 4H / Daily) ---- */
-function adrOf(kd, n = 14) {                      // average daily range (high minus low) of the last n full days; stub days (a Sunday open) left out
-  if (!kd || kd.t.length < 6) return null; const r = kd.h.map((h, i) => h - kd.l[i]).slice(-n - 6), med = [...r].sort((a, b) => a - b)[r.length >> 1];
-  const ok = r.filter(x => x > 0 && x >= med / 3).slice(-n); return ok.length >= 5 ? ok.reduce((a, b) => a + b, 0) / ok.length : null;
+function rangeDays(kd, n) {                        // the daily ranges (high minus low) of the last n full days; stub days (a Sunday open) left out
+  const r = kd.h.map((h, i) => h - kd.l[i]).slice(-n - 6), med = [...r].sort((a, b) => a - b)[r.length >> 1];
+  return r.filter(x => x > 0 && x >= med / 3).slice(-n);
+}
+function adrOf(kd, n = 14) {                      // average daily range of the last n full days
+  if (!kd || kd.t.length < 6) return null; const ok = rangeDays(kd, n); return ok.length >= 5 ? ok.reduce((a, b) => a + b, 0) / ok.length : null;
 }
 function dayRange(kd, ks) {                        // today so far: high and low of the closed candles since the current daily candle opened, against the average day
   const adr = adrOf(kd); if (!adr) return null; const start = kd.t.at(-1) + 864e5; let hi = -Infinity, lo = Infinity;
@@ -3062,6 +3065,67 @@ const tdBin = ms => Math.floor(((((sessD(ms).getTime() - 8 * 3600e3) % 864e5) + 
 function tdStart(key) {                               // the real time of session 8:00 on that trading day
   const want = key * 864e5 + 8 * 3600e3; let t = want - PHT_MS + sessShift(want - PHT_MS) * 3600e3;
   return want - PHT_MS + sessShift(t) * 3600e3;
+}
+/* ---- Focus this week: groups, the week, range vs normal, scores ---- */
+const FC_GROUPS = {
+  metals: { label: "Metals", names: ["Gold", "Silver", "Platinum", "Palladium"], min: 2 },
+  fx: { label: "Forex", min: 5 },                    // min = pairs a currency needs (of its 7)
+  idx: { label: "US indices", names: ["S&P 500", "Nasdaq 100", "Dow Jones", "Russell 2000"], min: 2 },
+};
+function fcGroupOf(r) {                             // which of the three groups a scanned row belongs to (null = none)
+  if (!r) return null;
+  for (const k of ["metals", "idx"]) if (FC_GROUPS[k].names.includes(r.name)) return k;
+  if (r.group === "Forex" || r.group === "MEXC Forex") return FX_PAIRS.includes(r.pair || coin(r.symbol)) ? "fx" : null;
+  return null;
+}
+function fcWeek(ms) {                               // the week shown at ms: its Monday Asia open, and whether it is next week's (from Friday's close to Monday's open)
+  const s = sessD(ms), dow = s.getUTCDay(), h = s.getUTCHours(), day = Math.floor(s.getTime() / 864e5);
+  const next = (dow === 6 && h >= 5) || dow === 0 || (dow === 1 && h < 8);
+  const key = next ? day + (dow === 6 ? 2 : dow === 0 ? 1 : 0) : day - ((dow + 6) % 7);
+  return { open: tdStart(key), key, next };
+}
+function fcRangeRatio(kd, cut, today = null) {      // average range of the last 5 full days over the 20 before them (null under 25 usable days)
+  if (!kd || !kd.t.length) return null;
+  const n = kd.t.filter(t => t + 864e5 <= cut).length, k = { t: kd.t.slice(0, n), h: kd.h.slice(0, n), l: kd.l.slice(0, n) };
+  const r = n ? rangeDays(k, 25) : []; if (r.length < 25) return null;
+  const last = r.slice(-5), norm = r.slice(0, 20).reduce((a, b) => a + b, 0) / 20, avg5 = last.reduce((a, b) => a + b, 0) / 5;
+  if (today && today.hi != null && today.lo != null && today.hi - today.lo > avg5) last.shift(), last.push(today.hi - today.lo);   // a big day counts at once; a young one doesn't drag
+  return last.reduce((a, b) => a + b, 0) / 5 / norm;
+}
+const fcRangePts = x => Math.round(Math.max(0, Math.min(60, (x - 0.5) * 60)) * 100) / 100;   // 50% of normal = 0, 100% = 30, 150% = 60
+function fcTrend(s4h, s1d, a4) {                    // a clean trend: 4H and Daily stacked the same way, or the 4H is AOTS
+  const up = s => s && ["Bull stack", "Pullback in bull"].includes(s.state), dn = s => s && ["Bear stack", "Pullback in bear"].includes(s.state);
+  if (up(s4h) && up(s1d)) return "up"; if (dn(s4h) && dn(s1d)) return "down";
+  return a4 && a4.dir === "Long" ? "up" : a4 && a4.dir === "Short" ? "down" : null;
+}
+const fcMarketScore = it => (it.range == null ? 0 : fcRangePts(it.range)) + (it.trend ? 40 : 0);
+const fcMedian = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const fcPart = (range, share) => Math.round(fcRangePts(range) + share * 40);
+function fcGroupScore(items, min) {                 // range = median of the markets' range vs normal; trending = how many are in a clean trend
+  const ok = items.filter(i => i.range != null); if (ok.length < min) return null;
+  const range = fcMedian(ok.map(i => i.range)), up = ok.filter(i => i.trend === "up").length, dn = ok.filter(i => i.trend === "down").length, trending = up + dn;
+  return { score: fcPart(range, trending / ok.length), range, n: ok.length, trending, dir: up > dn ? "up" : dn > up ? "down" : "two-way" };
+}
+function fcFxScore(items) {                         // forex by the currency in play: each currency's own pairs, the best one wins (a tie: the bigger 5-day move)
+  const fx = items.filter(i => i.range != null && i.pair && i.pair.length === 6), all = [];
+  [...new Set(fx.flatMap(i => [i.pair.slice(0, 3), i.pair.slice(3)]))].forEach(c => {
+    const ps = fx.filter(i => i.pair.startsWith(c) || i.pair.endsWith(c)); if (ps.length < FC_GROUPS.fx.min) return;
+    const rise = ps.filter(i => i.trend && (i.pair.startsWith(c) === (i.trend === "up"))), fall = ps.filter(i => i.trend && (i.pair.startsWith(c) !== (i.trend === "up")));
+    const move = ps.reduce((a, i) => a + (i.pair.startsWith(c) ? 1 : -1) * (i.chg5 || 0), 0) / ps.length, range = fcMedian(ps.map(i => i.range));
+    const trending = Math.max(rise.length, fall.length);
+    all.push({ ccy: c, score: fcPart(range, trending / ps.length), range, n: ps.length, trending, pairs: ps, move,
+      dir: rise.length > fall.length ? "stronger" : fall.length > rise.length ? "weaker" : move >= 0 ? "stronger" : "weaker" });
+  });
+  if (!all.length) return null;
+  const best = all.reduce((a, b) => b.score > a.score || (b.score === a.score && Math.abs(b.move) > Math.abs(a.move)) ? b : a);
+  return Object.assign({}, best, { all });
+}
+function fcRank(items) {                            // the three groups, best first (unranked last), the leader and the 3 best markets anywhere
+  const groups = Object.keys(FC_GROUPS).map(k => { const its = items.filter(i => i.k === k), g = k === "fx" ? fcFxScore(its) : fcGroupScore(its, FC_GROUPS[k].min);
+    return Object.assign({ k, label: FC_GROUPS[k].label, score: null }, g || {}); });
+  groups.sort((a, b) => (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score));
+  const top3 = items.filter(i => i.range != null).sort((a, b) => fcMarketScore(b) - fcMarketScore(a) || Math.abs(b.chg5 || 0) - Math.abs(a.chg5 || 0)).slice(0, 3);
+  return { groups, leader: groups[0].score == null ? null : groups[0].k, top3 };
 }
 const tdRange = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const TD_CENTRE_BINS = { US: tdRange(13, 19), CA: tdRange(13, 19), UK: tdRange(7, 15), EU: tdRange(7, 15), CH: tdRange(7, 15), JP: tdRange(0, 6), HK: tdRange(1, 7), KR: tdRange(0, 6), AU: tdRange(0, 5) };
@@ -4682,7 +4746,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.04.2238";
+const APP_VERSION = "2026.12.05.1439";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update

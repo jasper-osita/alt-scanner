@@ -133,6 +133,7 @@ COT = """const cut = Date.UTC(2026, 11, 6, 1, 0), D = 864e5, it = (sym, name, k,
     return [/gold/i.test(a) && /added/i.test(a), b === "", /cut/i.test(c), /gold/i.test(live), /olatility/.test(vol)]; } finally { FUND.cotf = was; }"""
 async def part3(pg, q, wait):
     print("3) the week's call, the live read and the reasons")
+    await wait("() => !FC.loading", 120)                  # the card drawn after part 2's scan may have started this week's call: let it end before the stubbed fetches
     j = lambda js, _q=q: _q("async () => { " + js + " }")
     r = await j(CALL); check("call cut at the week's open, stable, stored", r == [True, True, True], r)
     r = await j(WKND); check("weekend: the call is next week's", r == True, r)
@@ -215,7 +216,144 @@ async def part4(pg, q, wait):
         ["Money flow", "chart", "GBPJPY", "New in today's top 3: GBP/JPY \u2191", "Moving 2.1\u00d7 its usual pace \u00b7 1H and 4H up \u00b7 80% of a day used"],
         ["Money flow", "chart", "XAU", "New in today's top 3: Gold", "Moving 1.5\u00d7 its usual pace"]], r)
 
-PARTS = [part1, part2, part3, part3b, part4]
+# ---- part 5: the card on the forex overview, drawn from FC (Wed 9 Dec 2026, 2:15 PM PHT: London; New York winter time, so the week opened Mon 9:00 AM) ----
+F5 = """const NOW = Date.UTC(2026, 11, 9, 6, 15), M = 60e3, w = fcWeek(NOW), dn = Date.now, O = { oc: window.openChart, ca: window.calAll, at: MACRO.at, rows: MACRO.rows };
+  const g = (k, score, range, n, trending, dir, ccy = null) => ({ k, label: FC_GROUPS[k].label, score, range, n, trending, dir, ccy, move: null });
+  const t3 = [{ sym: "CT:XAUUSD", name: "Gold", k: "metals", range: 1.52, trend: "up" }, { sym: "CT:XAGUSD", name: "Silver", k: "metals", range: 1.41, trend: "up" }, { sym: "CT:GBPJPY", name: "GBP/JPY", k: "fx", pair: "GBPJPY", range: 1.33, trend: "up" }];
+  const why = { metals: { dir: "up", reasons: ["Dollar −0.9% on the week", "Funds added to gold longs"] }, fx: { dir: "weaker", ccy: "USD", reasons: [] }, idx: { dir: "two-way", reasons: [] } };
+  const call = (o = {}) => Object.assign({ key: w.key, open: w.open, at: w.open, groups: [g("metals", 78, 1.4, 4, 3, "up"), g("idx", 52, 1.05, 4, 2, "two-way"), g("fx", 31, 0.8, 7, 3, "weaker", "USD")], leader: "metals", top3: t3, ccy: "USD", why }, o);
+  const live = (o = {}) => Object.assign({ at: NOW - 5 * M, groups: [g("metals", 81, 1.45, 4, 3, "up"), g("idx", 49, 1.0, 4, 2, "two-way"), g("fx", 35, 0.85, 7, 3, "weaker", "USD")], leader: "metals", top3: t3, ccy: "USD", why }, o);
+  const it = (sym, name, k, pace, dir, used) => ({ sym, name, k, score: 80, pace, dir, used });
+  const day = () => ({ top: [it("CT:XAUUSD", "Gold", "metals", 1.8, "up", 65), it("CT:GBPJPY", "GBP/JPY", "fx", 2.1, "up", 80), it("CT:US100", "Nasdaq 100", "idx", 1.3, "down", 40)],
+    since: { "CT:XAUUSD": Date.UTC(2026, 11, 9, 1, 10), "CT:GBPJPY": Date.UTC(2026, 11, 9, 4, 40), "CT:US100": Date.UTC(2026, 11, 9, 0, 0) } });
+  const EV = [{ id: "a", at: Date.UTC(2026, 11, 9, 2, 0), ccy: "USD", title: "Already out", impact: "High", type: "Misc" }, { id: "b", at: Date.UTC(2026, 11, 9, 12, 30), ccy: "USD", title: "CPI y/y", impact: "High", type: "Inflation" },
+    { id: "c", at: Date.UTC(2026, 11, 9, 13, 0), ccy: "USD", title: "Crude Oil Inventories", impact: "Medium", type: "Misc" }, { id: "d", at: Date.UTC(2026, 11, 9, 19, 0), ccy: "USD", title: "Federal Funds Rate", impact: "High", type: "Central Bank" },
+    { id: "e", at: Date.UTC(2026, 11, 9, 21, 0), ccy: "", title: "NVDA · Nvidia earnings", impact: "High", type: "Earnings" }, { id: "f", at: Date.UTC(2026, 11, 11, 13, 30), ccy: "USD", title: "Non-Farm Employment Change", impact: "High", type: "Jobs" },
+    { id: "g", at: Date.UTC(2026, 11, 11, 15, 0), ccy: "USD", title: "UoM Consumer Sentiment", impact: "High", type: "Misc" }, { id: "h", at: Date.UTC(2026, 11, 14, 13, 30), ccy: "USD", title: "Next week's", impact: "High", type: "Misc" }];
+  const rows = () => xRows().length ? xRows() : [{ symbol: "CT:XAUUSD", name: "Gold", group: "Metals", ct: true }];
+  const el = () => document.getElementById("xFocus"), tx = e => e ? e.textContent.replace(/\\s+/g, " ").trim() : null;
+  const prep = (now = NOW) => { const r = rows(); Date.now = () => now; localStorage.removeItem("finder-focus"); window.calAll = () => [];
+    Object.assign(FC, { call: call(), live: live(), day: day(), err: null, loading: null, retryAt: 0, shift: null }); MACRO.at = NOW - 5 * M; return r; };
+  const full = () => { FC.shift = { key: w.key, to: "idx", alert: false, score: 81, vs: 62, from: "metals" }; window.calAll = () => EV;
+    FC.live = live({ top3: [t3[0], t3[1], { sym: "CT:US100", name: "Nasdaq 100", k: "idx", range: 1.3, trend: "down" }] }); };
+  let R = null; const draw = () => { renderFocus(R || (R = rows())); return el(); };
+  const done = () => { Date.now = dn; window.openChart = O.oc; window.calAll = O.ca; MACRO.at = O.at; MACRO.rows = O.rows; localStorage.removeItem("finder-focus");
+    Object.assign(FC, { call: null, live: null, day: null, err: null, loading: null, retryAt: 0, shift: null }); };"""
+CARD = F5 + """
+  prep(); try { const e = draw(); return [...e.querySelectorAll("h2")].map(tx).concat(tx(e.querySelector(".fclead"))); } finally { done(); }"""
+ROWTXT = F5 + """
+  prep(); try { const r = [...draw().querySelectorAll(".fcrow")], t = r.map(tx);
+    const ok = r.length === 3 && r[0].getAttribute("aria-label") === "Gold ↑ · moving 1.8× its usual pace · 1H and 4H up · 65% of a day used · since 9:10 AM"
+      && /moving 1\\.8× its usual pace/.test(t[0]) && /1H and 4H up/.test(t[0]) && /65% of a day used/.test(t[0]) && /since 9:10 AM/.test(t[0])
+      && /since 12:40 PM/.test(t[1]) && /1H and 4H down/.test(t[2]) && /since 8:00 AM/.test(t[2]) && /^1 ?Gold ↑/.test(t[0]);
+    return ok || r.map(x => x.getAttribute("aria-label") + " | " + tx(x)); } finally { done(); }"""
+CLICK = F5 + """
+  prep(); let got = null; window.openChart = s => { got = s; }; try { draw().querySelector(".fcrow").click(); return got; } finally { done(); }"""
+CHIP = F5 + """
+  prep(); let got = null; window.openChart = s => { got = s; }; try { [...draw().querySelectorAll(".fct3 [data-fs]")].at(-1).click(); return got; } finally { done(); }"""
+GROUPS = F5 + """
+  prep(); try { const e = draw(), hint = e.querySelector(".fcg [title]");
+    return [[...e.querySelectorAll(".fcg .fcw")].map(tx), hint && tx(hint), hint && hint.title, tx(e.querySelector(".fcwhyl")), [...e.querySelectorAll(".fct3 [data-fs]")].map(tx)]; } finally { done(); }"""
+ASOF = F5 + """
+  prep(); try { const at = a => { MACRO.at = NOW - a; return tx(draw().querySelector(".fcwhen")); }; return [at(20 * M), at(20 * M - 1000)]; } finally { done(); }"""
+SHIFT = F5 + """
+  prep(); try { const a = tx(draw()); full(); const n = draw().querySelector(".fcshift"), s = tx(n);
+    FC.shift = Object.assign({}, FC.shift, { key: w.key - 7 }); const old = tx(draw());
+    const ok = !/shifted/.test(a) && !!n && s.startsWith("The flow has shifted to US indices since Monday") && /81/.test(s) && /62/.test(s) && !/shifted/.test(old);
+    return ok || [a.slice(0, 80), s, old.slice(0, 80)]; } finally { done(); }"""
+NEXT = F5 + """
+  const sat = Date.UTC(2026, 11, 12, 2, 0), ws = fcWeek(sat); prep(sat); try { full(); FC.call = call({ key: ws.key, open: ws.open, at: sat }); FC.shift.key = ws.key; MACRO.at = sat - 5 * M;
+    const e = draw(), h = [...e.querySelectorAll("h2")].map(tx); return [ws.next && h.includes("Next week"), /Now:/.test(tx(e)) || /shifted/.test(tx(e))]; } finally { done(); }"""
+NOWEV = F5 + """
+  prep(); window.calAll = () => EV; try { const e = draw(), n1 = tx(e.querySelector(".fcnow")), ev = tx(e.querySelector(".fcev"));
+    full(); const n2 = tx(draw().querySelector(".fcnow")); window.calAll = () => []; const none = draw().querySelector(".fcev");
+    const a = n1 === "Now: metals still lead (live 81 · 49 · 35)" && n2.startsWith(n1) && /Nasdaq 100 ↓/.test(n2);
+    const b = ev === "This week: Wed 8:30 PM US CPI y/y · Thu 3:00 AM US Federal Funds Rate · Fri 9:30 PM US Non-Farm Employment Change" && !none;
+    return a && b ? [true, true] : [n1, n2, ev, !!none]; } finally { done(); }"""
+FXCCY = F5 + """
+  prep(); try { FC.call = call({ leader: "fx", ccy: "JPY", groups: [g("fx", 94, 1.4, 7, 7, "weaker", "JPY"), g("metals", 60, 1.0, 4, 3, "up"), g("idx", 40, 0.9, 4, 1, "up")] });
+    FC.live = live({ leader: "fx", ccy: "USD", groups: [g("fx", 90, 1.3, 7, 6, "weaker", "USD"), g("metals", 62, 1.0, 4, 3, "up"), g("idx", 41, 0.9, 4, 1, "up")] });
+    const e = draw(); return [tx(e.querySelector(".fcnow")), tx(e.querySelector(".fcg .fcw"))]; } finally { done(); }"""
+STATES = F5 + """
+  prep(); try { FC.call = null; FC.loading = new Promise(() => {}); const a = tx(draw());
+    FC.loading = null; FC.err = "Not enough candles to read this week yet"; FC.retryAt = NOW + 10 * M; const b = tx(draw()), bars = el().querySelectorAll(".fcg").length;
+    FC.day = { top: [], since: {} }; const c = tx(draw().querySelector(".fctoday"));
+    return [a.includes("Working out this week's call…") && /Metals/.test(a), b.includes("Couldn't work out this week's call (not enough candles to read this week yet). Trying again in 10 minutes."), bars, /Nothing is open right now|Not enough markets loaded/.test(c)]; } finally { done(); }"""
+DRAWQ = F5 + """
+  const na = window.ncAdd, got = []; prep(); window.ncAdd = n => { got.push(n); return n; };
+  try { FC.live = null; FC.day = null; const seed = JSON.stringify({ weeks: { [w.key]: { call: FC.call, shift: { since: NOW - 61 * M, alerted: [], lead: "metals" } } }, day: { key: tdKey(NOW), since: { X: NOW - 60 * M }, alerted: [], top: ["X"] } });
+    localStorage.setItem("finder-focus", seed); const e = draw();
+    return [got.length, localStorage.getItem("finder-focus") === seed, !!FC.live, !!e.querySelector(".fctoday")]; } finally { window.ncAdd = na; done(); }"""
+EMPTY5 = F5 + """
+  prep(); try { renderFocus([]); return tx(el().querySelector("h2")) === "Focus this week" && tx(el()).includes("Run a scan to read the week"); } finally { done(); }"""
+TICK = F5 + """
+  const O2 = { na: window.ncAdd, lr: window.fcLiveRead, dt: window.fcDayTop, rf: window.renderFocus, lc: window.fcLoadCall, pg: page }, got = [], drawn = [], loads = [];
+  const LV = live({ leader: "idx", groups: [g("idx", 81, 1.5, 4, 4, "up"), g("metals", 62, 1.2, 4, 2, "up"), g("fx", 35, 0.85, 7, 3, "weaker", "USD")] }), TOP = day().top, h3 = NOW - 180 * M;
+  const seed = (key, at) => localStorage.setItem("finder-focus", JSON.stringify({ weeks: { [key]: { call: FC.call, shift: { since: at - 61 * M, alerted: [], lead: "idx" } } },
+    day: { key: tdKey(at), since: { "CT:XAUUSD": at - 180 * M, "CT:GBPJPY": at - 180 * M, "CT:XAGUSD": at - 180 * M }, alerted: [], top: ["CT:XAUUSD", "CT:GBPJPY", "CT:XAGUSD"] } }));
+  const st = () => JSON.parse(localStorage.getItem("finder-focus"));
+  prep(); MACRO.rows = [{ symbol: "CT:XAUUSD", name: "Gold", group: "Metals", ct: true }];
+  Object.assign(window, { ncAdd: n => { got.push(n.title); return n; }, fcLiveRead: () => LV, fcDayTop: () => TOP, renderFocus: () => drawn.push(page), fcLoadCall: () => { loads.push(1); return Promise.resolve(null); } });
+  try { seed(w.key, NOW); page = "fund"; __fcTick(); const s1 = st(), a1 = got.slice(), d1 = drawn.length;
+    page = "macroov"; __fcTick(); const a2 = got.length - a1.length, d2 = drawn.slice(d1), l0 = loads.length;
+    FC.call = null; __fcTick(); const ld = loads.length - l0;
+    return [a1, s1.weeks[w.key].shift.alerted, s1.day.alerted, s1.day.since["CT:US100"] === NOW, !!FC.day && FC.day.top === TOP && FC.day.since["CT:US100"] === NOW && FC.live === LV, FC.shift && FC.shift.to, d1, a2, d2, l0, ld]; }
+  finally { Object.assign(window, { ncAdd: O2.na, fcLiveRead: O2.lr, fcDayTop: O2.dt, renderFocus: O2.rf, fcLoadCall: O2.lc }); page = O2.pg; done(); }"""
+STALE = F5 + """
+  const O2 = { na: window.ncAdd, lr: window.fcLiveRead, dt: window.fcDayTop, rf: window.renderFocus, pg: page }, got = [], sat = Date.UTC(2026, 11, 12, 2, 0), ws = fcWeek(sat);
+  const LV = live({ leader: "idx", groups: [g("idx", 81, 1.5, 4, 4, "up"), g("metals", 62, 1.2, 4, 2, "up"), g("fx", 35, 0.85, 7, 3, "weaker", "USD")] });
+  const seed = (key, at) => localStorage.setItem("finder-focus", JSON.stringify({ weeks: { [key]: { call: FC.call, shift: { since: at - 61 * M, alerted: [], lead: "idx" } } }, day: { key: null, since: {}, alerted: [], top: [] } }));
+  const sh = key => JSON.parse(localStorage.getItem("finder-focus")).weeks[key].shift;
+  prep(); MACRO.rows = [{ symbol: "CT:XAUUSD", name: "Gold", group: "Metals", ct: true }];
+  Object.assign(window, { ncAdd: n => { got.push(n.title); return n; }, fcLiveRead: () => LV, fcDayTop: () => day().top, renderFocus: () => {} }); page = "fund";
+  try { seed(w.key, NOW); MACRO.at = NOW - 31 * M; __fcTick(); const a = [got.length, sh(w.key).since === NOW - 61 * M, sh(w.key).alerted.length];
+    Date.now = () => sat; FC.call = call({ key: ws.key, open: ws.open }); seed(ws.key, sat); MACRO.at = sat - 5 * M; __fcTick(); const b = [got.length, sh(ws.key).since === sat - 61 * M, sh(ws.key).alerted.length];
+    return [a, b]; }
+  finally { Object.assign(window, { ncAdd: O2.na, fcLiveRead: O2.lr, fcDayTop: O2.dt, renderFocus: O2.rf }); page = O2.pg; done(); }"""
+GO = """() => { window.__siv = []; window.__sivO = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function () { window.__siv.push(this.id); };
+  const n = ncAdd({ kind: "Money flow", icon: "\U0001F9ED", action: "focus", title: "The flow has shifted to US indices", detail: "test" }); ncGo(n.id); return !!n.id; }"""
+GO2 = """() => { const r = [page, !!document.getElementById("xFocus"), window.__siv.includes("xFocus")]; Element.prototype.scrollIntoView = window.__sivO; return r; }"""
+PHONE = F5 + """
+  prep(); try { full(); const e = draw(); e.scrollIntoView();             // the card stays drawn for the screenshot
+    const B = e.getBoundingClientRect(), bad = [...e.querySelectorAll("*")].filter(x => x.getBoundingClientRect().right > B.right + 0.5);
+    const ok = e.offsetWidth > 0 && e.scrollWidth <= e.clientWidth && document.documentElement.scrollWidth <= innerWidth && !bad.length;
+    return ok || [e.offsetWidth, e.scrollWidth, e.clientWidth, document.documentElement.scrollWidth, innerWidth, bad.map(x => x.className).slice(0, 6)]; } finally { done(); }"""
+async def shot(pg, path):                                # the card from the full page, so the sticky header doesn't cover it
+    b = await pg.evaluate("() => { scrollTo(0, 0); const r = document.getElementById('xFocus').getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height }; }")
+    await pg.screenshot(path=path, full_page=True, clip={"x": max(0, b["x"] - 8), "y": max(0, b["y"] - 8), "width": b["width"] + 16, "height": b["height"] + 16})
+async def part5(pg, q, wait):
+    print("5) the card on the forex overview: top 3 today, the week's focus, the live read")
+    j = lambda js, _q=q: _q("() => { " + js + " }")
+    r = await j(CARD); check("card: top 3 today first, then the week, leader named", r == ["Top 3 today", "Focus this week", "Metals"], r)
+    r = await j(ROWTXT); check("rows show pace, trend, day used and since", r == True, r)
+    r = await j(CLICK); check("a top-3 row opens its chart", r == "CT:XAUUSD", r)
+    r = await j(CHIP); check("a top 3 this week chip opens its chart", r == "CT:GBPJPY", r)
+    r = await j(GROUPS); check("group lines, why and top 3 this week read as the sketch", r == [["ranges 140% of normal · 3 of 4 trending up", "ranges 105% · 2 of 4 trending, mixed", "the dollar, weaker: ranges 80% · 3 of 7 USD pairs trending"],
+        "normal", "the average day over the 4 weeks before", "Why metals, leaning up: Dollar −0.9% on the week · Funds added to gold longs", ["Gold ↑ 152%", "Silver ↑ 141%", "GBP/JPY ↑ 133%"]], r)
+    r = await j(ASOF); check("old rows say 'as of', fresh ones 'live'", r == ["as of 1:55 PM", "live · 1:55 PM"], r)
+    r = await j(SHIFT); check("the shift note shows", r == True, r)
+    r = await j(NEXT); check("weekend: Next week, no live line", r == [True, False], r)
+    r = await j(NOWEV); check("Now line with live scores; the events line lists this week's high-impact events", r == [True, True], r)
+    r = await j(FXCCY); check("forex leads both, the currency changed: Forex · now the dollar", r == ["Now: Forex · now the dollar (live 90 · 62 · 41)", "the yen, weaker: ranges 140% of normal · 7 of 7 JPY pairs trending"], r)
+    r = await j(STATES); check("no call yet: working out, then the error line, with the live ranking; nothing running today", r == [True, True, 3, True], r)
+    r = await j(EMPTY5); check("no rows: run a scan", r == True, r)
+    r = await j(DRAWQ); check("drawing alone (before any tick) reads the rows but never alerts or saves", r == [0, True, True, True], r)
+    r = await j(TICK); check("the tick runs the checks, saves the store and redraws only on the overview",
+        r == [["The flow has shifted to US indices", "New in today's top 3: Nasdaq 100 ↓"], ["idx"], ["CT:US100"], True, True, "idx", 0, 0, ["macroov"], 0, 1], r)
+    r = await j(STALE); check("no shift check on rows over 30 minutes old or in the weekend window", r == [[0, True, 0], [0, True, 0]], r)
+    await q(GO); await asyncio.sleep(0.6)
+    r = await q(GO2); check("the bell's Open focus goes to the forex overview and scrolls to the card", r == ["macroov", True, True], r)
+    await wait("() => !MACRO.running && !FC.loading", 120)
+    await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.5)
+    r = await j(PHONE); check("phone width (390 px): no sideways scroll", r == True, r)
+    await shot(pg, "focus_390.png")
+    await pg.set_viewport_size({"width": 1440, "height": 900}); await asyncio.sleep(0.5)
+    r = await j(PHONE); check("desktop width (1440 px): nothing sticks out", r == True, r)
+    r = await q("() => { const a = document.getElementById('xFocus'), b = document.getElementById('xFlow'); return [a.offsetWidth > 600 && Math.abs(a.offsetWidth - b.offsetWidth) <= 1, !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)]; }")
+    check("desktop: full width like Money Flow, just above it", r == [True, True], r)
+    await shot(pg, "focus_1440.png")
+
+PARTS = [part1, part2, part3, part3b, part4, part5]
 async def main():
     serve()
     async with async_playwright() as pw:
@@ -227,6 +365,7 @@ async def main():
         await pg.route_web_socket(re.compile(r"wss://(live|demo)\.ctraderapi\.com:5036.*"), ct_handler(OPTS))
         await pg.goto("http://localhost:8765/"); await ready(pg)
         q = lambda js: pg.evaluate(js)
+        await q("() => { window.__fcTick = window.fcTick; window.fcTick = () => {}; }")   # the minute tick would load a call during the stubbed fetches; part 5 calls the real one
         async def wait(js, secs=60):
             for _ in range(secs * 4):
                 if await q(js): return True

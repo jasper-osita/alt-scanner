@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.05.1528">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.05.1603">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -630,7 +630,21 @@ h1,h2,h3,.nav,.ngrp,.brand,.crumb,.btn,.tab,.qchip,.gchip,.pill,.livebadge,.regi
 .mstat{margin-left:auto;font-size:11.5px;color:var(--mute);white-space:nowrap}.mstat.open{color:var(--green)}.mstat.closed{color:var(--amber)}
 /* forex, metals & indices: overview + momentum */
 .xovhead{padding-bottom:10px}.xovhead .ctbar:empty{display:none}
-#xHours h2,#xFlow>h2{margin:0 0 10px;font-size:16px;font-weight:600;color:var(--strong)}
+#xHours h2,#xFlow>h2,#xFocus>h2{margin:0 0 10px;font-size:16px;font-weight:600;color:var(--strong)}
+/* Focus this week (#xFocus): top 3 today rows, the group lines on .xbar, the lines under them */
+.fctop{display:flex;flex-direction:column;gap:5px;margin:8px 0 4px}
+.fcrow{display:grid;grid-template-columns:16px 130px minmax(0,1fr) auto;gap:3px 12px;align-items:baseline;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.fcrow:hover,.fcrow:focus-visible{border-color:var(--mute)}
+.fcrow .rk{color:var(--mute);font-weight:600}.fcrow .fcnm{color:var(--strong);font-weight:600}.fcrow .fcsince{white-space:nowrap;text-align:right}
+.fcweek{margin-top:16px}.pbhead .fcmeta{margin-left:auto}
+.fcnote{margin:6px 0 2px;font-size:13px;color:var(--mute)}
+.fcshift{margin:8px 0 2px;padding:6px 10px;border-radius:8px;font-size:13px;color:var(--strong);background:color-mix(in srgb,var(--amber) 12%,transparent);border:1px solid color-mix(in srgb,var(--amber) 45%,var(--line))}
+.xbar.fcg{grid-template-columns:84px minmax(70px,150px) 26px minmax(0,1fr);gap:10px}
+.fcg .xtrack::after{display:none}.fcg .xtrack i{left:0;background:var(--accent);opacity:.45}.fcg.lead .xtrack i{opacity:1}
+.fcg .xv{font-weight:600;color:var(--strong)}.fcg .fchint{text-decoration:underline dotted;cursor:help}
+.fcline{margin:6px 0 0;font-size:13px;line-height:1.55}.fct3{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+@media (max-width:640px){.fcrow{grid-template-columns:16px minmax(0,1fr) auto}.fcrow .fcwhy{grid-column:2/-1;grid-row:2;color:var(--mute)}
+  .xbar.fcg{grid-template-columns:80px minmax(0,1fr) 26px;row-gap:2px}.fcg .fcw{grid-column:1/-1;color:var(--mute);font-size:12px}}
 .xhours{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:8px}
 .xinst{display:flex;flex-direction:column;min-width:0;line-height:1.25}.xinst b{color:var(--strong);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xinst .meta{font-size:11px}
 .xhr{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);min-width:0}
@@ -1430,6 +1444,8 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
     <div class="mcard" data-xc="cmd"><div class="xmh"><h2>Commodities <span class="meta">top 10 · 24h</span></h2><div class="xseg" role="group" aria-label="Commodities movers"><button data-xm="g" class="on" aria-pressed="true">Gainers</button><button data-xm="l" aria-pressed="false">Losers</button></div></div><div class="xml" id="xMv_cmd"><div class="empty">Loading…</div></div></div>
     <div class="mcard" data-xc="idx"><div class="xmh"><h2>Indices <span class="meta">top 10 · 24h</span></h2><div class="xseg" role="group" aria-label="Indices movers"><button data-xm="g" class="on" aria-pressed="true">Gainers</button><button data-xm="l" aria-pressed="false">Losers</button></div></div><div class="xml" id="xMv_idx"><div class="empty">Loading…</div></div></div>
   </section>
+
+  <section class="card rotcard" id="xFocus" data-page="macroov"><h2>Focus this week</h2><div class="empty">Loading…</div></section>
 
   <section class="card rotcard" id="xFlow" data-page="macroov"><h2>Money Flow</h2><div class="empty">Loading…</div></section>
 
@@ -4772,7 +4788,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.05.1528";
+const APP_VERSION = "2026.12.05.1603";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -6111,7 +6127,9 @@ async function macroScan(force) {
     MACRO.rows = rows; MACRO.by = Object.fromEntries(rows.map(r => [r.symbol, r])); MACRO.at = Date.now();
     ctSubscribe(rows.filter(r => r.ct)); macroAlerts(rows); if (LIVE.kind === "mexc") liveSync();
   } catch (e) { MACRO.err = e.message || String(e); }
-  MACRO.running = false; renderMacro(); navBadges(); mkAfterMacro();
+  MACRO.running = false;
+  try { if (typeof fcTick === "function") fcTick(Date.now(), false); } catch (e) {}   // Focus: the live read and its checks on the fresh rows (renderMacro draws the card)
+  renderMacro(); navBadges(); mkAfterMacro();
   if (MACRO.again || MACRO.src !== macroSrc()) { MACRO.again = false; if (MACRO.src !== macroSrc()) macroScan(true); }
 }
 $("macroRun").onclick = () => macroScan(true);
@@ -6447,9 +6465,10 @@ function renderMacroBoards() {
   if (!rows.length) {
     const msg = MACRO.err ? `Couldn't load the data (${MACRO.err}). Press Refresh to try again.` : MACRO.running ? "Reading forex, metals and the indices…" : "Press Refresh to load forex, metals and the indices.";
     ["xStat", "xMomo", "ppBody", ...X_CLASSES.map(([k]) => "xMv_" + k)].forEach(id => { if ($(id)) $(id).innerHTML = `<div class="empty">${msg}</div>`; }); if ($("xMomoTabs")) $("xMomoTabs").innerHTML = "";
-    $("xFlow").innerHTML = `<h2>Money Flow</h2><div class="empty">${msg}</div>`; return;
+    $("xFlow").innerHTML = `<h2>Money Flow</h2><div class="empty">${msg}</div>`; if ($("xFocus")) $("xFocus").innerHTML = `<h2>Focus this week</h2><div class="empty">${msg}</div>`; return;
   }
   renderXStat(rows); renderXMovers(rows); renderXFlow(rows); renderXMomo(rows); renderPP(rows); if (typeof renderXCharts === "function") renderXCharts(rows);
+  if (typeof renderFocus === "function") renderFocus(rows);
 }
 document.querySelectorAll(".xrun").forEach(b => b.onclick = () => macroScan(true));
 $("xmomoAlert").checked = momoAlertOn();
@@ -13402,7 +13421,7 @@ dkSync();                                              // boot: the first page m
 <script id="focus">/* ===================== Focus this week and top 3 today ===================== */
 /* The week's call (cut at the week's open, stored), the live read from the scan, and the reasons for each group's direction. */
 const FC_KEY = "finder-focus";
-const FC = { call: null, live: null, day: null, err: null, loading: null, retryAt: 0 };
+const FC = { call: null, live: null, day: null, err: null, loading: null, retryAt: 0, shift: null };   // shift: the tick's last fcShiftCheck that found one, with its week's key
 const FC_FUNDS = { metals: "088691", idx: "209742", USD: "098662", EUR: "099741", GBP: "096742", JPY: "097741", AUD: "232741", NZD: "112741", CAD: "090741", CHF: "092741" };
 const FC_NAME = { USD: "Dollar", EUR: "Euro", GBP: "Pound", JPY: "Yen", AUD: "Aussie dollar", NZD: "Kiwi dollar", CAD: "Canadian dollar", CHF: "Swiss franc" };
 function fcStore() {                                  // { weeks: { [key]: { call, shift } }, day: { key, since, alerted, top } }; never throws
@@ -13539,6 +13558,89 @@ function fcWhy(rank, items, cut) {                    // up to 2 reasons per gro
   out.idx = { dir: grp("idx").dir || null, reasons: two([tone, sp && nq && sp.chg5 != null && nq.chg5 != null ? `Nasdaq 100 ${fcSgn(nq.chg5)}, S&P 500 ${fcSgn(sp.chg5)} on the week` : null, vol, fcFunds(FC_FUNDS.idx, cut, "Nasdaq")]) };
   return out;
 }
+/* ---- The card on the forex overview (#xFocus): top 3 today first, then the week's focus. renderFocus only draws; fcTick reads, checks, alerts and saves ---- */
+const fcArrow = d => d === "up" ? "↑" : d === "down" ? "↓" : "";
+const fcPct = x => Math.round(x * 100) + "%";
+const fcCcyName = c => "the " + (CCY_NAME[c] || c);
+const fcWhen = ms => `${phtDay(ms).slice(0, 3)} ${phtHM(ms)}`;
+const fcVerb = k => k === "fx" ? "leads" : "lead";
+const fcRowBits = i => [i.pace != null && isFinite(i.pace) ? `moving ${(Math.round(i.pace * 10) / 10).toFixed(1)}× its usual pace` : null,
+  i.dir ? `1H and 4H ${i.dir}` : null, i.used != null ? `${Math.round(i.used)}% of a day used` : null].filter(Boolean);
+function fcTodayHTML(rows, day, now) {                 // "Top 3 today · live 2:15 PM", one row per runner (a click opens its chart)
+  const at = MACRO.at, stamp = at ? `${now - at < 20 * 60e3 ? "live ·" : "as of"} ${phtHM(at)}` : "", top = (day && day.top) || [];
+  const row = (i, n) => { const s = day.since && day.since[i.sym], since = s ? `since ${phtHM(s)}` : "", b = fcRowBits(i);
+    const full = [`${i.name}${i.dir ? " " + fcArrow(i.dir) : ""}`, ...b, since].filter(Boolean).join(" · ");
+    return `<button class="fcrow" data-fs="${xEsc(i.sym)}" aria-label="${xEsc(full)}" title="Open the chart"><span class="rk">${n + 1}</span>
+      <b class="fcnm">${xEsc(i.name)}${i.dir ? ` <span class="${i.dir === "up" ? "up" : "dn"}">${fcArrow(i.dir)}</span>` : ""}</b><span class="fcwhy">${b.join("&nbsp;· ")}</span><span class="meta fcsince">${since}</span></button>`; };
+  const none = rows.some(r => fcGroupOf(r) && dayUsed(r.day, r.price)) ? "Not enough markets loaded" : "Nothing is open right now";   // open markets without pace data vs all closed
+  return `<div class="fctoday"><div class="pbhead"><h2>Top 3 today</h2><span class="meta fcmeta fcwhen">${stamp}</span></div>
+    ${top.length ? `<div class="fctop">${top.map(row).join("")}</div>` : `<div class="empty">${none}</div>`}</div>`;
+}
+function fcGroupWords(g, first) {                      // "ranges 140% of normal · 3 of 4 trending up"; forex by its currency: "the dollar, weaker: ranges 80% · 3 of 7 USD pairs trending"
+  if (g.score == null) return "Not enough markets loaded";
+  const rng = `ranges ${fcPct(g.range)}${first ? ` of <span class="fchint" title="the average day over the 4 weeks before">normal</span>` : ""}`;
+  if (g.k === "fx") return `${fcCcyName(g.ccy)}, ${g.dir}: ${rng} · ${g.trending} of ${g.n} ${g.ccy} pairs trending`;
+  return `${rng} · ${g.trending} of ${g.n} trending${!g.trending ? "" : g.dir === "up" ? " up" : g.dir === "down" ? " down" : ", mixed"}`;
+}
+function fcNowHTML(call, live) {                       // "Now: metals still lead (live 81 · 49 · 35)", the scores in the call's order; the live top 3 only when it differs
+  const sc = call.groups.map(g => { const x = live.groups.find(y => y.k === g.k); return x && x.score != null ? x.score : "not ranked"; }).join(" · ");
+  const say = !live.leader ? "not enough markets loaded for a live read" : live.leader !== call.leader ? `${fcGroupWord(live.leader)} ${fcVerb(live.leader)}`
+    : live.leader === "fx" && live.ccy && call.ccy && live.ccy !== call.ccy ? `Forex · now ${fcCcyName(live.ccy)}` : `${fcGroupWord(live.leader)} still ${fcVerb(live.leader)}`;
+  const lt = live.top3 || [], ct = call.top3 || [], same = lt.length === ct.length && lt.every(i => ct.some(c => c.sym === i.sym));
+  const t3 = lt.length && !same ? ` · top 3 now: ${lt.map(i => xEsc(i.name) + (i.trend ? " " + fcArrow(i.trend) : "")).join(", ")}` : "";
+  return `<p class="fcline fcnow"><b>Now:</b> ${say}${live.leader ? ` (live ${sc})` : ""}${t3}</p>`;
+}
+function fcEventsHTML(w, now) {                        // the next 3 high-impact releases still ahead in the week shown (context, not scored)
+  const L = (typeof calAll === "function" ? calAll() : []).filter(x => x.impact === "High" && x.type !== "Earnings" && x.at > now && x.at < w.open + 7 * 864e5).slice(0, 3);
+  return L.length ? `<p class="fcline fcev"><span class="mute">${w.next ? "Next week" : "This week"}:</span> ${L.map(x => `${fcWhen(x.at)} ${xEsc([x.ccy === "USD" ? "US" : x.ccy, x.title].filter(Boolean).join(" "))}`).join(" · ")}</p>` : "";
+}
+function fcWeekHTML(live, now, w) {                    // the week's call (or the live ranking while it loads), why, its top 3, the live line and the week's events
+  const call = FC.call && FC.call.key === w.key ? FC.call : null, src = call || live;
+  const lead = src && src.leader ? `<span class="fclead">${FC_GROUPS[src.leader].label}</span>` : "";
+  const meta = call ? `${w.next ? "Opens" : "Call made"} ${fcWhen(call.open)}${lead ? " · " + lead : ""}` : lead ? `Live read · ${lead}` : "";
+  const mins = Math.max(1, Math.ceil((FC.retryAt - now) / 60e3)), why = String(FC.err || "").replace(/^Couldn't read the week: /, "").replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
+  const note = call ? "" : FC.err && FC.retryAt > now ? `Couldn't work out this week's call (${xEsc(why)}). Trying again in ${mins} minute${mins === 1 ? "" : "s"}.` : "Working out this week's call…";
+  const sh = call && !w.next && FC.shift && FC.shift.to && FC.shift.key === w.key && FC_GROUPS[FC.shift.to] ? FC.shift : null;
+  const gs = (src && src.groups) || [], first = gs.findIndex(g => g.score != null);
+  const bars = gs.map((g, i) => `<div class="xbar fcg${src.leader === g.k ? " lead" : ""}"><span class="xc">${g.label}</span><span class="xtrack"><i style="width:${g.score == null ? 0 : Math.max(2, Math.min(100, g.score))}%"></i></span>`
+    + `<span class="xv">${g.score == null ? "" : g.score}</span><span class="fcw${g.score == null ? " mute" : ""}">${fcGroupWords(g, i === first)}</span></div>`).join("");
+  const y = src && src.leader && src.why && src.why[src.leader], lean = !y ? "" : src.leader === "fx" ? (y.ccy ? `${fcCcyName(y.ccy)} ${y.dir}` : y.dir || "")
+    : y.dir === "up" ? "leaning up" : y.dir === "down" ? "leaning down" : y.dir ? "two-way" : "";
+  const whyL = y && y.reasons && y.reasons.length ? `<p class="fcline fcwhyl">Why ${fcGroupWord(src.leader)}${lean ? ", " + lean : ""}: ${y.reasons.map(xEsc).join(" · ")}</p>` : "";
+  const t3 = src && src.top3 && src.top3.length ? `<div class="fcline fct3"><span class="mute">Top 3 this week:</span>${src.top3.map(i => `<button class="qchip" data-fs="${xEsc(i.sym)}" title="Open the chart">${xEsc(i.name)}${i.trend ? " " + fcArrow(i.trend) : ""}${i.range != null ? ` <span>${fcPct(i.range)}</span>` : ""}</button>`).join("")}</div>` : "";
+  return `<div class="pbhead"><h2>${w.next ? "Next week" : "Focus this week"}</h2><span class="meta fcmeta">${meta}</span></div>
+    ${sh ? `<div class="fcshift">The flow has shifted to ${FC_GROUPS[sh.to].label} since Monday <span class="meta">live ${sh.score} vs ${fcGroupWord(sh.from)} ${sh.vs}</span></div>` : ""}
+    ${note ? `<p class="fcnote">${note}</p>` : ""}<div class="xbars">${bars}</div>${whyL}${t3}${call && live && !w.next ? fcNowHTML(call, live) : ""}${fcEventsHTML(w, now)}`;
+}
+let fcDrawOn = null;                                   // the call load the card already redraws after (one redraw per load)
+function renderFocus(rows, now = Date.now()) {         // draws only, from FC.call / FC.live / FC.day: never alerts or saves
+  const el = $("xFocus"); if (!el) return;
+  if (!rows || !rows.length) { el.innerHTML = `<h2>Focus this week</h2><div class="empty">Run a scan to read the week</div>`; return; }
+  const w = fcWeek(now);
+  if (!FC.call || FC.call.key !== w.key) {             // this week's call: the stored one comes back at once, else one load (fcLoadCall: one at a time, a retry after 10 min)
+    if (!FC.loading && !(FC.retryAt > now)) fcLoadCall(false, now);
+    const p = FC.loading; if (p && fcDrawOn !== p) { fcDrawOn = p; p.then(() => { if (page === "macroov") renderFocus(xRows()); }, () => {}); }
+  }
+  const live = FC.live || fcLiveRead(rows, now);       // first draw before any tick: read them here, nothing alerted or saved
+  const day = FC.day || (() => { const sd = fcStore().day; return { top: fcDayTop(rows, now), since: sd.key === tdKey(now) && sd.since ? sd.since : {} }; })();
+  el.innerHTML = fcTodayHTML(rows, day, now) + `<div class="fcweek">${fcWeekHTML(live, now, w)}</div>`;
+  el.querySelectorAll("[data-fs]").forEach(b => b.onclick = () => openChart(b.dataset.fs));
+}
+function fcTick(now = Date.now(), draw = true) {       // every minute while the page is visible, and after each forex scan: the live read, the shift, new runners; saves the store
+  if (document.visibilityState !== "visible") return; const rows = xRows(); if (!rows.length) return;   // never starts a scan
+  const w = fcWeek(now), live = FC.live = fcLiveRead(rows, now), top = fcDayTop(rows, now);
+  if (!FC.call || FC.call.key !== w.key) fcLoadCall(false, now);     // not awaited: a stored call comes back at once, else one fetch a week
+  const st = fcStore(); let shift = null;
+  if (FC.call && FC.call.key === w.key && !w.next && MACRO.at && now - MACRO.at <= 30 * 60e3) {     // stale rows are no new evidence; nothing to read in the weekend window
+    const wk = st.weeks[w.key] || (st.weeks[w.key] = { call: FC.call }); if (!wk.shift) wk.shift = { since: null, alerted: [] };
+    shift = fcShiftCheck(FC.call, live, now, wk.shift); FC.shift = Object.assign({ key: w.key }, shift);
+  }
+  const day = fcDayCheck(top, now, st.day, MACRO.at || 0);
+  fcNotify(shift, day.alerts); fcStoreSave(st);
+  FC.day = { top, since: day.since };
+  if (draw && page === "macroov") renderFocus(rows, now);
+}
+setInterval(() => { if (document.visibilityState === "visible" && xRows().length) fcTick(); }, 60e3);
 </script>
 
 

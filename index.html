@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.05.1603">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.05.1630">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -972,6 +972,7 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .tdleg i{width:12px;height:10px;border-radius:2px}.tdleg i.n{border:1px solid var(--blue)}.tdleg i.t{background:var(--green)}.tdleg i.f{background:color-mix(in srgb,var(--amber) 60%,transparent)}
 .tdgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
 .tdvol svg{width:100%;height:auto}.tdnote{margin:8px 0 0;font-size:12px;line-height:1.5}
+.tdnote.fcl{margin:0 0 10px;color:var(--mute)}.fclb{background:none;border:0;padding:0;font:inherit;color:var(--text);cursor:pointer;text-decoration:underline dotted}.fclb:hover{color:var(--accent)}
 .tdwhy p{margin:2px 0 10px;font-size:13px;line-height:1.5}.tdk{font-size:12px;color:var(--text)}
 .tdweek{display:grid;grid-template-columns:110px repeat(5,minmax(110px,1fr));gap:6px;overflow-x:auto;font-size:12px}.tdweek>b{color:var(--mute);font-weight:500;align-self:end}.tdweek>b.tdnow{color:var(--accent);font-weight:700}
 .tdweek .tdwmk{color:var(--strong);font-weight:700;align-self:center}
@@ -4788,7 +4789,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.05.1603";
+const APP_VERSION = "2026.12.05.1630";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -5839,7 +5840,7 @@ function ncGo(id) {                                  // open the market behind a
   if (n.action === "ctrader") { goPage("macro"); openCTSettings(); return; }
   if (n.action === "chart" && n.sym && typeof openInCharts === "function") { openInCharts(n.sym); return; }
   if (n.action === "ctsignin") { ctSignIn(); return; }                  // cTrader signed this device out: straight back to its sign-in page
-  if (n.action === "focus") { goPage("macroov"); setTimeout(() => { const el = $("xFocus"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); }, 120); return; }   // the focus card on Overview
+  if (n.action === "focus") { fcOpenCard(); return; }   // the focus card on Overview
   if (n.action === "brief") { goPage("fund"); if (typeof fbOpen === "function") setTimeout(() => fbOpen(n.mk), 60); return; }      // a headline or a release read: that market's brief
   if (!n.sym) return;
   if (bySym[n.sym] || MACRO.by[n.sym]) { openDetail(n.sym); return; }
@@ -10209,6 +10210,7 @@ function tdRender() {
   if (!TD.markets.length) { el.innerHTML = `<div class="empty">${TD.busy ? "Reading two years of candles for your markets: the first time takes a minute." : TD.err ? "Couldn't read the markets: " + tdEsc(TD.err) : "Loading…"}</div>`; return; }
   if (!TD_SEL || !TD.markets.some(m => m.mk === TD_SEL)) TD_SEL = (TD.markets.find(m => m.call) || TD.markets[0]).mk;
   el.innerHTML = TD_VIEW === "week" ? tdWeekHTML() : tdTodayHTML();
+  fcLineBind(el);
   el.querySelectorAll("[data-mk]").forEach(r => r.onclick = () => { TD_SEL = r.dataset.mk; tdRender(); });
   el.querySelectorAll("[data-day]").forEach(c => c.onclick = () => { TD_DAY = +c.dataset.day; tdRender(); });
 }
@@ -10221,7 +10223,7 @@ function tdTodayHTML() {
       <span>${c ? `<span class="tdchip ${c[1]}">${c[0]}</span>` : `<span class="mu">${tdEsc(m.err || "No data yet")}</span>`}</span>
       <span>${m.fc ? `~${tdFmt(m.mk, m.fc.day)} <span class="mu">of ${tdFmt(m.mk, m.prof.day)} usual (${tdPct(m.fc.ratio)})</span>` : ""}</span>
       <span>${m.live ? `<b class="${TD_LIVE[m.live.state][1]}">${tdPct(m.live.ratio)}</b> <span class="mu">${TD_LIVE[m.live.state][0].toLowerCase()}</span>` : ""}</span></button>`; }).join("");
-  return `<div class="tdsay"><div class="tdsayh"><span class="tdchip ${vc}">${S.verdict}</span><h3>${tdEsc(S.title)}</h3></div>
+  return fcTodayLine() + `<div class="tdsay"><div class="tdsayh"><span class="tdchip ${vc}">${S.verdict}</span><h3>${tdEsc(S.title)}</h3></div>
       <div class="tdlines">${S.lines.map(l => `<b>${l.k}</b><span>${tdEsc(l.v)}</span>`).join("")}</div>
       ${lv && today ? `<div class="tdlive"><i class="tdlivedot"></i><b>Live</b> <span class="mu">at each 15-minute close</span> <span>${lv} of a normal day by now.</span></div>` : ""}</div>
     <div class="tdsec"><h3>Your markets today <span class="mu">your watchlist without crypto · click one for its hours</span></h3>
@@ -10288,7 +10290,7 @@ function tdWeekHTML() {
   const happened = dk < TD.key ? TD.markets.filter(m => m.days && m.days.get(dk) && m.prof).map(m => { const r = m.days.get(dk).range / m.prof.day, a = ((A[dk] || {})[m.mk] || {}).call;
     const right = a ? ((a === "quiet" || a === "closed") ? r < 0.7 : r >= 0.7) : null; return `${tdEsc(m.name)} ${tdPct(r)}${right == null ? "" : right ? ` <b class="up">Right.</b>` : ` <b class="dn">Off.</b>`}`; }).join(" · ") : "";
   const ahead = TD.entries.filter(e => e.key > TD.key && e.key <= TD.key + 56 && !tdWeekend(e.key)).map(e => ({ e, mk: TD.markets.filter(m => (TD_CENTRES[m.mk] || []).includes(e.mk) || TD_OWN[m.mk] === e.mk).map(m => m.name) })).filter(x => x.mk.length);
-  return `<div class="tdsay"><h3 class="tdweeksay">${tdEsc(tdSayWeek(verdicts))}</h3></div>
+  return fcWeekLine() + `<div class="tdsay"><h3 class="tdweeksay">${tdEsc(tdSayWeek(verdicts))}</h3></div>
     <div class="tdsec"><h3>Your markets this week <span class="mu">dots: Asia · London · New York · % of a normal day's range</span></h3>${grid}
       <p class="mu tdnote">Past days show what happened; today and later show the forecast. Click a day for its story.</p></div>
     <div class="tdsec tdstory"><h3>${tdEsc(DS.title)}</h3><div class="tdlines">${DS.lines.map(l => `<b>${l.k}</b><span>${tdEsc(l.v)}</span>`).join("")}${happened ? `<b>What happened</b><span>${happened}</span>` : ""}</div></div>
@@ -13641,6 +13643,18 @@ function fcTick(now = Date.now(), draw = true) {       // every minute while the
   if (draw && page === "macroov") renderFocus(rows, now);
 }
 setInterval(() => { if (document.visibilityState === "visible" && xRows().length) fcTick(); }, 60e3);
+function fcOpenCard() { goPage("macroov"); setTimeout(() => { const el = $("xFocus"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); }, 120); }   // the bell's "focus" action and the Trading day week line
+function fcTodayLine() {                               // Trading day, Today: "Top 3 today: Gold ↑ · GBP/JPY ↑ · Nasdaq 100 ↓", each name opens its chart; "" with nothing to say
+  const top = (FC.day && FC.day.top) || []; if (!top.length) return "";
+  return `<p class="tdnote fcl">Top 3 today: ${top.map(i => `<button class="fclb" data-fcs="${xEsc(i.sym)}" title="Open the chart">${xEsc(i.name)}${i.dir ? " " + fcArrow(i.dir) : ""}</button>`).join(" · ")}</p>`;
+}
+function fcWeekLine(now = Date.now()) {                // Trading day, This week: "Focus this week: Metals (Gold, Silver). Since Monday: still metals."; a click goes to the card
+  const w = fcWeek(now), c = FC.call; if (!c || c.key !== w.key || !FC_GROUPS[c.leader]) return "";
+  const names = (c.top3 || []).filter(i => i.k === c.leader).slice(0, 2).map(i => i.name), sh = !w.next && FC.shift && FC.shift.key === w.key && FC_GROUPS[FC.shift.to] ? FC.shift.to : null;
+  const since = w.next ? "" : sh ? ` Since Monday: shifted to ${fcGroupWord(sh)}.` : ` Since Monday: still ${fcGroupWord(c.leader)}.`;
+  return `<p class="tdnote fcl"><button class="fclb" data-fcweek="1" title="Open the focus card">${w.next ? "Next week" : "Focus this week"}: ${FC_GROUPS[c.leader].label}${names.length ? ` (${names.map(xEsc).join(", ")})` : ""}.${since}</button></p>`;
+}
+function fcLineBind(el) { el.querySelectorAll("[data-fcs]").forEach(b => b.onclick = () => openChart(b.dataset.fcs)); el.querySelectorAll("[data-fcweek]").forEach(b => b.onclick = fcOpenCard); }
 </script>
 
 

@@ -353,7 +353,33 @@ async def part5(pg, q, wait):
     check("desktop: full width like Money Flow, just above it", r == [True, True], r)
     await shot(pg, "focus_1440.png")
 
-PARTS = [part1, part2, part3, part3b, part4, part5]
+# ---- part 6: the Trading day lines (Wed 9 Dec 2026, 2:15 PM PHT, the same call and day as part 5) ----
+LN = F5 + """
+  const box = h => { const d = document.createElement("div"); d.innerHTML = h; fcLineBind(d); return d; };"""
+TDT = LN + """
+  prep(); let got = null; window.openChart = s => { got = s; };
+  try { const d = box(fcTodayLine()), t = tx(d), ok = t === "Top 3 today: Gold ↑ · GBP/JPY ↑ · Nasdaq 100 ↓" && d.querySelectorAll("button").length === 3 && tdTodayHTML().startsWith(fcTodayLine());
+    d.querySelector("button").click(); return [ok || t, got]; } finally { done(); }"""
+TDW = LN + """
+  prep(); page = "fund"; try { const d = box(fcWeekLine()), t = tx(d), b = d.querySelector("button");
+    const s0 = FC.shift; FC.shift = { key: w.key, to: "idx", alert: false, score: 81, vs: 62, from: "metals" }; const t2 = tx(box(fcWeekLine())); FC.shift = s0;
+    const ok = t === "Focus this week: Metals (Gold, Silver). Since Monday: still metals." && t2 === "Focus this week: Metals (Gold, Silver). Since Monday: shifted to US indices." && tdWeekHTML().startsWith(fcWeekLine());
+    b.click(); return ok || [t, t2]; } finally { done(); }"""
+TDNONE = LN + """
+  prep(); try { FC.day = { top: [], since: {} }; FC.call = null; const a = [fcTodayLine(), fcWeekLine()]; FC.day = null; return a.concat([fcTodayLine()]); } finally { done(); }"""
+TDWK = LN + """
+  const sat = Date.UTC(2026, 11, 12, 2, 0), ws = fcWeek(sat); prep(sat); try { full(); FC.call = call({ key: ws.key, open: ws.open, at: sat }); FC.shift.key = ws.key;
+    return tx(box(fcWeekLine(sat))); } finally { done(); }"""
+async def part6(pg, q, wait):
+    print("6) Trading day: the top 3 line and the week's focus line")
+    j = lambda js, _q=q: _q("() => { " + js + " }")
+    r = await j(TDT); check("Trading day Today: the top 3 line, names open charts", r == [True, "CT:XAUUSD"], r)
+    r = await j(TDW); await asyncio.sleep(0.5); pgn = await q("() => page")
+    check("Trading day This week: the focus line, click goes to the card", [r, pgn] == [True, "macroov"], [r, pgn])
+    r = await j(TDNONE); check("no focus data: no line", r == ["", "", ""], r)
+    r = await j(TDWK); check("weekend: the week line says Next week, without Since Monday", r == "Next week: Metals (Gold, Silver).", r)
+
+PARTS = [part1, part2, part3, part3b, part4, part5, part6]
 async def main():
     serve()
     async with async_playwright() as pw:

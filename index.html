@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.04.2238">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.10.0034">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -630,7 +630,21 @@ h1,h2,h3,.nav,.ngrp,.brand,.crumb,.btn,.tab,.qchip,.gchip,.pill,.livebadge,.regi
 .mstat{margin-left:auto;font-size:11.5px;color:var(--mute);white-space:nowrap}.mstat.open{color:var(--green)}.mstat.closed{color:var(--amber)}
 /* forex, metals & indices: overview + momentum */
 .xovhead{padding-bottom:10px}.xovhead .ctbar:empty{display:none}
-#xHours h2,#xFlow>h2{margin:0 0 10px;font-size:16px;font-weight:600;color:var(--strong)}
+#xHours h2,#xFlow>h2,#xFocus>h2{margin:0 0 10px;font-size:16px;font-weight:600;color:var(--strong)}
+/* Focus this week (#xFocus): top 3 today rows, the group lines on .xbar, the lines under them */
+.fctop{display:flex;flex-direction:column;gap:5px;margin:8px 0 4px}
+.fcrow{display:grid;grid-template-columns:16px 130px minmax(0,1fr) auto;gap:3px 12px;align-items:baseline;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.fcrow:hover,.fcrow:focus-visible{border-color:var(--mute)}
+.fcrow .rk{color:var(--mute);font-weight:600}.fcrow .fcnm{color:var(--strong);font-weight:600}.fcrow .fcsince{white-space:nowrap;text-align:right}
+.fcweek{margin-top:16px}.pbhead .fcmeta{margin-left:auto}
+.fcnote{margin:6px 0 2px;font-size:13px;color:var(--mute)}
+.fcshift{margin:8px 0 2px;padding:6px 10px;border-radius:8px;font-size:13px;color:var(--strong);background:color-mix(in srgb,var(--amber) 12%,transparent);border:1px solid color-mix(in srgb,var(--amber) 45%,var(--line))}
+.xbar.fcg{grid-template-columns:84px minmax(70px,150px) 26px minmax(0,1fr);gap:10px}
+.fcg .xtrack::after{display:none}.fcg .xtrack i{left:0;background:var(--accent);opacity:.45}.fcg.lead .xtrack i{opacity:1}
+.fcg .xv{font-weight:600;color:var(--strong)}.fcg .fchint{text-decoration:underline dotted;cursor:help}
+.fcline{margin:6px 0 0;font-size:13px;line-height:1.55}.fct3{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+@media (max-width:640px){.fcrow{grid-template-columns:16px minmax(0,1fr) auto}.fcrow .fcwhy{grid-column:2/-1;grid-row:2;color:var(--mute)}
+  .xbar.fcg{grid-template-columns:80px minmax(0,1fr) 26px;row-gap:2px}.fcg .fcw{grid-column:1/-1;color:var(--mute);font-size:12px}}
 .xhours{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:8px}
 .xinst{display:flex;flex-direction:column;min-width:0;line-height:1.25}.xinst b{color:var(--strong);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xinst .meta{font-size:11px}
 .xhr{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);min-width:0}
@@ -958,6 +972,7 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .tdleg i{width:12px;height:10px;border-radius:2px}.tdleg i.n{border:1px solid var(--blue)}.tdleg i.t{background:var(--green)}.tdleg i.f{background:color-mix(in srgb,var(--amber) 60%,transparent)}
 .tdgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
 .tdvol svg{width:100%;height:auto}.tdnote{margin:8px 0 0;font-size:12px;line-height:1.5}
+.tdnote.fcl{margin:0 0 10px;color:var(--mute)}.fclb{background:none;border:0;padding:0;font:inherit;color:var(--text);cursor:pointer;text-decoration:underline dotted}.fclb:hover{color:var(--accent)}
 .tdwhy p{margin:2px 0 10px;font-size:13px;line-height:1.5}.tdk{font-size:12px;color:var(--text)}
 .tdweek{display:grid;grid-template-columns:110px repeat(5,minmax(110px,1fr));gap:6px;overflow-x:auto;font-size:12px}.tdweek>b{color:var(--mute);font-weight:500;align-self:end}.tdweek>b.tdnow{color:var(--accent);font-weight:700}
 .tdweek .tdwmk{color:var(--strong);font-weight:700;align-self:center}
@@ -1430,6 +1445,8 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
     <div class="mcard" data-xc="cmd"><div class="xmh"><h2>Commodities <span class="meta">top 10 · 24h</span></h2><div class="xseg" role="group" aria-label="Commodities movers"><button data-xm="g" class="on" aria-pressed="true">Gainers</button><button data-xm="l" aria-pressed="false">Losers</button></div></div><div class="xml" id="xMv_cmd"><div class="empty">Loading…</div></div></div>
     <div class="mcard" data-xc="idx"><div class="xmh"><h2>Indices <span class="meta">top 10 · 24h</span></h2><div class="xseg" role="group" aria-label="Indices movers"><button data-xm="g" class="on" aria-pressed="true">Gainers</button><button data-xm="l" aria-pressed="false">Losers</button></div></div><div class="xml" id="xMv_idx"><div class="empty">Loading…</div></div></div>
   </section>
+
+  <section class="card rotcard" id="xFocus" data-page="macroov"><h2>Focus this week</h2><div class="empty">Loading…</div></section>
 
   <section class="card rotcard" id="xFlow" data-page="macroov"><h2>Money Flow</h2><div class="empty">Loading…</div></section>
 
@@ -2320,14 +2337,29 @@ function momentum(r) {                             // 0–100: RSI alignment 40,
 }
 
 /* ---- per-coin analysis (1H / 4H / Daily) ---- */
-function adrOf(kd, n = 14) {                      // average daily range (high minus low) of the last n full days; stub days (a Sunday open) left out
-  if (!kd || kd.t.length < 6) return null; const r = kd.h.map((h, i) => h - kd.l[i]).slice(-n - 6), med = [...r].sort((a, b) => a - b)[r.length >> 1];
-  const ok = r.filter(x => x > 0 && x >= med / 3).slice(-n); return ok.length >= 5 ? ok.reduce((a, b) => a + b, 0) / ok.length : null;
+function rangeDays(kd, n) {                        // the daily ranges (high minus low) of the last n full days; stub days (a Sunday open) left out
+  const r = kd.h.map((h, i) => h - kd.l[i]).slice(-n - 6), med = [...r].sort((a, b) => a - b)[r.length >> 1];
+  return r.filter(x => x > 0 && x >= med / 3).slice(-n);
+}
+function adrOf(kd, n = 14) {                      // average daily range of the last n full days
+  if (!kd || kd.t.length < 6) return null; const ok = rangeDays(kd, n); return ok.length >= 5 ? ok.reduce((a, b) => a + b, 0) / ok.length : null;
 }
 function dayRange(kd, ks) {                        // today so far: high and low of the closed candles since the current daily candle opened, against the average day
   const adr = adrOf(kd); if (!adr) return null; const start = kd.t.at(-1) + 864e5; let hi = -Infinity, lo = Infinity;
   ks.filter(Boolean).forEach(k => k.t.forEach((t, i) => { if (t >= start) { if (k.h[i] > hi) hi = k.h[i]; if (k.l[i] < lo) lo = k.l[i]; } }));
   return { adr, start, hi: isFinite(hi) ? hi : null, lo: isFinite(lo) ? lo : null };
+}
+function paceProfile(k1h, kd) {                    // 24 numbers: the usual share of a day's range done by the end of each hour after the daily open (null under 10 usable days)
+  if (!k1h || !kd || !k1h.t.length || !kd.t.length) return null; const H = 3600e3, days = [];
+  kd.t.slice(-20).forEach(t0 => {
+    const hi = Array(24).fill(-Infinity), lo = Array(24).fill(Infinity); let n = 0;
+    k1h.t.forEach((t, i) => { const h = Math.floor((t - t0) / H); if (t < t0 || h > 23) return; n++; if (k1h.h[i] > hi[h]) hi[h] = k1h.h[i]; if (k1h.l[i] < lo[h]) lo[h] = k1h.l[i]; });
+    if (n < 6) return; let H1 = -Infinity, L1 = Infinity; const run = [];
+    for (let h = 0; h < 24; h++) { H1 = Math.max(H1, hi[h]); L1 = Math.min(L1, lo[h]); run.push(H1 - L1); }
+    const tot = run[23]; if (tot > 0) days.push(run.map(x => Math.max(0, x) / tot));
+  });
+  if (days.length < 10) return null; let top = 0;
+  return Array.from({ length: 24 }, (_, h) => { const s = days.map(d => d[h]).sort((x, y) => x - y), m = s.length >> 1; top = Math.max(top, s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2); return h === 23 ? 1 : top; });
 }
 function dayUsed(d, px) {                          // the share of an average day's range covered so far, the live price included (null on a closed market)
   if (!d || d.hi == null || !d.adr) return null; const hi = px != null && isFinite(px) ? Math.max(d.hi, px) : d.hi, lo = px != null && isFinite(px) ? Math.min(d.lo, px) : d.lo;
@@ -2354,7 +2386,8 @@ async function analyse(c, maFn) {
   const intra = CT_SYMS.has(c.symbol) || TRADFI_SYMS.has(c.symbol) || isMX(c.symbol);     // forex, metals, indices: opens for "since the session opened"
   const k15 = intra ? await klines(c.symbol, "15m", 120).catch(() => null) : null, kq = k15 && k15.t.length ? k15 : k1h;   // 15m only for these few (coins scan without it)
   return { ...c, price: k1h.c.at(-1), s1h, s4h, s1d, day: dayRange(k1d, [k1h, k15]), ...(intra ? { opens: { t: kq.t.slice(kq === k15 ? -120 : -30), o: kq.o.slice(kq === k15 ? -120 : -30) },
-             c1: { t: k1h.t.slice(-220), c: k1h.c.slice(-220) }, c4: { t: k4h.t.slice(-160), c: k4h.c.slice(-160) } } : {}),   /* closes for the Pair Picker's crosses and ratios */ rvol: r2(rvol), rvolNow: rvn == null ? null : r2(rvn), rvolPts: r1(rvolPts), atrPct: r2(atrPct), volPts,
+             c1: { t: k1h.t.slice(-220), c: k1h.c.slice(-220) }, c4: { t: k4h.t.slice(-160), c: k4h.c.slice(-160) },
+             d1: { t: k1d.t.slice(-40), h: k1d.h.slice(-40), l: k1d.l.slice(-40), c: k1d.c.slice(-40) }, pace24: paceProfile(k1h, k1d) } : {}),   /* closes for the Pair Picker's crosses and ratios */ rvol: r2(rvol), rvolNow: rvn == null ? null : r2(rvn), rvolPts: r1(rvolPts), atrPct: r2(atrPct), volPts,
            dayParts, swingParts, dayScore: sum(dayParts), swingScore: sum(swingParts), swingDir,
            ret24: ret(k1h.c, 24), ret7: ret(k4h.c, 42), atr1h: atr(k1h.h, k1h.l, k1h.c).at(-1), atr4h: atr(k4h.h, k4h.l, k4h.c).at(-1), sector: sectorOf(c.base),
            session: sess.best, sessionRanges: sess.avg, aots4h: a4, aots1h: a1, pre4h: p4, pre1h: p1, maxLev: null, models: detectModels(k1h, k4h, s1h, s4h, s1d, k1d), ...rsiPack(k1h, k4h, k1d), momo: momoRead(k1h, k4h), range48: { hi: maxOf(k1h.h.slice(-48)), lo: minOf(k1h.l.slice(-48)) },
@@ -3062,6 +3095,81 @@ const tdBin = ms => Math.floor(((((sessD(ms).getTime() - 8 * 3600e3) % 864e5) + 
 function tdStart(key) {                               // the real time of session 8:00 on that trading day
   const want = key * 864e5 + 8 * 3600e3; let t = want - PHT_MS + sessShift(want - PHT_MS) * 3600e3;
   return want - PHT_MS + sessShift(t) * 3600e3;
+}
+/* ---- Focus this week: groups, the week, range vs normal, scores ---- */
+const FC_GROUPS = {
+  metals: { label: "Metals", names: ["Gold", "Silver", "Platinum", "Palladium"], min: 2 },
+  fx: { label: "Forex", min: 5 },                    // min = pairs a currency needs (of its 7)
+  idx: { label: "US indices", names: ["S&P 500", "Nasdaq 100", "Dow Jones", "Russell 2000"], min: 2 },
+};
+function fcGroupOf(r) {                             // which of the three groups a scanned row belongs to (null = none)
+  if (!r) return null;
+  for (const k of ["metals", "idx"]) if (FC_GROUPS[k].names.includes(r.name)) return k;
+  if (r.group === "Forex" || r.group === "MEXC Forex") return FX_PAIRS.includes(r.pair || coin(r.symbol)) ? "fx" : null;
+  return null;
+}
+function fcWeek(ms) {                               // the week shown at ms: its Monday Asia open, and whether it is next week's (from Friday's close to Monday's open)
+  const s = sessD(ms), dow = s.getUTCDay(), h = s.getUTCHours(), day = Math.floor(s.getTime() / 864e5);
+  const next = (dow === 6 && h >= 5) || dow === 0 || (dow === 1 && h < 8);
+  const key = next ? day + (dow === 6 ? 2 : dow === 0 ? 1 : 0) : day - ((dow + 6) % 7);
+  return { open: tdStart(key), key, next };
+}
+function fcRangeRatio(kd, cut, today = null) {      // average range of the last 5 full days over the 20 before them (null under 25 usable days)
+  if (!kd || !kd.t.length) return null;
+  const n = kd.t.filter(t => t + 864e5 <= cut).length, k = { t: kd.t.slice(0, n), h: kd.h.slice(0, n), l: kd.l.slice(0, n) };
+  const r = n ? rangeDays(k, 25) : []; if (r.length < 25) return null;
+  const last = r.slice(-5), norm = r.slice(0, 20).reduce((a, b) => a + b, 0) / 20, avg5 = last.reduce((a, b) => a + b, 0) / 5;
+  if (today && today.hi != null && today.lo != null && today.hi - today.lo > avg5) last.shift(), last.push(today.hi - today.lo);   // a big day counts at once; a young one doesn't drag
+  return last.reduce((a, b) => a + b, 0) / 5 / norm;
+}
+const fcRangePts = x => Math.round(Math.max(0, Math.min(60, (x - 0.5) * 60)) * 100) / 100;   // 50% of normal = 0, 100% = 30, 150% = 60
+function fcTrend(s4h, s1d, a4) {                    // a clean trend: 4H and Daily stacked the same way, or the 4H is AOTS
+  const up = s => s && ["Bull stack", "Pullback in bull"].includes(s.state), dn = s => s && ["Bear stack", "Pullback in bear"].includes(s.state);
+  if (up(s4h) && up(s1d)) return "up"; if (dn(s4h) && dn(s1d)) return "down";
+  return a4 && a4.dir === "Long" ? "up" : a4 && a4.dir === "Short" ? "down" : null;
+}
+const fcMarketScore = it => (it.range == null ? 0 : fcRangePts(it.range)) + (it.trend ? 40 : 0);
+const fcMedian = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const fcPart = (range, share) => Math.round(fcRangePts(range) + share * 40);
+function fcGroupScore(items, min) {                 // range = median of the markets' range vs normal; trending = how many are in a clean trend
+  const ok = items.filter(i => i.range != null); if (ok.length < min) return null;
+  const range = fcMedian(ok.map(i => i.range)), up = ok.filter(i => i.trend === "up").length, dn = ok.filter(i => i.trend === "down").length, trending = up + dn;
+  return { score: fcPart(range, trending / ok.length), range, n: ok.length, trending, dir: up > dn ? "up" : dn > up ? "down" : "two-way" };
+}
+function fcFxScore(items) {                         // forex by the currency in play: each currency's own pairs, the best one wins (a tie: the bigger 5-day move)
+  const fx = items.filter(i => i.range != null && i.pair && i.pair.length === 6), all = [];
+  [...new Set(fx.flatMap(i => [i.pair.slice(0, 3), i.pair.slice(3)]))].forEach(c => {
+    const ps = fx.filter(i => i.pair.startsWith(c) || i.pair.endsWith(c)); if (ps.length < FC_GROUPS.fx.min) return;
+    const rise = ps.filter(i => i.trend && (i.pair.startsWith(c) === (i.trend === "up"))), fall = ps.filter(i => i.trend && (i.pair.startsWith(c) !== (i.trend === "up")));
+    const move = ps.reduce((a, i) => a + (i.pair.startsWith(c) ? 1 : -1) * (i.chg5 || 0), 0) / ps.length, range = fcMedian(ps.map(i => i.range));
+    const trending = Math.max(rise.length, fall.length);
+    all.push({ ccy: c, score: fcPart(range, trending / ps.length), range, n: ps.length, trending, pairs: ps, move,
+      dir: rise.length > fall.length ? "stronger" : fall.length > rise.length ? "weaker" : move >= 0 ? "stronger" : "weaker" });
+  });
+  if (!all.length) return null;
+  const best = all.reduce((a, b) => b.score > a.score || (b.score === a.score && Math.abs(b.move) > Math.abs(a.move)) ? b : a);
+  return Object.assign({}, best, { all });
+}
+function fcRank(items) {                            // the three groups, best first (unranked last), the leader and the 3 best markets anywhere
+  const groups = Object.keys(FC_GROUPS).map(k => { const its = items.filter(i => i.k === k), g = k === "fx" ? fcFxScore(its) : fcGroupScore(its, FC_GROUPS[k].min);
+    return Object.assign({ k, label: FC_GROUPS[k].label, score: null }, g || {}); });
+  groups.sort((a, b) => (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score));
+  const top3 = items.filter(i => i.range != null).sort((a, b) => fcMarketScore(b) - fcMarketScore(a) || Math.abs(b.chg5 || 0) - Math.abs(a.chg5 || 0)).slice(0, 3);
+  return { groups, leader: groups[0].score == null ? null : groups[0].k, top3 };
+}
+function fcDayScore(r, now) {                       // how much a market is running today, 0-100: pace against its usual by this hour, momentum, room left
+  const u = dayUsed(r && r.day, r && r.price); if (!u || !r.pace24 || now - r.day.start >= 864e5) return null;   // a finished broker day is no longer today
+  const x = (now - r.day.start) / 3600e3, h = Math.max(0, Math.min(23, Math.floor(x))), f = Math.min(1, Math.max(0, x - h)), prev = h ? r.pace24[h - 1] : 0;   // pace24[h] = the share done by the END of hour h: read it within the hour
+  const pace = (u.hi - u.lo) / u.adr / Math.max(0.1, prev + (r.pace24[h] - prev) * f);
+  const dir = r.s1h && r.s4h && r.s1h.dir && r.s1h.dir === r.s4h.dir ? (r.s1h.dir === "Long" ? "up" : "down") : null, mo = r.momo || {};
+  const mom = Math.max(0, Math.min(35, (dir ? 20 : 0) + (mo.stage === "momentum" || r.aots1h || r.aots4h ? 15 : 0) - (mo.stretched ? 10 : 0)));
+  const room = Math.max(0, Math.min(15, 15 * (150 - u.pct) / 50)), pp = Math.min(50, 25 * pace);
+  return { sym: r.symbol, name: r.name, k: fcGroupOf(r), score: Math.round((pp + mom + room) * 100) / 100, pace, dir, used: u.pct, parts: { pace: pp, mom, room } };
+}
+function fcDayTop(rows, now) {                      // the 3 markets running most today: one forex feed, closed markets left out, a tie goes to pace
+  const fxg = rows.some(r => r.group === "Forex") ? "Forex" : "MEXC Forex";
+  return rows.filter(r => fcGroupOf(r) && (fcGroupOf(r) !== "fx" || r.group === fxg)).map(r => fcDayScore(r, now)).filter(Boolean)
+    .sort((a, b) => b.score - a.score || b.pace - a.pace).slice(0, 3);
 }
 const tdRange = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const TD_CENTRE_BINS = { US: tdRange(13, 19), CA: tdRange(13, 19), UK: tdRange(7, 15), EU: tdRange(7, 15), CH: tdRange(7, 15), JP: tdRange(0, 6), HK: tdRange(1, 7), KR: tdRange(0, 6), AU: tdRange(0, 5) };
@@ -4682,7 +4790,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.04.2238";
+const APP_VERSION = "2026.12.10.0034";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -5630,7 +5738,7 @@ run();
 /* ===================== Notification center: bell + drawer + toast cards ===================== */
 const NC_KEY = "finder-notifs", NC_DAYS = 7, NC_STATE = { filter: "All", ctErr: null, toasts: [] };
 const NC_TONE = { up: "var(--green)", down: "var(--red)", gold: "var(--accent)", blue: "var(--blue)", warn: "var(--amber)" };
-const NC_KINDS = ["All", "Event risk", "News", "Breakouts", "Setups", "Price", "System"];
+const NC_KINDS = ["All", "Event risk", "News", "Breakouts", "Setups", "Price", "Money flow", "System"];
 let NC = [];
 try { NC = JSON.parse(localStorage.getItem(NC_KEY) || "[]"); } catch (e) { NC = []; }
 const ncSave = () => { try { localStorage.setItem(NC_KEY, JSON.stringify(NC)); } catch (e) {} };
@@ -5645,7 +5753,7 @@ function ncAgo(t) {
 /* Notification settings: per kind, on/off plus banner, sound and pop-up (phone = Telegram, kept in its own settings) */
 const NC_PREF_KEY = "finder-nc-prefs", NC_QUIET = ["System"];   // starts without sound or pop-up
 const NC_TYPES = [["News", "News", "Calendar reminders, big headlines and release reads"], ["Setups", "Setups", "Watchlist, forex and gold triggers"],
-  ["Breakouts", "Breakouts", "Price breaking its 20/50/100"], ["Price", "Price alerts", "Your price levels and chart alerts"], ["System", "System", "cTrader connection and orders"]];
+  ["Breakouts", "Breakouts", "Price breaking its 20/50/100"], ["Price", "Price alerts", "Your price levels and chart alerts"], ["Money flow", "Money flow", "Where to focus this week and new runners today"], ["System", "System", "cTrader connection and orders"]];
 const NC_WAYS = [["on", "On", "Keep it in the bell. Off mutes it everywhere."], ["banner", "Banner", "The card in the corner of The Finder."], ["sound", "Sound", "A short beep."],
   ["device", "Pop-up", "Your computer's or phone's own notification, seen even when The Finder is in the background."], ["phone", "Phone", "A Telegram message."]];
 let NC_PREF = {}; try { NC_PREF = JSON.parse(localStorage.getItem(NC_PREF_KEY) || "{}") || {}; } catch (e) { NC_PREF = {}; }
@@ -5733,6 +5841,7 @@ function ncGo(id) {                                  // open the market behind a
   if (n.action === "ctrader") { goPage("macro"); openCTSettings(); return; }
   if (n.action === "chart" && n.sym && typeof openInCharts === "function") { openInCharts(n.sym); return; }
   if (n.action === "ctsignin") { ctSignIn(); return; }                  // cTrader signed this device out: straight back to its sign-in page
+  if (n.action === "focus") { fcOpenCard(); return; }   // the focus card on Overview
   if (n.action === "brief") { goPage("fund"); if (typeof fbOpen === "function") setTimeout(() => fbOpen(n.mk), 60); return; }      // a headline or a release read: that market's brief
   if (!n.sym) return;
   if (bySym[n.sym] || MACRO.by[n.sym]) { openDetail(n.sym); return; }
@@ -5743,7 +5852,7 @@ function ncToast(n) {
   const box = $("ncToasts"), el = document.createElement("div");
   el.className = "nctoast"; el.dataset.t = n.id; el.style.setProperty("--nc", NC_TONE[n.tone] || NC_TONE.gold); el.setAttribute("role", "status");
   el.innerHTML = `<span class="ncic" aria-hidden="true">${ncEsc(n.icon)}</span><div class="ncbody"><div class="nct">${n.sym ? `<b>${ncEsc(coin(n.sym))}</b>` : ""}${ncEsc(n.title)}</div>${n.detail ? `<div class="ncd">${ncEsc(n.detail)}</div>` : ""}
-    <div class="ncacts">${n.sym || n.action ? `<button class="go">${n.action === "ctrader" ? "Open settings" : n.action === "ctsignin" ? "Sign in again" : n.action === "brief" ? "Open brief" : "Open market"}</button>` : ""}<button class="no">Dismiss</button></div></div><span class="ncmeta">now</span>`;
+    <div class="ncacts">${n.sym || n.action ? `<button class="go">${n.action === "ctrader" ? "Open settings" : n.action === "ctsignin" ? "Sign in again" : n.action === "brief" ? "Open brief" : n.action === "focus" ? "Open focus" : "Open market"}</button>` : ""}<button class="no">Dismiss</button></div></div><span class="ncmeta">now</span>`;
   const go = el.querySelector(".go"); if (go) go.onclick = () => ncGo(n.id);
   el.querySelector(".no").onclick = () => ncDropToast(n.id);
   let timer = null; const arm = () => { clearTimeout(timer); timer = setTimeout(() => ncDropToast(n.id), matchMedia("(max-width:760px)").matches ? 5000 : 8000); };
@@ -6020,7 +6129,9 @@ async function macroScan(force) {
     MACRO.rows = rows; MACRO.by = Object.fromEntries(rows.map(r => [r.symbol, r])); MACRO.at = Date.now();
     ctSubscribe(rows.filter(r => r.ct)); macroAlerts(rows); if (LIVE.kind === "mexc") liveSync();
   } catch (e) { MACRO.err = e.message || String(e); }
-  MACRO.running = false; renderMacro(); navBadges(); mkAfterMacro();
+  MACRO.running = false;
+  try { if (typeof fcTick === "function") fcTick(Date.now(), false); } catch (e) {}   // Focus: the live read and its checks on the fresh rows (renderMacro draws the card)
+  renderMacro(); navBadges(); mkAfterMacro();
   if (MACRO.again || MACRO.src !== macroSrc()) { MACRO.again = false; if (MACRO.src !== macroSrc()) macroScan(true); }
 }
 $("macroRun").onclick = () => macroScan(true);
@@ -6356,9 +6467,10 @@ function renderMacroBoards() {
   if (!rows.length) {
     const msg = MACRO.err ? `Couldn't load the data (${MACRO.err}). Press Refresh to try again.` : MACRO.running ? "Reading forex, metals and the indices…" : "Press Refresh to load forex, metals and the indices.";
     ["xStat", "xMomo", "ppBody", ...X_CLASSES.map(([k]) => "xMv_" + k)].forEach(id => { if ($(id)) $(id).innerHTML = `<div class="empty">${msg}</div>`; }); if ($("xMomoTabs")) $("xMomoTabs").innerHTML = "";
-    $("xFlow").innerHTML = `<h2>Money Flow</h2><div class="empty">${msg}</div>`; return;
+    $("xFlow").innerHTML = `<h2>Money Flow</h2><div class="empty">${msg}</div>`; if ($("xFocus")) $("xFocus").innerHTML = `<h2>Focus this week</h2><div class="empty">${msg}</div>`; return;
   }
   renderXStat(rows); renderXMovers(rows); renderXFlow(rows); renderXMomo(rows); renderPP(rows); if (typeof renderXCharts === "function") renderXCharts(rows);
+  if (typeof renderFocus === "function") renderFocus(rows);
 }
 document.querySelectorAll(".xrun").forEach(b => b.onclick = () => macroScan(true));
 $("xmomoAlert").checked = momoAlertOn();
@@ -10099,6 +10211,7 @@ function tdRender() {
   if (!TD.markets.length) { el.innerHTML = `<div class="empty">${TD.busy ? "Reading two years of candles for your markets: the first time takes a minute." : TD.err ? "Couldn't read the markets: " + tdEsc(TD.err) : "Loading…"}</div>`; return; }
   if (!TD_SEL || !TD.markets.some(m => m.mk === TD_SEL)) TD_SEL = (TD.markets.find(m => m.call) || TD.markets[0]).mk;
   el.innerHTML = TD_VIEW === "week" ? tdWeekHTML() : tdTodayHTML();
+  fcLineBind(el);
   el.querySelectorAll("[data-mk]").forEach(r => r.onclick = () => { TD_SEL = r.dataset.mk; tdRender(); });
   el.querySelectorAll("[data-day]").forEach(c => c.onclick = () => { TD_DAY = +c.dataset.day; tdRender(); });
 }
@@ -10111,7 +10224,7 @@ function tdTodayHTML() {
       <span>${c ? `<span class="tdchip ${c[1]}">${c[0]}</span>` : `<span class="mu">${tdEsc(m.err || "No data yet")}</span>`}</span>
       <span>${m.fc ? `~${tdFmt(m.mk, m.fc.day)} <span class="mu">of ${tdFmt(m.mk, m.prof.day)} usual (${tdPct(m.fc.ratio)})</span>` : ""}</span>
       <span>${m.live ? `<b class="${TD_LIVE[m.live.state][1]}">${tdPct(m.live.ratio)}</b> <span class="mu">${TD_LIVE[m.live.state][0].toLowerCase()}</span>` : ""}</span></button>`; }).join("");
-  return `<div class="tdsay"><div class="tdsayh"><span class="tdchip ${vc}">${S.verdict}</span><h3>${tdEsc(S.title)}</h3></div>
+  return fcTodayLine() + `<div class="tdsay"><div class="tdsayh"><span class="tdchip ${vc}">${S.verdict}</span><h3>${tdEsc(S.title)}</h3></div>
       <div class="tdlines">${S.lines.map(l => `<b>${l.k}</b><span>${tdEsc(l.v)}</span>`).join("")}</div>
       ${lv && today ? `<div class="tdlive"><i class="tdlivedot"></i><b>Live</b> <span class="mu">at each 15-minute close</span> <span>${lv} of a normal day by now.</span></div>` : ""}</div>
     <div class="tdsec"><h3>Your markets today <span class="mu">your watchlist without crypto · click one for its hours</span></h3>
@@ -10178,7 +10291,7 @@ function tdWeekHTML() {
   const happened = dk < TD.key ? TD.markets.filter(m => m.days && m.days.get(dk) && m.prof).map(m => { const r = m.days.get(dk).range / m.prof.day, a = ((A[dk] || {})[m.mk] || {}).call;
     const right = a ? ((a === "quiet" || a === "closed") ? r < 0.7 : r >= 0.7) : null; return `${tdEsc(m.name)} ${tdPct(r)}${right == null ? "" : right ? ` <b class="up">Right.</b>` : ` <b class="dn">Off.</b>`}`; }).join(" · ") : "";
   const ahead = TD.entries.filter(e => e.key > TD.key && e.key <= TD.key + 56 && !tdWeekend(e.key)).map(e => ({ e, mk: TD.markets.filter(m => (TD_CENTRES[m.mk] || []).includes(e.mk) || TD_OWN[m.mk] === e.mk).map(m => m.name) })).filter(x => x.mk.length);
-  return `<div class="tdsay"><h3 class="tdweeksay">${tdEsc(tdSayWeek(verdicts))}</h3></div>
+  return fcWeekLine() + `<div class="tdsay"><h3 class="tdweeksay">${tdEsc(tdSayWeek(verdicts))}</h3></div>
     <div class="tdsec"><h3>Your markets this week <span class="mu">dots: Asia · London · New York · % of a normal day's range</span></h3>${grid}
       <p class="mu tdnote">Past days show what happened; today and later show the forecast. Click a day for its story.</p></div>
     <div class="tdsec tdstory"><h3>${tdEsc(DS.title)}</h3><div class="tdlines">${DS.lines.map(l => `<b>${l.k}</b><span>${tdEsc(l.v)}</span>`).join("")}${happened ? `<b>What happened</b><span>${happened}</span>` : ""}</div></div>
@@ -10293,8 +10406,8 @@ setInterval(riskTick, 60e3); setTimeout(riskTick, 8000);
 
 /* ===================== Phone alerts: Telegram (your own bot; token kept in this browser only) ===================== */
 const TG_KEY = "finder-telegram";
-const TG_KINDS = [["Event risk", "Event risk and protect-your-trade warnings"], ["News", "News reminders"], ["Setups", "Setup triggers (coins, forex, gold)"], ["Breakouts", "Momentum breakouts"], ["Price", "Price alerts"], ["System", "System messages"]];
-const tgCfg = () => lsGet(TG_KEY, null), TG_OFF = ["Breakouts", "System"];      // noisy kinds start switched off
+const TG_KINDS = [["Event risk", "Event risk and protect-your-trade warnings"], ["News", "News reminders"], ["Setups", "Setup triggers (coins, forex, gold)"], ["Breakouts", "Momentum breakouts"], ["Price", "Price alerts"], ["Money flow", "Money flow (focus shifts, new runners)"], ["System", "System messages"]];
+const tgCfg = () => lsGet(TG_KEY, null), TG_OFF = ["Breakouts", "Money flow", "System"];      // noisy kinds start switched off
 const tgKind = (c, k) => { const v = ((c || {}).kinds || {})[k]; return v == null ? !TG_OFF.includes(k) : !!v; };
 const tgOn = () => { const c = tgCfg(); return !!(c && c.token && c.chat); };
 const TGQ = []; let tgBusy = false;
@@ -13306,6 +13419,254 @@ document.addEventListener("click", e => {              // after Quick trade's ow
 try { if (localStorage.getItem("finder-qt-cfdemo-v1") == null) { QT.cfDemo = true; qtSave(); localStorage.setItem("finder-qt-cfdemo-v1", "1"); } } catch (e) {}   // once: demo asks twice too
 window.addEventListener("resize", () => { if (dkOn() !== document.body.classList.contains("desk")) dkSync(); });   // phone ↔ desktop width
 dkSync();                                              // boot: the first page may already be a chart tab
+</script>
+
+<script id="focus">/* ===================== Focus this week and top 3 today ===================== */
+/* The week's call (cut at the week's open, stored), the live read from the scan, and the reasons for each group's direction. */
+const FC_KEY = "finder-focus";
+const FC = { call: null, live: null, day: null, err: null, loading: null, retryAt: 0, shift: null };   // shift: the tick's last fcShiftCheck that found one, with its week's key
+const FC_FUNDS = { metals: "088691", idx: "209742", USD: "098662", EUR: "099741", GBP: "096742", JPY: "097741", AUD: "232741", NZD: "112741", CAD: "090741", CHF: "092741" };
+const FC_NAME = { USD: "Dollar", EUR: "Euro", GBP: "Pound", JPY: "Yen", AUD: "Aussie dollar", NZD: "Kiwi dollar", CAD: "Canadian dollar", CHF: "Swiss franc" };
+function fcStore() {                                  // { weeks: { [key]: { call, shift } }, day: { key, since, alerted, top } }; never throws
+  let s = null; try { s = JSON.parse(localStorage.getItem(FC_KEY) || "null"); } catch (e) {}
+  s = s && typeof s === "object" ? s : {};
+  if (!s.weeks || typeof s.weeks !== "object") s.weeks = {};
+  if (!s.day || typeof s.day !== "object") s.day = { key: null, since: {}, alerted: [], top: [] };
+  return s;
+}
+function fcStoreSave(s) {                             // the newest 8 weeks are kept
+  const keys = Object.keys(s.weeks).map(Number).sort((a, b) => b - a).slice(8); keys.forEach(k => delete s.weeks[k]);
+  try { localStorage.setItem(FC_KEY, JSON.stringify(s)); } catch (e) {}
+}
+const fcMaFn = () => { const m = typeof $ === "function" && $("maType"); return m && m.value === "sma" ? sma : ema; };
+const fcChg5 = c => c && c.length >= 6 && c[c.length - 6] > 0 ? (c[c.length - 1] / c[c.length - 6] - 1) * 100 : null;   // % over the last 5 daily closes
+function fcPool(rows) {                               // the markets that count: one forex feed, one row per market (the broker's wins), plus the volatility row
+  const fxg = rows.some(r => r.group === "Forex") ? "Forex" : "MEXC Forex", by = new Map();
+  rows.forEach(r => { const k = fcGroupOf(r) ? (fcGroupOf(r) === "fx" && r.group !== fxg ? null : "g|" + (r.name || r.symbol)) : r.name === "Volatility (VIX)" ? "vol" : null; if (!k) return;
+    const o = by.get(k); if (!o || (r.ct && !o.ct)) by.set(k, r); });
+  return [...by.values()];
+}
+function fcMissing(pool, rank) {                      // a group that met its minimum in the pool but came out unranked (its fetches failed): its label, else null
+  const fxN = {}; pool.forEach(r => { const p = fcGroupOf(r) === "fx" ? (r.pair || coin(r.symbol)) : null; if (p && p.length === 6) [p.slice(0, 3), p.slice(3)].forEach(c => fxN[c] = (fxN[c] || 0) + 1); });
+  const here = k => k === "fx" ? Object.values(fxN).some(n => n >= FC_GROUPS.fx.min) : pool.filter(r => fcGroupOf(r) === k).length >= FC_GROUPS[k].min;
+  const g = rank.groups.find(g => g.score == null && here(g.k)); return g ? g.label : null;
+}
+const fcItem = (r, kd, range, trend, mt) => ({ sym: r.symbol, name: r.name, k: fcGroupOf(r) || "vol", pair: fcGroupOf(r) === "fx" ? (r.pair || coin(r.symbol)) : undefined, range, trend, chg5: fcChg5(kd && kd.c), mt });
+function fcCut(k, ms, cut) {                          // the closed candles that ended by `cut`
+  const n = k.t.filter(t => t + ms <= cut).length, o = {}; Object.keys(k).forEach(x => o[x] = Array.isArray(k[x]) ? k[x].slice(0, n) : k[x]); return o;
+}
+async function fcFetch(sym, tf, limit, open) {
+  const k = CT_SYMS.has(sym) ? await ctKlines(sym, tf, limit, false, Math.min(open, Date.now())) : await klines(sym, tf, limit);
+  return fcCut(k, tf === "1d" ? 864e5 : 144e5, open);
+}
+const fcClean = i => ({ sym: i.sym, name: i.name, k: i.k, pair: i.pair, range: i.range, trend: i.trend, chg5: i.chg5 });
+function fcPack(rank, items, cut) {
+  const groups = rank.groups.map(g => ({ k: g.k, label: g.label, score: g.score, range: g.range == null ? null : g.range, n: g.n || 0, trending: g.trending || 0, dir: g.dir || null, ccy: g.ccy || null, move: g.move == null ? null : g.move }));
+  const fx = rank.groups.find(g => g.k === "fx");
+  return { groups, leader: rank.leader, top3: rank.top3.map(fcClean), ccy: fx && fx.score != null ? fx.ccy : null, why: fcWhy(rank, items, cut) };
+}
+async function fcLoadCall(force = false, now = Date.now()) {
+  const w = fcWeek(now), st = fcStore(), kept = st.weeks[w.key];
+  if (!force && kept && kept.call) return FC.call = kept.call;
+  if (FC.loading) return FC.loading;                  // one load at a time: join the one in flight
+  if (!force && FC.retryAt > now) return null;
+  const p = (async () => {
+    try {
+      const maFn = fcMaFn(), pool = fcPool(MACRO.rows), items = [];
+      if (!pool.length) { FC.err = "Run a scan to read the week"; FC.retryAt = now + 10 * 60e3; return null; }
+      const one = async r => { try {
+        const vol = r.name === "Volatility (VIX)", kd = await fcFetch(r.symbol, "1d", 130, w.open), k4 = vol ? null : await fcFetch(r.symbol, "4h", 160, w.open);
+        if (vol) return items.push(fcItem(r, kd, null, null, null));
+        const s4 = structure(k4, maFn), s1 = structure(kd, maFn), up = s => ["Bull stack", "Pullback in bull"].includes(s.state), dn = s => ["Bear stack", "Pullback in bear"].includes(s.state);
+        items.push(fcItem(r, kd, fcRangeRatio(kd, w.open), fcTrend(s4, s1, aots(k4, maFn, "4H")), up(s4) && up(s1) ? "Uptrend" : dn(s4) && dn(s1) ? "Downtrend" : "Mixed"));
+      } catch (e) { /* this market is skipped */ } };
+      for (let i = 0; i < pool.length; i += 4) await Promise.all(pool.slice(i, i + 4).map(one));
+      const rank = fcRank(items);
+      if (rank.leader == null) { FC.err = "Not enough candles to read this week yet"; FC.retryAt = now + 10 * 60e3; return null; }
+      const miss = fcMissing(pool, rank);
+      if (miss) { FC.err = miss + " didn't load"; FC.retryAt = now + 10 * 60e3; return null; }   // never store a call that is missing a group: try again
+      const call = Object.assign({ key: w.key, open: w.open, at: now }, fcPack(rank, items, w.open));
+      const s2 = fcStore(); s2.weeks[w.key] = { call, shift: (s2.weeks[w.key] && s2.weeks[w.key].shift) || { since: null, alerted: [] } }; fcStoreSave(s2);
+      FC.err = null; FC.retryAt = 0; return FC.call = call;
+    } catch (e) { FC.err = "Couldn't read the week: " + (e && e.message || e); FC.retryAt = now + 10 * 60e3; return null; }
+  })();
+  FC.loading = p; const clear = () => { if (FC.loading === p) FC.loading = null; }; p.then(clear, clear);
+  return p;
+}
+function fcLiveRead(rows, now = Date.now()) {         // the ranking from the scan's rows as they are now (today's range counts at once)
+  const items = fcPool(rows).map(r => {
+    const d = r.d1 && r.d1.t && r.d1.t.length >= 25 ? r.d1 : null, u = dayUsed(r.day, r.price);
+    let mt = null; try { mt = macroTrend(r); } catch (e) {}
+    return fcItem(r, d, d && r.name !== "Volatility (VIX)" ? fcRangeRatio(d, Infinity, u) : null, r.s4h && r.s1d ? fcTrend(r.s4h, r.s1d, r.aots4h) : null, mt);
+  });
+  const rank = fcRank(items), live = Object.assign(fcPack(rank, items, Infinity), { at: MACRO.at });
+  return FC.live = live;
+}
+/* ---- The shift and new runners: checked on each refresh by the card (fcTick); they change the `st` they are given, the caller saves the store ---- */
+function fcShiftCheck(call, live, now, st) {          // the live leader differs from the call's and leads its group by 15+ points; shown after holding 60 min, alerted once per group per week
+  const sc = (k) => { const g = live && live.groups && live.groups.find(x => x.k === k); return g && g.score != null ? g.score : null; };
+  const to = call && live && call.leader && live.leader && live.leader !== call.leader ? live.leader : null;
+  const a = to ? sc(to) : null, b = to ? sc(call.leader) : null;
+  if (a == null || b == null || a - b < 15) { st.since = null; st.lead = null; st.seen = null; return { to: null, alert: false }; }   // no lead (or back to the call): the clock resets
+  if (st.since == null || st.lead !== to || now - (st.seen || 0) > 30 * 60e3) { st.since = now; st.lead = to; }   // a new candidate, or a gap in the checks (st.seen), restarts the clock
+  st.seen = now;
+  if (now - st.since < 60 * 60e3) return { to: null, alert: false };
+  if (!Array.isArray(st.alerted)) st.alerted = [];
+  const alert = !st.alerted.includes(to); if (alert) st.alerted.push(to);
+  return { to, alert, score: a, vs: b, from: call.leader };
+}
+function fcDayCheck(top, now, st, rowsAt) {           // st = the store's day, reset on a new trading day; the first read of a day only seeds, later entrants alert in Asia and London on fresh rows
+  const key = tdKey(now); if (st.key !== key) { st.key = key; st.since = {}; st.alerted = []; st.top = []; }
+  if (!st.since || typeof st.since !== "object") st.since = {}; if (!Array.isArray(st.alerted)) st.alerted = [];
+  const seed = !Object.keys(st.since).length, h = sessH(now), live = h >= 8 && h < 18 && now - rowsAt <= 30 * 60e3, since = {}, alerts = [];
+  top.forEach(i => {
+    if (st.since[i.sym] != null) { since[i.sym] = st.since[i.sym]; return; }
+    since[i.sym] = now;                                // a market that left and came back starts again, but never alerts twice in a day
+    if (!seed && live && !st.alerted.includes(i.sym)) { alerts.push(i); st.alerted.push(i.sym); }
+  });
+  st.since = since; st.top = top.map(i => i.sym);
+  return { since, alerts };
+}
+const fcGroupWord = k => { const l = FC_GROUPS[k] ? FC_GROUPS[k].label : String(k); return l === "US indices" ? l : l.toLowerCase(); };
+function fcNotify(shift, dayAlerts) {                 // the bell cards: the shift, then each new runner
+  if (shift && shift.alert && shift.to) ncAdd({ kind: "Money flow", icon: "🧭", action: "focus", title: `The flow has shifted to ${FC_GROUPS[shift.to].label}`,
+    detail: `Live ${shift.score} vs ${fcGroupWord(shift.from)} ${shift.vs} · this week's call was ${fcGroupWord(shift.from)}` });
+  (dayAlerts || []).forEach(i => {
+    const bits = [i.pace != null ? `Moving ${(Math.round(i.pace * 10) / 10).toFixed(1)}× its usual pace` : null, i.dir ? `1H and 4H ${i.dir}` : null, i.used != null ? `${Math.round(i.used)}% of a day used` : null].filter(Boolean);
+    ncAdd({ kind: "Money flow", icon: "🏃", action: "chart", sym: i.sym, title: `New in today's top 3: ${i.name}${i.dir ? " " + (i.dir === "up" ? "↑" : "↓") : ""}`, detail: bits.join(" · ") });
+  });
+}
+const fcSgn = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + "%";
+function fcFunds(code, cut, what) {                   // "Funds added to gold longs": the weekly change in the managed-money (or leveraged funds) position; a report out after the cut is left out
+  const f = FUND.cotf && FUND.cotf.rows && FUND.cotf.rows[code]; if (!f || !f.chg) return null;
+  if (cut !== Infinity && !(f.t && f.t + 3 * 864e5 + 20.5 * 3600e3 <= cut)) return null;
+  return `Funds ${f.chg > 0 ? "added to" : "cut"} ${what} longs`;
+}
+function fcWhy(rank, items, cut) {                    // up to 2 reasons per group; a reason with no data is left out
+  const by = n => items.find(i => i.name === n), chg = n => { const i = by(n); return i && i.chg5 != null ? i.chg5 : null; }, out = {};
+  const grp = k => rank.groups.find(g => g.k === k) || {}, two = a => a.filter(Boolean).slice(0, 2);
+  const usd = items.filter(i => i.k === "fx" && i.pair && i.chg5 != null && (i.pair.startsWith("USD") || i.pair.endsWith("USD"))).map(i => (i.pair.startsWith("USD") ? 1 : -1) * i.chg5);
+  const dollar = usd.length >= 3 ? usd.reduce((a, b) => a + b, 0) / usd.length : null, g5 = chg("Gold"), s5 = chg("Silver");
+  out.metals = { dir: grp("metals").dir || null, reasons: two([
+    g5 != null && s5 != null ? `Gold ${fcSgn(g5)}, Silver ${fcSgn(s5)} on the week` : g5 != null ? `Gold ${fcSgn(g5)} on the week` : null,
+    dollar != null ? `Dollar ${fcSgn(dollar)} on the week` : null, fcFunds(FC_FUNDS.metals, cut, "gold")]) };
+  const fx = grp("fx"), rs = [];
+  if (fx.ccy && fx.all) {
+    const c = fx.ccy, nm = FC_NAME[c] || c;
+    if (fx.move != null) rs.push(`${nm} ${fcSgn(fx.move)} on the week`);
+    const ord = [...fx.all].sort((a, b) => a.move - b.move), weak = ord[0], strong = ord.at(-1), other = fx.dir === "weaker" ? strong : weak;
+    if (other && other.ccy !== c) {
+      const me = fx.dir === "weaker" ? (weak.ccy === c ? "weakest" : "weaker") : (strong.ccy === c ? "strongest" : "stronger"), you = fx.dir === "weaker" ? "strongest" : "weakest";
+      const p = FX_PAIRS.find(x => x === c + other.ccy || x === other.ccy + c);
+      rs.push(`${c} ${me}, ${other.ccy} ${you}${p ? ": " + p.slice(0, 3) + "/" + p.slice(3) : ""}`);
+    }
+    rs.push(fcFunds(FC_FUNDS[c], cut, nm.toLowerCase().replace(/^dollar$/, "dollar index")));
+  }
+  out.fx = { dir: fx.dir || null, ccy: fx.ccy || null, reasons: two(rs) };
+  const sp = by("S&P 500"), nq = by("Nasdaq 100"), tone = sp && nq && sp.mt === "Uptrend" && nq.mt === "Uptrend" ? "Risk-on: S&P 500 and Nasdaq 100 both in uptrends"
+    : sp && nq && sp.mt === "Downtrend" && nq.mt === "Downtrend" ? "Risk-off: S&P 500 and Nasdaq 100 both in downtrends" : null;
+  const vx = items.find(i => i.k === "vol"), vol = vx && vx.chg5 != null && Math.abs(vx.chg5) >= 5 ? `Volatility ${vx.chg5 > 0 ? "rising" : "falling"} (${fcSgn(vx.chg5)} on the week)` : null;
+  out.idx = { dir: grp("idx").dir || null, reasons: two([tone, sp && nq && sp.chg5 != null && nq.chg5 != null ? `Nasdaq 100 ${fcSgn(nq.chg5)}, S&P 500 ${fcSgn(sp.chg5)} on the week` : null, vol, fcFunds(FC_FUNDS.idx, cut, "Nasdaq")]) };
+  return out;
+}
+/* ---- The card on the forex overview (#xFocus): top 3 today first, then the week's focus. renderFocus only draws; fcTick reads, checks, alerts and saves ---- */
+const fcArrow = d => d === "up" ? "↑" : d === "down" ? "↓" : "";
+const fcPct = x => Math.round(x * 100) + "%";
+const fcCcyName = c => "the " + (CCY_NAME[c] || c);
+const fcWhen = ms => `${phtDay(ms).slice(0, 3)} ${phtHM(ms)}`;
+const fcVerb = k => k === "fx" ? "leads" : "lead";
+const fcRowBits = i => [i.pace != null && isFinite(i.pace) ? `moving ${(Math.round(i.pace * 10) / 10).toFixed(1)}× its usual pace` : null,
+  i.dir ? `1H and 4H ${i.dir}` : null, i.used != null ? `${Math.round(i.used)}% of a day used` : null].filter(Boolean);
+function fcTodayHTML(rows, day, now) {                 // "Top 3 today · live 2:15 PM", one row per runner (a click opens its chart)
+  const at = MACRO.at, stamp = at ? `${now - at < 20 * 60e3 ? "live ·" : "as of"} ${phtHM(at)}` : "", top = (day && day.top) || [];
+  const row = (i, n) => { const s = day.since && day.since[i.sym], since = s ? `since ${phtHM(s)}` : "", b = fcRowBits(i);
+    const full = [`${i.name}${i.dir ? " " + fcArrow(i.dir) : ""}`, ...b, since].filter(Boolean).join(" · ");
+    return `<button class="fcrow" data-fs="${xEsc(i.sym)}" aria-label="${xEsc(full)}" title="Open the chart"><span class="rk">${n + 1}</span>
+      <b class="fcnm">${xEsc(i.name)}${i.dir ? ` <span class="${i.dir === "up" ? "up" : "dn"}">${fcArrow(i.dir)}</span>` : ""}</b><span class="fcwhy">${b.join("&nbsp;· ")}</span><span class="meta fcsince">${since}</span></button>`; };
+  const none = rows.some(r => fcGroupOf(r) && dayUsed(r.day, r.price)) ? "Not enough markets loaded" : "Nothing is open right now";   // open markets without pace data vs all closed
+  return `<div class="fctoday"><div class="pbhead"><h2>Top 3 today</h2><span class="meta fcmeta fcwhen">${stamp}</span></div>
+    ${top.length ? `<div class="fctop">${top.map(row).join("")}</div>` : `<div class="empty">${none}</div>`}</div>`;
+}
+function fcGroupWords(g, first) {                      // "ranges 140% of normal · 3 of 4 trending up"; forex by its currency: "the dollar, weaker: ranges 80% · 3 of 7 USD pairs trending"
+  if (g.score == null) return "Not enough markets loaded";
+  const rng = `ranges ${fcPct(g.range)}${first ? ` of <span class="fchint" title="the average day over the 4 weeks before">normal</span>` : ""}`;
+  if (g.k === "fx") return `${fcCcyName(g.ccy)}, ${g.dir}: ${rng} · ${g.trending} of ${g.n} ${g.ccy} pairs trending`;
+  return `${rng} · ${g.trending} of ${g.n} trending${!g.trending ? "" : g.dir === "up" ? " up" : g.dir === "down" ? " down" : ", mixed"}`;
+}
+function fcNowHTML(call, live) {                       // "Now: metals still lead (live 81 · 49 · 35)", the scores in the call's order; the live top 3 only when it differs
+  const sc = call.groups.map(g => { const x = live.groups.find(y => y.k === g.k); return x && x.score != null ? x.score : "not ranked"; }).join(" · ");
+  const say = !live.leader ? "not enough markets loaded for a live read" : live.leader !== call.leader ? `${fcGroupWord(live.leader)} ${fcVerb(live.leader)}`
+    : live.leader === "fx" && live.ccy && call.ccy && live.ccy !== call.ccy ? `Forex · now ${fcCcyName(live.ccy)}` : `${fcGroupWord(live.leader)} still ${fcVerb(live.leader)}`;
+  const lt = live.top3 || [], ct = call.top3 || [], same = lt.length === ct.length && lt.every(i => ct.some(c => c.sym === i.sym));
+  const t3 = lt.length && !same ? ` · top 3 now: ${lt.map(i => xEsc(i.name) + (i.trend ? " " + fcArrow(i.trend) : "")).join(", ")}` : "";
+  return `<p class="fcline fcnow"><b>Now:</b> ${say}${live.leader ? ` (live ${sc})` : ""}${t3}</p>`;
+}
+function fcEventsHTML(w, now) {                        // the next 3 high-impact releases still ahead in the week shown (context, not scored)
+  const L = (typeof calAll === "function" ? calAll() : []).filter(x => x.impact === "High" && x.type !== "Earnings" && x.at > now && x.at < w.open + 7 * 864e5).slice(0, 3);
+  return L.length ? `<p class="fcline fcev"><span class="mute">${w.next ? "Next week" : "This week"}:</span> ${L.map(x => `${fcWhen(x.at)} ${xEsc([x.ccy === "USD" ? "US" : x.ccy, x.title].filter(Boolean).join(" "))}`).join(" · ")}</p>` : "";
+}
+function fcWeekHTML(live, now, w) {                    // the week's call (or the live ranking while it loads), why, its top 3, the live line and the week's events
+  const call = FC.call && FC.call.key === w.key ? FC.call : null, src = call || live;
+  const lead = src && src.leader ? `<span class="fclead">${FC_GROUPS[src.leader].label}</span>` : "";
+  const meta = call ? `${w.next ? "Opens" : "Call made"} ${fcWhen(call.open)}${lead ? " · " + lead : ""}` : lead ? `Live read · ${lead}` : "";
+  const mins = Math.max(1, Math.ceil((FC.retryAt - now) / 60e3)), why = String(FC.err || "").replace(/^Couldn't read the week: /, "").replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
+  const note = call ? "" : FC.err && FC.retryAt > now ? `Couldn't work out this week's call (${xEsc(why)}). Trying again in ${mins} minute${mins === 1 ? "" : "s"}.` : "Working out this week's call…";
+  const sh = call && !w.next && FC.shift && FC.shift.to && FC.shift.key === w.key && FC_GROUPS[FC.shift.to] ? FC.shift : null;
+  const gs = (src && src.groups) || [], first = gs.findIndex(g => g.score != null);
+  const bars = gs.map((g, i) => `<div class="xbar fcg${src.leader === g.k ? " lead" : ""}"><span class="xc">${g.label}</span><span class="xtrack"><i style="width:${g.score == null ? 0 : Math.max(2, Math.min(100, g.score))}%"></i></span>`
+    + `<span class="xv">${g.score == null ? "" : g.score}</span><span class="fcw${g.score == null ? " mute" : ""}">${fcGroupWords(g, i === first)}</span></div>`).join("");
+  const y = src && src.leader && src.why && src.why[src.leader], lean = !y ? "" : src.leader === "fx" ? (y.ccy ? `${fcCcyName(y.ccy)} ${y.dir}` : y.dir || "")
+    : y.dir === "up" ? "leaning up" : y.dir === "down" ? "leaning down" : y.dir ? "two-way" : "";
+  const whyL = y && y.reasons && y.reasons.length ? `<p class="fcline fcwhyl">Why ${fcGroupWord(src.leader)}${lean ? ", " + lean : ""}: ${y.reasons.map(xEsc).join(" · ")}</p>` : "";
+  const t3 = src && src.top3 && src.top3.length ? `<div class="fcline fct3"><span class="mute">Top 3 this week:</span>${src.top3.map(i => `<button class="qchip" data-fs="${xEsc(i.sym)}" title="Open the chart">${xEsc(i.name)}${i.trend ? " " + fcArrow(i.trend) : ""}${i.range != null ? ` <span>${fcPct(i.range)}</span>` : ""}</button>`).join("")}</div>` : "";
+  return `<div class="pbhead"><h2>${w.next ? "Next week" : "Focus this week"}</h2><span class="meta fcmeta">${meta}</span></div>
+    ${sh ? `<div class="fcshift">The flow has shifted to ${FC_GROUPS[sh.to].label} since Monday <span class="meta">live ${sh.score} vs ${fcGroupWord(sh.from)} ${sh.vs}</span></div>` : ""}
+    ${note ? `<p class="fcnote">${note}</p>` : ""}<div class="xbars">${bars}</div>${whyL}${t3}${call && live && !w.next ? fcNowHTML(call, live) : ""}${fcEventsHTML(w, now)}`;
+}
+let fcDrawOn = null;                                   // the call load the card already redraws after (one redraw per load)
+function renderFocus(rows, now = Date.now()) {         // draws only, from FC.call / FC.live / FC.day: never alerts or saves
+  const el = $("xFocus"); if (!el) return;
+  if (!rows || !rows.length) { el.innerHTML = `<h2>Focus this week</h2><div class="empty">Run a scan to read the week</div>`; return; }
+  const w = fcWeek(now);
+  if (!FC.call || FC.call.key !== w.key) {             // this week's call: the stored one comes back at once, else one load (fcLoadCall: one at a time, a retry after 10 min)
+    if (!FC.loading && !(FC.retryAt > now)) fcLoadCall(false, now);
+    const p = FC.loading; if (p && fcDrawOn !== p) { fcDrawOn = p; p.then(() => { if (page === "macroov") renderFocus(xRows()); }, () => {}); }
+  }
+  const live = FC.live || fcLiveRead(rows, now);       // first draw before any tick: read them here, nothing alerted or saved
+  const day = FC.day || (() => { const sd = fcStore().day; return { top: fcDayTop(rows, now), since: sd.key === tdKey(now) && sd.since ? sd.since : {} }; })();
+  el.innerHTML = fcTodayHTML(rows, day, now) + `<div class="fcweek">${fcWeekHTML(live, now, w)}</div>`;
+  el.querySelectorAll("[data-fs]").forEach(b => b.onclick = () => openChart(b.dataset.fs));
+}
+function fcTick(now = Date.now(), draw = true) {       // every minute while the page is visible, and after each forex scan: the live read, the shift, new runners; saves the store
+  if (document.visibilityState !== "visible") return; const rows = xRows(); if (!rows.length) return;   // never starts a scan
+  const w = fcWeek(now), live = FC.live = fcLiveRead(rows, now), top = fcDayTop(rows, now);
+  if (!FC.call || FC.call.key !== w.key) fcLoadCall(false, now);     // not awaited: a stored call comes back at once, else one fetch a week
+  const st = fcStore(); let shift = null;
+  if (FC.call && FC.call.key === w.key && !w.next && MACRO.at && now - MACRO.at <= 30 * 60e3) {     // stale rows are no new evidence; nothing to read in the weekend window
+    const wk = st.weeks[w.key] || (st.weeks[w.key] = { call: FC.call }); if (!wk.shift) wk.shift = { since: null, alerted: [] };
+    shift = fcShiftCheck(FC.call, live, now, wk.shift); FC.shift = Object.assign({ key: w.key }, shift);
+  }
+  const day = fcDayCheck(top, now, st.day, MACRO.at || 0);
+  fcNotify(shift, day.alerts); fcStoreSave(st);
+  FC.day = { top, since: day.since };
+  if (draw && page === "macroov") renderFocus(rows, now);
+}
+setInterval(() => { if (document.visibilityState === "visible" && xRows().length) fcTick(); }, 60e3);
+function fcOpenCard() { goPage("macroov"); setTimeout(() => { const el = $("xFocus"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); }, 120); }   // the bell's "focus" action and the Trading day week line
+function fcTodayLine(now = Date.now()) {               // Trading day, Today: "Top 3 today: Gold ↑ · GBP/JPY ↑ · Nasdaq 100 ↓", each name opens its chart; "" with nothing to say
+  const rows = FC.day ? null : xRows(), top = FC.day ? FC.day.top || [] : rows.length ? fcDayTop(rows, now) : [];   // no tick yet: read the rows here (pure: no checks, alerts or saves)
+  if (!top.length) return "";
+  const at = MACRO.at, stamp = at && now - at >= 20 * 60e3 ? ` (as of ${phtHM(at)})` : "";   // the card's rule: over 20 minutes old says so
+  return `<p class="tdnote fcl">Top 3 today${stamp}: ${top.map(i => `<button class="fclb" data-fcs="${xEsc(i.sym)}" title="Open the chart">${xEsc(i.name)}${i.dir ? " " + fcArrow(i.dir) : ""}</button>`).join(" · ")}</p>`;
+}
+function fcWeekLine(now = Date.now()) {                // Trading day, This week: "Focus this week: Metals (Gold, Silver). Since Monday: still metals."; a click goes to the card
+  const w = fcWeek(now), c = FC.call && FC.call.key === w.key ? FC.call : (fcStore().weeks[w.key] || {}).call;   // else the stored call: localStorage only, no fetch
+  if (!c || c.key !== w.key || !FC_GROUPS[c.leader]) return "";
+  const names = (c.top3 || []).filter(i => i.k === c.leader).slice(0, 2).map(i => i.name), sh = !w.next && FC.shift && FC.shift.key === w.key && FC_GROUPS[FC.shift.to] ? FC.shift.to : null;
+  const read = FC.shift && FC.shift.key === w.key, since = w.next || !read ? "" : sh ? ` Since Monday: shifted to ${fcGroupWord(sh)}.` : ` Since Monday: still ${fcGroupWord(c.leader)}.`;   // "still" only once the shift was read this week
+  return `<p class="tdnote fcl"><button class="fclb" data-fcweek="1" title="Open the focus card">${w.next ? "Next week" : "Focus this week"}: ${FC_GROUPS[c.leader].label}${names.length ? ` (${names.map(xEsc).join(", ")})` : ""}.${since}</button></p>`;
+}
+function fcLineBind(el) { el.querySelectorAll("[data-fcs]").forEach(b => b.onclick = () => openChart(b.dataset.fcs)); el.querySelectorAll("[data-fcweek]").forEach(b => b.onclick = fcOpenCard); }
 </script>
 
 

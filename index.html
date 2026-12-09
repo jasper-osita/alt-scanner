@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.05.1639">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.10.0034">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -3158,8 +3158,9 @@ function fcRank(items) {                            // the three groups, best fi
   return { groups, leader: groups[0].score == null ? null : groups[0].k, top3 };
 }
 function fcDayScore(r, now) {                       // how much a market is running today, 0-100: pace against its usual by this hour, momentum, room left
-  const u = dayUsed(r && r.day, r && r.price); if (!u || !r.pace24) return null;
-  const h = Math.max(0, Math.min(23, Math.floor((now - r.day.start) / 3600e3))), pace = (u.hi - u.lo) / u.adr / Math.max(0.1, r.pace24[h]);
+  const u = dayUsed(r && r.day, r && r.price); if (!u || !r.pace24 || now - r.day.start >= 864e5) return null;   // a finished broker day is no longer today
+  const x = (now - r.day.start) / 3600e3, h = Math.max(0, Math.min(23, Math.floor(x))), f = Math.min(1, Math.max(0, x - h)), prev = h ? r.pace24[h - 1] : 0;   // pace24[h] = the share done by the END of hour h: read it within the hour
+  const pace = (u.hi - u.lo) / u.adr / Math.max(0.1, prev + (r.pace24[h] - prev) * f);
   const dir = r.s1h && r.s4h && r.s1h.dir && r.s1h.dir === r.s4h.dir ? (r.s1h.dir === "Long" ? "up" : "down") : null, mo = r.momo || {};
   const mom = Math.max(0, Math.min(35, (dir ? 20 : 0) + (mo.stage === "momentum" || r.aots1h || r.aots4h ? 15 : 0) - (mo.stretched ? 10 : 0)));
   const room = Math.max(0, Math.min(15, 15 * (150 - u.pct) / 50)), pp = Math.min(50, 25 * pace);
@@ -4789,7 +4790,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.05.1639";
+const APP_VERSION = "2026.12.10.0034";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -13445,6 +13446,11 @@ function fcPool(rows) {                               // the markets that count:
     const o = by.get(k); if (!o || (r.ct && !o.ct)) by.set(k, r); });
   return [...by.values()];
 }
+function fcMissing(pool, rank) {                      // a group that met its minimum in the pool but came out unranked (its fetches failed): its label, else null
+  const fxN = {}; pool.forEach(r => { const p = fcGroupOf(r) === "fx" ? (r.pair || coin(r.symbol)) : null; if (p && p.length === 6) [p.slice(0, 3), p.slice(3)].forEach(c => fxN[c] = (fxN[c] || 0) + 1); });
+  const here = k => k === "fx" ? Object.values(fxN).some(n => n >= FC_GROUPS.fx.min) : pool.filter(r => fcGroupOf(r) === k).length >= FC_GROUPS[k].min;
+  const g = rank.groups.find(g => g.score == null && here(g.k)); return g ? g.label : null;
+}
 const fcItem = (r, kd, range, trend, mt) => ({ sym: r.symbol, name: r.name, k: fcGroupOf(r) || "vol", pair: fcGroupOf(r) === "fx" ? (r.pair || coin(r.symbol)) : undefined, range, trend, chg5: fcChg5(kd && kd.c), mt });
 function fcCut(k, ms, cut) {                          // the closed candles that ended by `cut`
   const n = k.t.filter(t => t + ms <= cut).length, o = {}; Object.keys(k).forEach(x => o[x] = Array.isArray(k[x]) ? k[x].slice(0, n) : k[x]); return o;
@@ -13477,6 +13483,8 @@ async function fcLoadCall(force = false, now = Date.now()) {
       for (let i = 0; i < pool.length; i += 4) await Promise.all(pool.slice(i, i + 4).map(one));
       const rank = fcRank(items);
       if (rank.leader == null) { FC.err = "Not enough candles to read this week yet"; FC.retryAt = now + 10 * 60e3; return null; }
+      const miss = fcMissing(pool, rank);
+      if (miss) { FC.err = miss + " didn't load"; FC.retryAt = now + 10 * 60e3; return null; }   // never store a call that is missing a group: try again
       const call = Object.assign({ key: w.key, open: w.open, at: now }, fcPack(rank, items, w.open));
       const s2 = fcStore(); s2.weeks[w.key] = { call, shift: (s2.weeks[w.key] && s2.weeks[w.key].shift) || { since: null, alerted: [] } }; fcStoreSave(s2);
       FC.err = null; FC.retryAt = 0; return FC.call = call;
@@ -13499,8 +13507,9 @@ function fcShiftCheck(call, live, now, st) {          // the live leader differs
   const sc = (k) => { const g = live && live.groups && live.groups.find(x => x.k === k); return g && g.score != null ? g.score : null; };
   const to = call && live && call.leader && live.leader && live.leader !== call.leader ? live.leader : null;
   const a = to ? sc(to) : null, b = to ? sc(call.leader) : null;
-  if (a == null || b == null || a - b < 15) { st.since = null; st.lead = null; return { to: null, alert: false }; }   // no lead (or back to the call): the clock resets
-  if (st.since == null || st.lead !== to) { st.since = now; st.lead = to; }                  // a new candidate restarts the clock
+  if (a == null || b == null || a - b < 15) { st.since = null; st.lead = null; st.seen = null; return { to: null, alert: false }; }   // no lead (or back to the call): the clock resets
+  if (st.since == null || st.lead !== to || now - (st.seen || 0) > 30 * 60e3) { st.since = now; st.lead = to; }   // a new candidate, or a gap in the checks (st.seen), restarts the clock
+  st.seen = now;
   if (now - st.since < 60 * 60e3) return { to: null, alert: false };
   if (!Array.isArray(st.alerted)) st.alerted = [];
   const alert = !st.alerted.includes(to); if (alert) st.alerted.push(to);
@@ -13647,13 +13656,14 @@ function fcOpenCard() { goPage("macroov"); setTimeout(() => { const el = $("xFoc
 function fcTodayLine(now = Date.now()) {               // Trading day, Today: "Top 3 today: Gold ↑ · GBP/JPY ↑ · Nasdaq 100 ↓", each name opens its chart; "" with nothing to say
   const rows = FC.day ? null : xRows(), top = FC.day ? FC.day.top || [] : rows.length ? fcDayTop(rows, now) : [];   // no tick yet: read the rows here (pure: no checks, alerts or saves)
   if (!top.length) return "";
-  return `<p class="tdnote fcl">Top 3 today: ${top.map(i => `<button class="fclb" data-fcs="${xEsc(i.sym)}" title="Open the chart">${xEsc(i.name)}${i.dir ? " " + fcArrow(i.dir) : ""}</button>`).join(" · ")}</p>`;
+  const at = MACRO.at, stamp = at && now - at >= 20 * 60e3 ? ` (as of ${phtHM(at)})` : "";   // the card's rule: over 20 minutes old says so
+  return `<p class="tdnote fcl">Top 3 today${stamp}: ${top.map(i => `<button class="fclb" data-fcs="${xEsc(i.sym)}" title="Open the chart">${xEsc(i.name)}${i.dir ? " " + fcArrow(i.dir) : ""}</button>`).join(" · ")}</p>`;
 }
 function fcWeekLine(now = Date.now()) {                // Trading day, This week: "Focus this week: Metals (Gold, Silver). Since Monday: still metals."; a click goes to the card
   const w = fcWeek(now), c = FC.call && FC.call.key === w.key ? FC.call : (fcStore().weeks[w.key] || {}).call;   // else the stored call: localStorage only, no fetch
   if (!c || c.key !== w.key || !FC_GROUPS[c.leader]) return "";
   const names = (c.top3 || []).filter(i => i.k === c.leader).slice(0, 2).map(i => i.name), sh = !w.next && FC.shift && FC.shift.key === w.key && FC_GROUPS[FC.shift.to] ? FC.shift.to : null;
-  const since = w.next ? "" : sh ? ` Since Monday: shifted to ${fcGroupWord(sh)}.` : ` Since Monday: still ${fcGroupWord(c.leader)}.`;
+  const read = FC.shift && FC.shift.key === w.key, since = w.next || !read ? "" : sh ? ` Since Monday: shifted to ${fcGroupWord(sh)}.` : ` Since Monday: still ${fcGroupWord(c.leader)}.`;   // "still" only once the shift was read this week
   return `<p class="tdnote fcl"><button class="fclb" data-fcweek="1" title="Open the focus card">${w.next ? "Next week" : "Focus this week"}: ${FC_GROUPS[c.leader].label}${names.length ? ` (${names.map(xEsc).join(", ")})` : ""}.${since}</button></p>`;
 }
 function fcLineBind(el) { el.querySelectorAll("[data-fcs]").forEach(b => b.onclick = () => openChart(b.dataset.fcs)); el.querySelectorAll("[data-fcweek]").forEach(b => b.onclick = fcOpenCard); }

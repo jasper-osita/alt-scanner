@@ -174,11 +174,11 @@ F4 = """const M = 60e3, T0 = Date.UTC(2026, 11, 8, 13, 0), call = { leader: "met
 S14 = F4 + """
   const st = { since: null, alerted: [] }; chk(lv(76), 0, st); return chk(lv(76), 120, st);"""
 S59 = F4 + """
-  const st = { since: null, alerted: [] }; chk(lv(77), 0, st); return chk(lv(77), 59, st);"""
+  const st = { since: null, alerted: [] }; chk(lv(77), 0, st); chk(lv(77), 30, st); return chk(lv(77), 59, st);"""
 S60 = F4 + """
-  const st = { since: null, alerted: [] }; chk(lv(77), 0, st); const a = chk(lv(77), 60, st), b = chk(lv(77), 90, st); return [a, b];"""
+  const st = { since: null, alerted: [] }; chk(lv(77), 0, st); chk(lv(77), 30, st); const a = chk(lv(77), 60, st), b = chk(lv(77), 90, st); return [a, b];"""
 SBACK = F4 + """
-  const st = { since: null, alerted: [] }; chk(lv(77), 0, st); chk(lv(77), 60, st); const a = chk(lv(55, 62, "metals"), 70, st);
+  const st = { since: null, alerted: [] }; chk(lv(77), 0, st); chk(lv(77), 30, st); chk(lv(77), 60, st); const a = chk(lv(55, 62, "metals"), 70, st);
   const b = chk(lv(77), 80, st), c = chk(lv(77), 100, st);   // back again: the clock restarts at 80, so 20 minutes is not shown yet
   return [a, b, c].every(x => x[0] === null && x[1] === false) ? [null, false] : [a, b, c];"""
 R4 = """const M = 60e3, H = 3600e3, T9 = Date.UTC(2026, 11, 8, 2, 0), T20 = Date.UTC(2026, 11, 8, 13, 0);
@@ -289,7 +289,7 @@ EMPTY5 = F5 + """
 TICK = F5 + """
   const O2 = { na: window.ncAdd, lr: window.fcLiveRead, dt: window.fcDayTop, rf: window.renderFocus, lc: window.fcLoadCall, pg: page }, got = [], drawn = [], loads = [];
   const LV = live({ leader: "idx", groups: [g("idx", 81, 1.5, 4, 4, "up"), g("metals", 62, 1.2, 4, 2, "up"), g("fx", 35, 0.85, 7, 3, "weaker", "USD")] }), TOP = day().top, h3 = NOW - 180 * M;
-  const seed = (key, at) => localStorage.setItem("finder-focus", JSON.stringify({ weeks: { [key]: { call: FC.call, shift: { since: at - 61 * M, alerted: [], lead: "idx" } } },
+  const seed = (key, at) => localStorage.setItem("finder-focus", JSON.stringify({ weeks: { [key]: { call: FC.call, shift: { since: at - 61 * M, seen: at - M, alerted: [], lead: "idx" } } },
     day: { key: tdKey(at), since: { "CT:XAUUSD": at - 180 * M, "CT:GBPJPY": at - 180 * M, "CT:XAGUSD": at - 180 * M }, alerted: [], top: ["CT:XAUUSD", "CT:GBPJPY", "CT:XAGUSD"] } }));
   const st = () => JSON.parse(localStorage.getItem("finder-focus"));
   prep(); MACRO.rows = [{ symbol: "CT:XAUUSD", name: "Gold", group: "Metals", ct: true }];
@@ -302,7 +302,7 @@ TICK = F5 + """
 STALE = F5 + """
   const O2 = { na: window.ncAdd, lr: window.fcLiveRead, dt: window.fcDayTop, rf: window.renderFocus, pg: page }, got = [], sat = Date.UTC(2026, 11, 12, 2, 0), ws = fcWeek(sat);
   const LV = live({ leader: "idx", groups: [g("idx", 81, 1.5, 4, 4, "up"), g("metals", 62, 1.2, 4, 2, "up"), g("fx", 35, 0.85, 7, 3, "weaker", "USD")] });
-  const seed = (key, at) => localStorage.setItem("finder-focus", JSON.stringify({ weeks: { [key]: { call: FC.call, shift: { since: at - 61 * M, alerted: [], lead: "idx" } } }, day: { key: null, since: {}, alerted: [], top: [] } }));
+  const seed = (key, at) => localStorage.setItem("finder-focus", JSON.stringify({ weeks: { [key]: { call: FC.call, shift: { since: at - 61 * M, seen: at - M, alerted: [], lead: "idx" } } }, day: { key: null, since: {}, alerted: [], top: [] } }));
   const sh = key => JSON.parse(localStorage.getItem("finder-focus")).weeks[key].shift;
   prep(); MACRO.rows = [{ symbol: "CT:XAUUSD", name: "Gold", group: "Metals", ct: true }];
   Object.assign(window, { ncAdd: n => { got.push(n.title); return n; }, fcLiveRead: () => LV, fcDayTop: () => day().top, renderFocus: () => {} }); page = "fund";
@@ -361,7 +361,7 @@ TDT = LN + """
   try { const d = box(fcTodayLine()), t = tx(d), ok = t === "Top 3 today: Gold ↑ · GBP/JPY ↑ · Nasdaq 100 ↓" && d.querySelectorAll("button").length === 3 && tdTodayHTML().startsWith(fcTodayLine());
     d.querySelector("button").click(); return [ok || t, got]; } finally { done(); }"""
 TDW = LN + """
-  prep(); page = "fund"; try { const d = box(fcWeekLine()), t = tx(d), b = d.querySelector("button");
+  prep(); page = "fund"; FC.shift = { key: w.key, to: null }; try { const d = box(fcWeekLine()), t = tx(d), b = d.querySelector("button");
     const s0 = FC.shift; FC.shift = { key: w.key, to: "idx", alert: false, score: 81, vs: 62, from: "metals" }; const t2 = tx(box(fcWeekLine())); FC.shift = s0;
     const ok = t === "Focus this week: Metals (Gold, Silver). Since Monday: still metals." && t2 === "Focus this week: Metals (Gold, Silver). Since Monday: shifted to US indices." && tdWeekHTML().startsWith(fcWeekLine());
     b.click(); return ok || [t, t2]; } finally { done(); }"""
@@ -374,7 +374,7 @@ STORED = LN + """
   const O2 = { na: window.ncAdd, dt: window.fcDayTop, lc: window.fcLoadCall }, got = [], loads = []; prep(); MACRO.rows = [{ symbol: "CT:XAUUSD", name: "Gold", group: "Metals", ct: true }];
   Object.assign(window, { ncAdd: n => { got.push(n.title); return n; }, fcDayTop: () => day().top, fcLoadCall: () => { loads.push(1); return Promise.resolve(null); } });
   try { FC.call = FC.day = null; localStorage.setItem("finder-focus", JSON.stringify({ weeks: { [w.key]: { call: call() } }, day: { key: null, since: {}, alerted: [], top: [] } }));
-    const a = tx(box(fcTodayLine())), b = tx(box(fcWeekLine())), saved = localStorage.getItem("finder-focus");
+    FC.shift = { key: w.key, to: null }; const a = tx(box(fcTodayLine())), b = tx(box(fcWeekLine())), saved = localStorage.getItem("finder-focus");
     return [a, b, got.length, loads.length, FC.call, FC.day, fcStore().weeks[w.key] && !!fcStore().weeks[w.key].call]; } finally { Object.assign(window, { ncAdd: O2.na, fcDayTop: O2.dt, fcLoadCall: O2.lc }); done(); }"""
 async def part6(pg, q, wait):
     print("6) Trading day: the top 3 line and the week's focus line")
@@ -386,7 +386,39 @@ async def part6(pg, q, wait):
     r = await j(STORED); check("Trading day lines fill from the stored call and the rows without the overview", r == ["Top 3 today: Gold ↑ · GBP/JPY ↑ · Nasdaq 100 ↓", "Focus this week: Metals (Gold, Silver). Since Monday: still metals.", 0, 0, None, None, True], r)
     r = await j(TDWK); check("weekend: the week line says Next week, without Since Monday", r == "Next week: Metals (Gold, Silver).", r)
 
-PARTS = [part1, part2, part3, part3b, part4, part5, part6]
+# ---- part 7: the final review fixes ----
+D1 = DROW + """
+  const old = row("Silver", "Metals", 2); old.day.start = N - 25 * H; const edge = row("Edge", "Metals", 2); edge.day.start = N - 23.9 * H;
+  return [fcDayTop([old, row("Gold", "Metals", 2)], N).map(i => i.name), fcDayScore(old, N), !!fcDayScore(edge, N)];"""
+L1 = F5 + """
+  prep(); try { const f = ago => { MACRO.at = NOW - ago * M; return tx(box(fcTodayLine(NOW))); }, box = h => { const d = document.createElement("div"); d.innerHTML = h; return d; };
+    return [f(25), f(5)]; } finally { done(); }"""
+P2 = DROW + """
+  const t = N - 4.5 * H + 7 * H + 5 * 60e3, x = 7 + 5 / 60, flat = Array(24).fill(0.5), steep = Array.from({ length: 24 }, (_, i) => i < 7 ? 0.02 * (i + 1) : 0.5 + 0.5 * (i - 7) / 16);
+  const mk = (pace24) => { const e = pace24[6] + (pace24[7] - pace24[6]) * (x - 7); return { name: "M", symbol: "M", group: "Metals", price: 100, day: { adr: 100, start: t - x * 3600e3, hi: 100 + e * 100, lo: 100 }, pace24 }; };
+  const a = fcDayScore(mk(flat), t), b = fcDayScore(mk(steep), t); return [r2(a.pace), r2(b.pace), Math.abs(a.pace - b.pace) < 0.01];"""
+G3 = F3 + """
+  prep(); try { W.bad.add("SPX"); W.bad.add("NDX"); const c = await fcLoadCall(false, NOW), s = JSON.parse(localStorage.getItem("finder-focus") || "{}");
+    return [c, /US indices/.test(FC.err || ""), FC.retryAt === NOW + 600e3, !!(s.weeks || {})[fcWeek(NOW).key]]; } finally { done(); }"""
+G3B = F3 + """
+  prep(); try { MACRO.rows = MACRO.rows.filter(r => r.group !== "Forex"); const c = await fcLoadCall(false, NOW), s = JSON.parse(localStorage.getItem("finder-focus") || "{}");
+    return [!!c, !!(s.weeks || {})[fcWeek(NOW).key], FC.err]; } finally { done(); }"""
+H4 = F4 + """
+  const st = { since: null, alerted: [] }; chk(lv(77), 0, st); const a = chk(lv(77), 180, st); chk(lv(77), 210, st); const b = chk(lv(77), 240, st); return [a, b];"""
+W5 = LN + """
+  prep(); try { return [tx(box(fcWeekLine())), FC.shift]; } finally { done(); }"""
+async def part7(pg, q, wait):
+    print("7) final review fixes")
+    j = lambda js, _q=q: _q("async () => { " + js + " }")
+    r = await j(D1); check("a broker day over 24 h old isn't ranked", r == [["Gold"], None, True], r)
+    r = await j(L1); check("the Top 3 line carries the rows' time when they are over 20 minutes old", ["as of" in r[0], "as of" in r[1]] == [True, False], r)
+    r = await j(P2); check("pace is read within the hour, not from its start", r[2], r)
+    r = await j(G3); check("a whole group failing to load: no call stored, a plain reason, retry in 10 min", r == [None, True, True, False], r)
+    r = await j(G3B); check("a group that wasn't in the pool never blocks the call", r == [True, True, None], r)
+    r = await j(H4); check("a gap in the checks restarts the 60-minute hold", r == [[None, False], ["idx", True]], r)
+    r = await j(W5); check("the week line says nothing about Monday before the shift was read", r[0] == "Focus this week: Metals (Gold, Silver)." and r[1] is None, r)
+
+PARTS = [part1, part2, part3, part3b, part4, part5, part6, part7]
 async def main():
     serve()
     async with async_playwright() as pw:

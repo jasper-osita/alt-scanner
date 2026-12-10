@@ -100,7 +100,8 @@ F3 = """const NOW = Date.UTC(2026, 11, 9, 2, 0), O = { ck: window.ctKlines, k: w
   const rowsOf = (extra = {}) => [...FX_PAIRS.map(p => ({ symbol: "CT:" + p, name: p.slice(0, 3) + "/" + p.slice(3), group: "Forex", pair: p, ct: true })),
     { symbol: "XAU", name: "Gold", group: "Metals", ct: true }, { symbol: "XAG", name: "Silver", group: "Metals", ct: true },
     { symbol: "SPX", name: "S&P 500", group: "Indices", ct: true }, { symbol: "NDX", name: "Nasdaq 100", group: "Indices", ct: true }];
-  const prep = () => { localStorage.removeItem("finder-focus"); Object.assign(FC, { call: null, live: null, day: null, err: null, loading: null, retryAt: 0 });
+  const prep = () => { window.sitWins = () => [];   // these tests are about the focus card itself, not the news sit-out (which depends on the real date)
+  localStorage.removeItem("finder-focus"); Object.assign(FC, { call: null, live: null, day: null, err: null, loading: null, retryAt: 0 });
     W.n = 0; W.to = []; W.G = true; W.bad = new Set(); W.all = false; MACRO.rows = rowsOf(); CT_SYMS.clear(); MACRO.rows.forEach(r => { if (!/^X|^S|^N/.test(r.symbol) || r.symbol.startsWith("CT:")) CT_SYMS.add(r.symbol); });
     window.ctKlines = async (sym, tf, limit, keep, toMs) => { W.to.push(toMs); return gen(sym, tf, limit, toMs); };
     window.klines = async (sym, tf, limit) => gen(sym, tf, limit, 0); };      // non-broker: ignores the cut, the page must do it
@@ -232,7 +233,7 @@ F5 = """const NOW = Date.UTC(2026, 11, 9, 6, 15), M = 60e3, w = fcWeek(NOW), dn 
     { id: "g", at: Date.UTC(2026, 11, 11, 15, 0), ccy: "USD", title: "UoM Consumer Sentiment", impact: "High", type: "Misc" }, { id: "h", at: Date.UTC(2026, 11, 14, 13, 30), ccy: "USD", title: "Next week's", impact: "High", type: "Misc" }];
   const rows = () => xRows().length ? xRows() : [{ symbol: "CT:XAUUSD", name: "Gold", group: "Metals", ct: true }];
   const el = () => document.getElementById("xFocus"), tx = e => e ? e.textContent.replace(/\\s+/g, " ").trim() : null;
-  const prep = (now = NOW) => { const r = rows(); Date.now = () => now; localStorage.removeItem("finder-focus"); window.calAll = () => [];
+  const prep = (now = NOW) => { const r = rows(); Date.now = () => now; window.sitWins = () => []; localStorage.removeItem("finder-focus"); window.calAll = () => [];
     Object.assign(FC, { call: call(), live: live(), day: day(), err: null, loading: null, retryAt: 0, shift: null }); MACRO.at = NOW - 5 * M; return r; };
   const full = () => { FC.shift = { key: w.key, to: "idx", alert: false, score: 81, vs: 62, from: "metals" }; window.calAll = () => EV;
     FC.live = live({ top3: [t3[0], t3[1], { sym: "CT:US100", name: "Nasdaq 100", k: "idx", range: 1.3, trend: "down" }] }); };

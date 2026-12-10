@@ -165,7 +165,57 @@ async def part5(pg, q, wait):
         r == [["Sit out · Fed week: NBB long triggered", 0], ["NBB short triggered", 1], ["Gold hit 2000", 2], ["NBB long again", 3]], r)
     await j("window.sitWins = window.__sw; SIT.wins = null; return true;")
 
-PARTS = [part1, part2, part3, part4, part5]
+
+FOCUS = STUB + """const g = MACRO.rows.find(r => r.name === 'Gold'), si = MACRO.rows.find(r => r.name === 'Silver'), e = { symbol: 'CT:EURGBP' }; if (!g || !si) return ['missing rows', !!g, !!si];   // no forex rows without a broker: EUR/GBP is a bare name and symbol
+  window.__keep6 = { call: FC.call, day: FC.day }; const w = fcWeek(now);
+  FC.call = { key: w.key, open: w.open, at: now, leader: 'metals', groups: [], top3: [{ sym: g.symbol, name: 'Gold', k: 'metals' }, { sym: si.symbol, name: 'Silver', k: 'metals' }, { sym: e.symbol, name: 'EUR/GBP', k: 'fx' }] };
+  FC.day = { top: [{ sym: g.symbol, name: 'Gold', dir: 'up' }], since: 0 }; renderFocus(xRows());
+  const el = document.getElementById('xFocus'), chip = [...el.querySelectorAll('.qchip')].find(b => b.textContent.includes('EUR/GBP')), line = fcWeekLine();
+  return [el.textContent.split('Sit out · Fed week').length - 1, !!chip, chip ? !!chip.querySelector('.tag') : null, line.includes('Sit out until '), line.includes('(Fed week), then trade it.'), line, el.textContent.includes('Sit out until ')];"""
+BOARDS = STUB + """MK.sel = 'all'; goPage('momentum'); renderBoards(); const all = [...document.querySelectorAll('#dayBoard .row, #swingBoard .row, #aotsBoard .row, #preBoard .row')];
+  const macro = all.filter(r => (rowOf(r.dataset.s) || {}).macro), coin = all.filter(r => !(rowOf(r.dataset.s) || {}).macro), st = document.getElementById('sitStrip');
+  return [all.length, macro.length, macro.some(r => r.querySelector('.tag.sit')), coin.some(r => r.querySelector('.tag.sit')), !!st && !st.hidden && st.offsetParent !== null, st && st.textContent];"""
+CHIPJS = """const g = MACRO.rows.find(r => r.name === 'Gold'); chSetSym(g.symbol); await new Promise(r => setTimeout(r, 300));
+  const c = document.getElementById('chSit'); return [!c.hidden, c.textContent.trim(), c.className, g.symbol];"""
+CHIP2 = """CH.sym = 'CT:EURGBP'; sitChip(); await new Promise(r => setTimeout(r, 100)); return [document.getElementById('chSit').hidden, document.getElementById('chSitPop').hidden];"""
+NOROW = """const keep = CH.sym; CH.sym = 'CT:USDTRY'; sitChip(); const a = document.getElementById('chSit').hidden;
+  const b = bySym['BTCUSDT'], kl = window.klines; window.klines = () => new Promise(() => {}); delete bySym['BTCUSDT']; SIT.k = {}; chSetSym('BTCUSDT'); await new Promise(r => setTimeout(r, 300));
+  const c = document.getElementById('chSit'); c.click(); await new Promise(r => setTimeout(r, 100)); const pop = document.getElementById('chSitPop');
+  const out = [a, c.hidden, c.textContent.trim(), pop.hidden, pop.querySelectorAll('.sitbox').length]; if (b) bySym['BTCUSDT'] = b; window.klines = kl; return out;"""
+
+async def part6(pg, q, wait):
+    print("6) tags: Focus card, boards, strip, chart chip")
+    j = lambda js, _q=q: _q("() => { " + js + " }")
+    ja = lambda js, _q=q: _q("async () => { " + js + " }")
+    r = await j(FOCUS); check("Focus: Sit out tags on today's row and the week's chips (not EUR/GBP); the week line says sit out until", isinstance(r, list) and isinstance(r[0], int) and r[0] >= 2 and r[1] and r[2] is False and r[3] and r[4] and r[6], r)
+    r = await j(BOARDS); check("boards: macro rows carry the tag, coin rows don't, the strip is up", isinstance(r, list) and r[1] > 0 and r[2] is True and r[3] is False and r[4] is True and (r[5] or "").startswith("Sit out now: Fed week (dollar markets, metals, US indices, coins) until "), r)
+    await q("() => goPage('charts')"); await wait("() => chBuilt && chVis()[0].t.length > 50")
+    r = await ja(CHIPJS); check("chip on Gold: shown, 'Sit out · Fed week', red", r[0] is True and r[1] == "Sit out · Fed week" and "dn" in r[2], r)
+    await pg.click("#chSit"); await asyncio.sleep(0.2)
+    r = await q("() => { const p = document.getElementById('chSitPop'); return [!p.hidden, p.textContent.trim().startsWith('Fed week: sit out until '), p.getBoundingClientRect().right <= innerWidth, p.textContent]; }")
+    check("click opens the popover with the words", r[0] and r[1] and r[2], r)
+    await pg.keyboard.press("Escape"); await asyncio.sleep(0.2)
+    check("Escape closes it", await q("() => document.getElementById('chSitPop').hidden"))
+    r = await ja(CHIP2); check("EUR/GBP: no chip", r == [True, True], r)
+    r = await ja(NOROW); check("no row: TRY is clear; coin without a row still chips, popover has no box line, no error", r == [True, False, "Sit out · Fed week", False, 0], r)
+    await q("() => { document.getElementById('chSitPop').hidden = true; }")
+    await ja("const g = MACRO.rows.find(r => r.name === 'Gold'); chSetSym(g.symbol); await new Promise(r => setTimeout(r, 300)); return 1;")
+    await wait("() => document.body.classList.contains('desk')", 10)
+    r = await q("() => [document.body.classList.contains('desk'), !document.getElementById('chSit').hidden && document.getElementById('chSit').offsetParent !== null]")
+    check("desk mode: the chip shows", r == [True, True], r)
+    await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.6)
+    await pg.click("#chSit") if await q("() => !!document.getElementById('chSit').offsetParent") else None; await asyncio.sleep(0.2)
+    r = await q("() => [document.documentElement.scrollWidth <= innerWidth + 1, document.documentElement.scrollWidth, innerWidth, (() => { const p = document.getElementById('chSitPop'); const b = p.getBoundingClientRect(); return p.hidden || (b.left >= 0 && b.right <= innerWidth + 1); })()]")
+    check("phone: Charts has no sideways scroll, popover inside the screen", r[0] and r[3], r)
+    await q("() => { document.getElementById('chSitPop').hidden = true; goPage('momentum'); }"); await asyncio.sleep(0.5)
+    r = await q("() => [document.documentElement.scrollWidth <= innerWidth + 1, document.documentElement.scrollWidth, innerWidth]")
+    check("phone: boards have no sideways scroll", r[0], r)
+    await pg.set_viewport_size({"width": 1440, "height": 900}); await asyncio.sleep(0.3)
+    await j(RESTORE6)
+
+RESTORE6 = """window.sitWins = window.__sw; SIT.wins = null; SIT.k = {}; if (window.__keep6) { FC.call = window.__keep6.call; FC.day = window.__keep6.day; } return true;"""
+
+PARTS = [part1, part2, part3, part4, part5, part6]
 async def main():
     serve()
     async with async_playwright() as pw:

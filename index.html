@@ -982,6 +982,9 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .tdcard .warn{color:var(--amber)}
 .chday{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:12px;font-size:12px;font-weight:700;white-space:nowrap;margin-left:6px;cursor:pointer;border:0;font-family:inherit}
 .chday.up{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}.chday.warn{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}.chday.dn{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
+.tag.sit{color:var(--red);background:color-mix(in srgb,var(--red) 14%,transparent)}.tag.careful{color:var(--amber);background:color-mix(in srgb,var(--amber) 13%,transparent)}.tag.opp{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
+.sitstrip{margin:4px 0 6px;padding:6px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
+.chsitpop{position:fixed;z-index:70;width:min(320px,calc(100vw - 16px));padding:10px 12px;border-radius:10px;font-size:12.5px;line-height:1.45;background:var(--panel,var(--bg));color:var(--text);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.35)}.chsitpop p{margin:0 0 6px}.chsitpop p:last-child{margin-bottom:0}
 @media (max-width:760px){.tdlines{grid-template-columns:1fr}.tdhlbl span:nth-child(even){visibility:hidden}}
 .calviews{display:inline-flex;border:1px solid var(--pill-b);border-radius:8px;overflow:hidden}.calviews button{background:transparent;border:0;color:var(--mute);font:500 12px var(--font);padding:5px 11px;cursor:pointer}.calviews button+button{border-left:1px solid var(--pill-b)}.calviews button.on{background:var(--pill);color:var(--accent)}
 .calnav{display:flex;align-items:center;gap:8px;margin:4px 0 10px}.calnav b{font-size:15px;color:var(--strong);margin-left:4px}.calnav .btn{min-width:30px}
@@ -1323,6 +1326,7 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
     <span class="sep"></span>
     <input id="search" class="search" type="search" placeholder="Search coins" aria-label="Search coin">
   </div>
+  <div id="sitStrip" class="sitstrip" data-page="momentum day swing aots sessions screener" role="status" hidden></div>
   <div class="mktbar" data-page="momentum day swing aots sessions screener" role="group" aria-label="Markets on the boards"><span class="mktl">Markets</span><span class="mktseg" id="mktSeg"></span><span class="meta" id="mktNote" aria-live="polite"></span></div>
 
   <section class="chpage" id="chPage" data-page="charts"></section>
@@ -3608,6 +3612,7 @@ function tickClock() {
   $("sessNote").innerHTML = toWin === 0 ? `<b>NBB window is open</b> until ${sessLbl(NBB[1])} (London, ${sessLbl(12)} – ${sessLbl(18)}, is the best of it).` : `Now in ${cur}. NBB window opens in <b>${Math.floor(toWin)}h ${Math.round((toWin % 1) * 60)}m</b> (${sessLbl(NBB[0])}).`;
   if (typeof tdNote === "function") { const td = tdNote(); if (td) $("sessNote").innerHTML = td + $("sessNote").innerHTML; }
   if (typeof tdChip === "function") tdChip();
+  if (typeof sitChip === "function") sitChip();
 }
 
 /* ---- formatting ---- */
@@ -3702,7 +3707,7 @@ function rowHTML(i, sym, dir, score, line, tags, trade) {
   const r = rowOf(sym);
   return `<div class="row ${trade ? "trade" : ""}" data-s="${sym}" tabindex="0" role="button">
     <span class="rk">${i + 1}</span>
-    <div><div class="nm">${instHTML(r)}${biasTag(dir)}${ratingHTML(r.rating)}</div><div class="ln">${line}</div></div>
+    <div><div class="nm">${instHTML(r)}${biasTag(dir)}${ratingHTML(r.rating)}${r.macro ? sitTagHTML(r) : ""}</div><div class="ln">${line}</div></div>
     <span class="sc">${score}</span>${chartBtn(sym)}
     <div class="tags">${drvTag(sym)}${tags}</div></div>`;
 }
@@ -3776,7 +3781,7 @@ function renderAots() {
     (e.a.stage === "Fresh AOTS" ? `<span class="tag trade">Fresh AOTS</span>` : `<span class="tag">Breaking out</span>`) + flagTags(e.flags), false)).join("");
   bindRows(el);
 }
-function renderBoards() { computeBoards(); renderDay(); renderSwing(); renderAots(); renderPre(); try { aotsPromotions(); } catch (e) {} if (data && data.env) renderMomentum(); }
+function renderBoards() { computeBoards(); renderDay(); renderSwing(); renderAots(); renderPre(); try { sitStripRender(); } catch (e) {} try { aotsPromotions(); } catch (e) {} if (data && data.env) renderMomentum(); }
 
 /* ---- why it's moving + fundamentals in the coin panel ---- */
 const drvCache = {};
@@ -6240,7 +6245,7 @@ function macroRowHTML(r, i) {
     <div><div class="nm"><b class="mname">${r.name}</b><span class="tag">${coin(r.symbol)}</span>${MACRO.rows.some(x => x.ct) && !r.ct ? `<span class="tag" title="Your broker doesn't list this one, so it comes from ${macroSrcName(r)}">${macroSrcName(r)}</span>` : ""}${mxInvTag(r)}${ratingHTML(r.rating)}</div>
       <div class="ln"><b class="mpx" data-mp="${r.symbol}">${fmtPrice(r.price)}</b> <span data-mc="${r.symbol}">${pctCell(r.chg24h)}</span>${m ? ` <span class="tag ${m.dir === "Long" ? "long" : "short"}">${MOMO_STAGE[m.stage]}</span>` : ""}</div>
       <div class="ln mstk"><span>1H ${chip(r.s1h)} 4H ${chip(r.s4h)} D ${chip(r.s1d)}</span><span class="rsis">RSI 1H ${rsiChip(r.rsi && r.rsi.h1)} 4H ${rsiChip(r.rsi && r.rsi.h4)}</span></div>
-      <div class="ln">${p.short}${p.kind === "setup" && p.lv && p.lv.trig ? ' <span class="tag long trig">Triggered</span>' : ""}${r.wicky ? ' <span class="tag flag">Wicky</span>' : ""} ${dayTag(r)}</div></div>
+      <div class="ln">${p.short}${p.kind === "setup" && p.lv && p.lv.trig ? ' <span class="tag long trig">Triggered</span>' : ""}${r.wicky ? ' <span class="tag flag">Wicky</span>' : ""} ${dayTag(r)}${sitTagHTML(r)}</div></div>
     <span class="sc" title="Day score">${r.dayScore}</span>${chartBtn(r.symbol)}</div>`;
 }
 function renderMacro() {
@@ -6501,7 +6506,7 @@ function xMomoRowHTML(x, i) {
   return `<div class="row" data-s="${r.symbol}" tabindex="0" role="button"><span class="rk">${i + 1}</span>
     <div><div class="nm"><b class="mname">${r.name}</b><span class="tag">${(r.group || "").replace(/^MEXC /, "")}</span>${mxInvTag(r)}${biasTag(m.dir)}<span class="rsis"><span class="mute mrsi">1H</span>${rsiChip(r.rsi && r.rsi.h1)}<span class="mute mrsi">4H</span>${rsiChip(r.rsi && r.rsi.h4)}</span></div>
       <div class="ln"><b class="mpx" data-mp="${r.symbol}">${fmtPrice(r.price)}</b> <span data-mc="${r.symbol}">${pctCell(r.chg24h)}</span> · ${momoLine(r, m)}</div>
-      <div class="ln">${m.h4ok ? '<span class="tag long">4H agrees</span>' : '<span class="tag">4H not yet</span>'}${m.stretched ? `<span class="tag flag">Stretched: don't chase</span>` : ""}${dayTag(r)}${r.aots1h ? '<span class="tag">AOTS 1H</span>' : ""}</div></div>
+      <div class="ln">${m.h4ok ? '<span class="tag long">4H agrees</span>' : '<span class="tag">4H not yet</span>'}${m.stretched ? `<span class="tag flag">Stretched: don't chase</span>` : ""}${dayTag(r)}${r.macro ? sitTagHTML(r) : ""}${r.aots1h ? '<span class="tag">AOTS 1H</span>' : ""}</div></div>
     <span class="sc">${x.s}</span>${chartBtn(r.symbol)}</div>`;
 }
 let XMOMO_TAB = "all";
@@ -8062,6 +8067,7 @@ function chBuild() {
         <div class="chpick" id="chPick" hidden></div>
       </div>
       <button class="chday" id="chDay" hidden title="The day's call: open Trading day">Normal day</button>
+      <button class="chday" id="chSit" hidden aria-haspopup="true" title="News sit-out"></button><div id="chSitPop" class="chsitpop" hidden></div>
       <button class="chindbtn" id="chCmpBtn" title="Compare or add symbol" aria-label="Compare or add symbol">${chIco("M10.5 4v13M4 10.5h13", 17)}</button>
       <button class="chindbtn chtypebtn" id="chTypeBtn" aria-haspopup="true" title="Chart type" aria-label="Chart type"></button>
       <div class="chlay"><button class="chlaybtn" id="chLayBtn" aria-haspopup="true" aria-expanded="false" title="Layout">${chLayIcon(CH.layout)}<span>▾</span></button><div class="chlaypop" id="chLayPop" hidden></div></div>
@@ -8217,7 +8223,7 @@ function chSetSym(sym, exact) {                            // exact: picked from
   if (chKind(sym) === "tradfi") TRADFI_SYMS.add(sym);
   if (CHM && CHM.tw && CHM.list[0].sym !== sym) CHM = null;
   CH.sym = sym; CH.symExact = !!exact; CH.recent = [sym, ...(CH.recent || []).filter(x => x !== sym)].slice(0, 12); chSave(); chSel = null; chDraft = null; chMeasure = null; chUndo = []; chRedo = [];
-  (OVC.on === "x" ? [CHP[OVC.act]] : chVis()).forEach(P => { if (OVC.on === "x") P.psym = sym; chLoad(P); }); chHeader(); chWLRender(); chSelBar();
+  (OVC.on === "x" ? [CHP[OVC.act]] : chVis()).forEach(P => { if (OVC.on === "x") P.psym = sym; chLoad(P); }); chHeader(); chWLRender(); chSelBar(); if (typeof sitChip === "function") sitChip();
   if (typeof dkFollow === "function") dkFollow();      // a desk panel about the chart's market (Alerts, later the ticket) follows at once
   if (OVC.on) ovcRemember(sym);
   if (typeof liveSync === "function") liveSync();
@@ -10524,8 +10530,47 @@ function sitRows(syms, now = Date.now(), needAfter = 0) {    // fetch hourly can
     jobs.push(Promise.resolve().then(() => klines(sym, "1h", 120)).then(k => { e.k = k; e.at = Date.now(); }, err => { e.err = String((err && err.message) || err); }));
   });
   if (!jobs.length) return Promise.resolve();
-  return Promise.all(jobs).then(() => { if (page === "tday") riskRender(); /* Task 6: redraw the chart chip here */ });
+  return Promise.all(jobs).then(() => { if (page === "tday") riskRender(); sitChip(); });
 }
+function sitTagHTML(m, now = Date.now()) {         // a small tag after a market's name: "Sit out · Fed week", "Careful · BoJ 40m", "Opportunity day"; "" for none (or on any error)
+  try {
+    const s = sitFor({ sym: m.sym || m.symbol, name: m.name }, now, sitWins(now)); if (!s || !s.state) return "";
+    return `<span class="tag ${s.state}" title="${xEsc(s.msg)}">${xEsc(s.short)}</span>`;
+  } catch (e) { return ""; }
+}
+function sitStripRender() {                        // "Sit out now: Fed week (dollar markets, metals, US indices, coins) until Thu 9:00 AM" above the boards
+  try {
+    const el = $("sitStrip"); if (!el) return; const now = Date.now(), D = t => phtDay(t).slice(0, 3);
+    const L = sitNow(now, sitWins(now)).filter(x => x.state === "sit" && SIT_SHORT[x.win.ccy]).map(x => `${x.win.label} (${x.win.ccy === "USD" ? "dollar markets, metals, US indices, coins" : SIT_SHORT[x.win.ccy]}) until ${D(x.win.end)} ${phtHM(x.win.end)}`);
+    el.hidden = !L.length; el.textContent = L.length ? "Sit out now: " + L.join(" · ") : "";
+  } catch (e) {}
+}
+function sitChipPop() {                            // the words under the chart chip: the answer, the other banks that week, then the box read when there are candles
+  const pop = $("chSitPop"), c = SIT.chip; if (!pop || !c) return;
+  const now = Date.now(), s = c.s, k = sitKOf(c.sym, now, s.state === "opp" ? s.win.at : 0); let box = "";
+  if (k) { try { const row = typeof MACRO !== "undefined" && MACRO.by ? MACRO.by[c.sym] : null;
+    box = sitRead(k, s.win, now, row && row.d1 ? adrOf(row.d1) : null, row && row.price != null ? row.price : k.c.at(-1)).text; } catch (e) {} }
+  else sitRows([c.sym], now, s.state === "opp" ? s.win.at : 0);
+  pop.innerHTML = `<p>${xEsc(s.msg)}</p>${s.also.map(a => `<p class="meta">Also: ${xEsc(a)}</p>`).join("")}${box ? `<p class="sitbox">${xEsc(box)}</p>` : ""}`;
+}
+function sitChipPlace() {                          // under the chip, kept inside the screen (fixed, so it never adds sideways scroll)
+  const el = $("chSit"), pop = $("chSitPop"); if (!el || !pop || pop.hidden) return;
+  const r = el.getBoundingClientRect(), w = Math.min(320, innerWidth - 16);
+  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; pop.style.top = (r.bottom + 6) + "px";
+}
+function sitChip() {                               // the chart's chip: Sit out / Careful / Opportunity day for the market on the chart; hidden when clear
+  try {
+    const el = $("chSit"), pop = $("chSitPop"); if (!el) return;
+    const sym = typeof CH !== "undefined" ? CH.sym : null, now = Date.now();
+    const s = sym ? sitFor({ sym, name: chName(sym) }, now, sitWins(now)) : null;
+    if (!s || !s.state) { el.hidden = true; if (pop) pop.hidden = true; SIT.chip = null; return; }
+    SIT.chip = { sym, s }; el.hidden = false; el.textContent = s.short; el.className = "chday " + { sit: "dn", careful: "warn", opp: "up" }[s.state]; el.title = s.msg;
+    el.onclick = ev => { ev.stopPropagation(); pop.hidden = !pop.hidden; if (!pop.hidden) { sitChipPop(); sitChipPlace(); } };
+    if (!pop.hidden) { sitChipPop(); sitChipPlace(); }
+  } catch (e) {}
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") { const p = $("chSitPop"); if (p && !p.hidden) p.hidden = true; } });
+document.addEventListener("click", e => { const p = $("chSitPop"); if (p && !p.hidden && !p.contains(e.target) && e.target !== $("chSit")) p.hidden = true; });
 function sitBoxLines(now = Date.now(), wins = sitWins(now)) {   // up to 4 lines: the box (or the break) for the markets you follow that are in a sit-out or opportunity day
   const seen = new Set(), ms = [], add = (sym, name) => { if (sym && !seen.has(sym)) { seen.add(sym); ms.push({ sym, name }); } };
   const F = typeof FC !== "undefined" ? FC : {};
@@ -10592,6 +10637,7 @@ function sitTick(now = Date.now()) {            // once a minute: a sit-out star
 const riskTip = "Expect gaps and fast reversals: take profit sooner, move stops to break-even at 1R, trade smaller or stand aside.";
 function riskTick() {                              // once a minute: alert on new high-risk reasons, and on open trades worth protecting
   if (typeof fundNews === "function") fundNews(false).catch(() => {});                                   // headlines every 10 minutes, whatever page is open
+  try { sitStripRender(); sitChip(); } catch (e) {}
   const now = Date.now(); try { sitTick(now); } catch (e) {}                                               // first: it writes RISK_SEEN itself, and the protect alert below must see its ids
   const R = riskRead(now), seen = lsGet(RISK_SEEN, {}) || {}; let dirty = false;
   R.items.filter(x => x.lvl === 2 && !x.noAlert && !seen[x.id]).forEach(x => { seen[x.id] = now; dirty = true;
@@ -13810,7 +13856,7 @@ function fcTodayHTML(rows, day, now) {                 // "Top 3 today · live 2
   const row = (i, n) => { const s = day.since && day.since[i.sym], since = s ? `since ${phtHM(s)}` : "", b = fcRowBits(i);
     const full = [`${i.name}${i.dir ? " " + fcArrow(i.dir) : ""}`, ...b, since].filter(Boolean).join(" · ");
     return `<button class="fcrow" data-fs="${xEsc(i.sym)}" aria-label="${xEsc(full)}" title="Open the chart"><span class="rk">${n + 1}</span>
-      <b class="fcnm">${xEsc(i.name)}${i.dir ? ` <span class="${i.dir === "up" ? "up" : "dn"}">${fcArrow(i.dir)}</span>` : ""}</b><span class="fcwhy">${b.join("&nbsp;· ")}</span><span class="meta fcsince">${since}</span></button>`; };
+      <b class="fcnm">${xEsc(i.name)}${i.dir ? ` <span class="${i.dir === "up" ? "up" : "dn"}">${fcArrow(i.dir)}</span>` : ""}</b>${sitTagHTML({ sym: i.sym, name: i.name }, now)}<span class="fcwhy">${b.join("&nbsp;· ")}</span><span class="meta fcsince">${since}</span></button>`; };
   const none = rows.some(r => fcGroupOf(r) && dayUsed(r.day, r.price)) ? "Not enough markets loaded" : "Nothing is open right now";   // open markets without pace data vs all closed
   return `<div class="fctoday"><div class="pbhead"><h2>Top 3 today</h2><span class="meta fcmeta fcwhen">${stamp}</span></div>
     ${top.length ? `<div class="fctop">${top.map(row).join("")}</div>` : `<div class="empty">${none}</div>`}</div>`;
@@ -13833,6 +13879,12 @@ function fcEventsHTML(w, now) {                        // the next 3 high-impact
   const L = (typeof calAll === "function" ? calAll() : []).filter(x => x.impact === "High" && x.type !== "Earnings" && x.at > now && x.at < w.open + 7 * 864e5).slice(0, 3);
   return L.length ? `<p class="fcline fcev"><span class="mute">${w.next ? "Next week" : "This week"}:</span> ${L.map(x => `${fcWhen(x.at)} ${xEsc([x.ccy === "USD" ? "US" : x.ccy, x.title].filter(Boolean).join(" "))}`).join(" · ")}</p>` : "";
 }
+function fcSitText(c, now) {                           // " Sit out until Thu 9:00 AM (Fed week), then trade it." when a top-3 market of the leading group is in a sit-out
+  try { const wins = sitWins(now);
+    for (const i of (c.top3 || []).filter(x => x.k === c.leader)) { const s = sitFor({ sym: i.sym, name: i.name }, now, wins);
+      if (s.state === "sit") return ` Sit out until ${phtDay(s.win.end).slice(0, 3)} ${phtHM(s.win.end)} (${s.win.label}), then trade it.`; } } catch (e) {}
+  return "";
+}
 function fcWeekHTML(live, now, w) {                    // the week's call (or the live ranking while it loads), why, its top 3, the live line and the week's events
   const call = FC.call && FC.call.key === w.key ? FC.call : null, src = call || live;
   const lead = src && src.leader ? `<span class="fclead">${FC_GROUPS[src.leader].label}</span>` : "";
@@ -13846,10 +13898,10 @@ function fcWeekHTML(live, now, w) {                    // the week's call (or th
   const y = src && src.leader && src.why && src.why[src.leader], lean = !y ? "" : src.leader === "fx" ? (y.ccy ? `${fcCcyName(y.ccy)} ${y.dir}` : y.dir || "")
     : y.dir === "up" ? "leaning up" : y.dir === "down" ? "leaning down" : y.dir ? "two-way" : "";
   const whyL = y && y.reasons && y.reasons.length ? `<p class="fcline fcwhyl">Why ${fcGroupWord(src.leader)}${lean ? ", " + lean : ""}: ${y.reasons.map(xEsc).join(" · ")}</p>` : "";
-  const t3 = src && src.top3 && src.top3.length ? `<div class="fcline fct3"><span class="mute">Top 3 this week:</span>${src.top3.map(i => `<button class="qchip" data-fs="${xEsc(i.sym)}" title="Open the chart">${xEsc(i.name)}${i.trend ? " " + fcArrow(i.trend) : ""}${i.range != null ? ` <span>${fcPct(i.range)}</span>` : ""}</button>`).join("")}</div>` : "";
+  const t3 = src && src.top3 && src.top3.length ? `<div class="fcline fct3"><span class="mute">Top 3 this week:</span>${src.top3.map(i => `<button class="qchip" data-fs="${xEsc(i.sym)}" title="Open the chart">${xEsc(i.name)}${i.trend ? " " + fcArrow(i.trend) : ""}${i.range != null ? ` <span>${fcPct(i.range)}</span>` : ""}${sitTagHTML({ sym: i.sym, name: i.name }, now)}</button>`).join("")}</div>` : "";
   return `<div class="pbhead"><h2>${w.next ? "Next week" : "Focus this week"}</h2><span class="meta fcmeta">${meta}</span></div>
     ${sh ? `<div class="fcshift">The flow has shifted to ${FC_GROUPS[sh.to].label} since Monday <span class="meta">live ${sh.score} vs ${fcGroupWord(sh.from)} ${sh.vs}</span></div>` : ""}
-    ${note ? `<p class="fcnote">${note}</p>` : ""}<div class="xbars">${bars}</div>${whyL}${t3}${call && live && !w.next ? fcNowHTML(call, live) : ""}${fcEventsHTML(w, now)}`;
+    ${note ? `<p class="fcnote">${note}</p>` : ""}<div class="xbars">${bars}</div>${whyL}${call && fcSitText(call, now) ? `<p class="fcline fcsit">${xEsc(fcSitText(call, now).trim())}</p>` : ""}${t3}${call && live && !w.next ? fcNowHTML(call, live) : ""}${fcEventsHTML(w, now)}`;
 }
 let fcDrawOn = null;                                   // the call load the card already redraws after (one redraw per load)
 function renderFocus(rows, now = Date.now()) {         // draws only, from FC.call / FC.live / FC.day: never alerts or saves
@@ -13892,7 +13944,7 @@ function fcWeekLine(now = Date.now()) {                // Trading day, This week
   if (!c || c.key !== w.key || !FC_GROUPS[c.leader]) return "";
   const names = (c.top3 || []).filter(i => i.k === c.leader).slice(0, 2).map(i => i.name), sh = !w.next && FC.shift && FC.shift.key === w.key && FC_GROUPS[FC.shift.to] ? FC.shift.to : null;
   const read = FC.shift && FC.shift.key === w.key, since = w.next || !read ? "" : sh ? ` Since Monday: shifted to ${fcGroupWord(sh)}.` : ` Since Monday: still ${fcGroupWord(c.leader)}.`;   // "still" only once the shift was read this week
-  return `<p class="tdnote fcl"><button class="fclb" data-fcweek="1" title="Open the focus card">${w.next ? "Next week" : "Focus this week"}: ${FC_GROUPS[c.leader].label}${names.length ? ` (${names.map(xEsc).join(", ")})` : ""}.${since}</button></p>`;
+  return `<p class="tdnote fcl"><button class="fclb" data-fcweek="1" title="Open the focus card">${w.next ? "Next week" : "Focus this week"}: ${FC_GROUPS[c.leader].label}${names.length ? ` (${names.map(xEsc).join(", ")})` : ""}.${since}${xEsc(fcSitText(c, now))}</button></p>`;
 }
 function fcLineBind(el) { el.querySelectorAll("[data-fcs]").forEach(b => b.onclick = () => openChart(b.dataset.fcs)); el.querySelectorAll("[data-fcweek]").forEach(b => b.onclick = fcOpenCard); }
 </script>

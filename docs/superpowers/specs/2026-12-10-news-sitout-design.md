@@ -22,6 +22,7 @@ So the feature tells him, per market:
 3. **Rate decisions:** sit out the whole week up to the decision, from the Monday open. Then trade the next full Asia → New York day after the release. In his words: "sit out the whole week then only make a trade after the release asian to new york opportunities". This doc calls that day the **opportunity day**.
 4. **Which banks:** "focus more on fed with emphasis, next is ECB, and for pound". So the order is Fed, then ECB, then BoE. The other banks don't make a sit-out.
 5. **How it's built:** approach A, as part of Event risk. One shared rule; every screen reads it.
+6. **Alerts that invite a trade, during a sit-out:** keep the phone quiet. They still land in the bell, with the sit-out note, but they don't go to the phone. Opportunity days are normal. (Picked "2" of three: note only / phone quiet / mute.)
 
 Everything else below that isn't in this list is marked **(my call)**: Jas can overrule it.
 
@@ -33,6 +34,7 @@ Everything else below that isn't in this list is marked **(my call)**: Jas can o
   - the boards;
   - the chart (Charts page and the Desk).
 - **Bell and phone alerts:** one when a sit-out starts, one when the opportunity day starts.
+- **A quiet phone while a market sits out:** alerts that invite a trade on that market stay in the bell, with the sit-out note, and don't go to the phone.
 - **A "sure?" step** in the order ticket before a new order in a market that's sitting out.
 - **A box-and-chop read:**
   - during the sit-out: the box price is stuck in, and whether it's choppy;
@@ -181,6 +183,20 @@ All alerts use kind "Event risk". Each fires once per window; the ids are kept i
 - **No alerts for careful windows.** The calendar's opt-in reminder (`calRemind`) already covers them.
 - **No preview alert for next week (my call).** The "Coming up" line and the Focus card cover it.
 
+**Alerts that invite a trade, while their market sits out (Jas's pick):**
+- **Which alerts:**
+  - "Setups" (NBB and V-Trade triggers on forex and gold, around lines 4593 and 5887);
+  - "Breakouts";
+  - Focus's "Money flow" alerts: "new in today's top 3" (`fcDayCheck`) and the focus shift (`fcShiftCheck`).
+- **What changes:**
+  - Each still goes to the bell, with the short tag first, for example "Sit out · Fed week: Gold NBB long triggered".
+  - None goes to the phone. Use the bell's existing in-app-only path (`noTg`, as the central bank reads already do).
+  - **(my call)** For a focus shift, it applies when the new focus group is sitting out.
+- **Careful windows** only add the note. Phone delivery is unchanged.
+- **Opportunity days are normal.**
+- **Never quieted:** Event risk's own alerts (sit-out start, opportunity day, protect your trade) and price alerts set by hand (`CHA`, chart alerts).
+  - **(my call)** A price alert is Jas's own choice, so it stays as is.
+
 ### 6. Tags
 
 - **Focus card (`#xFocus`):**
@@ -279,7 +295,10 @@ All alerts use kind "Event risk". Each fires once per window; the ids are kept i
 7. **Alerts in the release hour:**
    - there is no general "Event risk" alert for the release hour;
    - an open trade at 1.5R gets one alert, not two;
-   - a stale row starts a candle fetch (mocked), and the opportunity-day alert never shows a read from before the release.
+   - a stale row starts a candle fetch (mocked), and the opportunity-day alert never shows a read from before the release;
+   - during a Fed week, a Gold setup alert lands in the bell with "Sit out · Fed week" and is not sent to the phone (Telegram mock);
+   - an EUR/GBP setup alert in the same week still goes to the phone;
+   - on the opportunity day, alerts are normal again.
 8. **Regression:** `t_focus`, `t_td`, `t_risk`, `t_desk`, `t_tabs`, `t_smoke`, plus whatever touches the boards and the trade ticket.
 
 ## Left to the builder

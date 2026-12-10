@@ -160,7 +160,10 @@ def serve(port=8765):
     srv = Srv(("localhost", port), Hd); threading.Thread(target=srv.serve_forever, daemon=True).start(); return srv
 async def ready(pg, secs=150):
     for _ in range(secs * 2):
-        if await pg.evaluate("() => !document.getElementById('runBtn').disabled && document.getElementById('copyBtn').disabled === false"): return True
+        if await pg.evaluate("() => !document.getElementById('runBtn').disabled && document.getElementById('copyBtn').disabled === false"):
+            # the real calendar must not decide a test: no sit-out windows unless a test brings the real function back (window.__sitReal)
+            await pg.evaluate("() => { window.__sitReal = window.__sitReal || window.sitWins; window.sitWins = () => []; }")
+            return True
         await __import__("asyncio").sleep(0.5)
     return False
 

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.10.0034">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.10.2219">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -4950,7 +4950,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.10.0034";
+const APP_VERSION = "2026.12.10.2219";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -11771,6 +11771,14 @@ const TR = { sym: null, side: "buy", type: "market", armed: 0, log: [], busy: fa
 const trLive = () => page === "trade" || (typeof DK !== "undefined" && DK.ticketIn);   // the ticket is on screen: the Trade page, or beside a chart tab (desk: dkTicketHost)
 const trEsc = v => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function trLog(msg, bad) { TR.log.unshift({ at: Date.now(), msg, bad: !!bad }); TR.log = TR.log.slice(0, 30); if (page === "trade") trRenderLog(); if (typeof dkTkLog === "function") dkTkLog(); }   // dkTkLog: the ticket beside the chart
+function sitGate(sym) {                         // News sit-out: a new order on a market that is in a sit-out or careful window needs one more click → null | { f, text, ask, note }; never throws, so it can't block an order
+  try {
+    const now = Date.now(), f = sitFor({ sym, name: trName(sym) }, now, sitWins(now)), D = t => phtDay(t).slice(0, 3);
+    if (f.state === "sit") return { f, text: `${f.short.replace("Sit out · ", "")} until ${D(f.until)} ${phtHM(f.until)}. You planned to keep risk off the table.`, ask: "Sit out: place anyway?", note: `Placed during a sit-out (${f.win.label})` };
+    if (f.state === "careful") return { f, text: `${f.msg} Spreads widen and fills slip around releases.`, ask: "Careful: place anyway?", note: `Placed during a careful window (${f.win.title})` };
+  } catch (e) {}
+  return null;
+}
 
 /* ---- cTrader trading connection (separate from the price feed: it can sit on a demo server while prices come from live) ---- */
 const CTT = { ws: null, state: "off", err: null, seq: 0, pending: new Map(), hb: null, acct: null, accounts: [], live: false, symbols: {}, byId: {}, specs: {}, spots: {}, positions: [], orders: [], pnl: {}, info: null, connecting: null };
@@ -12034,8 +12042,9 @@ function trPreview() {
   $("trRR").innerHTML = [e && sl ? `Stop ${(Math.abs(e - sl) / e * 100).toFixed(2)}% away` : "", rr ? `<b>${rr.toFixed(2)}R</b>` : ""].filter(Boolean).join(" · ");
   const b = $("trGo"), unit = v === "mx" ? "contracts" : "lots";
   b.className = `btn trgo ${TR.side}`; b.disabled = !!err || TR.busy;
-  b.textContent = TR.armed > Date.now() ? `Confirm ${TR.side} ${size || ""} ${unit}` : `${TR.side === "buy" ? "Buy" : "Sell"} ${size || ""} ${unit} ${TR.sym ? trName(TR.sym) : ""} ${TR.type === "market" ? "at market" : TR.type === "limit" ? "limit" : "stop"}`;
-  $("trWarn").textContent = err || "";
+  const sg = TR.armed > Date.now() && TR.sym ? sitGate(TR.sym) : null;   // armed on a sit-out market: the label and the warning say so
+  b.textContent = sg ? sg.ask : TR.armed > Date.now() ? `Confirm ${TR.side} ${size || ""} ${unit}` : `${TR.side === "buy" ? "Buy" : "Sell"} ${size || ""} ${unit} ${TR.sym ? trName(TR.sym) : ""} ${TR.type === "market" ? "at market" : TR.type === "limit" ? "limit" : "stop"}`;
+  $("trWarn").textContent = err || (sg ? sg.text : "");
   const ln = $("trLevNote"); if (ln) { ln.hidden = !TR.sym || v !== "mx"; if (TR.sym && v === "mx") mxtLevUi("trLev", "trLevAuto", "trMargin", "trLevNote", mxtLev(TR.sym, e, sl, size)); }
 }
 async function trSizeCalc(sym, e, sl, risk, man) {   // → { qty, unit, txt, risk, ccy, below, bal, bccy, src }; man > 0 = a typed account size, else the account's own balance
@@ -12402,9 +12411,9 @@ function qtUpdate() {                            // the numbers in the box: pric
   if (v === "mx" && !QT.tickBusy && Date.now() - ((MXT.tick[mxF(sym)] || {}).at || 0) > 3000) { QT.tickBusy = true; mxtTick(sym).finally(() => { QT.tickBusy = false; }); }
   const Lb = qtLevels(sym, "buy"), Ls = qtLevels(sym, "sell"), L = QT.side === "sell" ? Ls : Lb, unit = v === "ct" ? "Lots" : "Contracts";
   if (!L) { set("qtNote", "Waiting for a live price…"); return; }
-  const F = x => chFmt(x, L.live), name = (lv, sd) => lv.type === "market" ? `${sd} market` : `${sd} ${lv.type}`, size = qtSize(sym, L), armed = qtArmedOn(sym) ? QT.armed.side : null;   // "Click again to send" only where the next click does
-  set("qtBuyL", armed === "buy" ? "Click again to send" : name(Lb, "Buy")); set("qtBuyP", F(Lb.type === "market" ? Lb.live : Lb.e));
-  set("qtSellL", armed === "sell" ? "Click again to send" : name(Ls, "Sell")); set("qtSellP", F(Ls.type === "market" ? Ls.live : Ls.e));
+  const F = x => chFmt(x, L.live), name = (lv, sd) => lv.type === "market" ? `${sd} market` : `${sd} ${lv.type}`, size = qtSize(sym, L), armed = qtArmedOn(sym) ? QT.armed.side : null, sgA = armed ? sitGate(sym) : null, again = sgA ? sgA.ask : "Click again to send";   // "Click again to send" only where the next click does
+  set("qtBuyL", armed === "buy" ? again : name(Lb, "Buy")); set("qtBuyP", F(Lb.type === "market" ? Lb.live : Lb.e));
+  set("qtSellL", armed === "sell" ? again : name(Ls, "Sell")); set("qtSellP", F(Ls.type === "market" ? Ls.live : Ls.e));
   set("qtSpread", F(Math.max(0, Lb.live - Ls.live)));
   set("qtSzL", QT.sizeBy === "risk" ? `${unit} · ${QT.risk}% risk` : $("qtBox").classList.contains("dk") ? unit : `${unit} · spread ${F(Math.abs((L.q.ask || 0) - (L.q.bid || 0)))}`);
   const inp = $("qtSize"); if (QT.sizeBy === "risk") { inp.readOnly = true; if (document.activeElement !== inp) inp.value = size > 0 ? size : "—"; } else inp.readOnly = false;
@@ -12432,7 +12441,8 @@ async function qtPlace(side) {
   const size = qtSize(sym, L), live = v === "ct" ? CTT.live : true, ask = live ? QT.cfLive : QT.cfDemo;
   if (!(size > 0)) { QT.err = QT.sizeBy === "risk" ? "Size isn't worked out yet: turn on the stop, or wait a second." : "Type a size first."; qtUpdate(); return; }
   if (v === "mx" && L.type === "stop") { qtUpdate(); return; }
-  if (ask && !(qtArmedOn(sym) && QT.armed.side === side)) { QT.armed = { side, sym, acct: qtArmKey(sym), until: Date.now() + 5000 }; qtUpdate(); setTimeout(qtUpdate, 5100); return; }   // an arm counts only on the market and account it was made on
+  const sg = sitGate(sym);   // a sit-out or careful window asks too, even with the confirm off
+  if ((ask || sg) && !(qtArmedOn(sym) && QT.armed.side === side)) { QT.armed = { side, sym, acct: qtArmKey(sym), until: Date.now() + 5000 }; if (sg) QT.err = sg.text; qtUpdate(); setTimeout(() => { if (sg && QT.err === sg.text && !qtArmedOn(sym)) QT.err = ""; qtUpdate(); }, 5100); return; }   // an arm counts only on the market and account it was made on
   QT.armed = null; const o = { side, type: L.type, price: L.e, sl: QT.sl ? L.sl : null, tp: QT.tp ? L.tp : null }, unit = v === "ct" ? "lots" : "contracts";
   qtBusy(true);
   try {
@@ -12441,7 +12451,7 @@ async function qtPlace(side) {
     else { const r = mxtLev(sym, L.e, o.sl, size), auto = trCfg().levAuto !== false;
       if (auto && !r) throw new Error("still working out the leverage; try again in a second"); if (auto && r.block) throw new Error(r.warn);
       await mxtPlace({ ...o, sym, contracts: size, price: L.type === "market" ? L.live : L.e, lev: auto ? r.lev : +QT.lev || 10, openType: 1 }); }
-    trLog(`Quick trade: ${side} ${size} ${unit} ${trName(sym)} (${L.type})`);
+    trLog(`Quick trade: ${side} ${size} ${unit} ${trName(sym)} (${L.type})`); if (sg) trLog(sg.note);
     toast(`${side === "buy" ? "Buy" : "Sell"} ${L.type === "market" ? "at market" : L.type + " order"} sent for ${chEsc(trName(sym))}. It shows on the chart as a line.`);
     const st = QT.lv[sym]; if (st) st.e = null;
     if (v === "ct") cttRefresh().catch(() => {}); else mxtRefresh();
@@ -12658,7 +12668,8 @@ async function trFromPos(d) {                   // a Long/Short position on the 
   const check = () => { const { e, sl, tp } = lv(), q = parseFloat($("tpSize").value), type = $("tpType").value, ref = type === "market" ? now() : e;
     let w = ""; if (ref && (side === "buy" ? sl >= ref : sl <= ref)) w = `The stop is on the wrong side of the ${type === "market" ? "current price" : "entry"} for a ${side}.`;
     else if (ref && tp && (side === "buy" ? tp <= ref : tp >= ref)) w = `The target is on the wrong side for a ${side}.`;
-    warn(w || $("tpWarn").dataset.size || ""); $("tpGo").disabled = !(q > 0) || !!w; };
+    const sa = $("tpGo").dataset.armed === "1" ? sitGate(sym) : null;   // armed on a sit-out market: its reason stays up while the arm lasts
+    warn(w || (sa ? sa.text : "") || $("tpWarn").dataset.size || ""); $("tpGo").disabled = !(q > 0) || !!w; };
   const sizeIt = async () => { const { e, sl } = lv(), my = ++seq;
     try { const ds = chDS(d), r = await trSizeCalc(sym, e, sl, parseFloat($("tpRisk").value) || 0, ds.am === "manual" ? +ds.acct || 0 : 0); if (my !== seq) return;
       if (!manual) $("tpSize").value = r.qty; $("tpNote").textContent = r.note; $("tpWarn").dataset.size = r.below ? "That size is below the market's minimum." : ""; }
@@ -12689,14 +12700,16 @@ async function trFromPos(d) {                   // a Long/Short position on the 
     $("trPrice").value = f(e); $("trSL").value = f(sl); if (tp) $("trTP").value = f(tp); $("trSize").value = size; $("trRisk").value = risk; trPreview(); };
   $("tpGo").onclick = async () => {
     const { e, sl, tp } = lv(), type = $("tpType").value, size = parseFloat($("tpSize").value), ref = type === "market" ? now() : e; check(); if ($("tpGo").disabled) return;
-    if (trCfg().confirm && $("tpGo").dataset.armed !== "1") { $("tpGo").dataset.armed = "1"; $("tpGo").textContent = `Confirm ${side} ${size} ${unit}`; setTimeout(() => { if ($("tpGo")) { $("tpGo").dataset.armed = ""; $("tpGo").textContent = "Place order"; } }, 5000); return; }
+    const sg = sitGate(sym);   // a sit-out or careful window asks too, even with the confirm off
+    if ((trCfg().confirm || sg) && $("tpGo").dataset.armed !== "1") { $("tpGo").dataset.armed = "1"; $("tpGo").textContent = sg ? sg.ask : `Confirm ${side} ${size} ${unit}`; if (sg) warn(sg.text);
+      setTimeout(() => { if ($("tpGo")) { $("tpGo").dataset.armed = ""; $("tpGo").textContent = "Place order"; if (sg && $("tpWarn").textContent === sg.text) check(); } }, 5000); return; }
     $("tpGo").disabled = true; warn("");
     try {
       if (v === "ct") { if (CTT.live && !trCfg().live) throw new Error("this is a live account but live trading is off"); await cttPlace({ x: cttSym(sym), side, type, lots: size, price: e, sl, tp }); }
       else { const r = mxtLev(sym, type === "market" ? ref : e, sl, size), auto = trCfg().levAuto !== false;
         if (auto && !r) throw new Error("still working out the leverage; try again in a second"); if (auto && r.block) throw new Error(r.warn);
         await mxtPlace({ sym, side, type, contracts: size, price: type === "market" ? ref : e, sl, tp, lev: auto ? r.lev : +$("tpLev").value || 10, openType: auto ? 1 : +$("tpMargin").value || 1 }); }
-      trLog(`Chart order: ${side} ${size} ${unit} ${trName(sym)} (${type})`); trPosClose(); toast(`${side === "buy" ? "Buy" : "Sell"} order sent for ${chEsc(trName(sym))}. It shows on the chart as a line, and under Trade → Positions &amp; orders.`);
+      trLog(`Chart order: ${side} ${size} ${unit} ${trName(sym)} (${type})`); if (sg) trLog(sg.note); trPosClose(); toast(`${side === "buy" ? "Buy" : "Sell"} order sent for ${chEsc(trName(sym))}. It shows on the chart as a line, and under Trade → Positions &amp; orders.`);
     } catch (x) { warn("Order not sent: " + x.message); $("tpGo").disabled = false; $("tpGo").dataset.armed = ""; $("tpGo").textContent = "Place order"; }
   };
   try {
@@ -12724,8 +12737,8 @@ async function trSubmit() {
     catch (e) { trLog(`Order not sent: not connected (${e.message})`, true); }
     TR.busy = false; trPreview(); return;
   }
-  const tc = trCfg();
-  if (tc.confirm && !(TR.armed > Date.now())) { TR.armed = Date.now() + 5000; trPreview(); setTimeout(trPreview, 5100); return; }
+  const tc = trCfg(), sg = sitGate(TR.sym);
+  if ((tc.confirm || sg) && !(TR.armed > Date.now())) { TR.armed = Date.now() + 5000; trPreview(); setTimeout(trPreview, 5100); return; }
   TR.armed = 0; TR.busy = true; trPreview();
   const s = TR.sym, size = trNum("trSize"), o = { side: TR.side, type: TR.type, price: trNum("trPrice"), sl: trNum("trSL"), tp: trNum("trTP") };
   try {
@@ -12734,6 +12747,7 @@ async function trSubmit() {
     else { const e = o.type === "market" ? trEntry() : o.price, r = mxtLev(s, e, o.sl, size), auto = tc.levAuto !== false;
       if (auto && !r) throw new Error("still working out the leverage; try again in a second"); if (auto && r.block) throw new Error(r.warn);
       await mxtPlace({ ...o, sym: s, contracts: size, price: e, lev: auto ? r.lev : +$("trLev").value || 10, openType: auto ? 1 : +$("trMargin").value || 1 }); }
+    if (sg) trLog(sg.note);
   } catch (e) { trLog(`Order not sent: ${e.message}`, true); $("trWarn").textContent = e.message; }
   TR.busy = false; trPreview();
 }

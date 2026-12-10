@@ -84,7 +84,7 @@ async def part3(pg, q, wait):
     await q("() => { MACRO.at = 0; macroScan(true); }"); ok = await wait("() => MACRO.rows.some(r => r.k1)", 90)
     r = await j(ROW); check("forex, metals and index rows carry whole hourly candles (k1)", ok and r == [True, True, True], r)
 
-STUB = """window.__sw = window.__sw || window.sitWins; const now = Date.now(), H = 3600e3, mk = (kind, ev, ccy, at, start, end, title, label) => ({ id: kind + ':' + ev + ':t', kind, ev, ccy, at, start, end, opp: end, from: start, title, label });
+STUB = """window.__sw = window.__sitReal || window.__sw || window.sitWins; const now = Date.now(), H = 3600e3, mk = (kind, ev, ccy, at, start, end, title, label) => ({ id: kind + ':' + ev + ':t', kind, ev, ccy, at, start, end, opp: end, from: start, title, label });
   window.__fed = (rel = 30 * H) => [mk('sit', 'fed', 'USD', now + rel, now - 48 * H, now + rel + 6 * H, 'Fed decision', 'Fed week'), mk('opp', 'fed', 'USD', now + rel, now + rel + 6 * H, now + rel + 30 * H, 'Fed decision', 'after the Fed')];
   window.sitWins = () => window.__fed();"""
 R1 = STUB + """window.sitWins = () => []; const base = riskRead().level; window.sitWins = () => window.__fed(); const a = riskRead(); window.sitWins = () => window.__fed(40 * 60e3); const b = riskRead(); window.sitWins = () => [];
@@ -215,7 +215,72 @@ async def part6(pg, q, wait):
 
 RESTORE6 = """window.sitWins = window.__sw; SIT.wins = null; SIT.k = {}; if (window.__keep6) { FC.call = window.__keep6.call; FC.day = window.__keep6.day; } return true;"""
 
-PARTS = [part1, part2, part3, part4, part5, part6]
+N06 = lambda: len([1 for t, p in CT_TRADE["log"] if t == 2106])
+N11 = lambda: len([1 for t, p in CT_TRADE["log"] if t == 2111])
+SETUP7 = """const c = ctCfg() || {}; c.scope = 'trading'; ctSaveCfg(c); trSave({ ...trCfg(), acct: '777', confirm: false }); QT.cfDemo = false; QT.cfLive = false; TR.armed = 0; QT.armed = null; QT.err = ''; return [trCfg().confirm, !!(MACRO.rows.find(r => r.name === 'Gold') || {}).symbol];"""
+TKT7 = """openTrade('CT:XAUUSD'); return 1;"""
+FILL7 = """const e = trEntry(); document.getElementById('trSL').value = (e * 0.99).toFixed(2); document.getElementById('trTP').value = (e * 1.02).toFixed(2); document.getElementById('trSize').value = '0.1'; TR.type = 'market'; trPreview(); return [e > 0, document.getElementById('trGo').disabled];"""
+async def part7(pg, q, wait):
+    print("7) the sure? step on every new order")
+    j = lambda js, _q=q: _q("() => { " + js + " }")
+    ja = lambda js, _q=q: _q("async () => { " + js + " }")
+    await q("() => { localStorage.setItem('finder-ctrader', JSON.stringify({ clientId: 'cid', clientSecret: 'sec', accessToken: 'tok' })); }"); await pg.reload(); await ready(pg)
+    await q("() => { document.getElementById('exF').value = 'mexc'; goPage('macro'); macroScan(true); }")
+    await wait("() => !MACRO.running && MACRO.rows.some(r => r.ct)", 200)
+    r = await j(SETUP7); check("set up: demo account, confirm off", r[0] is False, r)
+    await j(STUB)
+    await j(TKT7)
+    check("ticket: connected to the demo account", await wait("() => CTT.state === 'ready' && String(CTT.acct.ctidTraderAccountId) === '777'", 40))
+    await wait("() => { const x = cttSym(TR.sym); return x && (CTT.spots[x.symbolId] || {}).bid > 0; }", 20); await asyncio.sleep(0.5)
+    r = await j(FILL7); check("ticket filled and valid", r == [True, False], r)
+    n = N06(); await pg.click("#trGo"); await asyncio.sleep(0.8)
+    r = await q("() => [document.getElementById('trGo').textContent, document.getElementById('trWarn').textContent]")
+    check("TICKET: first click sends nothing, the label asks, the warning says why", N06() == n and r[0] == "Sit out: place anyway?" and "Fed week until " in r[1], [N06() - n, r])
+    await pg.click("#trGo"); await wait("() => CTT.positions.length > 0", 10); await asyncio.sleep(0.8)
+    r = await q("() => document.getElementById('trLog').innerText")
+    check("TICKET: second click sends one order and the log says so", N06() == n + 1 and "Placed during a sit-out (Fed week)" in r, [N06() - n, r[:200]])
+    await j("trLog('x'); return 1;")
+    # EXPIRE: an arm older than 5 s no longer counts
+    await j(FILL7); n = N06(); await pg.click("#trGo"); await asyncio.sleep(0.3)
+    await q("() => { TR.armed = Date.now() - 1; }"); await pg.click("#trGo"); await asyncio.sleep(0.8)
+    r = await q("() => [document.getElementById('trGo').textContent, TR.armed > Date.now()]")
+    check("EXPIRE: a stale arm arms again instead of sending", N06() == n and r == ["Sit out: place anyway?", True], [N06() - n, r])
+    await q("() => { TR.armed = 0; trPreview(); }")
+    # QUICK
+    await ja("goPage('charts'); CH.layout = '1'; chApplyLayout(); chSetSym('CT:XAUUSD'); return 1;")
+    await wait("() => chVis().length && chVis()[0].sym === 'CT:XAUUSD' && chVis()[0].t.length > 50", 40)
+    await q("() => { if (!document.getElementById('qtBox')) document.getElementById('chQtBtn').click(); }"); await wait("() => !!document.getElementById('qtBox')", 10)
+    await wait("() => { const x = cttSym(CH.sym); return x && (CTT.spots[x.symbolId] || {}).bid > 0; }", 20); await asyncio.sleep(0.8)
+    await q("() => { QT.cfDemo = false; QT.armed = null; QT.err = ''; }"); n = N06()
+    await q("() => qtPlace('buy')"); await asyncio.sleep(0.6)
+    r = await q("() => [QT.err, document.getElementById('qtBuyL') && document.getElementById('qtBuyL').textContent]")
+    check("QUICK: first press sends nothing and says why", N06() == n and "Fed week until " in r[0], [N06() - n, r])
+    await q("() => qtPlace('buy')"); await asyncio.sleep(1.5)
+    check("QUICK: second press sends one order", N06() == n + 1, N06() - n)
+    # TOOL
+    await q("""() => { const P = chVis()[0], n = P.t.length, e = P.c.at(-1); CHD[CH.sym] = [{ id: 'pz7', type: 'long', pts: [{ t: P.t[n - 5], p: e * 0.998 }, { t: P.t[n - 1], p: e * 0.988 }, { t: P.t[n - 1], p: e * 1.018 }], s: {} }]; chSaveDraw(); chDirty = true; }""")
+    await wait("() => { const d = CHD[CH.sym][0]; return !!trPosSize(d, 0.5); }", 20)
+    await q("() => trFromPos(CHD[CH.sym][0])"); await wait("() => document.getElementById('tpSize') && +document.getElementById('tpSize').value > 0", 15)
+    n = N06(); await q("() => document.getElementById('tpGo').click()"); await asyncio.sleep(0.4)
+    r = await q("() => [document.getElementById('tpGo').textContent, document.getElementById('tpWarn').textContent]")
+    check("TOOL: first click sends nothing, the label asks, the warning says why", N06() == n and r[0] == "Sit out: place anyway?" and "Fed week until " in r[1], [N06() - n, r])
+    await q("() => document.getElementById('tpGo').click()"); await asyncio.sleep(1.5)
+    check("TOOL: second click sends one order", N06() == n + 1, N06() - n)
+    # CLEAR
+    await q("() => { window.sitWins = () => []; trPosClose(); }"); await j(TKT7)
+    await wait("() => { const x = cttSym(TR.sym); return x && (CTT.spots[x.symbolId] || {}).bid > 0; }", 20); await asyncio.sleep(0.5)
+    await j(FILL7); n = N06(); await pg.click("#trGo"); await asyncio.sleep(1.2)
+    check("CLEAR: no window and confirm off, one click sends at once", N06() == n + 1, N06() - n)
+    # CLOSE: closing is never held up
+    await q("() => { window.sitWins = () => window.__fed(); }")
+    await wait("() => CTT.positions.length > 0", 10); n = N11()
+    await q("() => goPage('trade')"); await wait("() => !!document.querySelector('#trBook tr[data-ct] [data-a=\"close\"]')", 15)
+    await q("() => document.querySelector('#trBook tr[data-ct] [data-a=\"close\"]').click()"); await asyncio.sleep(0.3)
+    await q("() => document.querySelector('#trBook tr[data-ct] [data-a=\"close\"]').click()"); await asyncio.sleep(1)
+    check("CLOSE: with the sit-out on, closing still goes through the book's own Sure? step only", N11() == n + 1, N11() - n)
+    await j(RESTORE6)
+
+PARTS = [part1, part2, part3, part4, part5, part6, part7]
 async def main():
     serve()
     async with async_playwright() as pw:
@@ -226,6 +291,7 @@ async def main():
         await pg.route_web_socket("wss://contract.mexc.com/edge", mx_ws_handler)
         await pg.route_web_socket(re.compile(r"wss://(live|demo)\.ctraderapi\.com:5036.*"), ct_handler(OPTS))
         await pg.goto("http://localhost:8765/"); await ready(pg)
+        await pg.evaluate("() => { window.sitWins = window.__sitReal; }")   # this suite is about the real windows: bring the real function back (mock.ready turns it off for the others)
         q = lambda js: pg.evaluate(js)
         async def wait(js, secs=60):
             for _ in range(secs * 4):

@@ -3096,6 +3096,64 @@ function tdStart(key) {                               // the real time of sessio
   const want = key * 864e5 + 8 * 3600e3; let t = want - PHT_MS + sessShift(want - PHT_MS) * 3600e3;
   return want - PHT_MS + sessShift(t) * 3600e3;
 }
+/* ---- News sit-out: the windows to stay out of (a rate-decision week, a CPI or NFP day), the opportunity day after, and short careful windows ---- */
+const phtHM = ms => { const d = new Date(ms + PHT_MS); let h = d.getUTCHours(); const m = String(d.getUTCMinutes()).padStart(2, "0"), ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return `${h}:${m} ${ap}`; };
+const phtDay = ms => { const d = new Date(ms + PHT_MS); return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()]} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]} ${d.getUTCDate()}`; };
+const phtDayKey = ms => Math.floor((ms + PHT_MS) / 864e5);
+const inTxt = ms => { const m = Math.round(Math.abs(ms) / 60e3), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60; return d ? `${d}d ${h}h` : h ? `${h}h ${mm}m` : `${mm}m`; };
+const CB_DECISION = /\b(rate|statement|policy decision)\b/i, CB_NOT_DECISION = /minutes|votes|speaks|speech|testimony|press conference|report|accounts|summary of opinions|hearing/i;   // a decision, not its minutes or a speech
+// Governing Council monetary policy meetings (ecb.europa.eu) and MPC dates (bankofengland.co.uk), read 2026-12-10
+const ECB_DATES = ["2026-12-17", "2027-02-04", "2027-03-18", "2027-04-29", "2027-06-10", "2027-07-22", "2027-09-09", "2027-10-28", "2027-12-16",
+  "2028-02-03", "2028-03-23", "2028-05-04", "2028-06-08", "2028-07-20", "2028-09-07", "2028-10-12", "2028-12-07"];
+const BOE_DATES = ["2026-02-05", "2026-03-19", "2026-04-30", "2026-06-18", "2026-07-30", "2026-09-17", "2026-11-05", "2026-12-17",
+  "2027-02-04", "2027-03-18", "2027-04-29", "2027-06-17", "2027-07-29", "2027-09-16", "2027-11-04", "2027-12-16"];
+function ldnAt(y, m, d, hh, mm) { const t = Date.UTC(y, m - 1, d, hh, mm); return ukDst(t) ? t - 3600e3 : t; }   // a London wall-clock time → UTC ms
+const ecbAt = s => { const [y, m, d] = s.split("-").map(Number); return ldnAt(y, m, d, 13, 15); };      // 13:15 London = 14:15 Frankfurt
+const boeAt = s => { const [y, m, d] = s.split("-").map(Number); return ldnAt(y, m, d, 12, 0); };
+const SIT_ORDER = ["fed", "ecb", "boe", "cpi", "nfp"];
+const SIT_BANKS = {
+  fed: { ccy: "USD", bank: "Fed", dates: FOMC_DATES, at: fomcAt, cal: /^(Federal Funds Rate|FOMC Statement)$/i },
+  ecb: { ccy: "EUR", bank: "ECB", dates: ECB_DATES, at: ecbAt, cal: /^(Main Refinancing Rate|Monetary Policy Statement)$/i },
+  boe: { ccy: "GBP", bank: "BoE", dates: BOE_DATES, at: boeAt, cal: /^Official Bank Rate$/i },
+};
+const SIT_CB = { USD: "Fed", EUR: "ECB", GBP: "BoE", JPY: "BoJ", AUD: "RBA", CAD: "BoC", CHF: "SNB", NZD: "RBNZ" };
+function sitWindows(from, to, cal = []) {            // every window overlapping [from, to], sorted by start; `cal` = calendar items ({ at, ccy, title, impact, src })
+  const items = (cal || []).filter(x => x && x.impact === "High" && x.src !== "risk" && x.src !== "struct" && isFinite(x.at)), used = new Set(), out = [], seen = new Set();
+  const dateOf = at => new Date(tdKey(at) * 864e5).toISOString().slice(0, 10);
+  const nextDay = k => { let j = k + 1; for (let g = 0; g < 7; g++, j++) { const w = new Date(j * 864e5).getUTCDay(); if (w !== 0 && w !== 6) break; } return j; };
+  const add = w => { if (!seen.has(w.id)) { seen.add(w.id); out.push(w); } };
+  const sit = (ev, ccy, at, wide, title, label, opp) => {      // the sit window and its opportunity day, both from the decision at `at`
+    const k = tdKey(at), start = wide ? fcWeek(at).open : tdStart(k), d = dateOf(at), j = nextDay(k);
+    add({ id: `sit:${ev}:${d}`, kind: "sit", ev, ccy, at, start, end: tdStart(k + 1), opp: tdStart(j), from: start, title, label });
+    add({ id: `opp:${ev}:${d}`, kind: "opp", ev, ccy, at, start: tdStart(j), end: tdStart(j + 1), opp: tdStart(j), from: start, title, label: opp }); };
+  const careful = (ev, ccy, at, a, b, title, label) => add({ id: `careful:${ev}:${ccy}:${at}`, kind: "careful", ev, ccy, at, start: at - a, end: at + b, opp: null, from: at - a, title, label });
+  for (const ev of ["fed", "ecb", "boe"]) {            // rate decisions: the built-in table, the calendar's time wins
+    const B = SIT_BANKS[ev], mine = items.filter(x => x.ccy === B.ccy && B.cal.test(x.title || "")), hit = new Set();
+    for (const s of B.dates) {
+      let at = B.at(s); const near = mine.filter(x => Math.abs(x.at - at) <= 36 * 3600e3).sort((a, b) => a.at - b.at);
+      near.forEach(x => { hit.add(x); used.add(x); }); if (near.length) at = near[0].at;
+      sit(ev, B.ccy, at, true, `${B.bank} decision`, `${B.bank} week`, `after the ${B.bank}`);
+    }
+    const rest = mine.filter(x => !hit.has(x)).sort((a, b) => a.at - b.at);      // on the calendar only
+    for (let i = 0; i < rest.length; i++) {
+      const x = rest[i]; used.add(x); if (i && x.at - rest[i - 1].at <= 36 * 3600e3) continue;     // the second line of one decision
+      if (!B.dates.some(s => s.startsWith(String(new Date(x.at).getUTCFullYear())))) sit(ev, B.ccy, x.at, true, `${B.bank} decision`, `${B.bank} week`, `after the ${B.bank}`);   // the table isn't out for that year yet
+      else careful("cb", B.ccy, x.at, 3600e3, 2 * 3600e3, `${B.bank} decision`, B.bank);       // unscheduled
+    }
+  }
+  for (const [ev, re, title, label, opp] of [["cpi", /^(Core )?CPI\b/, "US CPI", "CPI day", "after US CPI"], ["nfp", /^Non-Farm Employment Change$/, "US NFP", "NFP day", "after US NFP"]]) {
+    const day = new Map();
+    items.filter(x => x.ccy === "USD" && re.test(x.title || "")).forEach(x => { used.add(x); const k = tdKey(x.at); if (!day.has(k) || x.at < day.get(k)) day.set(k, x.at); });
+    day.forEach(at => sit(ev, "USD", at, false, title, label, opp));
+  }
+  for (const x of items) {
+    if (used.has(x)) continue;
+    if (!["USD", "EUR", "GBP"].includes(x.ccy) && ffType(x.title) === "Central Bank" && CB_DECISION.test(x.title || "") && !CB_NOT_DECISION.test(x.title || ""))
+      careful("cb", x.ccy, x.at, 3600e3, 2 * 3600e3, SIT_CB[x.ccy] ? `${SIT_CB[x.ccy]} decision` : x.title, SIT_CB[x.ccy] || x.title);
+    else careful("data", x.ccy, x.at, 15 * 60e3, 30 * 60e3, x.title, x.title);
+  }
+  return out.filter(w => w.end > from && w.start < to).sort((a, b) => a.start - b.start);
+}
 /* ---- Focus this week: groups, the week, range vs normal, scores ---- */
 const FC_GROUPS = {
   metals: { label: "Metals", names: ["Gold", "Silver", "Platinum", "Palladium"], min: 2 },
@@ -9920,10 +9978,6 @@ function chaListRender() { const B = $("chaListB"); if (B) { B.innerHTML = chaRo
 </script>
 
 <script id="extras">/* ===================== Economic calendar · Phone alerts (Telegram) · Fundamentals ===================== */
-const phtHM = ms => { const d = new Date(ms + PHT_MS); let h = d.getUTCHours(); const m = String(d.getUTCMinutes()).padStart(2, "0"), ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return `${h}:${m} ${ap}`; };
-const phtDay = ms => { const d = new Date(ms + PHT_MS); return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()]} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]} ${d.getUTCDate()}`; };
-const phtDayKey = ms => Math.floor((ms + PHT_MS) / 864e5);
-const inTxt = ms => { const m = Math.round(Math.abs(ms) / 60e3), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60; return d ? `${d}d ${h}h` : h ? `${h}h ${mm}m` : `${mm}m`; };
 const xEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -11133,7 +11187,6 @@ async function cbList(ccy, now = Date.now()) {         // the bank's decisions, 
   if (!L.length && err) throw err;
   return L;
 }
-const CB_DECISION = /\b(rate|statement|policy decision)\b/i, CB_NOT_DECISION = /minutes|votes|speaks|speech|testimony|press conference|report|accounts|summary of opinions|hearing/i;   // a decision, not its minutes or a speech
 function cbDue(now = Date.now()) {                     // banks with a high-impact decision from 2 minutes before to 90 minutes after
   const due = new Set(); (typeof calAll === "function" ? calAll() : []).forEach(e => { if (CB_BANKS[e.ccy] && e.impact === "High" && e.type === "Central Bank" && CB_DECISION.test(e.title || "") && !CB_NOT_DECISION.test(e.title || "") && now >= e.at - 2 * 60e3 && now <= e.at + 90 * 60e3) due.add(e.ccy); });
   return [...due];

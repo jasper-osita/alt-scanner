@@ -101,6 +101,7 @@ Only US CPI and NFP make a sit-out **(my call)**. UK and euro-area CPI get the c
 
 **Rules, all on the session clock:**
 - **The decision's trading day** is `tdKey(release)`. A Fed decision at Thu 3 AM PHT still belongs to **Wednesday's** trading day.
+- **"Until" in every message is the end of the window** (the next Asia open, for example Thu 9:00 AM in winter), not the release time. The release time is named separately ("The Fed decides Thu 3:00 AM").
 - **Rate-decision sit-out:** from the Monday open of the week that holds the decision's trading day (`fcWeek`'s `open`), to `tdStart(k + 1)`.
   - The hours between the release and the next Asia open stay off. Jas said to wait for the next Asia → New York day.
 - **CPI/NFP sit-out:** `tdStart(k)` to `tdStart(k + 1)`.
@@ -137,7 +138,7 @@ Names are suggestions; the builder may rename them.
   - This is the one function every screen and the ticket call.
   - `market` is a scanned row, or a symbol plus name.
 - **Messages** show PHT with the weekday:
-  - Rate-decision sit-out: "Fed week: sit out until Thu 3:00 AM. The Fed decides Thu 3:00 AM; Thursday from 9:00 AM is the opportunity day."
+  - Rate-decision sit-out: "Fed week: sit out until Thu 9:00 AM. The Fed decides Thu 3:00 AM; Thursday from 9:00 AM is the opportunity day."
   - CPI/NFP sit-out: "US CPI day: sit out today. CPI at 9:30 PM; back tomorrow from 9:00 AM."
   - Careful: "BoJ decision in 40 min: careful until 1:00 PM."
   - Opportunity day: "Opportunity day after the Fed: trade Asia to New York today."
@@ -156,12 +157,12 @@ Names are suggestions; the builder may rename them.
     - It does **not** send the general "⚠️ Event risk" alert that `riskTick` sends for other level-2 items. The sit-out-start alert already told Jas.
   - Careful windows never raise the level. They happen most days.
 - **Trading day banner (`riskRender`)** gets a "Sit out" part:
-  - one line per active sit-out, for example "Fed week: dollar markets, gold, silver, US indices and coins. Sit out until Thu 3:00 AM.";
+  - one line per active sit-out, for example "Fed week: dollar markets, gold, silver, US indices and coins. Sit out until Thu 9:00 AM.";
   - under it, the box read for the Focus week's markets, today's top 3 and the markets of any open trades that are sitting out (at most 4 lines);
   - a "Coming up" line for the next sit-out within 7 days, for example "ECB week next week: euro pairs off from Mon 9:00 AM";
   - an opportunity-day line while one is on.
 - **"Today's read":**
-  - The cards in a sit-out (Gold, Silver, Nasdaq, dollar, EUR/USD, USD/JPY, Bitcoin) get a warning line, for example "Sit out: Fed week until Thu 3 AM". Oil doesn't.
+  - The cards in a sit-out (Gold, Silver, Nasdaq, dollar, EUR/USD, USD/JPY, Bitcoin) get a warning line, for example "Sit out: Fed week until Thu 9 AM". Oil doesn't.
   - The header gets "⚠ Sit out: Fed week" while any sit-out is on.
 - **"Protect your trade"** **(my call**, broader than today's rule; that rule only covers trades at 1.5R or more):
   - Any open trade in a sitting-out market gets one alert when the window starts, for example "You hold a GBP/USD long into a Fed week: decide before Thu 3 AM".
@@ -173,7 +174,7 @@ Names are suggestions; the builder may rename them.
 All alerts use kind "Event risk". Each fires once per window; the ids are kept in `RISK_SEEN`, for example `sit:fed:2026-12-09` and `opp:fed:2026-12-09`.
 
 - **When a sit-out starts**, or on the app's first minute inside one:
-  - Title: "🚫 Fed week: sit out dollar markets until Thu 3:00 AM".
+  - Title: "🚫 Fed week: sit out dollar markets until Thu 9:00 AM".
   - Body: the markets in plain words, plus "Thursday from 9:00 AM is the opportunity day."
   - For CPI and NFP it fires at the day's open.
 - **1 hour before the release:** only for open trades (see "protect your trade" above).
@@ -201,10 +202,10 @@ All alerts use kind "Event risk". Each fires once per window; the ids are kept i
 
 - **Focus card (`#xFocus`):**
   - each top-3 market (today and the week) gets its tag after its name;
-  - in a sit-out, the week line adds "sit out until Thu 3 AM (Fed week), then trade it".
+  - in a sit-out, the week line adds "sit out until Thu 9 AM (Fed week), then trade it".
 - **Boards (my call):**
   - Forex, metals and index rows get a tag next to the name, styled like `dayTag`.
-  - Coin rows don't get a tag each; 200 tags would be noise. Instead, one strip at the top of the boards: "Sit out now: Fed week (dollar markets, metals, US indices, coins) until Thu 3:00 AM".
+  - Coin rows don't get a tag each; 200 tags would be noise. Instead, one strip at the top of the boards: "Sit out now: Fed week (dollar markets, metals, US indices, coins) until Thu 9:00 AM".
 - **Chart:**
   - A chip in the Charts header, next to `#chDay`, and in the Desk header, for example "Sit out · Fed week".
   - Clicking it shows the full message and the box read.
@@ -219,7 +220,7 @@ All alerts use kind "Event risk". Each fires once per window; the ids are kept i
   - cTrader and MEXC, demo and live.
   - Every place in the app that makes a new order gets the step. The builder greps every caller of `cttPlace` and `mxtPlace` to be sure.
 - **How (my call):** it reuses the existing arm step, so it feels like the rest of the app.
-  - The first click sends nothing. The button reads "Sit out: place anyway?" with the reason under it: "Fed week until Thu 3:00 AM. You planned to keep risk off the table."
+  - The first click sends nothing. The button reads "Sit out: place anyway?" with the reason under it: "Fed week until Thu 9:00 AM. You planned to keep risk off the table."
   - A second click within 5 seconds sends the order.
 - **It's required during a sit-out or a careful window, even with the "confirm" setting off.** One arm covers both; the sit-out text wins.
 - **When placed anyway**, the trade log says so, for example "Placed during a sit-out (Fed week)".

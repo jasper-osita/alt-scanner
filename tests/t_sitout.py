@@ -32,7 +32,39 @@ async def part1(pg, q, wait):
     r = await j(W3); check("CPI day (one window for two CPI items) and NFP Friday with Monday as the opportunity day", r == [["2027-01-13T01:00", "2027-01-13T13:30", "2027-01-14T01:00"], ["2027-01-14T01:00", "2027-01-13T13:30", "2027-01-15T01:00"], 1, "sit:cpi:2027-01-13", ["2027-01-08T01:00", "2027-01-08T13:30", "2027-01-09T01:00"], ["2027-01-11T01:00", "2027-01-08T13:30", "2027-01-12T01:00"]], r)
     r = await j(W4); check("calendar beats the table; unscheduled = careful; an unpublished year = sit; careful windows; medium ignored", r == [[["2026-12-07T01:00", "2026-12-10T19:00", "2026-12-11T01:00"]], None, ["2026-11-18T14:00", "2026-11-18T17:00", "USD", "Fed decision"], True, ["2026-12-18T02:00", "2026-12-18T05:00", "JPY", "BoJ decision"], ["2027-01-15T13:15", "2027-01-15T14:00", "USD", "Retail Sales m/m"], 1], r)
 
-PARTS = [part1]
+M1 = """const c = m => sitCcys(m).join('+');
+  return [c({ sym: 'CT:EURUSD', name: 'EUR/USD' }), c({ name: 'EUR/GBP' }), c({ name: 'Gold' }), c({ name: 'Nasdaq 100' }), c({ name: 'US Dollar Index' }), c({ sym: 'BTCUSDT' }),
+    c({ name: 'WTI Crude Oil' }), c({ name: 'DAX 40' }), c({ sym: 'NAS100' }), c({ sym: 'XAUUSD' }), c({ sym: 'GBPUSD' }), c({ sym: 'XTIUSD' }), c({ sym: 'UK100' }), c({ sym: 'BTC_USDT' })];"""
+F1 = CI + """const w = sitWindows(Date.UTC(2026, 11, 13), Date.UTC(2026, 11, 20), []), ecb = pick(w, 'sit', 'ecb'), fed = { ...ecb, id: 'sit:fed:t', ev: 'fed', ccy: 'USD', title: 'Fed decision', label: 'Fed week' }, ws = [fed, ...w], now = Date.UTC(2026, 11, 16, 4, 0);
+  const s = n => { const x = sitFor({ name: n }, now, ws); return [x.state, x.short, x.also.join(',')]; };
+  return [s('EUR/USD'), s('EUR/GBP'), s('GBP/JPY'), s('USD/JPY'), s('Gold'), s('Nasdaq 100'), sitFor({ sym: 'BTCUSDT' }, now, ws).short, s('WTI Crude Oil')[0], s('DAX 40')[0], s('AUD/NZD')[0]];"""
+F2 = CI + """const a = sitWindows(Date.UTC(2026, 11, 6), Date.UTC(2026, 11, 13), []), g = { name: 'Gold' }, uj = { name: 'USD/JPY' };
+  const cal = [ci('USD', 'CPI m/m', nyAt(2027, 1, 13, 8, 30)), ci('USD', 'Non-Farm Employment Change', nyAt(2027, 1, 8, 8, 30)), ci('JPY', 'BOJ Policy Rate', Date.UTC(2026, 11, 18, 3, 0)), ci('USD', 'Retail Sales m/m', nyAt(2027, 1, 15, 8, 30))];
+  const b = sitWindows(Date.UTC(2026, 11, 17), Date.UTC(2027, 0, 16), cal), at = t => sitFor(g, t, a), bt = (m, t) => sitFor(m, t, b);
+  return [at(Date.UTC(2026, 11, 8, 4, 0)).msg, [at(Date.UTC(2026, 11, 10, 2, 0)).state, at(Date.UTC(2026, 11, 10, 2, 0)).short, at(Date.UTC(2026, 11, 10, 2, 0)).msg],
+    [bt(g, Date.UTC(2027, 0, 13, 5, 0)).short, bt(g, Date.UTC(2027, 0, 13, 5, 0)).msg], bt(g, Date.UTC(2027, 0, 8, 5, 0)).msg,
+    [bt(uj, Date.UTC(2026, 11, 18, 2, 20)).short, bt(uj, Date.UTC(2026, 11, 18, 2, 20)).msg], [bt(uj, Date.UTC(2026, 11, 18, 3, 10)).short, bt(uj, Date.UTC(2026, 11, 18, 3, 10)).msg],
+    [bt(g, Date.UTC(2027, 0, 15, 13, 20)).short, bt(g, Date.UTC(2027, 0, 15, 13, 20)).msg]];"""
+F3 = CI + """const w = sitWindows(Date.UTC(2026, 11, 13), Date.UTC(2026, 11, 20), [ci('USD', 'Non-Farm Employment Change', nyAt(2026, 12, 18, 8, 30))]), now = Date.UTC(2026, 11, 18, 2, 0);
+  const a = sitWindows(Date.UTC(2026, 11, 6), Date.UTC(2026, 11, 20), []), n = sitNow(Date.UTC(2026, 11, 8, 4, 0), a).map(x => x.line), o = sitNow(Date.UTC(2026, 11, 10, 2, 0), a).map(x => x.line), s = sitSoon(Date.UTC(2026, 11, 11, 4, 0), a);
+  return [sitFor({ name: 'EUR/USD' }, now, w).short, sitFor({ name: 'EUR/GBP' }, now, w).state, n, o, s && s.line, sitFor({ name: 'Gold' }, Date.UTC(2026, 11, 8, 4, 0), []).state];"""
+
+async def part2(pg, q, wait):
+    print("2) markets and the answer")
+    j = lambda js, _q=q: _q("() => { " + js + " }")
+    r = await j(M1); check("which currencies each market answers to", r == ["EUR+USD", "EUR+GBP", "USD", "USD", "USD", "USD", "", "", "USD", "USD", "GBP+USD", "", "", "USD"], r)
+    r = await j(F1); check("Fed + ECB + BoE week: Fed first, crosses without the dollar follow their own bank, oil and DAX clear", r == [["sit", "Sit out · Fed week", "ECB Thursday"], ["sit", "Sit out · ECB week", "BoE Thursday"], ["sit", "Sit out · BoE week", ""], ["sit", "Sit out · Fed week", ""], ["sit", "Sit out · Fed week", ""], ["sit", "Sit out · Fed week", ""], "Sit out · Fed week", None, None, None], r)
+    r = await j(F2); check("the words for each state", r == ["Fed week: sit out until Thu 9:00 AM. The Fed decides Thu 3:00 AM; Thursday from 9:00 AM is the opportunity day.",
+        ["opp", "Opportunity day", "Opportunity day after the Fed: trade Asia to New York today."],
+        ["Sit out · CPI day", "US CPI day: sit out today. CPI at 9:30 PM; back tomorrow from 9:00 AM."], "US NFP day: sit out today. NFP at 9:30 PM; back Monday from 9:00 AM.",
+        ["Careful · BoJ 40m", "BoJ decision in 40 min: careful until 1:00 PM."], ["Careful · BoJ", "BoJ decision 10 min ago: careful until 1:00 PM."],
+        ["Careful · Retail Sales m/m 10m", "USD Retail Sales m/m in 10 min: careful until 10:00 PM."]], r)
+    r = await j(F3); check("a sit-out beats an opportunity day; one line per event; coming up", r == ["Sit out · NFP day", "opp",
+        ["Fed week: dollar markets (dollar pairs, metals, US indices, coins). Sit out until Thu 9:00 AM."],
+        ["Opportunity day after the Fed: dollar markets are back. Trade Asia to New York today."],
+        "Coming up: ECB week, euro pairs off from Mon Dec 14 9:00 AM", None], r)
+
+PARTS = [part1, part2]
 async def main():
     serve()
     async with async_playwright() as pw:

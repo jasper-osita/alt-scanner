@@ -3154,6 +3154,62 @@ function sitWindows(from, to, cal = []) {            // every window overlapping
   }
   return out.filter(w => w.end > from && w.start < to).sort((a, b) => a.start - b.start);
 }
+const SIT_SHORT = { USD: "dollar markets", EUR: "euro pairs", GBP: "pound pairs" };
+const SIT_WORDS = { USD: "dollar markets (dollar pairs, metals, US indices, coins)", EUR: "euro pairs", GBP: "pound pairs" };
+const phtWd = ms => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(ms + PHT_MS).getUTCDay()];
+const sitBack = w => phtDayKey(w.opp) === phtDayKey(w.at) + 1 ? "tomorrow" : phtWd(w.opp);      // when the market is back, in a word
+function sitCcys(m) {            // which currencies' news a market answers to: a pair → its two, the dollar index, metals, US indices and coins → the dollar
+  m = m || {}; const raw = String(m.sym || ""), sym = raw.toUpperCase().replace(/CT:|MX:|_|\//g, "");
+  const row = typeof MACRO !== "undefined" && MACRO.by ? MACRO.by[m.sym] : null;
+  let name = m.name || (row && row.name) || "";
+  if (!name && sym) { const c = CT_CFD.find(x => x[1].includes(sym)); if (c) name = c[0]; }
+  const set = new Set([...FX_PAIRS, ...FX_MORE].flatMap(p => [p.slice(0, 3), p.slice(3, 6)]));
+  const pair = (a, b) => set.has(a) && set.has(b) ? (a === b ? [a] : [a, b]) : null;
+  const nm = /^([A-Za-z]{3})\/([A-Za-z]{3})$/.exec(name);
+  if (nm) { const p = pair(nm[1].toUpperCase(), nm[2].toUpperCase()); if (p) return p; }
+  if (/^[A-Z]{6}$/.test(sym)) { const p = pair(sym.slice(0, 3), sym.slice(3)); if (p) return p; }
+  if (name === "US Dollar Index" || FC_GROUPS.metals.names.includes(name) || FC_GROUPS.idx.names.includes(name)) return ["USD"];
+  if (/(USDT|USDC)$/.test(sym) && !/^CT:/i.test(raw) && !isMX(raw) && !TRADFI_SYMS.has(m.sym) && !TRADFI_SYMS.has(raw) && !row) return ["USD"];
+  return [];
+}
+const sitRank = w => { const i = SIT_ORDER.indexOf(w.ev); return i < 0 ? 99 : i; };
+const sitName = w => SIT_BANKS[w.ev] ? SIT_BANKS[w.ev].bank : w.title;
+function sitFor(m, now, wins) {            // the one answer for a market now: sit out, careful, the opportunity day, or nothing
+  const ccys = sitCcys(m), live = (wins || []).filter(w => w.start <= now && now < w.end && ccys.includes(w.ccy));
+  const sits = live.filter(w => w.kind === "sit").sort((a, b) => sitRank(a) - sitRank(b));
+  const care = live.filter(w => w.kind === "careful").sort((a, b) => a.at - b.at);
+  const opps = live.filter(w => w.kind === "opp").sort((a, b) => sitRank(a) - sitRank(b));
+  const win = sits[0] || care[0] || opps[0] || null;
+  if (!win) return { state: null, win: null, until: null, msg: "", short: "", also: [] };
+  const D = t => phtDay(t).slice(0, 3), HM = phtHM, B = SIT_BANKS[win.ev], also = sits.slice(1).map(w => `${sitName(w)} ${phtWd(w.at)}`);
+  let state, short, msg;
+  if (win.kind === "sit") {
+    state = "sit"; short = `Sit out · ${win.label}`;
+    msg = B ? `${win.label}: sit out until ${D(win.end)} ${HM(win.end)}. The ${B.bank} decides ${D(win.at)} ${HM(win.at)}; ${phtWd(win.opp)} from ${HM(win.opp)} is the opportunity day.`
+      : `US ${win.label}: sit out today. ${win.ev.toUpperCase()} at ${HM(win.at)}; back ${sitBack(win)} from ${HM(win.opp)}.`;
+  } else if (win.kind === "careful") {
+    state = "careful"; const mins = Math.round((win.at - now) / 60e3), before = mins > 0;
+    short = `Careful · ${win.label}${before ? ` ${mins}m` : ""}`;
+    const what = win.ev === "cb" ? win.title : `${win.ccy} ${win.title}`;
+    msg = `${what} ${before ? `in ${mins} min` : `${Math.abs(mins)} min ago`}: careful until ${HM(win.end)}.`;
+  } else { state = "opp"; short = "Opportunity day"; msg = `Opportunity day ${win.label}: trade Asia to New York today.`; }
+  return { state, win, until: win.end, msg, short, also };
+}
+function sitNow(now, wins) {            // one line per sit or opportunity window that is on now (not per market)
+  const live = (wins || []).filter(w => w.start <= now && now < w.end && (w.kind === "sit" || w.kind === "opp"));
+  const rank = w => (w.kind === "sit" ? 0 : 100) + sitRank(w);
+  return live.sort((a, b) => rank(a) - rank(b)).map(w => {
+    const D = t => phtDay(t).slice(0, 3);
+    const line = w.kind === "opp" ? `Opportunity day ${w.label}: ${SIT_SHORT[w.ccy]} are back. Trade Asia to New York today.`
+      : SIT_BANKS[w.ev] ? `${w.label}: ${SIT_WORDS[w.ccy]}. Sit out until ${D(w.end)} ${phtHM(w.end)}.`
+      : `US ${w.label}: ${SIT_WORDS[w.ccy]}. Sit out today; back ${sitBack(w)} from ${phtHM(w.opp)}.`;
+    return { win: w, state: w.kind, line };
+  });
+}
+function sitSoon(now, wins, days = 7) {            // the next sit-out about to start
+  const w = (wins || []).filter(x => x.kind === "sit" && x.start > now && x.start < now + days * 864e5).sort((a, b) => a.start - b.start || sitRank(a) - sitRank(b))[0];
+  return w ? { win: w, line: `Coming up: ${w.label}, ${SIT_SHORT[w.ccy]} off from ${phtDay(w.start)} ${phtHM(w.start)}` } : null;
+}
 /* ---- Focus this week: groups, the week, range vs normal, scores ---- */
 const FC_GROUPS = {
   metals: { label: "Metals", names: ["Gold", "Silver", "Platinum", "Palladium"], min: 2 },

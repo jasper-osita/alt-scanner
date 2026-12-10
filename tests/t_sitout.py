@@ -64,7 +64,27 @@ async def part2(pg, q, wait):
         ["Opportunity day after the Fed: dollar markets are back. Trade Asia to New York today."],
         "Coming up: ECB week, euro pairs off from Mon Dec 14 9:00 AM", None], r)
 
-PARTS = [part1, part2]
+# hourly candles from t0: a list of [o, h, l, c]
+KH = "const t0 = Date.UTC(2026, 11, 7, 1, 0), kh = a => ({ t: a.map((_, i) => t0 + i * 3600e3), o: a.map(x => x[0]), h: a.map(x => x[1]), l: a.map(x => x[2]), c: a.map(x => x[3]) }), chop = Array.from({ length: 30 }, (_, i) => i % 2 ? [100.6, 100.95, 100.05, 100.4] : [100.4, 100.95, 100.05, 100.6]), trend = Array.from({ length: 30 }, (_, i) => [100 + i, 100.95 + i, 99.98 + i, 100.9 + i]);"
+B1 = KH + """const k = kh(chop), end = t0 + 30 * 3600e3, b = sitBox(k, t0, end), c = sitChop(k, end), tr = sitChop(kh(trend), end);
+  return [b, [c.overlap, c.twoWay, c.choppy], tr.choppy, sitBox(kh(chop.slice(0, 5)), t0, end), sitChop(kh(chop.slice(0, 12)), end)];"""
+B2 = KH + """const pre = chop.slice(0, 20), at = t0 + 20 * 3600e3, box = { hi: 100.95, lo: 100.05, n: 20 }, go = (post, px) => sitBreak(kh([...pre, ...post.map(c => [c, c + 0.05, c - 0.05, c])]), box, at, px);
+  return [go([101.5, 101.6, 101.7], 101.8), go([101.5, 100.5], 100.5), go([100.3, 100.6], 100.6), go([99.5, 99.4], 99.3), go([100.5, 101.5], 101.6), go([101.5, 101.6], 100.7)];"""
+B3 = KH + """const k = kh(chop), sit = { kind: 'sit', ev: 'fed', from: t0, at: t0 + 60 * 3600e3 }, cpi = { kind: 'sit', ev: 'cpi', from: t0, at: t0 + 12 * 3600e3 }, opp = { kind: 'opp', ev: 'fed', from: t0, at: t0 + 20 * 3600e3 };
+  const k2 = kh([...chop.slice(0, 20), [101.4, 101.6, 101.3, 101.5], [101.5, 101.8, 101.4, 101.7]]);
+  return [sitRead(k, sit, t0 + 30 * 3600e3, 1.3, 100.5).text, sitRead(kh(chop.slice(0, 12)), cpi, t0 + 12 * 3600e3, null, 100.5).text, sitRead(k2, opp, t0 + 22 * 3600e3, 1.3, 101.8).text, sitRead(kh(chop.slice(0, 3)), sit, t0 + 3 * 3600e3, 1.3, 100.5).text];"""
+ROW = "const r = MACRO.rows.find(x => x.k1); return r ? [r.k1.t.length <= 120, ['t', 'o', 'h', 'l', 'c'].every(f => Array.isArray(r.k1[f]) && r.k1[f].length === r.k1.t.length), r.k1.t.at(-1) === r.c1.t.at(-1)] : 'no row with k1';"
+
+async def part3(pg, q, wait):
+    print("3) box and chop")
+    j = lambda js, _q=q: _q("() => { " + js + " }")
+    r = await j(B1); check("the box, choppy against trending, too few candles", r == [{"hi": 100.95, "lo": 100.05, "n": 30}, [12, 12, True], False, None, None], r)
+    r = await j(B2); check("after the release: held above, back inside, still inside, held below, not held yet, back inside on price", r == ["up-held", "back-inside", "inside", "down-held", "up-try", "back-inside"], r)
+    r = await j(B3); check("the words", r == ["Stuck in a box since Monday: 100.05 to 100.95, 0.7 of a usual day. Choppy: candles overlap, wicks both ways.", "Stuck in a box since 9:00 AM: 100.05 to 100.95.", "Broke above the box and held.", "Too early for a box."], r)
+    await q("() => { MACRO.at = 0; macroScan(true); }"); ok = await wait("() => MACRO.rows.some(r => r.k1)", 90)
+    r = await j(ROW); check("forex, metals and index rows carry whole hourly candles (k1)", ok and r == [True, True, True], r)
+
+PARTS = [part1, part2, part3]
 async def main():
     serve()
     async with async_playwright() as pw:

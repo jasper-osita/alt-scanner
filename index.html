@@ -2386,7 +2386,7 @@ async function analyse(c, maFn) {
   const intra = CT_SYMS.has(c.symbol) || TRADFI_SYMS.has(c.symbol) || isMX(c.symbol);     // forex, metals, indices: opens for "since the session opened"
   const k15 = intra ? await klines(c.symbol, "15m", 120).catch(() => null) : null, kq = k15 && k15.t.length ? k15 : k1h;   // 15m only for these few (coins scan without it)
   return { ...c, price: k1h.c.at(-1), s1h, s4h, s1d, day: dayRange(k1d, [k1h, k15]), ...(intra ? { opens: { t: kq.t.slice(kq === k15 ? -120 : -30), o: kq.o.slice(kq === k15 ? -120 : -30) },
-             c1: { t: k1h.t.slice(-220), c: k1h.c.slice(-220) }, c4: { t: k4h.t.slice(-160), c: k4h.c.slice(-160) },
+             c1: { t: k1h.t.slice(-220), c: k1h.c.slice(-220) }, k1: { t: k1h.t.slice(-120), o: k1h.o.slice(-120), h: k1h.h.slice(-120), l: k1h.l.slice(-120), c: k1h.c.slice(-120) }, c4: { t: k4h.t.slice(-160), c: k4h.c.slice(-160) },
              d1: { t: k1d.t.slice(-40), h: k1d.h.slice(-40), l: k1d.l.slice(-40), c: k1d.c.slice(-40) }, pace24: paceProfile(k1h, k1d) } : {}),   /* closes for the Pair Picker's crosses and ratios */ rvol: r2(rvol), rvolNow: rvn == null ? null : r2(rvn), rvolPts: r1(rvolPts), atrPct: r2(atrPct), volPts,
            dayParts, swingParts, dayScore: sum(dayParts), swingScore: sum(swingParts), swingDir,
            ret24: ret(k1h.c, 24), ret7: ret(k4h.c, 42), atr1h: atr(k1h.h, k1h.l, k1h.c).at(-1), atr4h: atr(k4h.h, k4h.l, k4h.c).at(-1), sector: sectorOf(c.base),
@@ -3209,6 +3209,47 @@ function sitNow(now, wins) {            // one line per sit or opportunity windo
 function sitSoon(now, wins, days = 7) {            // the next sit-out about to start
   const w = (wins || []).filter(x => x.kind === "sit" && x.start > now && x.start < now + days * 864e5).sort((a, b) => a.start - b.start || sitRank(a) - sitRank(b))[0];
   return w ? { win: w, line: `Coming up: ${w.label}, ${SIT_SHORT[w.ccy]} off from ${phtDay(w.start)} ${phtHM(w.start)}` } : null;
+}
+/* ---- News sit-out: the box and the chop (hourly candles k = { t, o, h, l, c }) ---- */
+function sitBox(k, from, to) {                      // high and low of the candles from <= t < to (null under 6 candles)
+  if (!k || !k.t) return null;
+  let hi = -Infinity, lo = Infinity, n = 0;
+  for (let i = 0; i < k.t.length; i++) if (k.t[i] >= from && k.t[i] < to) { n++; if (k.h[i] > hi) hi = k.h[i]; if (k.l[i] < lo) lo = k.l[i]; }
+  return n < 6 ? null : { hi, lo, n };
+}
+function sitChop(k, to) {                           // last 13 candles before to: how many overlap the one before, how many have wicks both ways
+  if (!k || !k.t) return null;
+  let e = 0; while (e < k.t.length && k.t[e] < to) e++;
+  if (e < 13) return null;
+  const s = e - 13; let overlap = 0, twoWay = 0;
+  for (let i = s + 1; i < e; i++) {
+    const ra = k.h[i - 1] - k.l[i - 1], rb = k.h[i] - k.l[i];
+    if (Math.min(k.h[i - 1], k.h[i]) - Math.max(k.l[i - 1], k.l[i]) >= 0.5 * Math.min(ra, rb)) overlap++;
+    const rg = k.h[i] - k.l[i];
+    if (k.h[i] > k.l[i] && k.h[i] - Math.max(k.o[i], k.c[i]) >= 0.25 * rg && Math.min(k.o[i], k.c[i]) - k.l[i] >= 0.25 * rg) twoWay++;
+  }
+  return { overlap, twoWay, choppy: overlap >= 8 && twoWay >= 4 };
+}
+function sitBreak(k, box, at, price) {              // what price did with the box since the release
+  const cl = []; for (let i = 0; i < k.t.length; i++) if (k.t[i] >= at) cl.push(k.c[i]);
+  const l2 = cl.slice(-2), inside = price >= box.lo && price <= box.hi;
+  if (l2.length === 2 && l2.every(c => c > box.hi) && price > box.hi) return "up-held";
+  if (l2.length === 2 && l2.every(c => c < box.lo) && price < box.lo) return "down-held";
+  if (cl.some(c => c > box.hi || c < box.lo) && inside) return "back-inside";
+  if (price > box.hi) return "up-try";
+  if (price < box.lo) return "down-try";
+  return "inside";
+}
+const SIT_BRK = { "up-held": "Broke above the box and held.", "down-held": "Broke below the box and held.", "back-inside": "Broke out, then came back inside the box.",
+  "up-try": "Above the box, not held yet.", "down-try": "Below the box, not held yet.", inside: "Still inside the box." };
+function sitRead(k, win, now, adr, price) {         // the sit-out's box and chop, or the opportunity day's break, in words
+  const opp = win.kind === "opp", box = sitBox(k, win.from, opp ? win.at : now), chop = opp ? null : sitChop(k, now);
+  const brk = opp && box ? sitBreak(k, box, win.at, price) : null;
+  if (!box) return { box, chop, brk, text: "Too early for a box." };
+  if (opp) return { box, chop, brk, text: SIT_BRK[brk] };
+  const since = win.ev === "cpi" || win.ev === "nfp" ? phtHM(win.from) : phtWd(win.from), x = adr ? `, ${((box.hi - box.lo) / adr).toFixed(1)} of a usual day` : "";
+  const cs = !chop ? "" : chop.choppy ? " Choppy: candles overlap, wicks both ways." : " Drifting: candles mostly don't overlap.";
+  return { box, chop, brk, text: `Stuck in a box since ${since}: ${fmtPrice(box.lo)} to ${fmtPrice(box.hi)}${x}.${cs}` };
 }
 /* ---- Focus this week: groups, the week, range vs normal, scores ---- */
 const FC_GROUPS = {

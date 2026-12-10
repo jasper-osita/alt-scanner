@@ -84,7 +84,44 @@ async def part3(pg, q, wait):
     await q("() => { MACRO.at = 0; macroScan(true); }"); ok = await wait("() => MACRO.rows.some(r => r.k1)", 90)
     r = await j(ROW); check("forex, metals and index rows carry whole hourly candles (k1)", ok and r == [True, True, True], r)
 
-PARTS = [part1, part2, part3]
+STUB = """window.__sw = window.__sw || window.sitWins; const now = Date.now(), H = 3600e3, mk = (kind, ev, ccy, at, start, end, title, label) => ({ id: kind + ':' + ev + ':t', kind, ev, ccy, at, start, end, opp: end, from: start, title, label });
+  window.__fed = (rel = 30 * H) => [mk('sit', 'fed', 'USD', now + rel, now - 48 * H, now + rel + 6 * H, 'Fed decision', 'Fed week'), mk('opp', 'fed', 'USD', now + rel, now + rel + 6 * H, now + rel + 30 * H, 'Fed decision', 'after the Fed')];
+  window.sitWins = () => window.__fed();"""
+R1 = STUB + """window.sitWins = () => []; const base = riskRead().level; window.sitWins = () => window.__fed(); const a = riskRead(); window.sitWins = () => window.__fed(40 * 60e3); const b = riskRead(); window.sitWins = () => [];
+  return [a.level === base, a.sit.map(x => x.line.slice(0, 22)), a.items.some(x => x.noAlert), b.level, b.items.filter(x => x.noAlert).map(x => x.short), b.items.find(x => x.noAlert).id];"""
+SOON = """window.sitWins = window.__sw; CAL.items = []; CAL.weeks = {}; SIT.wins = null; const s = sitSoon(Date.UTC(2026, 11, 5, 4, 0), sitWins(Date.UTC(2026, 11, 5, 4, 0))); return s && s.line;"""
+# the last 30 hourly candles, ending at the last closed hour
+LASTK = "const hr = Math.floor(Date.now() / 3600e3) * 3600e3, lastk = () => { const k = kh(chop); k.t = k.t.map((_, i) => hr - (30 - i) * 3600e3); return k; };"
+BANNER = KH + LASTK + STUB + """const g = MACRO.rows.find(r => r.name === 'Gold'); if (!g) return 'no gold row';
+  const vx = MACRO.rows.find(r => r.name === 'Volatility (VIX)'); window.__keep = { call: FC.call, day: FC.day, k1: g.k1, at: MACRO.at, vx: vx && vx.chg24h }; if (vx) vx.chg24h = 0;   // a calm VIX, so only the sit-out is on show
+  g.k1 = lastk(); MACRO.at = Date.now(); FC.call = { top3: [{ sym: g.symbol, name: 'Gold', k: 'metals' }] }; FC.day = { top: [], since: 0 };
+  window.sitWins = () => window.__fed(); goPage('tday'); await new Promise(r => setTimeout(r, 400)); riskRender();
+  const t = s => [...document.querySelectorAll(s)].map(e => e.textContent.trim());
+  return [t('#rkSit .rksl')[0].slice(0, 24), t('#rkSit .rkbx')[0].slice(0, 26), t('#riskBar .rkh b')[0], t('#rkSit .rksoon').length];"""
+READ = """const c = fundCardsData(), w = n => c.find(x => x.k === n).L.filter(x => !x[0]);
+  return [w('Gold')[0][1].startsWith('Sit out: Fed week until '), w('Gold')[0][1], w('Oil (WTI)').some(x => /Sit out/.test(x[1])), fundReadHTML().includes('⚠ Sit out: Fed week')];"""
+FRESH = KH + LASTK + """const g = MACRO.rows.find(r => r.name === 'Gold'), sym = g.symbol, calls = [], now = Date.now(); window.__kl = window.__kl || klines;
+  window.klines = async s => { calls.push(s); return lastk(); };
+  SIT.k = {}; MACRO.at = now - 30 * 60e3; await sitRows([sym], now); await sitRows([sym], now); const once = calls.length, got = !!sitKOf(sym, now);
+  window.klines = async () => { throw new Error('no candles'); };
+  SIT.k = {}; const L = sitBoxLines(now, window.__fed()); await new Promise(r => setTimeout(r, 100));
+  SIT.k = {}; MACRO.at = now - 5 * 60e3; const row = !!sitKOf(sym, now, 0), after = sitKOf(sym, now, now - 60e3);
+  return [once, got, L, row, after];"""
+RESTORE = """const g = MACRO.rows.find(r => r.name === 'Gold'); window.sitWins = window.__sw; window.klines = window.__kl || klines; SIT.wins = null; SIT.k = {};
+  if (window.__keep) { FC.call = window.__keep.call; FC.day = window.__keep.day; g.k1 = window.__keep.k1; MACRO.at = window.__keep.at; const vx = MACRO.rows.find(r => r.name === 'Volatility (VIX)'); if (vx) vx.chg24h = window.__keep.vx; } return true;"""
+
+async def part4(pg, q, wait):
+    print("4) Event risk, banner, Today's read, fresh reads")
+    j = lambda js, _q=q: _q("() => { " + js + " }")
+    ja = lambda js, _q=q: _q("async () => { " + js + " }")
+    r = await j(R1); check("sit lines don't raise the level; the release hour is level 2 without an alert", r == [True, ["Fed week: dollar marke"], False, 2, ["Fed decision in 40m"], "rel:fed:t"], r)
+    r = await j(SOON); check("the weekend before a Fed week, calendar empty: coming up from the table", r == "Coming up: Fed week, dollar markets off from Mon Dec 7 9:00 AM", r)
+    r = await ja(BANNER); check("banner: sit line, box line under it, header still calm", isinstance(r, list) and r[0] == "Fed week: dollar markets" and r[1] == "Gold: Stuck in a box since" and "No event risk" in r[2] and r[3] == 0, r)
+    r = await j(READ); check("Today's read: Gold card warns first, Oil doesn't, header bit", r[0] is True and r[2] is False and r[3] is True, r)
+    r = await ja(FRESH); check("fresh reads: one fetch per 15 min, 'not ready yet' on failure, an opp day never uses older row candles", r == [1, True, ["Gold: Box read not ready yet."], True, None], r)
+    await j(RESTORE)
+
+PARTS = [part1, part2, part3, part4]
 async def main():
     serve()
     async with async_playwright() as pw:

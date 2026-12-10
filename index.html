@@ -887,7 +887,7 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
 @media (hover:none){.chia{display:inline-flex}.chtools .chtarr{opacity:1}}
 .riskbar{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:6px 0 12px;background:var(--panel);font-size:13px}.riskbar.elev{border-color:color-mix(in srgb,var(--amber) 55%,transparent);background:color-mix(in srgb,var(--amber) 8%,var(--panel))}
 .riskbar.high{border-color:color-mix(in srgb,var(--red) 60%,transparent);background:color-mix(in srgb,var(--red) 9%,var(--panel))}.riskbar.calm b{color:var(--green)}.riskbar.elev b{color:var(--amber)}.riskbar.high b{color:var(--red)}
-.rkh{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}.rkh .btn{margin-left:auto}.rkl{margin:6px 0 0;padding-left:18px;font-size:12.5px}.rkl li{margin:2px 0}.rkup{margin-top:6px}
+.rkh{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}.rkh .btn{margin-left:auto}.rkl{margin:6px 0 0;padding-left:18px;font-size:12.5px}.rkl li{margin:2px 0}.rkup{margin-top:6px}.rksit{margin-top:6px;font-size:12.5px}.rksl{margin:2px 0}.rkbx{margin:1px 0 1px 12px;font-size:12px}.rksoon{margin-top:4px}
 .rkdel{background:none;border:0;color:var(--mute);cursor:pointer;font-size:14px;padding:0 2px}.rkform{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}.rkform input{background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:5px 7px;font:inherit;font-size:12.5px}.rkform #rkT{flex:1;min-width:200px}.rkform #rkN{width:52px}
 .fundcard .momohead{gap:10px}.fstrip{display:flex;flex-wrap:wrap;gap:6px 18px;padding:8px 12px;margin:4px 0 10px;background:var(--pill);border:1px solid var(--line);border-radius:10px;font-variant-numeric:tabular-nums;font-size:13px}
 .fgrid{display:grid;grid-template-columns:minmax(290px,1fr) minmax(0,1.45fr) minmax(290px,1fr);grid-template-areas:"w c n" "w r n" "w p n" "s s s";gap:10px;font-variant-numeric:tabular-nums}
@@ -10505,7 +10505,43 @@ function riskCalItems() {                          // in the calendar as high im
   const now = Date.now(); return riskEvents(now - 21 * 864e5, now + 60 * 864e5).map(e => ({ id: "RISK|" + e.id, at: e.at, ccy: e.ccy, title: "⚠ " + e.title, impact: "High", type: "Misc",
     note: `${e.note} (risky for about ${e.hours} hours)`, forecast: "", previous: "", src: "risk" }));
 }
-function riskRead(now = Date.now()) {              // { level: 0 calm, 1 elevated, 2 high, items: [{ lvl, id, short, txt }] }
+/* ---- News sit-out inside Event risk: the windows, fresh hourly candles, the box lines ---- */
+const SIT = { wins: null, at: 0, k: {} };            // k[sym] = { at (candles fetched), k, err, tried }
+function sitWins(now = Date.now()) {                 // the windows around now (a week either side), rebuilt when now moves a minute
+  if (!SIT.wins || Math.abs(now - SIT.at) >= 60e3) { SIT.wins = sitWindows(now - 8 * 864e5, now + 8 * 864e5, typeof calAll === "function" ? calAll() : []); SIT.at = now; }
+  return SIT.wins;
+}
+function sitKOf(sym, now = Date.now(), needAfter = 0) {   // hourly candles no older than 20 minutes and newer than needAfter: the scan's own, or the ones fetched here
+  const row = typeof MACRO !== "undefined" && MACRO.by ? MACRO.by[sym] : null;
+  if (row && row.k1 && row.k1.t && row.k1.t.length && now - MACRO.at <= 20 * 60e3 && MACRO.at > needAfter) return row.k1;
+  const e = SIT.k[sym]; return e && e.k && now - e.at <= 20 * 60e3 && e.at > needAfter ? e.k : null;
+}
+function sitRows(syms, now = Date.now(), needAfter = 0) {    // fetch hourly candles for up to 4 markets that lack fresh ones (each at most every 15 minutes), then redraw
+  const jobs = [];
+  [...new Set(syms || [])].slice(0, 4).forEach(sym => {
+    const old = SIT.k[sym]; if (!sym || sitKOf(sym, now, needAfter) || (old && old.tried && now - old.tried < 15 * 60e3)) return;
+    const e = SIT.k[sym] = { at: old ? old.at : 0, k: old ? old.k : null, err: null, tried: now };
+    jobs.push(Promise.resolve().then(() => klines(sym, "1h", 120)).then(k => { e.k = k; e.at = Date.now(); }, err => { e.err = String((err && err.message) || err); }));
+  });
+  if (!jobs.length) return Promise.resolve();
+  return Promise.all(jobs).then(() => { if (page === "tday") riskRender(); /* Task 6: redraw the chart chip here */ });
+}
+function sitBoxLines(now = Date.now(), wins = sitWins(now)) {   // up to 4 lines: the box (or the break) for the markets you follow that are in a sit-out or opportunity day
+  const seen = new Set(), ms = [], add = (sym, name) => { if (sym && !seen.has(sym)) { seen.add(sym); ms.push({ sym, name }); } };
+  const F = typeof FC !== "undefined" ? FC : {};
+  ((F.call && F.call.top3) || []).forEach(i => add(i.sym, i.name)); ((F.day && F.day.top) || []).forEach(i => add(i.sym, i.name));
+  riskPositions().forEach(p => { const r = MACRO.rows.find(x => x.symbol === p.sym || x.symbol === "CT:" + p.sym || x.pair === p.sym) || null; add(r ? r.symbol : p.sym, r ? r.name : p.sym); });
+  const out = [];
+  for (const m of ms) {
+    if (out.length >= 4) break;
+    const st = sitFor(m, now, wins); if (st.state !== "sit" && st.state !== "opp") continue;
+    const after = st.state === "opp" ? st.win.at : 0, k = sitKOf(m.sym, now, after);
+    if (!k) { sitRows([m.sym], now, after); out.push(`${m.name}: Box read not ready yet.`); continue; }
+    const row = MACRO.by[m.sym]; out.push(`${m.name}: ${sitRead(k, st.win, now, row && row.d1 ? adrOf(row.d1) : null, row && row.price != null ? row.price : k.c.at(-1)).text}`);
+  }
+  return out;
+}
+function riskRead(now = Date.now()) {              // { level: 0 calm, 1 elevated, 2 high, items: [{ lvl, id, short, txt, noAlert? }], sit, soon }
   const items = [], add = (lvl, id, short, txt) => items.push({ lvl, id, short, txt });
   riskEvents(now - 2 * 864e5, now + 864e5).forEach(e => { const end = e.at + e.hours * 3600e3;
     if (now >= e.at && now < end) add(2, e.id, e.title, `${e.title}: under way until ${phtDay(end).slice(0, 3)} ${phtHM(end)}. ${e.note}`);
@@ -10516,7 +10552,10 @@ function riskRead(now = Date.now()) {              // { level: 0 calm, 1 elevate
   const vx = typeof MACRO !== "undefined" && MACRO.rows.find(r => r.name === "Volatility (VIX)");
   if (vx && vx.chg24h >= 8) add(vx.chg24h >= 15 ? 2 : 1, "vix:" + phtDayKey(now), "fear jumping", `Fear is jumping: the VIX (via UVXY) is ${fPct(vx.chg24h, 0)} in 24 hours`);
   const ny = zClock(now, "America/New_York"); if (ny.wd === "Fri" && ny.m >= 13 * 60) add(1, "wknd:" + phtDayKey(now), "weekend gap", "Weekend ahead: open trades can gap at the Sunday open");
-  return { level: items.reduce((a, x) => Math.max(a, x.lvl), 0), items: items.sort((a, b) => b.lvl - a.lvl) };
+  const wins = sitWins(now);
+  wins.filter(w => w.kind === "sit" && SIT_ORDER.includes(w.ev) && Math.abs(w.at - now) <= 3600e3).forEach(w =>      // the release hour: a high level on the banner, but no alert
+    items.push({ lvl: 2, id: "rel:" + w.id.slice(4), short: w.at > now ? `${w.title} in ${inTxt(w.at - now)}` : `${w.title} now`, txt: `${w.title} at ${phtDay(w.at).slice(0, 3)} ${phtHM(w.at)}: price can whip both ways around the release.`, noAlert: true }));
+  return { level: items.reduce((a, x) => Math.max(a, x.lvl), 0), items: items.sort((a, b) => b.lvl - a.lvl), sit: sitNow(now, wins), soon: sitSoon(now, wins) };      // sit lines never raise the level
 }
 function riskPositions() {                         // your real open trades (not the Bot Simulator's); R from the stop while it's still on the losing side
   const out = [];
@@ -10544,6 +10583,7 @@ function riskRender() {
   el.innerHTML = `<div class="rkh"><b>${R.level === 2 ? "⚠️ Event risk: high" : R.level === 1 ? "⚠️ Event risk: elevated" : "✓ No event risk flagged"}</b>
       <span class="meta">${R.level ? riskTip : "Watching election nights, your own risk events, shock headlines, fear (VIX) and the weekend."}</span><button class="btn sm" id="rkAddB">＋ Risk event</button></div>
     ${R.items.length ? `<ul class="rkl">${R.items.map(x => `<li class="${x.lvl === 2 ? "dn" : "fam"}">${xEsc(x.txt)}</li>`).join("")}</ul>` : ""}
+    ${R.sit.length || R.soon ? `<div id="rkSit" class="rksit">${R.sit.map(x => `<div class="rksl ${x.state === "sit" ? "dn" : "up"}">${xEsc(x.line)}</div>`).join("")}${sitBoxLines(now, sitWins(now)).map(t => `<div class="rkbx meta">${xEsc(t)}</div>`).join("")}${R.soon ? `<div class="rksoon meta">${xEsc(R.soon.line)}</div>` : ""}</div>` : ""}
     ${up.length ? `<div class="rkup meta">Risk events: ${up.map(e => `<span>${xEsc(e.title)} · ${e.at <= now ? "now" : phtDay(e.at) + " " + phtHM(e.at)}${e.id.startsWith("own:") ? ` <button class="rkdel" data-rkdel="${xEsc(e.id.slice(4))}" title="Remove" aria-label="Remove ${xEsc(e.title)}">×</button>` : ""}</span>`).join(" · ")}</div>` : ""}
     <form id="rkForm" class="rkform" ${open ? "" : "hidden"}><input id="rkT" placeholder="What (e.g. Supreme Court tariff ruling)" aria-label="Risk event" required><input id="rkD" type="date" aria-label="Date (PHT)" required>
       <input id="rkH" type="time" value="22:00" aria-label="Time (PHT)" required><label class="meta">risky for <input id="rkN" type="number" min="1" max="72" value="6" aria-label="Hours"> hours</label><button class="btn sm primary">Add</button></form>`;
@@ -10984,7 +11024,8 @@ function fundSignals() {
 }
 function fundCardsData() {
   const S = fundSignals(), mf = typeof medianFunding === "function" && data ? medianFunding() : null, btc = typeof bySym !== "undefined" && bySym.BTCUSDT;
-  const RK = riskRead(), rkL = RK.level ? [0, `Event risk: ${RK.items[0].short}. Take profit sooner, stops to break-even at 1R`] : null;     // first among the warnings
+  const RK = riskRead(), sitL = c => { const st = sitFor({ sym: c.sym, name: c.k === "US dollar" ? "US Dollar Index" : c.k }, Date.now(), sitWins()); return st.state === "sit" ? [0, `Sit out: ${st.win.label} until ${phtDay(st.win.end).slice(0, 3)} ${phtHM(st.win.end)}`] : null; };
+  const rkL = RK.level ? [0, `Event risk: ${RK.items[0].short}. Take profit sooner, stops to break-even at 1R`] : null;     // first among the warnings
   const trend = (w, lbl) => w == null ? null : w >= 1 ? [+1, `${lbl} up ${w.toFixed(1)}% this week`] : w <= -1 ? [-1, `${lbl} down ${Math.abs(w).toFixed(1)}% this week`] : null;
   const realL = S.real == null ? null : S.real <= -0.08 ? [+1, `Real yields falling (${Math.round(S.real * 100)}bp in a month)`] : S.real >= 0.08 ? [-1, `Real yields rising (+${Math.round(S.real * 100)}bp in a month)`] : null;
   const usdW = S.dollar && S.dollar.w;
@@ -11024,7 +11065,7 @@ function fundCardsData() {
     { k: "Oil (WTI)", sym: wti && wti.symbol, px: wti && wti.price, chg: wti && wti.chg24h, L: [crL, usdL, riskL(+1), trend(wti && wti.ret7 != null ? wti.ret7 * 100 : null, "Oil"), oilEv || evL, ovL, crowd(S.cot("Crude oil"), "oil")] },
     { k: "Bitcoin", sym: btc && "BTCUSDT", px: btc && btc.price, chg: btc && btc.chg24h, L: [cbL("USD", -1), riskL(+1), lqL, usdW == null ? null : usdW <= -0.5 ? [+1, "The dollar is weaker this week"] : usdW >= 0.5 ? [-1, "The dollar is stronger this week"] : null,
       trend(btc && btc.ret7 != null ? btc.ret7 * 100 : null, "Bitcoin"), mf != null && mf > 0.0003 ? [0, "Funding is high: longs are crowded"] : null, S.fng != null && S.fng >= 75 ? [0, `Extreme greed (${S.fng}): late to chase`] : S.fng != null && S.fng <= 25 ? [0, `Extreme fear (${S.fng}): often near lows`] : null] }
-  ].map(c => { const L = [rkL, ...c.L, surLine(c.k), seasLine(c.k)].filter(Boolean), sc = L.reduce((a, x) => a + x[0], 0);
+  ].map(c => { const L = [sitL(c), rkL, ...c.L, surLine(c.k), seasLine(c.k)].filter(Boolean), sc = L.reduce((a, x) => a + x[0], 0);
     return { ...c, L: L.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])), sc, v: sc >= 2 ? ["up", "Tailwind: favour longs"] : sc <= -2 ? ["dn", "Headwind: favour shorts"] : ["", L.some(x => x[0]) ? "Mixed: no strong lean" : "Not enough data yet"] }; });
 }
 function fundReadHTML() {
@@ -11036,6 +11077,7 @@ function fundReadHTML() {
   const fc = fundCuts(); if (fc) bits.push(`${fCutsTxt(fc.n).replace(/^about /, "≈")} priced`);
   const su = typeof calLastSurprise === "function" ? calLastSurprise() : null; if (su) bits.push(`<b>${xEsc(su.x.title)}</b> ${xEsc(su.a.txt)} vs ${xEsc(su.x.forecast)} (${su.a.word})`);
   const RK = riskRead(); if (RK.level) bits.unshift(`<b class="${RK.level === 2 ? "dn" : "fam"}" title="${xEsc(RK.items.map(x => x.txt).join("\n"))}">⚠ Event risk: ${xEsc(RK.items[0].short)}</b>`);
+  const sn = RK.sit.find(x => x.state === "sit"); if (sn) bits.unshift(`<b class="dn" title="${xEsc(RK.sit.map(x => x.line).join("\n"))}">⚠ Sit out: ${xEsc(sn.win.label)}</b>`);
   const nx = S.ev || null; if (nx) bits.push(`next: <b>${xEsc(nx.ccy + " " + nx.title)}</b> in ${inTxt(nx.at - Date.now())}`); else if (S.fomc) bits.push(`next: <b>Fed decision</b> in ${inTxt(S.fomc - Date.now())}`);
   const card = c => `<div class="fcard" data-fmk="${xEsc(c.k)}" role="button" tabindex="0" title="Open the ${xEsc(c.k)} brief"><div class="ft"><b>${c.k}</b>${c.est ? `<span class="mu" title="Estimated from its six currencies (EUR, JPY, GBP, CAD, SEK, CHF); SEK needs your broker">est.</span>` : ""}<span class="fpx">${c.px != null ? `<span class="flp" data-fp="${xEsc(c.sym || "")}">${fmtPrice(c.px)}</span> ` : ""}<span class="${fCls(c.chg)} flc">${c.chg != null ? fPct(c.chg) : ""}</span></span></div>
     <span class="fverd ${c.v[0]}">${c.v[1]}</span><ul class="fwhy">${[...c.L.filter(x => x[0]).slice(0, 3), ...c.L.filter(x => !x[0]).slice(0, 2)].map(([w, t]) => `<li class="${w > 0 ? "" : w < 0 ? "" : "fwatch"}"><i class="${w > 0 ? "up" : w < 0 ? "dn" : ""}">${w > 0 ? "▲" : w < 0 ? "▼" : "⚠"}</i><span>${xEsc(t)}</span></li>`).join("") || `<li class="mu">Waiting for data…</li>`}</ul></div>`;

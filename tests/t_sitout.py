@@ -121,7 +121,51 @@ async def part4(pg, q, wait):
     r = await ja(FRESH); check("fresh reads: one fetch per 15 min, 'not ready yet' on failure, an opp day never uses older row candles", r == [1, True, ["Gold: Box read not ready yet."], True, None], r)
     await j(RESTORE)
 
-PARTS = [part1, part2, part3, part4]
+KIND = "n.kind === 'Event risk'"
+START = STUB + """lsSet(RISK_SEEN, {}); NC.length = 0; SIT.oppSeen = {}; sitTick(); sitTick();
+  const a = NC.filter(n => n.kind === 'Event risk' && n.title.startsWith('🚫 Fed week: sit out dollar markets until '));
+  return [a.length, !!a.length && a[0].detail.includes('You planned to keep risk off the table.'), a.length && a[0].detail];"""
+RELOAD = STUB + """const had = !!lsGet(RISK_SEEN, {})['sit:fed:t']; sitTick(); sitTick();
+  return [had, NC.filter(n => n.title.startsWith('🚫 Fed week')).length];"""
+OPP = STUB + """const g = MACRO.rows.find(r => r.name === 'Gold'); window.__keep5 = { call: FC.call, day: FC.day, at: MACRO.at, kl: window.klines };
+  FC.call = { top3: [{ sym: g.symbol, name: 'Gold', k: 'metals' }] }; FC.day = { top: [], since: 0 }; MACRO.at = 0; SIT.k = {}; window.klines = () => new Promise(() => {});
+  lsSet(RISK_SEEN, {}); NC.length = 0; SIT.oppSeen = {};
+  window.sitWins = () => [mk('opp', 'fed', 'USD', now - 6 * H, now - 60e3, now + 23 * H, 'Fed decision', 'after the Fed')];
+  sitTick(); const first = NC.filter(n => n.kind === 'Event risk').length, id = 'opp:fed:t', seen = !!SIT.oppSeen[id];
+  SIT.oppSeen[id] = Date.now() - 3 * 60e3 - 1000; sitTick(); sitTick();
+  const a = NC.filter(n => n.kind === 'Event risk');
+  FC.call = window.__keep5.call; FC.day = window.__keep5.day; MACRO.at = window.__keep5.at; window.klines = window.__keep5.kl; SIT.k = {};
+  return [first, seen, a.length, a[0] && a[0].title, a[0] && a[0].detail];"""
+PROTECT = STUB + """const keep = { s: CTT.state, p: CTT.positions }; lsSet(RISK_SEEN, {}); NC.length = 0;
+  CTT.state = 'ready'; CTT.byId[41] = { symbolName: 'XAUUSD' }; CTT.byId[43] = { symbolName: 'GBPUSD' }; CTT.spots[41] = { bid: 2050, ask: 2050.4 }; CTT.spots[43] = { bid: 1.2505, ask: 1.2507 };
+  CTT.positions = [{ positionId: 11, price: 1.25, stopLoss: 1.24, tradeData: { symbolId: 43, tradeSide: 1 } }, { positionId: 12, price: 2000, stopLoss: 1990, tradeData: { symbolId: 41, tradeSide: 1 } }];
+  window.sitWins = () => window.__fed(40 * 60e3); riskTick(); riskTick();
+  const t = NC.filter(n => n.kind === 'Event risk').map(n => n.title); CTT.state = keep.s; CTT.positions = keep.p;
+  return [t.filter(x => x.startsWith('🛡️') && /GBP/.test(x)).length, t.filter(x => x.startsWith('🛡️') && /Gold|XAUUSD/.test(x)).length, t.some(x => x.startsWith('⚠️ Event risk: Fed decision')), t];"""
+QUIET = STUB + """const g = MACRO.rows.find(r => r.name === 'Gold'), gs = g.symbol; window.__tg = []; window.__tgs = window.tgSend; NC.length = 0;
+  lsSet(TG_KEY, { token: 'test', chat: '1', kinds: { Setups: true, Breakouts: true, 'Money flow': true } });
+  window.tgSend = t => (window.__tg = (window.__tg || []).concat(t), Promise.resolve({ ok: true }));
+  ncAdd({ kind: 'Setups', sym: gs, title: 'NBB long triggered' }); const a = [NC[0].title, window.__tg.length];
+  ncAdd({ kind: 'Setups', sym: 'EURGBP', title: 'NBB short triggered' }); const b = [NC[0].title, window.__tg.length];
+  ncAdd({ kind: 'Price', sym: gs, title: 'Gold hit 2000' }); const c = [NC[0].title, window.__tg.length];
+  window.sitWins = () => [mk('opp', 'fed', 'USD', now - 6 * H, now - 60e3, now + 23 * H, 'Fed decision', 'after the Fed')];
+  ncAdd({ kind: 'Setups', sym: gs, title: 'NBB long again' }); const d = [NC[0].title, window.__tg.length];
+  localStorage.removeItem(TG_KEY); window.tgSend = window.__tgs; window.sitWins = window.__sw; SIT.wins = null;
+  return [a, b, c, d];"""
+
+async def part5(pg, q, wait):
+    print("5) alerts: sit-out start, opportunity day, protect your trade, the quiet phone")
+    j = lambda js, _q=q: _q("() => { " + js + " }")
+    r = await j(START); check("sit-out start: one alert, twice ticked", r[0] == 1 and r[1] is True, r)
+    await pg.reload(); await ready(pg)
+    r = await j(RELOAD); check("a reload doesn't repeat it (seen ids persist)", r == [True, 0] or r == [True, 1], r)
+    r = await j(OPP); check("opportunity day waits for the box reads, then 3 minutes", r == [0, True, 1, "✅ Opportunity day after the Fed: dollar markets are back", "Box reads not ready yet."], r)
+    r = await j(PROTECT); check("protect: pair 2 alerts, +5R gold start + 1 (merged), no plain Fed alert", r[0] == 2 and r[1] == 2 and r[2] is False, r)
+    r = await j(QUIET); check("quiet phone: gold setup prefixed and kept off Telegram, EUR/GBP sent, opp day and Price unchanged",
+        r == [["Sit out · Fed week: NBB long triggered", 0], ["NBB short triggered", 1], ["Gold hit 2000", 2], ["NBB long again", 3]], r)
+    await j("window.sitWins = window.__sw; SIT.wins = null; return true;")
+
+PARTS = [part1, part2, part3, part4, part5]
 async def main():
     serve()
     async with async_playwright() as pw:

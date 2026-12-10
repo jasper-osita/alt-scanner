@@ -10506,7 +10506,7 @@ function riskCalItems() {                          // in the calendar as high im
     note: `${e.note} (risky for about ${e.hours} hours)`, forecast: "", previous: "", src: "risk" }));
 }
 /* ---- News sit-out inside Event risk: the windows, fresh hourly candles, the box lines ---- */
-const SIT = { wins: null, at: 0, k: {} };            // k[sym] = { at (candles fetched), k, err, tried }
+const SIT = { wins: null, at: 0, k: {}, oppSeen: {} };   // k[sym] = { at (candles fetched), k, err, tried }; oppSeen[id] = when an opportunity day was first seen on
 function sitWins(now = Date.now()) {                 // the windows around now (a week either side), rebuilt when now moves a minute
   if (!SIT.wins || Math.abs(now - SIT.at) >= 60e3) { SIT.wins = sitWindows(now - 8 * 864e5, now + 8 * 864e5, typeof calAll === "function" ? calAll() : []); SIT.at = now; }
   return SIT.wins;
@@ -10564,11 +10564,37 @@ function riskPositions() {                         // your real open trades (not
   if (typeof mxtOn === "function" && mxtOn()) MXT.positions.forEach(p => out.push({ id: "mx" + p.positionId, sym: String(p.symbol).replace("_", ""), buy: +p.positionType === 1, locked: false, noStop: true, r: null, pnl: typeof mxtUpnl === "function" ? mxtUpnl(p) : null }));
   return out;
 }
+function sitTick(now = Date.now()) {            // once a minute: a sit-out starting, an opportunity day starting, open trades going into a sit-out
+  const wins = sitWins(now), seen = lsGet(RISK_SEEN, {}) || {}; let dirty = false;
+  const once = (id, until) => { if (seen[id]) return false; seen[id] = Math.max(now, until || 0); dirty = true; return true; };      // a stamp past the window's end keeps the id until the window is long over
+  const D = t => phtDay(t).slice(0, 3), HM = phtHM, on = w => w.start <= now && now < w.end, say = { kind: "Event risk", tone: "warn" };
+  wins.filter(w => w.kind === "sit" && on(w)).forEach(w => {
+    if (!once(w.id, w.end)) return;
+    const rate = !!SIT_BANKS[w.ev], what = rate ? "" : w.ev.toUpperCase();
+    notify(`🚫 ${w.label}: sit out ${SIT_SHORT[w.ccy]} until ${D(w.end)} ${HM(w.end)}`,
+      `Off: ${SIT_WORDS[w.ccy]}. ${rate ? `${phtWd(w.opp)} from ${HM(w.opp)} is the opportunity day.` : `${what} at ${HM(w.at)}; back ${sitBack(w)} from ${HM(w.opp)}.`} You planned to keep risk off the table.`, { ...say, icon: "🚫" });
+  });
+  wins.filter(w => w.kind === "opp" && on(w) && !seen[w.id]).forEach(w => {
+    const t0 = SIT.oppSeen[w.id] || (SIT.oppSeen[w.id] = now), lines = sitBoxLines(now, wins), late = l => /not ready/.test(l);    // sitBoxLines also starts fetching the candles it lacks
+    if (lines.some(late) && now - t0 < 3 * 60e3) return;                      // wait for the box reads, up to 3 minutes
+    once(w.id, w.end); const ok = lines.filter(l => !late(l));
+    notify(`✅ Opportunity day ${w.label}: ${SIT_SHORT[w.ccy]} are back`, ok.length ? ok.join(" ") : "Box reads not ready yet.", { ...say, icon: "✅", tone: "up" });
+  });
+  riskPositions().forEach(p => {
+    const m = { sym: p.sym }, f = sitFor(m, now, wins); if (f.state !== "sit") return;
+    const w = f.win, row = typeof MACRO !== "undefined" ? MACRO.rows.find(x => x.symbol === p.sym || x.symbol === "CT:" + p.sym || x.pair === p.sym) : null, name = row ? row.name : p.sym, side = p.buy ? "long" : "short";
+    if (once(`pos:${p.id}:${w.id}`, w.end)) notify(`🛡️ You hold a ${name} ${side} into a ${w.label}`, `Decide before ${D(w.at)} ${HM(w.at)}: close it, take partial profit, or move the stop to break-even.`, { ...say, icon: "🛡️" });
+    if (w.at > now && w.at - now <= 3600e3 && once(`pos:${p.id}:rel:${w.id.slice(4)}`, w.end))      // the same id the 1.5R rule builds from the release-hour item
+      notify(`🛡️ ${SIT_BANKS[w.ev] ? SIT_BANKS[w.ev].bank : "US " + w.ev.toUpperCase()} in 1 hour: protect your ${name} ${side}`, f.msg, { ...say, icon: "🛡️" });
+  });
+  if (dirty) lsSet(RISK_SEEN, seen);
+}
 const riskTip = "Expect gaps and fast reversals: take profit sooner, move stops to break-even at 1R, trade smaller or stand aside.";
 function riskTick() {                              // once a minute: alert on new high-risk reasons, and on open trades worth protecting
   if (typeof fundNews === "function") fundNews(false).catch(() => {});                                   // headlines every 10 minutes, whatever page is open
-  const R = riskRead(), now = Date.now(), seen = lsGet(RISK_SEEN, {}) || {}; let dirty = false;
-  R.items.filter(x => x.lvl === 2 && !seen[x.id]).forEach(x => { seen[x.id] = now; dirty = true;
+  const now = Date.now(); try { sitTick(now); } catch (e) {}                                               // first: it writes RISK_SEEN itself, and the protect alert below must see its ids
+  const R = riskRead(now), seen = lsGet(RISK_SEEN, {}) || {}; let dirty = false;
+  R.items.filter(x => x.lvl === 2 && !x.noAlert && !seen[x.id]).forEach(x => { seen[x.id] = now; dirty = true;
     notify(`⚠️ Event risk: ${x.short}`, `${x.txt}. ${riskTip}`, { kind: "Event risk", icon: "⚠️", tone: "warn", title: `Event risk: ${x.short}` }); });
   if (R.level) riskPositions().forEach(p => { const top = R.items[0], id = "pos:" + p.id + ":" + top.id; if (seen[id] || p.locked || !(p.r != null ? p.r >= 1.5 : p.noStop && p.pnl > 0)) return; seen[id] = now; dirty = true;
     notify(`🛡️ Protect your ${p.sym} ${p.buy ? "long" : "short"}${p.r != null ? `: +${p.r.toFixed(1)}R open` : ""}`, `${top.txt}. Lock it in: take partial profit, or move the stop to break-even or beyond.${p.noStop ? " This trade has no stop loss." : ""}`,
@@ -10613,7 +10639,17 @@ async function tgPump() {
 function tgSend(text) { return new Promise(res => { if (TGQ.length > 20) TGQ.shift(); TGQ.push({ text, res: (ok, why) => res({ ok, why }) }); tgPump(); }); }
 const tgText = n => `${n.icon || "🔔"} <b>${xEsc(n.title)}</b>${n.detail ? "\n" + xEsc(n.detail) : ""}${n.url ? "\n" + xEsc(n.url) : ""}${n.sym ? `\n<i>${xEsc(typeof coin === "function" ? (MACRO.by[n.sym] ? MACRO.by[n.sym].name : coin(n.sym)) : n.sym)}</i>` : ""}\n<i>${phtHM(n.at || Date.now())} PHT · The Finder</i>`;
 const _ncAdd = ncAdd;
-ncAdd = function (n, push) { const it = _ncAdd(n, push); try { const c = tgCfg(); if (!it.muted && !it.noTg && tgOn() && tgKind(c, it.kind)) tgSend(tgText(it)); } catch (e) {} return it; };   // noTg: in-app only
+const SIT_QUIET = ["Setups", "Breakouts", "Money flow"];
+function sitQuiet(n) {                              // during a sit-out these alerts stay in the bell with a note but skip the phone; never blocks an alert
+  try {
+    if (!n || !SIT_QUIET.includes(n.kind)) return n;
+    const sym = n.sitSym || n.sym, f = sitFor(sym ? { sym } : null, Date.now(), sitWins());
+    if (f.state === "sit") return { ...n, title: f.short + ": " + n.title, noTg: true };
+    if (f.state === "careful") return { ...n, title: f.short + ": " + n.title };
+  } catch (e) {}
+  return n;
+}
+ncAdd = function (n, push) { const it = _ncAdd(sitQuiet(n), push); try { const c = tgCfg(); if (!it.muted && !it.noTg && tgOn() && tgKind(c, it.kind)) tgSend(tgText(it)); } catch (e) {} return it; };   // noTg: in-app only
 ncPhoneHook = { ready: tgOn, get: k => tgKind(tgCfg(), k), setup: () => { ncShow(false); openTGSettings(); },      // the Phone column in Notification settings
   set: (k, on) => { const c = tgCfg() || {}; lsSet(TG_KEY, { ...c, kinds: { ...(c.kinds || {}), [k]: on } }); },
   reset: () => { const c = tgCfg(); if (c && c.kinds) { delete c.kinds; lsSet(TG_KEY, c); } } };
@@ -13721,7 +13757,7 @@ function fcDayCheck(top, now, st, rowsAt) {           // st = the store's day, r
 }
 const fcGroupWord = k => { const l = FC_GROUPS[k] ? FC_GROUPS[k].label : String(k); return l === "US indices" ? l : l.toLowerCase(); };
 function fcNotify(shift, dayAlerts) {                 // the bell cards: the shift, then each new runner
-  if (shift && shift.alert && shift.to) ncAdd({ kind: "Money flow", icon: "🧭", action: "focus", title: `The flow has shifted to ${FC_GROUPS[shift.to].label}`,
+  if (shift && shift.alert && shift.to) ncAdd({ kind: "Money flow", icon: "🧭", action: "focus", title: `The flow has shifted to ${FC_GROUPS[shift.to].label}`, sitSym: (((FC.live && FC.live.top3) || []).find(i => i.k === shift.to) || {}).sym,
     detail: `Live ${shift.score} vs ${fcGroupWord(shift.from)} ${shift.vs} · this week's call was ${fcGroupWord(shift.from)}` });
   (dayAlerts || []).forEach(i => {
     const bits = [i.pace != null ? `Moving ${(Math.round(i.pace * 10) / 10).toFixed(1)}× its usual pace` : null, i.dir ? `1H and 4H ${i.dir}` : null, i.used != null ? `${Math.round(i.used)}% of a day used` : null].filter(Boolean);

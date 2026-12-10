@@ -150,6 +150,8 @@ Names are suggestions; the builder may rename them.
 - **`riskRead`** lists each active sit-out once per event (one line for the whole event, not one per market), Fed first.
   - These lines don't raise `level` until the release is close.
   - From 1 hour before to 1 hour after a Fed, ECB, BoE, CPI or NFP release, that event counts as level 2.
+    - **(my call)** This makes the banner turn red and puts the event first in the header.
+    - It does **not** send the general "⚠️ Event risk" alert that `riskTick` sends for other level-2 items. The sit-out-start alert already told Jas.
   - Careful windows never raise the level. They happen most days.
 - **Trading day banner (`riskRender`)** gets a "Sit out" part:
   - one line per active sit-out, for example "Fed week: dollar markets, gold, silver, US indices and coins. Sit out until Thu 3:00 AM.";
@@ -162,6 +164,7 @@ Names are suggestions; the builder may rename them.
 - **"Protect your trade"** **(my call**, broader than today's rule; that rule only covers trades at 1.5R or more):
   - Any open trade in a sitting-out market gets one alert when the window starts, for example "You hold a GBP/USD long into a Fed week: decide before Thu 3 AM".
   - It gets another alert 1 hour before the release.
+  - **One trade gets one alert per moment (my call).** In that release hour, the old 1.5R rule and the new one are merged, so a trade at 1.5R doesn't get two alerts.
 
 ### 5. Alerts
 
@@ -196,7 +199,9 @@ All alerts use kind "Event risk". Each fires once per window; the ids are kept i
 - **Where:** new orders only:
   - the Trade page ticket (`trSubmit`, which the Desk ticket also uses);
   - Quick trade (`qtPlace`);
+  - the chart's long/short position tool, "Place order" (`tpGo`), which calls `cttPlace`/`mxtPlace` directly;
   - cTrader and MEXC, demo and live.
+  - Every place in the app that makes a new order gets the step. The builder greps every caller of `cttPlace` and `mxtPlace` to be sure.
 - **How (my call):** it reuses the existing arm step, so it feels like the rest of the app.
   - The first click sends nothing. The button reads "Sit out: place anyway?" with the reason under it: "Fed week until Thu 3:00 AM. You planned to keep risk off the table."
   - A second click within 5 seconds sends the order.
@@ -237,7 +242,10 @@ All alerts use kind "Event risk". Each fires once per window; the ids are kept i
 ### 10. Refresh
 
 - **Windows** are worked out from `calAll()` plus the built-in tables on each `riskTick` (every minute) and when drawing. That's cheap.
-- **Box reads** come from the scanned rows (`MACRO.rows`), which every scan refreshes.
+- **Box reads** come from the scanned rows (`MACRO.rows`) when those are fresh.
+  - **The problem:** `macroScan` only runs on the forex and Fundamentals pages, and after a coin scan. A day spent on Charts or the Desk can leave the rows hours old.
+  - **(my call)** When the banner, the chart chip or the opportunity-day alert needs a read and the row is older than 20 minutes (or, for the opportunity-day read, older than the release), fetch 1-hour candles for just those markets (4 or fewer) through the existing candle paths. Each market is fetched at most once every 15 minutes.
+  - If the fetch fails, leave the read out: "Box read not ready yet." A stale read must never be shown, above all on the opportunity-day alert.
 
 ## Testing (`t_sitout`)
 
@@ -266,8 +274,13 @@ All alerts use kind "Event risk". Each fires once per window; the ids are kept i
    - the first click arms, shows the sit-out reason and sends nothing;
    - the second click sends to the mock;
    - with "confirm" off, a sit-out still arms;
+   - this holds in all three places: the Trade page ticket, Quick trade and the position tool;
    - close, amend and cancel are not affected.
-7. **Regression:** `t_focus`, `t_td`, `t_risk`, `t_desk`, `t_tabs`, `t_smoke`, plus whatever touches the boards and the trade ticket.
+7. **Alerts in the release hour:**
+   - there is no general "Event risk" alert for the release hour;
+   - an open trade at 1.5R gets one alert, not two;
+   - a stale row starts a candle fetch (mocked), and the opportunity-day alert never shows a read from before the release.
+8. **Regression:** `t_focus`, `t_td`, `t_risk`, `t_desk`, `t_tabs`, `t_smoke`, plus whatever touches the boards and the trade ticket.
 
 ## Left to the builder
 

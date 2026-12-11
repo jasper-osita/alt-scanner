@@ -420,6 +420,7 @@ async def part7(pg, q, wait):
     await q("() => { DK_RENDER.boards = window._dk7b; dkPanelRender(); }")
     check("the Boards panel shows a new scan at once", ok)
     # picking a market lower down the Boards panel (keyboard) keeps the list where it was and the focus on the picked row
+    await q("() => { window.sitWins = () => []; sitChip(); }"); await asyncio.sleep(0.3)   # the chart toolbar chip depends on the real date; settle it first, this test is about the panel scroll
     s0 = await q("() => CH.sym"); o7 = "CT:XAUUSD" if s0 != "CT:XAUUSD" else "CT:EURUSD"
     await q(f"""() => {{ window._dk7b = DK_RENDER.boards; DK_RENDER.boards = () => '<div class="dkbl"><div style="height:2400px"></div>' +
         ['{s0}', '{o7}'].map(s => `<div class="dkbr${{dkHere(s) ? ' on' : ''}}" data-dks="${{s}}" role="button" tabindex="0">${{s}}</div>`).join('') + '</div>'; dkPanelRender(); }}""")

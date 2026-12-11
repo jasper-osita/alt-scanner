@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.10.0034">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.11.0900">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -887,7 +887,7 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
 @media (hover:none){.chia{display:inline-flex}.chtools .chtarr{opacity:1}}
 .riskbar{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:6px 0 12px;background:var(--panel);font-size:13px}.riskbar.elev{border-color:color-mix(in srgb,var(--amber) 55%,transparent);background:color-mix(in srgb,var(--amber) 8%,var(--panel))}
 .riskbar.high{border-color:color-mix(in srgb,var(--red) 60%,transparent);background:color-mix(in srgb,var(--red) 9%,var(--panel))}.riskbar.calm b{color:var(--green)}.riskbar.elev b{color:var(--amber)}.riskbar.high b{color:var(--red)}
-.rkh{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}.rkh .btn{margin-left:auto}.rkl{margin:6px 0 0;padding-left:18px;font-size:12.5px}.rkl li{margin:2px 0}.rkup{margin-top:6px}
+.rkh{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}.rkh .btn{margin-left:auto}.rkl{margin:6px 0 0;padding-left:18px;font-size:12.5px}.rkl li{margin:2px 0}.rkup{margin-top:6px}.rksit{margin-top:6px;font-size:12.5px}.rksl{margin:2px 0}.rkbx{margin:1px 0 1px 12px;font-size:12px}.rksoon{margin-top:4px}
 .rkdel{background:none;border:0;color:var(--mute);cursor:pointer;font-size:14px;padding:0 2px}.rkform{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}.rkform input{background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:5px 7px;font:inherit;font-size:12.5px}.rkform #rkT{flex:1;min-width:200px}.rkform #rkN{width:52px}
 .fundcard .momohead{gap:10px}.fstrip{display:flex;flex-wrap:wrap;gap:6px 18px;padding:8px 12px;margin:4px 0 10px;background:var(--pill);border:1px solid var(--line);border-radius:10px;font-variant-numeric:tabular-nums;font-size:13px}
 .fgrid{display:grid;grid-template-columns:minmax(290px,1fr) minmax(0,1.45fr) minmax(290px,1fr);grid-template-areas:"w c n" "w r n" "w p n" "s s s";gap:10px;font-variant-numeric:tabular-nums}
@@ -982,6 +982,9 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .tdcard .warn{color:var(--amber)}
 .chday{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:12px;font-size:12px;font-weight:700;white-space:nowrap;margin-left:6px;cursor:pointer;border:0;font-family:inherit}
 .chday.up{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}.chday.warn{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}.chday.dn{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
+.tag.sit{color:var(--red);background:color-mix(in srgb,var(--red) 14%,transparent)}.tag.careful{color:var(--amber);background:color-mix(in srgb,var(--amber) 13%,transparent)}.tag.opp{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
+.sitstrip{margin:4px 0 6px;padding:6px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
+.chsitpop{position:fixed;z-index:70;width:min(320px,calc(100vw - 16px));padding:10px 12px;border-radius:10px;font-size:12.5px;line-height:1.45;background:var(--panel,var(--bg));color:var(--text);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.35)}.chsitpop p{margin:0 0 6px}.chsitpop p:last-child{margin-bottom:0}
 @media (max-width:760px){.tdlines{grid-template-columns:1fr}.tdhlbl span:nth-child(even){visibility:hidden}}
 .calviews{display:inline-flex;border:1px solid var(--pill-b);border-radius:8px;overflow:hidden}.calviews button{background:transparent;border:0;color:var(--mute);font:500 12px var(--font);padding:5px 11px;cursor:pointer}.calviews button+button{border-left:1px solid var(--pill-b)}.calviews button.on{background:var(--pill);color:var(--accent)}
 .calnav{display:flex;align-items:center;gap:8px;margin:4px 0 10px}.calnav b{font-size:15px;color:var(--strong);margin-left:4px}.calnav .btn{min-width:30px}
@@ -1323,6 +1326,7 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
     <span class="sep"></span>
     <input id="search" class="search" type="search" placeholder="Search coins" aria-label="Search coin">
   </div>
+  <div id="sitStrip" class="sitstrip" data-page="momentum day swing aots sessions screener" role="status" hidden></div>
   <div class="mktbar" data-page="momentum day swing aots sessions screener" role="group" aria-label="Markets on the boards"><span class="mktl">Markets</span><span class="mktseg" id="mktSeg"></span><span class="meta" id="mktNote" aria-live="polite"></span></div>
 
   <section class="chpage" id="chPage" data-page="charts"></section>
@@ -2386,7 +2390,7 @@ async function analyse(c, maFn) {
   const intra = CT_SYMS.has(c.symbol) || TRADFI_SYMS.has(c.symbol) || isMX(c.symbol);     // forex, metals, indices: opens for "since the session opened"
   const k15 = intra ? await klines(c.symbol, "15m", 120).catch(() => null) : null, kq = k15 && k15.t.length ? k15 : k1h;   // 15m only for these few (coins scan without it)
   return { ...c, price: k1h.c.at(-1), s1h, s4h, s1d, day: dayRange(k1d, [k1h, k15]), ...(intra ? { opens: { t: kq.t.slice(kq === k15 ? -120 : -30), o: kq.o.slice(kq === k15 ? -120 : -30) },
-             c1: { t: k1h.t.slice(-220), c: k1h.c.slice(-220) }, c4: { t: k4h.t.slice(-160), c: k4h.c.slice(-160) },
+             c1: { t: k1h.t.slice(-220), c: k1h.c.slice(-220) }, k1: { t: k1h.t.slice(-120), o: k1h.o.slice(-120), h: k1h.h.slice(-120), l: k1h.l.slice(-120), c: k1h.c.slice(-120) }, c4: { t: k4h.t.slice(-160), c: k4h.c.slice(-160) },
              d1: { t: k1d.t.slice(-40), h: k1d.h.slice(-40), l: k1d.l.slice(-40), c: k1d.c.slice(-40) }, pace24: paceProfile(k1h, k1d) } : {}),   /* closes for the Pair Picker's crosses and ratios */ rvol: r2(rvol), rvolNow: rvn == null ? null : r2(rvn), rvolPts: r1(rvolPts), atrPct: r2(atrPct), volPts,
            dayParts, swingParts, dayScore: sum(dayParts), swingScore: sum(swingParts), swingDir,
            ret24: ret(k1h.c, 24), ret7: ret(k4h.c, 42), atr1h: atr(k1h.h, k1h.l, k1h.c).at(-1), atr4h: atr(k4h.h, k4h.l, k4h.c).at(-1), sector: sectorOf(c.base),
@@ -3096,6 +3100,168 @@ function tdStart(key) {                               // the real time of sessio
   const want = key * 864e5 + 8 * 3600e3; let t = want - PHT_MS + sessShift(want - PHT_MS) * 3600e3;
   return want - PHT_MS + sessShift(t) * 3600e3;
 }
+/* ---- News sit-out: the windows to stay out of (a rate-decision week, a CPI or NFP day), the opportunity day after, and short careful windows ---- */
+const phtHM = ms => { const d = new Date(ms + PHT_MS); let h = d.getUTCHours(); const m = String(d.getUTCMinutes()).padStart(2, "0"), ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return `${h}:${m} ${ap}`; };
+const phtDay = ms => { const d = new Date(ms + PHT_MS); return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()]} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]} ${d.getUTCDate()}`; };
+const phtDayKey = ms => Math.floor((ms + PHT_MS) / 864e5);
+const inTxt = ms => { const m = Math.round(Math.abs(ms) / 60e3), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60; return d ? `${d}d ${h}h` : h ? `${h}h ${mm}m` : `${mm}m`; };
+const CB_DECISION = /\b(rate|statement|policy decision)\b/i, CB_NOT_DECISION = /minutes|votes|speaks|speech|testimony|press conference|report|accounts|summary of opinions|hearing/i;   // a decision, not its minutes or a speech
+// Governing Council monetary policy meetings (ecb.europa.eu) and MPC dates (bankofengland.co.uk), read 2026-12-10
+const ECB_DATES = ["2026-12-17", "2027-02-04", "2027-03-18", "2027-04-29", "2027-06-10", "2027-07-22", "2027-09-09", "2027-10-28", "2027-12-16",
+  "2028-02-03", "2028-03-23", "2028-05-04", "2028-06-08", "2028-07-20", "2028-09-07", "2028-10-12", "2028-12-07"];
+const BOE_DATES = ["2026-02-05", "2026-03-19", "2026-04-30", "2026-06-18", "2026-07-30", "2026-09-17", "2026-11-05", "2026-12-17",
+  "2027-02-04", "2027-03-18", "2027-04-29", "2027-06-17", "2027-07-29", "2027-09-16", "2027-11-04", "2027-12-16"];
+function ldnAt(y, m, d, hh, mm) { const t = Date.UTC(y, m - 1, d, hh, mm); return ukDst(t) ? t - 3600e3 : t; }   // a London wall-clock time → UTC ms
+const ecbAt = s => { const [y, m, d] = s.split("-").map(Number); return ldnAt(y, m, d, 13, 15); };      // 13:15 London = 14:15 Frankfurt
+const boeAt = s => { const [y, m, d] = s.split("-").map(Number); return ldnAt(y, m, d, 12, 0); };
+const SIT_ORDER = ["fed", "ecb", "boe", "cpi", "nfp"];
+const SIT_BANKS = {
+  fed: { ccy: "USD", bank: "Fed", dates: FOMC_DATES, at: fomcAt, cal: /^(Federal Funds Rate|FOMC Statement)$/i },
+  ecb: { ccy: "EUR", bank: "ECB", dates: ECB_DATES, at: ecbAt, cal: /^(Main Refinancing Rate|Monetary Policy Statement)$/i },
+  boe: { ccy: "GBP", bank: "BoE", dates: BOE_DATES, at: boeAt, cal: /^Official Bank Rate$/i },
+};
+const SIT_CB = { USD: "Fed", EUR: "ECB", GBP: "BoE", JPY: "BoJ", AUD: "RBA", CAD: "BoC", CHF: "SNB", NZD: "RBNZ" };
+function sitWindows(from, to, cal = []) {            // every window overlapping [from, to], sorted by start; `cal` = calendar items ({ at, ccy, title, impact, src })
+  const items = (cal || []).filter(x => x && x.impact === "High" && x.src !== "risk" && x.src !== "struct" && isFinite(x.at)), used = new Set(), out = [], seen = new Set();
+  const dateOf = at => new Date(tdKey(at) * 864e5).toISOString().slice(0, 10);
+  const nextDay = k => { let j = k + 1; for (let g = 0; g < 7; g++, j++) { const w = new Date(j * 864e5).getUTCDay(); if (w !== 0 && w !== 6) break; } return j; };
+  const add = w => { if (!seen.has(w.id)) { seen.add(w.id); out.push(w); } };
+  const sit = (ev, ccy, at, wide, title, label, opp) => {      // the sit window and its opportunity day, both from the decision at `at`
+    const k = tdKey(at), start = wide ? fcWeek(at).open : tdStart(k), d = dateOf(at), j = nextDay(k);
+    add({ id: `sit:${ev}:${d}`, kind: "sit", ev, ccy, at, start, end: tdStart(k + 1), opp: tdStart(j), from: start, title, label });
+    add({ id: `opp:${ev}:${d}`, kind: "opp", ev, ccy, at, start: tdStart(j), end: tdStart(j + 1), opp: tdStart(j), from: start, title, label: opp }); };
+  const careful = (ev, ccy, at, a, b, title, label) => add({ id: `careful:${ev}:${ccy}:${at}`, kind: "careful", ev, ccy, at, start: at - a, end: at + b, opp: null, from: at - a, title, label });
+  for (const ev of ["fed", "ecb", "boe"]) {            // rate decisions: the built-in table, the calendar's time wins
+    const B = SIT_BANKS[ev], mine = items.filter(x => x.ccy === B.ccy && B.cal.test(x.title || "")), hit = new Set();
+    for (const s of B.dates) {
+      let at = B.at(s); const near = mine.filter(x => Math.abs(x.at - at) <= 36 * 3600e3).sort((a, b) => a.at - b.at);
+      near.forEach(x => { hit.add(x); used.add(x); }); if (near.length) at = near[0].at;
+      sit(ev, B.ccy, at, true, `${B.bank} decision`, `${B.bank} week`, `after the ${B.bank}`);
+    }
+    const rest = mine.filter(x => !hit.has(x)).sort((a, b) => a.at - b.at);      // on the calendar only
+    for (let i = 0; i < rest.length; i++) {
+      const x = rest[i]; used.add(x); if (i && x.at - rest[i - 1].at <= 36 * 3600e3) continue;     // the second line of one decision
+      if (!B.dates.some(s => s.startsWith(String(new Date(x.at).getUTCFullYear())))) sit(ev, B.ccy, x.at, true, `${B.bank} decision`, `${B.bank} week`, `after the ${B.bank}`);   // the table isn't out for that year yet
+      else careful("cb", B.ccy, x.at, 3600e3, 2 * 3600e3, `${B.bank} decision`, B.bank);       // unscheduled
+    }
+  }
+  for (const [ev, re, title, label, opp] of [["cpi", /^(Core )?CPI\b/, "US CPI", "CPI day", "after US CPI"], ["nfp", /^Non-Farm Employment Change$/, "US NFP", "NFP day", "after US NFP"]]) {
+    const day = new Map();
+    items.filter(x => x.ccy === "USD" && re.test(x.title || "")).forEach(x => { used.add(x); const k = tdKey(x.at); if (!day.has(k) || x.at < day.get(k)) day.set(k, x.at); });
+    day.forEach(at => sit(ev, "USD", at, false, title, label, opp));
+  }
+  for (const x of items) {
+    if (used.has(x)) continue;
+    if (!["USD", "EUR", "GBP"].includes(x.ccy) && ffType(x.title) === "Central Bank" && CB_DECISION.test(x.title || "") && !CB_NOT_DECISION.test(x.title || ""))
+      careful("cb", x.ccy, x.at, 3600e3, 2 * 3600e3, SIT_CB[x.ccy] ? `${SIT_CB[x.ccy]} decision` : x.title, SIT_CB[x.ccy] || x.title);
+    else careful("data", x.ccy, x.at, 15 * 60e3, 30 * 60e3, x.title, x.title);
+  }
+  return out.filter(w => w.end > from && w.start < to).sort((a, b) => a.start - b.start);
+}
+const SIT_SHORT = { USD: "dollar markets", EUR: "euro pairs", GBP: "pound pairs" };
+const SIT_WORDS = { USD: "dollar markets (dollar pairs, metals, US indices, coins)", EUR: "euro pairs", GBP: "pound pairs" };
+const phtWd = ms => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(ms + PHT_MS).getUTCDay()];
+const sitBack = (w, now) => { const d = phtDayKey(w.opp) - phtDayKey(now == null ? w.at : now); return now != null && d === 0 ? "today" : d === 1 ? "tomorrow" : phtWd(w.opp); };      // when the market is back, in a word: today / tomorrow / the weekday, counted from now (from the release when now is missing)
+function sitCcys(m) {            // which currencies' news a market answers to: a pair → its two, the dollar index, metals, US indices and coins → the dollar
+  m = m || {}; const raw = String(m.sym || ""), sym = raw.toUpperCase().replace(/CT:|MX:|_|\//g, "");
+  const row = typeof MACRO !== "undefined" && MACRO.by ? MACRO.by[m.sym] : null;
+  const cfd = sym ? CT_CFD.find(x => x[1].includes(sym)) : null, mx = isMX(raw) && typeof MX_INFO !== "undefined" ? MX_INFO[raw.slice(3)] : null;
+  let cn = ""; if (raw && typeof chName === "function") { try { cn = chName(raw) || ""; } catch (e) {} }
+  const set = new Set([...FX_PAIRS, ...FX_MORE].flatMap(p => [p.slice(0, 3), p.slice(3, 6)]));
+  const pair = (a, b) => set.has(a) && set.has(b) ? (a === b ? [a] : [a, b]) : null;
+  const names = [m.name, row && row.name, cn, mx && mx[0], cfd && cfd[0]].filter(Boolean);      // the raw symbol often arrives as the name (MEXC, TradFi): try each, move on when one says nothing
+  for (const name of names) { const nm = /^([A-Za-z]{3})\/([A-Za-z]{3})$/.exec(name); if (nm) { const p = pair(nm[1].toUpperCase(), nm[2].toUpperCase()); if (p) return p; } }
+  if (/^[A-Z]{6}$/.test(sym)) { const p = pair(sym.slice(0, 3), sym.slice(3)); if (p) return p; }
+  if (names.some(name => name === "US Dollar Index" || FC_GROUPS.metals.names.includes(name) || FC_GROUPS.idx.names.includes(name))) return ["USD"];
+  if (/(USDT|USDC)$/.test(sym) && !/^CT:/i.test(raw) && !(isMX(raw) && mx) && !TRADFI_SYMS.has(m.sym) && !TRADFI_SYMS.has(raw) && !row) return ["USD"];
+  return [];
+}
+const sitRank = w => { const i = SIT_ORDER.indexOf(w.ev); return i < 0 ? 99 : i; };
+const sitName = w => SIT_BANKS[w.ev] ? SIT_BANKS[w.ev].bank : w.title;
+function sitFor(m, now, wins) {            // the one answer for a market now: sit out, careful, the opportunity day, or nothing
+  const ccys = sitCcys(m), live = (wins || []).filter(w => w.start <= now && now < w.end && ccys.includes(w.ccy));
+  const sits = live.filter(w => w.kind === "sit").sort((a, b) => sitRank(a) - sitRank(b));
+  const care = live.filter(w => w.kind === "careful").sort((a, b) => a.at - b.at);
+  const opps = live.filter(w => w.kind === "opp").sort((a, b) => sitRank(a) - sitRank(b));
+  const win = sits[0] || care[0] || opps[0] || null;
+  if (!win) return { state: null, win: null, until: null, msg: "", short: "", also: [] };
+  const D = t => phtDay(t).slice(0, 3), HM = phtHM, B = SIT_BANKS[win.ev], also = sits.slice(1).map(w => `${sitName(w)} ${phtWd(w.at)}`);
+  let state, short, msg;
+  if (win.kind === "sit") {
+    state = "sit"; short = `Sit out · ${win.label}`;
+    msg = B ? `${win.label}: sit out until ${D(win.end)} ${HM(win.end)}. The ${B.bank} decides ${D(win.at)} ${HM(win.at)}; ${phtWd(win.opp)} from ${HM(win.opp)} is the opportunity day.`
+      : `US ${win.label}: sit out today. ${win.ev.toUpperCase()} at ${HM(win.at)}; back ${sitBack(win, now)} from ${HM(win.opp)}.`;
+  } else if (win.kind === "careful") {
+    state = "careful"; const mins = Math.round((win.at - now) / 60e3), before = mins > 0;
+    short = `Careful · ${win.label}${before ? ` ${mins}m` : ""}`;
+    const what = win.ev === "cb" ? win.title : `${win.ccy} ${win.title}`;
+    msg = `${what} ${before ? `in ${mins} min` : `${Math.abs(mins)} min ago`}: careful until ${HM(win.end)}.`;
+  } else { state = "opp"; short = "Opportunity day"; msg = `Opportunity day ${win.label}: trade Asia to New York today.`; }
+  return { state, win, until: win.end, msg, short, also };
+}
+const SIT_PAIRS = { USD: "dollar pairs", EUR: "euro pairs", GBP: "pound pairs" }, SIT_CCYW = { USD: "dollar", EUR: "euro", GBP: "pound" };
+const sitWhy = w => SIT_BANKS[w.ev] ? w.label : `US ${w.label}`;      // "Fed week", "US NFP day"
+function sitOppHold(w, wins, now) {            // a live sit-out replaces an opportunity day for the same currency; a different currency's sit-out becomes the exception
+  const live = (wins || []).filter(x => x.kind === "sit" && x.start <= now && now < x.end);
+  return { same: live.some(x => x.ccy === w.ccy), other: live.filter(x => x.ccy !== w.ccy) };
+}
+const sitExcept = other => other.length ? `, except against the ${[...new Set(other.map(x => SIT_CCYW[x.ccy] || x.ccy))].join(" and the ")}` : "";
+function sitNow(now, wins) {            // one line per sit or opportunity window that is on now (not per market)
+  const live = (wins || []).filter(w => w.start <= now && now < w.end && (w.kind === "sit" || w.kind === "opp")).filter(w => w.kind !== "opp" || !sitOppHold(w, wins, now).same);
+  const rank = w => (w.kind === "sit" ? 0 : 100) + sitRank(w);
+  return live.sort((a, b) => rank(a) - rank(b)).map(w => {
+    const D = t => phtDay(t).slice(0, 3), o = w.kind === "opp" ? sitOppHold(w, wins, now).other : [];
+    const line = w.kind === "opp" ? `Opportunity day ${w.label}: ${SIT_SHORT[w.ccy]} are back${sitExcept(o)}${o.length ? ` (${o.map(x => `${sitWhy(x)}: sit out`).join("; ")})` : ""}. Trade Asia to New York today.`
+      : SIT_BANKS[w.ev] ? `${w.label}: ${SIT_WORDS[w.ccy]}. Sit out until ${D(w.end)} ${phtHM(w.end)}.`
+      : `US ${w.label}: ${SIT_WORDS[w.ccy]}. Sit out today; back ${sitBack(w, now)} from ${phtHM(w.opp)}.`;
+    return { win: w, state: w.kind, line };
+  });
+}
+function sitSoon(now, wins, days = 7) {            // the next sit-out about to start
+  const w = (wins || []).filter(x => x.kind === "sit" && x.start > now && x.start < now + days * 864e5).sort((a, b) => a.start - b.start || sitRank(a) - sitRank(b))[0];
+  return w ? { win: w, line: `Coming up: ${w.label}, ${SIT_SHORT[w.ccy]} off from ${phtDay(w.start)} ${phtHM(w.start)}` } : null;
+}
+/* ---- News sit-out: the box and the chop (hourly candles k = { t, o, h, l, c }) ---- */
+function sitBox(k, from, to) {                      // high and low of the candles from <= t < to (null under 6 candles)
+  if (!k || !k.t) return null;
+  let hi = -Infinity, lo = Infinity, n = 0;
+  for (let i = 0; i < k.t.length; i++) if (k.t[i] >= from && k.t[i] < to) { n++; if (k.h[i] > hi) hi = k.h[i]; if (k.l[i] < lo) lo = k.l[i]; }
+  return n < 6 ? null : { hi, lo, n };
+}
+function sitChop(k, to) {                           // last 13 candles before to: how many overlap the one before, how many have wicks both ways
+  if (!k || !k.t) return null;
+  let e = 0; while (e < k.t.length && k.t[e] < to) e++;
+  if (e < 13) return null;
+  const s = e - 13; let overlap = 0, twoWay = 0;
+  for (let i = s + 1; i < e; i++) {
+    const ra = k.h[i - 1] - k.l[i - 1], rb = k.h[i] - k.l[i];
+    if (Math.min(k.h[i - 1], k.h[i]) - Math.max(k.l[i - 1], k.l[i]) >= 0.5 * Math.min(ra, rb)) overlap++;
+    const rg = k.h[i] - k.l[i];
+    if (k.h[i] > k.l[i] && k.h[i] - Math.max(k.o[i], k.c[i]) >= 0.25 * rg && Math.min(k.o[i], k.c[i]) - k.l[i] >= 0.25 * rg) twoWay++;
+  }
+  return { overlap, twoWay, choppy: overlap >= 8 && twoWay >= 4 };
+}
+function sitBreak(k, box, at, price) {              // what price did with the box since the release
+  const cl = []; for (let i = 0; i < k.t.length; i++) if (k.t[i] >= at) cl.push(k.c[i]);
+  const l2 = cl.slice(-2), inside = price >= box.lo && price <= box.hi;
+  if (l2.length === 2 && l2.every(c => c > box.hi) && price > box.hi) return "up-held";
+  if (l2.length === 2 && l2.every(c => c < box.lo) && price < box.lo) return "down-held";
+  if (cl.some(c => c > box.hi || c < box.lo) && inside) return "back-inside";
+  if (price > box.hi) return "up-try";
+  if (price < box.lo) return "down-try";
+  return "inside";
+}
+const SIT_BRK = { "up-held": "Broke above the box and held.", "down-held": "Broke below the box and held.", "back-inside": "Broke out, then came back inside the box.",
+  "up-try": "Above the box, not held yet.", "down-try": "Below the box, not held yet.", inside: "Still inside the box." };
+function sitRead(k, win, now, adr, price) {         // the sit-out's box and chop, or the opportunity day's break, in words
+  const opp = win.kind === "opp", box = sitBox(k, win.from, opp ? win.at : now), chop = opp ? null : sitChop(k, now);
+  const brk = opp && box ? sitBreak(k, box, win.at, price) : null;
+  if (!box) return { box, chop, brk, text: "Too early for a box." };
+  if (opp) return { box, chop, brk, text: SIT_BRK[brk] };
+  const since = win.ev === "cpi" || win.ev === "nfp" ? phtHM(win.from) : phtWd(win.from), x = adr ? `, ${((box.hi - box.lo) / adr).toFixed(1)} of a usual day` : "";
+  const cs = !chop ? "" : chop.choppy ? " Choppy: candles overlap, wicks both ways." : " Drifting: candles mostly don't overlap.";
+  return { box, chop, brk, text: `Stuck in a box since ${since}: ${fmtPrice(box.lo)} to ${fmtPrice(box.hi)}${x}.${cs}` };
+}
 /* ---- Focus this week: groups, the week, range vs normal, scores ---- */
 const FC_GROUPS = {
   metals: { label: "Metals", names: ["Gold", "Silver", "Platinum", "Palladium"], min: 2 },
@@ -3453,6 +3619,7 @@ function tickClock() {
   $("sessNote").innerHTML = toWin === 0 ? `<b>NBB window is open</b> until ${sessLbl(NBB[1])} (London, ${sessLbl(12)} – ${sessLbl(18)}, is the best of it).` : `Now in ${cur}. NBB window opens in <b>${Math.floor(toWin)}h ${Math.round((toWin % 1) * 60)}m</b> (${sessLbl(NBB[0])}).`;
   if (typeof tdNote === "function") { const td = tdNote(); if (td) $("sessNote").innerHTML = td + $("sessNote").innerHTML; }
   if (typeof tdChip === "function") tdChip();
+  if (typeof sitChip === "function") sitChip();
 }
 
 /* ---- formatting ---- */
@@ -3547,7 +3714,7 @@ function rowHTML(i, sym, dir, score, line, tags, trade) {
   const r = rowOf(sym);
   return `<div class="row ${trade ? "trade" : ""}" data-s="${sym}" tabindex="0" role="button">
     <span class="rk">${i + 1}</span>
-    <div><div class="nm">${instHTML(r)}${biasTag(dir)}${ratingHTML(r.rating)}</div><div class="ln">${line}</div></div>
+    <div><div class="nm">${instHTML(r)}${biasTag(dir)}${ratingHTML(r.rating)}${r.macro ? sitTagHTML(r) : ""}</div><div class="ln">${line}</div></div>
     <span class="sc">${score}</span>${chartBtn(sym)}
     <div class="tags">${drvTag(sym)}${tags}</div></div>`;
 }
@@ -3621,7 +3788,7 @@ function renderAots() {
     (e.a.stage === "Fresh AOTS" ? `<span class="tag trade">Fresh AOTS</span>` : `<span class="tag">Breaking out</span>`) + flagTags(e.flags), false)).join("");
   bindRows(el);
 }
-function renderBoards() { computeBoards(); renderDay(); renderSwing(); renderAots(); renderPre(); try { aotsPromotions(); } catch (e) {} if (data && data.env) renderMomentum(); }
+function renderBoards() { computeBoards(); renderDay(); renderSwing(); renderAots(); renderPre(); try { sitStripRender(); } catch (e) {} try { aotsPromotions(); } catch (e) {} if (data && data.env) renderMomentum(); }
 
 /* ---- why it's moving + fundamentals in the coin panel ---- */
 const drvCache = {};
@@ -4790,7 +4957,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.10.0034";
+const APP_VERSION = "2026.12.11.0900";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -6085,7 +6252,7 @@ function macroRowHTML(r, i) {
     <div><div class="nm"><b class="mname">${r.name}</b><span class="tag">${coin(r.symbol)}</span>${MACRO.rows.some(x => x.ct) && !r.ct ? `<span class="tag" title="Your broker doesn't list this one, so it comes from ${macroSrcName(r)}">${macroSrcName(r)}</span>` : ""}${mxInvTag(r)}${ratingHTML(r.rating)}</div>
       <div class="ln"><b class="mpx" data-mp="${r.symbol}">${fmtPrice(r.price)}</b> <span data-mc="${r.symbol}">${pctCell(r.chg24h)}</span>${m ? ` <span class="tag ${m.dir === "Long" ? "long" : "short"}">${MOMO_STAGE[m.stage]}</span>` : ""}</div>
       <div class="ln mstk"><span>1H ${chip(r.s1h)} 4H ${chip(r.s4h)} D ${chip(r.s1d)}</span><span class="rsis">RSI 1H ${rsiChip(r.rsi && r.rsi.h1)} 4H ${rsiChip(r.rsi && r.rsi.h4)}</span></div>
-      <div class="ln">${p.short}${p.kind === "setup" && p.lv && p.lv.trig ? ' <span class="tag long trig">Triggered</span>' : ""}${r.wicky ? ' <span class="tag flag">Wicky</span>' : ""} ${dayTag(r)}</div></div>
+      <div class="ln">${p.short}${p.kind === "setup" && p.lv && p.lv.trig ? ' <span class="tag long trig">Triggered</span>' : ""}${r.wicky ? ' <span class="tag flag">Wicky</span>' : ""} ${dayTag(r)}${sitTagHTML(r)}</div></div>
     <span class="sc" title="Day score">${r.dayScore}</span>${chartBtn(r.symbol)}</div>`;
 }
 function renderMacro() {
@@ -6346,7 +6513,7 @@ function xMomoRowHTML(x, i) {
   return `<div class="row" data-s="${r.symbol}" tabindex="0" role="button"><span class="rk">${i + 1}</span>
     <div><div class="nm"><b class="mname">${r.name}</b><span class="tag">${(r.group || "").replace(/^MEXC /, "")}</span>${mxInvTag(r)}${biasTag(m.dir)}<span class="rsis"><span class="mute mrsi">1H</span>${rsiChip(r.rsi && r.rsi.h1)}<span class="mute mrsi">4H</span>${rsiChip(r.rsi && r.rsi.h4)}</span></div>
       <div class="ln"><b class="mpx" data-mp="${r.symbol}">${fmtPrice(r.price)}</b> <span data-mc="${r.symbol}">${pctCell(r.chg24h)}</span> · ${momoLine(r, m)}</div>
-      <div class="ln">${m.h4ok ? '<span class="tag long">4H agrees</span>' : '<span class="tag">4H not yet</span>'}${m.stretched ? `<span class="tag flag">Stretched: don't chase</span>` : ""}${dayTag(r)}${r.aots1h ? '<span class="tag">AOTS 1H</span>' : ""}</div></div>
+      <div class="ln">${m.h4ok ? '<span class="tag long">4H agrees</span>' : '<span class="tag">4H not yet</span>'}${m.stretched ? `<span class="tag flag">Stretched: don't chase</span>` : ""}${dayTag(r)}${r.macro ? sitTagHTML(r) : ""}${r.aots1h ? '<span class="tag">AOTS 1H</span>' : ""}</div></div>
     <span class="sc">${x.s}</span>${chartBtn(r.symbol)}</div>`;
 }
 let XMOMO_TAB = "all";
@@ -7907,6 +8074,7 @@ function chBuild() {
         <div class="chpick" id="chPick" hidden></div>
       </div>
       <button class="chday" id="chDay" hidden title="The day's call: open Trading day">Normal day</button>
+      <button class="chday" id="chSit" hidden aria-haspopup="true" title="News sit-out"></button><div id="chSitPop" class="chsitpop" hidden></div>
       <button class="chindbtn" id="chCmpBtn" title="Compare or add symbol" aria-label="Compare or add symbol">${chIco("M10.5 4v13M4 10.5h13", 17)}</button>
       <button class="chindbtn chtypebtn" id="chTypeBtn" aria-haspopup="true" title="Chart type" aria-label="Chart type"></button>
       <div class="chlay"><button class="chlaybtn" id="chLayBtn" aria-haspopup="true" aria-expanded="false" title="Layout">${chLayIcon(CH.layout)}<span>▾</span></button><div class="chlaypop" id="chLayPop" hidden></div></div>
@@ -8062,7 +8230,7 @@ function chSetSym(sym, exact) {                            // exact: picked from
   if (chKind(sym) === "tradfi") TRADFI_SYMS.add(sym);
   if (CHM && CHM.tw && CHM.list[0].sym !== sym) CHM = null;
   CH.sym = sym; CH.symExact = !!exact; CH.recent = [sym, ...(CH.recent || []).filter(x => x !== sym)].slice(0, 12); chSave(); chSel = null; chDraft = null; chMeasure = null; chUndo = []; chRedo = [];
-  (OVC.on === "x" ? [CHP[OVC.act]] : chVis()).forEach(P => { if (OVC.on === "x") P.psym = sym; chLoad(P); }); chHeader(); chWLRender(); chSelBar();
+  (OVC.on === "x" ? [CHP[OVC.act]] : chVis()).forEach(P => { if (OVC.on === "x") P.psym = sym; chLoad(P); }); chHeader(); chWLRender(); chSelBar(); if (typeof sitChip === "function") sitChip();
   if (typeof dkFollow === "function") dkFollow();      // a desk panel about the chart's market (Alerts, later the ticket) follows at once
   if (OVC.on) ovcRemember(sym);
   if (typeof liveSync === "function") liveSync();
@@ -9920,10 +10088,6 @@ function chaListRender() { const B = $("chaListB"); if (B) { B.innerHTML = chaRo
 </script>
 
 <script id="extras">/* ===================== Economic calendar · Phone alerts (Telegram) · Fundamentals ===================== */
-const phtHM = ms => { const d = new Date(ms + PHT_MS); let h = d.getUTCHours(); const m = String(d.getUTCMinutes()).padStart(2, "0"), ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return `${h}:${m} ${ap}`; };
-const phtDay = ms => { const d = new Date(ms + PHT_MS); return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()]} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]} ${d.getUTCDate()}`; };
-const phtDayKey = ms => Math.floor((ms + PHT_MS) / 864e5);
-const inTxt = ms => { const m = Math.round(Math.abs(ms) / 60e3), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60; return d ? `${d}d ${h}h` : h ? `${h}h ${mm}m` : `${mm}m`; };
 const xEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -10354,7 +10518,82 @@ function riskCalItems() {                          // in the calendar as high im
   const now = Date.now(); return riskEvents(now - 21 * 864e5, now + 60 * 864e5).map(e => ({ id: "RISK|" + e.id, at: e.at, ccy: e.ccy, title: "⚠ " + e.title, impact: "High", type: "Misc",
     note: `${e.note} (risky for about ${e.hours} hours)`, forecast: "", previous: "", src: "risk" }));
 }
-function riskRead(now = Date.now()) {              // { level: 0 calm, 1 elevated, 2 high, items: [{ lvl, id, short, txt }] }
+/* ---- News sit-out inside Event risk: the windows, fresh hourly candles, the box lines ---- */
+const SIT = { wins: null, at: 0, k: {}, oppSeen: {} };   // k[sym] = { at (candles fetched), k, err, tried }; oppSeen[id] = when an opportunity day was first seen on
+function sitWins(now = Date.now()) {                 // the windows around now (a week either side), rebuilt when now moves a minute
+  if (!SIT.wins || Math.abs(now - SIT.at) >= 60e3) { SIT.wins = sitWindows(now - 8 * 864e5, now + 8 * 864e5, typeof calAll === "function" ? calAll() : []); SIT.at = now; }
+  return SIT.wins;
+}
+function sitKOf(sym, now = Date.now(), needAfter = 0) {   // hourly candles no older than 20 minutes and newer than needAfter: the scan's own, or the ones fetched here
+  const row = typeof MACRO !== "undefined" && MACRO.by ? MACRO.by[sym] : null;
+  if (row && row.k1 && row.k1.t && row.k1.t.length && now - MACRO.at <= 20 * 60e3 && MACRO.at > needAfter) return row.k1;
+  const e = SIT.k[sym]; return e && e.k && now - e.at <= 20 * 60e3 && e.at > needAfter ? e.k : null;
+}
+function sitRows(syms, now = Date.now(), needAfter = 0) {    // fetch hourly candles for up to 4 markets that lack fresh ones (each at most every 15 minutes), then redraw
+  const jobs = [];
+  [...new Set(syms || [])].slice(0, 4).forEach(sym => {
+    const old = SIT.k[sym]; if (!sym || sitKOf(sym, now, needAfter) || (old && old.tried && now - old.tried < 15 * 60e3)) return;
+    const e = SIT.k[sym] = { at: old ? old.at : 0, k: old ? old.k : null, err: null, tried: now };
+    jobs.push(Promise.resolve().then(() => klines(sym, "1h", 120)).then(k => { e.k = k; e.at = Date.now(); }, err => { e.err = String((err && err.message) || err); }));
+  });
+  if (!jobs.length) return Promise.resolve();
+  return Promise.all(jobs).then(() => { if (page === "tday") riskRender(); sitChip(); });
+}
+function sitTagHTML(m, now = Date.now()) {         // a small tag after a market's name: "Sit out · Fed week", "Careful · BoJ 40m", "Opportunity day"; "" for none (or on any error)
+  try {
+    const s = sitFor({ sym: m.sym || m.symbol, name: m.name }, now, sitWins(now)); if (!s || !s.state) return "";
+    return `<span class="tag ${s.state}" title="${xEsc(s.msg)}">${xEsc(s.short)}</span>`;
+  } catch (e) { return ""; }
+}
+function sitStripRender() {                        // "Sit out now: Fed week (dollar markets, metals, US indices, coins) until Thu 9:00 AM" above the boards
+  try {
+    const el = $("sitStrip"); if (!el) return; const now = Date.now(), D = t => phtDay(t).slice(0, 3);
+    const L = sitNow(now, sitWins(now)).filter(x => x.state === "sit" && SIT_SHORT[x.win.ccy]).map(x => `${x.win.label} (${x.win.ccy === "USD" ? "dollar markets, metals, US indices, coins" : SIT_SHORT[x.win.ccy]}) until ${D(x.win.end)} ${phtHM(x.win.end)}`);
+    el.hidden = !L.length; el.textContent = L.length ? "Sit out now: " + L.join(" · ") : "";
+  } catch (e) {}
+}
+function sitChipPop() {                            // the words under the chart chip: the answer, the other banks that week, then the box read when there are candles
+  const pop = $("chSitPop"), c = SIT.chip; if (!pop || !c) return;
+  const now = Date.now(), s = c.s, k = sitKOf(c.sym, now, s.state === "opp" ? s.win.at : 0); let box = "";
+  if (k) { try { const row = typeof MACRO !== "undefined" && MACRO.by ? MACRO.by[c.sym] : null;
+    box = sitRead(k, s.win, now, row && row.d1 ? adrOf(row.d1) : null, row && row.price != null ? row.price : k.c.at(-1)).text; } catch (e) {} }
+  else sitRows([c.sym], now, s.state === "opp" ? s.win.at : 0);
+  pop.innerHTML = `<p>${xEsc(s.msg)}</p>${s.also.map(a => `<p class="meta">Also: ${xEsc(a)}</p>`).join("")}${box ? `<p class="sitbox">${xEsc(box)}</p>` : ""}`;
+}
+function sitChipPlace() {                          // under the chip, kept inside the screen (fixed, so it never adds sideways scroll)
+  const el = $("chSit"), pop = $("chSitPop"); if (!el || !pop || pop.hidden) return;
+  const r = el.getBoundingClientRect(), w = Math.min(320, innerWidth - 16);
+  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; pop.style.top = (r.bottom + 6) + "px";
+}
+function sitChip() {                               // the chart's chip: Sit out / Careful / Opportunity day for the market on the chart; hidden when clear
+  try {
+    const el = $("chSit"), pop = $("chSitPop"); if (!el) return;
+    const sym = typeof CH !== "undefined" ? CH.sym : null, now = Date.now();
+    const s = sym ? sitFor({ sym, name: chName(sym) }, now, sitWins(now)) : null;
+    if (!s || !s.state) { el.hidden = true; if (pop) pop.hidden = true; SIT.chip = null; return; }
+    SIT.chip = { sym, s }; el.hidden = false; el.textContent = s.short; el.className = "chday " + { sit: "dn", careful: "warn", opp: "up" }[s.state]; el.title = s.msg;
+    el.onclick = ev => { ev.stopPropagation(); pop.hidden = !pop.hidden; if (!pop.hidden) { sitChipPop(); sitChipPlace(); } };
+    if (!pop.hidden) { sitChipPop(); sitChipPlace(); }
+  } catch (e) {}
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") { const p = $("chSitPop"); if (p && !p.hidden) p.hidden = true; } });
+document.addEventListener("click", e => { const p = $("chSitPop"); if (p && !p.hidden && !p.contains(e.target) && e.target !== $("chSit")) p.hidden = true; });
+function sitBoxLines(now = Date.now(), wins = sitWins(now)) {   // up to 4 lines: the box (or the break) for the markets you follow that are in a sit-out or opportunity day
+  const seen = new Set(), ms = [], add = (sym, name) => { if (sym && !seen.has(sym)) { seen.add(sym); ms.push({ sym, name }); } };
+  const F = typeof FC !== "undefined" ? FC : {};
+  ((F.call && F.call.top3) || []).forEach(i => add(i.sym, i.name)); ((F.day && F.day.top) || []).forEach(i => add(i.sym, i.name));
+  riskPositions().forEach(p => { const r = MACRO.rows.find(x => x.symbol === p.sym || x.symbol === "CT:" + p.sym || x.pair === p.sym) || null; add(r ? r.symbol : p.sym, r ? r.name : p.sym); });
+  const out = [];
+  for (const m of ms) {
+    if (out.length >= 4) break;
+    const st = sitFor(m, now, wins); if (st.state !== "sit" && st.state !== "opp") continue;
+    const after = st.state === "opp" ? st.win.at : 0, k = sitKOf(m.sym, now, after);
+    if (!k) { sitRows([m.sym], now, after); out.push(`${m.name}: Box read not ready yet.`); continue; }
+    const row = MACRO.by[m.sym]; out.push(`${m.name}: ${sitRead(k, st.win, now, row && row.d1 ? adrOf(row.d1) : null, row && row.price != null ? row.price : k.c.at(-1)).text}`);
+  }
+  return out;
+}
+function riskRead(now = Date.now()) {              // { level: 0 calm, 1 elevated, 2 high, items: [{ lvl, id, short, txt, noAlert? }], sit, soon }
   const items = [], add = (lvl, id, short, txt) => items.push({ lvl, id, short, txt });
   riskEvents(now - 2 * 864e5, now + 864e5).forEach(e => { const end = e.at + e.hours * 3600e3;
     if (now >= e.at && now < end) add(2, e.id, e.title, `${e.title}: under way until ${phtDay(end).slice(0, 3)} ${phtHM(end)}. ${e.note}`);
@@ -10365,20 +10604,50 @@ function riskRead(now = Date.now()) {              // { level: 0 calm, 1 elevate
   const vx = typeof MACRO !== "undefined" && MACRO.rows.find(r => r.name === "Volatility (VIX)");
   if (vx && vx.chg24h >= 8) add(vx.chg24h >= 15 ? 2 : 1, "vix:" + phtDayKey(now), "fear jumping", `Fear is jumping: the VIX (via UVXY) is ${fPct(vx.chg24h, 0)} in 24 hours`);
   const ny = zClock(now, "America/New_York"); if (ny.wd === "Fri" && ny.m >= 13 * 60) add(1, "wknd:" + phtDayKey(now), "weekend gap", "Weekend ahead: open trades can gap at the Sunday open");
-  return { level: items.reduce((a, x) => Math.max(a, x.lvl), 0), items: items.sort((a, b) => b.lvl - a.lvl) };
+  const wins = sitWins(now);
+  wins.filter(w => w.kind === "sit" && SIT_ORDER.includes(w.ev) && Math.abs(w.at - now) <= 3600e3).forEach(w =>      // the release hour: a high level on the banner, but no alert
+    items.push({ lvl: 2, id: "rel:" + w.id.slice(4), short: w.at > now ? `${w.title} in ${inTxt(w.at - now)}` : `${w.title} now`, txt: `${w.title} at ${phtDay(w.at).slice(0, 3)} ${phtHM(w.at)}: price can whip both ways around the release.`, noAlert: true }));
+  return { level: items.reduce((a, x) => Math.max(a, x.lvl), 0), items: items.sort((a, b) => b.lvl - a.lvl), sit: sitNow(now, wins), soon: sitSoon(now, wins) };      // sit lines never raise the level
 }
 function riskPositions() {                         // your real open trades (not the Bot Simulator's); R from the stop while it's still on the losing side
   const out = [];
   if (typeof CTT !== "undefined" && CTT.state === "ready") CTT.positions.forEach(p => { const td = p.tradeData || {}, x = CTT.byId[td.symbolId] || {}, buy = +td.tradeSide === 1, q = CTT.spots[td.symbolId] || {}, cur = buy ? q.bid : q.ask, en = +p.price, sl = +p.stopLoss || 0;
     const locked = !!sl && (buy ? sl >= en : sl <= en); out.push({ id: "ct" + p.positionId, sym: x.symbolName || "#" + td.symbolId, buy, locked, noStop: !sl, r: cur && sl && !locked ? (cur - en) / Math.abs(en - sl) * (buy ? 1 : -1) : null, pnl: CTT.pnl[p.positionId] ?? null }); });
-  if (typeof mxtOn === "function" && mxtOn()) MXT.positions.forEach(p => out.push({ id: "mx" + p.positionId, sym: String(p.symbol).replace("_", ""), buy: +p.positionType === 1, locked: false, noStop: true, r: null, pnl: typeof mxtUpnl === "function" ? mxtUpnl(p) : null }));
+  if (typeof mxtOn === "function" && mxtOn()) MXT.positions.forEach(p => out.push({ id: "mx" + p.positionId, sym: String(p.symbol).replace("_", ""), sitSym: "MX:" + p.symbol, buy: +p.positionType === 1, locked: false, noStop: true, r: null, pnl: typeof mxtUpnl === "function" ? mxtUpnl(p) : null }));
   return out;
+}
+function sitTick(now = Date.now()) {            // once a minute: a sit-out starting, an opportunity day starting, open trades going into a sit-out
+  const wins = sitWins(now), seen = lsGet(RISK_SEEN, {}) || {}; let dirty = false;
+  const once = (id, until) => { if (seen[id]) return false; seen[id] = Math.max(now, until || 0); dirty = true; return true; };      // a stamp past the window's end keeps the id until the window is long over
+  const D = t => phtDay(t).slice(0, 3), HM = phtHM, on = w => w.start <= now && now < w.end, say = { kind: "Event risk", tone: "warn" };
+  wins.filter(w => w.kind === "sit" && on(w)).forEach(w => {
+    if (!once(w.id, w.end)) return;
+    const rate = !!SIT_BANKS[w.ev], what = rate ? "" : w.ev.toUpperCase();
+    notify(`🚫 ${w.label}: sit out ${SIT_SHORT[w.ccy]} until ${D(w.end)} ${HM(w.end)}`,
+      `Off: ${SIT_WORDS[w.ccy]}. ${rate ? `${phtWd(w.opp)} from ${HM(w.opp)} is the opportunity day.` : `${what} at ${HM(w.at)}; back ${sitBack(w, now)} from ${HM(w.opp)}.`} You planned to keep risk off the table.`, { ...say, icon: "🚫" });
+  });
+  wins.filter(w => w.kind === "opp" && on(w) && !seen[w.id] && !sitOppHold(w, wins, now).same).forEach(w => {      // same currency still sitting out: the opportunity day is replaced, never announced (and not stamped)
+    const o = sitOppHold(w, wins, now).other, t0 = SIT.oppSeen[w.id] || (SIT.oppSeen[w.id] = now), lines = sitBoxLines(now, wins), late = l => /not ready/.test(l);    // sitBoxLines also starts fetching the candles it lacks
+    if (lines.some(late) && now - t0 < 3 * 60e3) return;                      // wait for the box reads, up to 3 minutes
+    once(w.id, w.end); const ok = lines.filter(l => !late(l));
+    notify(`✅ Opportunity day ${w.label}: ${SIT_SHORT[w.ccy]} are back${sitExcept(o)}`, o.map(x => `${sitWhy(x)}: ${SIT_PAIRS[x.ccy] || x.ccy} sit out today. `).join("") + (ok.length ? ok.join(" ") : "Box reads not ready yet."), { ...say, icon: "✅", tone: "up" });
+  });
+  riskPositions().forEach(p => {
+    const m = { sym: p.sitSym || p.sym }, f = sitFor(m, now, wins); if (f.state !== "sit") return;
+    const w = f.win, row = typeof MACRO !== "undefined" ? MACRO.rows.find(x => x.symbol === p.sym || x.symbol === "CT:" + p.sym || x.pair === p.sym) : null, name = row ? row.name : p.sym, side = p.buy ? "long" : "short";
+    if (once(`pos:${p.id}:${w.id}`, w.end)) notify(`🛡️ You hold a ${name} ${side} into a ${w.label}`, `Decide before ${D(w.at)} ${HM(w.at)}: close it, take partial profit, or move the stop to break-even.`, { ...say, icon: "🛡️" });
+    if (w.at > now && w.at - now <= 3600e3 && once(`pos:${p.id}:rel:${w.id.slice(4)}`, w.end))      // the same id the 1.5R rule builds from the release-hour item
+      notify(`🛡️ ${SIT_BANKS[w.ev] ? SIT_BANKS[w.ev].bank : "US " + w.ev.toUpperCase()} in 1 hour: protect your ${name} ${side}`, f.msg, { ...say, icon: "🛡️" });
+  });
+  if (dirty) lsSet(RISK_SEEN, seen);
 }
 const riskTip = "Expect gaps and fast reversals: take profit sooner, move stops to break-even at 1R, trade smaller or stand aside.";
 function riskTick() {                              // once a minute: alert on new high-risk reasons, and on open trades worth protecting
   if (typeof fundNews === "function") fundNews(false).catch(() => {});                                   // headlines every 10 minutes, whatever page is open
-  const R = riskRead(), now = Date.now(), seen = lsGet(RISK_SEEN, {}) || {}; let dirty = false;
-  R.items.filter(x => x.lvl === 2 && !seen[x.id]).forEach(x => { seen[x.id] = now; dirty = true;
+  try { sitStripRender(); sitChip(); } catch (e) {}
+  const now = Date.now(); try { sitTick(now); } catch (e) {}                                               // first: it writes RISK_SEEN itself, and the protect alert below must see its ids
+  const R = riskRead(now), seen = lsGet(RISK_SEEN, {}) || {}; let dirty = false;
+  R.items.filter(x => x.lvl === 2 && !x.noAlert && !seen[x.id]).forEach(x => { seen[x.id] = now; dirty = true;
     notify(`⚠️ Event risk: ${x.short}`, `${x.txt}. ${riskTip}`, { kind: "Event risk", icon: "⚠️", tone: "warn", title: `Event risk: ${x.short}` }); });
   if (R.level) riskPositions().forEach(p => { const top = R.items[0], id = "pos:" + p.id + ":" + top.id; if (seen[id] || p.locked || !(p.r != null ? p.r >= 1.5 : p.noStop && p.pnl > 0)) return; seen[id] = now; dirty = true;
     notify(`🛡️ Protect your ${p.sym} ${p.buy ? "long" : "short"}${p.r != null ? `: +${p.r.toFixed(1)}R open` : ""}`, `${top.txt}. Lock it in: take partial profit, or move the stop to break-even or beyond.${p.noStop ? " This trade has no stop loss." : ""}`,
@@ -10393,6 +10662,7 @@ function riskRender() {
   el.innerHTML = `<div class="rkh"><b>${R.level === 2 ? "⚠️ Event risk: high" : R.level === 1 ? "⚠️ Event risk: elevated" : "✓ No event risk flagged"}</b>
       <span class="meta">${R.level ? riskTip : "Watching election nights, your own risk events, shock headlines, fear (VIX) and the weekend."}</span><button class="btn sm" id="rkAddB">＋ Risk event</button></div>
     ${R.items.length ? `<ul class="rkl">${R.items.map(x => `<li class="${x.lvl === 2 ? "dn" : "fam"}">${xEsc(x.txt)}</li>`).join("")}</ul>` : ""}
+    ${R.sit.length || R.soon ? `<div id="rkSit" class="rksit">${R.sit.map(x => `<div class="rksl ${x.state === "sit" ? "dn" : "up"}">${xEsc(x.line)}</div>`).join("")}${sitBoxLines(now, sitWins(now)).map(t => `<div class="rkbx meta">${xEsc(t)}</div>`).join("")}${R.soon ? `<div class="rksoon meta">${xEsc(R.soon.line)}</div>` : ""}</div>` : ""}
     ${up.length ? `<div class="rkup meta">Risk events: ${up.map(e => `<span>${xEsc(e.title)} · ${e.at <= now ? "now" : phtDay(e.at) + " " + phtHM(e.at)}${e.id.startsWith("own:") ? ` <button class="rkdel" data-rkdel="${xEsc(e.id.slice(4))}" title="Remove" aria-label="Remove ${xEsc(e.title)}">×</button>` : ""}</span>`).join(" · ")}</div>` : ""}
     <form id="rkForm" class="rkform" ${open ? "" : "hidden"}><input id="rkT" placeholder="What (e.g. Supreme Court tariff ruling)" aria-label="Risk event" required><input id="rkD" type="date" aria-label="Date (PHT)" required>
       <input id="rkH" type="time" value="22:00" aria-label="Time (PHT)" required><label class="meta">risky for <input id="rkN" type="number" min="1" max="72" value="6" aria-label="Hours"> hours</label><button class="btn sm primary">Add</button></form>`;
@@ -10422,7 +10692,17 @@ async function tgPump() {
 function tgSend(text) { return new Promise(res => { if (TGQ.length > 20) TGQ.shift(); TGQ.push({ text, res: (ok, why) => res({ ok, why }) }); tgPump(); }); }
 const tgText = n => `${n.icon || "🔔"} <b>${xEsc(n.title)}</b>${n.detail ? "\n" + xEsc(n.detail) : ""}${n.url ? "\n" + xEsc(n.url) : ""}${n.sym ? `\n<i>${xEsc(typeof coin === "function" ? (MACRO.by[n.sym] ? MACRO.by[n.sym].name : coin(n.sym)) : n.sym)}</i>` : ""}\n<i>${phtHM(n.at || Date.now())} PHT · The Finder</i>`;
 const _ncAdd = ncAdd;
-ncAdd = function (n, push) { const it = _ncAdd(n, push); try { const c = tgCfg(); if (!it.muted && !it.noTg && tgOn() && tgKind(c, it.kind)) tgSend(tgText(it)); } catch (e) {} return it; };   // noTg: in-app only
+const SIT_QUIET = ["Setups", "Breakouts", "Money flow"];
+function sitQuiet(n) {                              // during a sit-out these alerts stay in the bell with a note but skip the phone; never blocks an alert
+  try {
+    if (!n || !SIT_QUIET.includes(n.kind)) return n;
+    const sym = n.sitSym || n.sym, f = sitFor(sym ? { sym } : null, Date.now(), sitWins());
+    if (f.state === "sit") return { ...n, title: f.short + ": " + n.title, noTg: true };
+    if (f.state === "careful") return { ...n, title: f.short + ": " + n.title };
+  } catch (e) {}
+  return n;
+}
+ncAdd = function (n, push) { const it = _ncAdd(sitQuiet(n), push); try { const c = tgCfg(); if (!it.muted && !it.noTg && tgOn() && tgKind(c, it.kind)) tgSend(tgText(it)); } catch (e) {} return it; };   // noTg: in-app only
 ncPhoneHook = { ready: tgOn, get: k => tgKind(tgCfg(), k), setup: () => { ncShow(false); openTGSettings(); },      // the Phone column in Notification settings
   set: (k, on) => { const c = tgCfg() || {}; lsSet(TG_KEY, { ...c, kinds: { ...(c.kinds || {}), [k]: on } }); },
   reset: () => { const c = tgCfg(); if (c && c.kinds) { delete c.kinds; lsSet(TG_KEY, c); } } };
@@ -10833,7 +11113,8 @@ function fundSignals() {
 }
 function fundCardsData() {
   const S = fundSignals(), mf = typeof medianFunding === "function" && data ? medianFunding() : null, btc = typeof bySym !== "undefined" && bySym.BTCUSDT;
-  const RK = riskRead(), rkL = RK.level ? [0, `Event risk: ${RK.items[0].short}. Take profit sooner, stops to break-even at 1R`] : null;     // first among the warnings
+  const RK = riskRead(), sitL = c => { const st = sitFor({ sym: c.sym, name: c.k === "US dollar" ? "US Dollar Index" : c.k }, Date.now(), sitWins()); return st.state === "sit" ? [0, `Sit out: ${st.win.label} until ${phtDay(st.win.end).slice(0, 3)} ${phtHM(st.win.end)}`] : null; };
+  const rkL = RK.level ? [0, `Event risk: ${RK.items[0].short}. Take profit sooner, stops to break-even at 1R`] : null;     // first among the warnings
   const trend = (w, lbl) => w == null ? null : w >= 1 ? [+1, `${lbl} up ${w.toFixed(1)}% this week`] : w <= -1 ? [-1, `${lbl} down ${Math.abs(w).toFixed(1)}% this week`] : null;
   const realL = S.real == null ? null : S.real <= -0.08 ? [+1, `Real yields falling (${Math.round(S.real * 100)}bp in a month)`] : S.real >= 0.08 ? [-1, `Real yields rising (+${Math.round(S.real * 100)}bp in a month)`] : null;
   const usdW = S.dollar && S.dollar.w;
@@ -10873,7 +11154,7 @@ function fundCardsData() {
     { k: "Oil (WTI)", sym: wti && wti.symbol, px: wti && wti.price, chg: wti && wti.chg24h, L: [crL, usdL, riskL(+1), trend(wti && wti.ret7 != null ? wti.ret7 * 100 : null, "Oil"), oilEv || evL, ovL, crowd(S.cot("Crude oil"), "oil")] },
     { k: "Bitcoin", sym: btc && "BTCUSDT", px: btc && btc.price, chg: btc && btc.chg24h, L: [cbL("USD", -1), riskL(+1), lqL, usdW == null ? null : usdW <= -0.5 ? [+1, "The dollar is weaker this week"] : usdW >= 0.5 ? [-1, "The dollar is stronger this week"] : null,
       trend(btc && btc.ret7 != null ? btc.ret7 * 100 : null, "Bitcoin"), mf != null && mf > 0.0003 ? [0, "Funding is high: longs are crowded"] : null, S.fng != null && S.fng >= 75 ? [0, `Extreme greed (${S.fng}): late to chase`] : S.fng != null && S.fng <= 25 ? [0, `Extreme fear (${S.fng}): often near lows`] : null] }
-  ].map(c => { const L = [rkL, ...c.L, surLine(c.k), seasLine(c.k)].filter(Boolean), sc = L.reduce((a, x) => a + x[0], 0);
+  ].map(c => { const L = [sitL(c), rkL, ...c.L, surLine(c.k), seasLine(c.k)].filter(Boolean), sc = L.reduce((a, x) => a + x[0], 0);
     return { ...c, L: L.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])), sc, v: sc >= 2 ? ["up", "Tailwind: favour longs"] : sc <= -2 ? ["dn", "Headwind: favour shorts"] : ["", L.some(x => x[0]) ? "Mixed: no strong lean" : "Not enough data yet"] }; });
 }
 function fundReadHTML() {
@@ -10885,6 +11166,7 @@ function fundReadHTML() {
   const fc = fundCuts(); if (fc) bits.push(`${fCutsTxt(fc.n).replace(/^about /, "≈")} priced`);
   const su = typeof calLastSurprise === "function" ? calLastSurprise() : null; if (su) bits.push(`<b>${xEsc(su.x.title)}</b> ${xEsc(su.a.txt)} vs ${xEsc(su.x.forecast)} (${su.a.word})`);
   const RK = riskRead(); if (RK.level) bits.unshift(`<b class="${RK.level === 2 ? "dn" : "fam"}" title="${xEsc(RK.items.map(x => x.txt).join("\n"))}">⚠ Event risk: ${xEsc(RK.items[0].short)}</b>`);
+  const sn = RK.sit.find(x => x.state === "sit"); if (sn) bits.unshift(`<b class="dn" title="${xEsc(RK.sit.map(x => x.line).join("\n"))}">⚠ Sit out: ${xEsc(sn.win.label)}</b>`);
   const nx = S.ev || null; if (nx) bits.push(`next: <b>${xEsc(nx.ccy + " " + nx.title)}</b> in ${inTxt(nx.at - Date.now())}`); else if (S.fomc) bits.push(`next: <b>Fed decision</b> in ${inTxt(S.fomc - Date.now())}`);
   const card = c => `<div class="fcard" data-fmk="${xEsc(c.k)}" role="button" tabindex="0" title="Open the ${xEsc(c.k)} brief"><div class="ft"><b>${c.k}</b>${c.est ? `<span class="mu" title="Estimated from its six currencies (EUR, JPY, GBP, CAD, SEK, CHF); SEK needs your broker">est.</span>` : ""}<span class="fpx">${c.px != null ? `<span class="flp" data-fp="${xEsc(c.sym || "")}">${fmtPrice(c.px)}</span> ` : ""}<span class="${fCls(c.chg)} flc">${c.chg != null ? fPct(c.chg) : ""}</span></span></div>
     <span class="fverd ${c.v[0]}">${c.v[1]}</span><ul class="fwhy">${[...c.L.filter(x => x[0]).slice(0, 3), ...c.L.filter(x => !x[0]).slice(0, 2)].map(([w, t]) => `<li class="${w > 0 ? "" : w < 0 ? "" : "fwatch"}"><i class="${w > 0 ? "up" : w < 0 ? "dn" : ""}">${w > 0 ? "▲" : w < 0 ? "▼" : "⚠"}</i><span>${xEsc(t)}</span></li>`).join("") || `<li class="mu">Waiting for data…</li>`}</ul></div>`;
@@ -11133,7 +11415,6 @@ async function cbList(ccy, now = Date.now()) {         // the bank's decisions, 
   if (!L.length && err) throw err;
   return L;
 }
-const CB_DECISION = /\b(rate|statement|policy decision)\b/i, CB_NOT_DECISION = /minutes|votes|speaks|speech|testimony|press conference|report|accounts|summary of opinions|hearing/i;   // a decision, not its minutes or a speech
 function cbDue(now = Date.now()) {                     // banks with a high-impact decision from 2 minutes before to 90 minutes after
   const due = new Set(); (typeof calAll === "function" ? calAll() : []).forEach(e => { if (CB_BANKS[e.ccy] && e.impact === "High" && e.type === "Central Bank" && CB_DECISION.test(e.title || "") && !CB_NOT_DECISION.test(e.title || "") && now >= e.at - 2 * 60e3 && now <= e.at + 90 * 60e3) due.add(e.ccy); });
   return [...due];
@@ -11497,6 +11778,14 @@ const TR = { sym: null, side: "buy", type: "market", armed: 0, log: [], busy: fa
 const trLive = () => page === "trade" || (typeof DK !== "undefined" && DK.ticketIn);   // the ticket is on screen: the Trade page, or beside a chart tab (desk: dkTicketHost)
 const trEsc = v => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function trLog(msg, bad) { TR.log.unshift({ at: Date.now(), msg, bad: !!bad }); TR.log = TR.log.slice(0, 30); if (page === "trade") trRenderLog(); if (typeof dkTkLog === "function") dkTkLog(); }   // dkTkLog: the ticket beside the chart
+function sitGate(sym) {                         // News sit-out: a new order on a market that is in a sit-out or careful window needs one more click → null | { f, text, ask, note }; never throws, so it can't block an order
+  try {
+    const now = Date.now(), f = sitFor({ sym, name: trName(sym) }, now, sitWins(now)), D = t => phtDay(t).slice(0, 3);
+    if (f.state === "sit") return { f, text: `${f.short.replace("Sit out · ", "")} until ${D(f.until)} ${phtHM(f.until)}. You planned to keep risk off the table.`, ask: "Sit out: place anyway?", note: `Placed during a sit-out (${f.win.label})` };
+    if (f.state === "careful") return { f, text: `${f.msg} Spreads widen and fills slip around releases.`, ask: "Careful: place anyway?", note: `Placed during a careful window (${f.win.title})` };
+  } catch (e) {}
+  return null;
+}
 
 /* ---- cTrader trading connection (separate from the price feed: it can sit on a demo server while prices come from live) ---- */
 const CTT = { ws: null, state: "off", err: null, seq: 0, pending: new Map(), hb: null, acct: null, accounts: [], live: false, symbols: {}, byId: {}, specs: {}, spots: {}, positions: [], orders: [], pnl: {}, info: null, connecting: null };
@@ -11760,8 +12049,9 @@ function trPreview() {
   $("trRR").innerHTML = [e && sl ? `Stop ${(Math.abs(e - sl) / e * 100).toFixed(2)}% away` : "", rr ? `<b>${rr.toFixed(2)}R</b>` : ""].filter(Boolean).join(" · ");
   const b = $("trGo"), unit = v === "mx" ? "contracts" : "lots";
   b.className = `btn trgo ${TR.side}`; b.disabled = !!err || TR.busy;
-  b.textContent = TR.armed > Date.now() ? `Confirm ${TR.side} ${size || ""} ${unit}` : `${TR.side === "buy" ? "Buy" : "Sell"} ${size || ""} ${unit} ${TR.sym ? trName(TR.sym) : ""} ${TR.type === "market" ? "at market" : TR.type === "limit" ? "limit" : "stop"}`;
-  $("trWarn").textContent = err || "";
+  const sg = TR.armed > Date.now() && TR.sym ? sitGate(TR.sym) : null;   // armed on a sit-out market: the label and the warning say so
+  b.textContent = sg ? sg.ask : TR.armed > Date.now() ? `Confirm ${TR.side} ${size || ""} ${unit}` : `${TR.side === "buy" ? "Buy" : "Sell"} ${size || ""} ${unit} ${TR.sym ? trName(TR.sym) : ""} ${TR.type === "market" ? "at market" : TR.type === "limit" ? "limit" : "stop"}`;
+  $("trWarn").textContent = err || (sg ? sg.text : "");
   const ln = $("trLevNote"); if (ln) { ln.hidden = !TR.sym || v !== "mx"; if (TR.sym && v === "mx") mxtLevUi("trLev", "trLevAuto", "trMargin", "trLevNote", mxtLev(TR.sym, e, sl, size)); }
 }
 async function trSizeCalc(sym, e, sl, risk, man) {   // → { qty, unit, txt, risk, ccy, below, bal, bccy, src }; man > 0 = a typed account size, else the account's own balance
@@ -12128,9 +12418,9 @@ function qtUpdate() {                            // the numbers in the box: pric
   if (v === "mx" && !QT.tickBusy && Date.now() - ((MXT.tick[mxF(sym)] || {}).at || 0) > 3000) { QT.tickBusy = true; mxtTick(sym).finally(() => { QT.tickBusy = false; }); }
   const Lb = qtLevels(sym, "buy"), Ls = qtLevels(sym, "sell"), L = QT.side === "sell" ? Ls : Lb, unit = v === "ct" ? "Lots" : "Contracts";
   if (!L) { set("qtNote", "Waiting for a live price…"); return; }
-  const F = x => chFmt(x, L.live), name = (lv, sd) => lv.type === "market" ? `${sd} market` : `${sd} ${lv.type}`, size = qtSize(sym, L), armed = qtArmedOn(sym) ? QT.armed.side : null;   // "Click again to send" only where the next click does
-  set("qtBuyL", armed === "buy" ? "Click again to send" : name(Lb, "Buy")); set("qtBuyP", F(Lb.type === "market" ? Lb.live : Lb.e));
-  set("qtSellL", armed === "sell" ? "Click again to send" : name(Ls, "Sell")); set("qtSellP", F(Ls.type === "market" ? Ls.live : Ls.e));
+  const F = x => chFmt(x, L.live), name = (lv, sd) => lv.type === "market" ? `${sd} market` : `${sd} ${lv.type}`, size = qtSize(sym, L), armed = qtArmedOn(sym) ? QT.armed.side : null, sgA = armed ? sitGate(sym) : null, again = sgA ? sgA.ask : "Click again to send";   // "Click again to send" only where the next click does
+  set("qtBuyL", armed === "buy" ? again : name(Lb, "Buy")); set("qtBuyP", F(Lb.type === "market" ? Lb.live : Lb.e));
+  set("qtSellL", armed === "sell" ? again : name(Ls, "Sell")); set("qtSellP", F(Ls.type === "market" ? Ls.live : Ls.e));
   set("qtSpread", F(Math.max(0, Lb.live - Ls.live)));
   set("qtSzL", QT.sizeBy === "risk" ? `${unit} · ${QT.risk}% risk` : $("qtBox").classList.contains("dk") ? unit : `${unit} · spread ${F(Math.abs((L.q.ask || 0) - (L.q.bid || 0)))}`);
   const inp = $("qtSize"); if (QT.sizeBy === "risk") { inp.readOnly = true; if (document.activeElement !== inp) inp.value = size > 0 ? size : "—"; } else inp.readOnly = false;
@@ -12158,7 +12448,8 @@ async function qtPlace(side) {
   const size = qtSize(sym, L), live = v === "ct" ? CTT.live : true, ask = live ? QT.cfLive : QT.cfDemo;
   if (!(size > 0)) { QT.err = QT.sizeBy === "risk" ? "Size isn't worked out yet: turn on the stop, or wait a second." : "Type a size first."; qtUpdate(); return; }
   if (v === "mx" && L.type === "stop") { qtUpdate(); return; }
-  if (ask && !(qtArmedOn(sym) && QT.armed.side === side)) { QT.armed = { side, sym, acct: qtArmKey(sym), until: Date.now() + 5000 }; qtUpdate(); setTimeout(qtUpdate, 5100); return; }   // an arm counts only on the market and account it was made on
+  const sg = sitGate(sym);   // a sit-out or careful window asks too, even with the confirm off
+  if ((ask || sg) && !(qtArmedOn(sym) && QT.armed.side === side)) { QT.armed = { side, sym, acct: qtArmKey(sym), until: Date.now() + 5000 }; if (sg) QT.err = sg.text; qtUpdate(); setTimeout(() => { if (sg && QT.err === sg.text && !qtArmedOn(sym)) QT.err = ""; qtUpdate(); }, 5100); return; }   // an arm counts only on the market and account it was made on
   QT.armed = null; const o = { side, type: L.type, price: L.e, sl: QT.sl ? L.sl : null, tp: QT.tp ? L.tp : null }, unit = v === "ct" ? "lots" : "contracts";
   qtBusy(true);
   try {
@@ -12167,7 +12458,7 @@ async function qtPlace(side) {
     else { const r = mxtLev(sym, L.e, o.sl, size), auto = trCfg().levAuto !== false;
       if (auto && !r) throw new Error("still working out the leverage; try again in a second"); if (auto && r.block) throw new Error(r.warn);
       await mxtPlace({ ...o, sym, contracts: size, price: L.type === "market" ? L.live : L.e, lev: auto ? r.lev : +QT.lev || 10, openType: 1 }); }
-    trLog(`Quick trade: ${side} ${size} ${unit} ${trName(sym)} (${L.type})`);
+    trLog(`Quick trade: ${side} ${size} ${unit} ${trName(sym)} (${L.type})`); if (sg) trLog(sg.note);
     toast(`${side === "buy" ? "Buy" : "Sell"} ${L.type === "market" ? "at market" : L.type + " order"} sent for ${chEsc(trName(sym))}. It shows on the chart as a line.`);
     const st = QT.lv[sym]; if (st) st.e = null;
     if (v === "ct") cttRefresh().catch(() => {}); else mxtRefresh();
@@ -12384,7 +12675,8 @@ async function trFromPos(d) {                   // a Long/Short position on the 
   const check = () => { const { e, sl, tp } = lv(), q = parseFloat($("tpSize").value), type = $("tpType").value, ref = type === "market" ? now() : e;
     let w = ""; if (ref && (side === "buy" ? sl >= ref : sl <= ref)) w = `The stop is on the wrong side of the ${type === "market" ? "current price" : "entry"} for a ${side}.`;
     else if (ref && tp && (side === "buy" ? tp <= ref : tp >= ref)) w = `The target is on the wrong side for a ${side}.`;
-    warn(w || $("tpWarn").dataset.size || ""); $("tpGo").disabled = !(q > 0) || !!w; };
+    const sa = $("tpGo").dataset.armed === "1" ? sitGate(sym) : null;   // armed on a sit-out market: its reason stays up while the arm lasts
+    warn(w || (sa ? sa.text : "") || $("tpWarn").dataset.size || ""); $("tpGo").disabled = !(q > 0) || !!w; };
   const sizeIt = async () => { const { e, sl } = lv(), my = ++seq;
     try { const ds = chDS(d), r = await trSizeCalc(sym, e, sl, parseFloat($("tpRisk").value) || 0, ds.am === "manual" ? +ds.acct || 0 : 0); if (my !== seq) return;
       if (!manual) $("tpSize").value = r.qty; $("tpNote").textContent = r.note; $("tpWarn").dataset.size = r.below ? "That size is below the market's minimum." : ""; }
@@ -12415,14 +12707,16 @@ async function trFromPos(d) {                   // a Long/Short position on the 
     $("trPrice").value = f(e); $("trSL").value = f(sl); if (tp) $("trTP").value = f(tp); $("trSize").value = size; $("trRisk").value = risk; trPreview(); };
   $("tpGo").onclick = async () => {
     const { e, sl, tp } = lv(), type = $("tpType").value, size = parseFloat($("tpSize").value), ref = type === "market" ? now() : e; check(); if ($("tpGo").disabled) return;
-    if (trCfg().confirm && $("tpGo").dataset.armed !== "1") { $("tpGo").dataset.armed = "1"; $("tpGo").textContent = `Confirm ${side} ${size} ${unit}`; setTimeout(() => { if ($("tpGo")) { $("tpGo").dataset.armed = ""; $("tpGo").textContent = "Place order"; } }, 5000); return; }
+    const sg = sitGate(sym);   // a sit-out or careful window asks too, even with the confirm off
+    if ((trCfg().confirm || sg) && $("tpGo").dataset.armed !== "1") { $("tpGo").dataset.armed = "1"; $("tpGo").textContent = sg ? sg.ask : `Confirm ${side} ${size} ${unit}`; if (sg) warn(sg.text);
+      setTimeout(() => { if ($("tpGo")) { $("tpGo").dataset.armed = ""; $("tpGo").textContent = "Place order"; if (sg && $("tpWarn").textContent === sg.text) check(); } }, 5000); return; }
     $("tpGo").disabled = true; warn("");
     try {
       if (v === "ct") { if (CTT.live && !trCfg().live) throw new Error("this is a live account but live trading is off"); await cttPlace({ x: cttSym(sym), side, type, lots: size, price: e, sl, tp }); }
       else { const r = mxtLev(sym, type === "market" ? ref : e, sl, size), auto = trCfg().levAuto !== false;
         if (auto && !r) throw new Error("still working out the leverage; try again in a second"); if (auto && r.block) throw new Error(r.warn);
         await mxtPlace({ sym, side, type, contracts: size, price: type === "market" ? ref : e, sl, tp, lev: auto ? r.lev : +$("tpLev").value || 10, openType: auto ? 1 : +$("tpMargin").value || 1 }); }
-      trLog(`Chart order: ${side} ${size} ${unit} ${trName(sym)} (${type})`); trPosClose(); toast(`${side === "buy" ? "Buy" : "Sell"} order sent for ${chEsc(trName(sym))}. It shows on the chart as a line, and under Trade → Positions &amp; orders.`);
+      trLog(`Chart order: ${side} ${size} ${unit} ${trName(sym)} (${type})`); if (sg) trLog(sg.note); trPosClose(); toast(`${side === "buy" ? "Buy" : "Sell"} order sent for ${chEsc(trName(sym))}. It shows on the chart as a line, and under Trade → Positions &amp; orders.`);
     } catch (x) { warn("Order not sent: " + x.message); $("tpGo").disabled = false; $("tpGo").dataset.armed = ""; $("tpGo").textContent = "Place order"; }
   };
   try {
@@ -12450,8 +12744,8 @@ async function trSubmit() {
     catch (e) { trLog(`Order not sent: not connected (${e.message})`, true); }
     TR.busy = false; trPreview(); return;
   }
-  const tc = trCfg();
-  if (tc.confirm && !(TR.armed > Date.now())) { TR.armed = Date.now() + 5000; trPreview(); setTimeout(trPreview, 5100); return; }
+  const tc = trCfg(), sg = sitGate(TR.sym);
+  if ((tc.confirm || sg) && !(TR.armed > Date.now())) { TR.armed = Date.now() + 5000; trPreview(); setTimeout(trPreview, 5100); return; }
   TR.armed = 0; TR.busy = true; trPreview();
   const s = TR.sym, size = trNum("trSize"), o = { side: TR.side, type: TR.type, price: trNum("trPrice"), sl: trNum("trSL"), tp: trNum("trTP") };
   try {
@@ -12460,6 +12754,7 @@ async function trSubmit() {
     else { const e = o.type === "market" ? trEntry() : o.price, r = mxtLev(s, e, o.sl, size), auto = tc.levAuto !== false;
       if (auto && !r) throw new Error("still working out the leverage; try again in a second"); if (auto && r.block) throw new Error(r.warn);
       await mxtPlace({ ...o, sym: s, contracts: size, price: e, lev: auto ? r.lev : +$("trLev").value || 10, openType: auto ? 1 : +$("trMargin").value || 1 }); }
+    if (sg) trLog(sg.note);
   } catch (e) { trLog(`Order not sent: ${e.message}`, true); $("trWarn").textContent = e.message; }
   TR.busy = false; trPreview();
 }
@@ -13529,7 +13824,7 @@ function fcDayCheck(top, now, st, rowsAt) {           // st = the store's day, r
 }
 const fcGroupWord = k => { const l = FC_GROUPS[k] ? FC_GROUPS[k].label : String(k); return l === "US indices" ? l : l.toLowerCase(); };
 function fcNotify(shift, dayAlerts) {                 // the bell cards: the shift, then each new runner
-  if (shift && shift.alert && shift.to) ncAdd({ kind: "Money flow", icon: "🧭", action: "focus", title: `The flow has shifted to ${FC_GROUPS[shift.to].label}`,
+  if (shift && shift.alert && shift.to) ncAdd({ kind: "Money flow", icon: "🧭", action: "focus", title: `The flow has shifted to ${FC_GROUPS[shift.to].label}`, sitSym: (((FC.live && FC.live.top3) || []).find(i => i.k === shift.to) || {}).sym,
     detail: `Live ${shift.score} vs ${fcGroupWord(shift.from)} ${shift.vs} · this week's call was ${fcGroupWord(shift.from)}` });
   (dayAlerts || []).forEach(i => {
     const bits = [i.pace != null ? `Moving ${(Math.round(i.pace * 10) / 10).toFixed(1)}× its usual pace` : null, i.dir ? `1H and 4H ${i.dir}` : null, i.used != null ? `${Math.round(i.used)}% of a day used` : null].filter(Boolean);
@@ -13582,7 +13877,7 @@ function fcTodayHTML(rows, day, now) {                 // "Top 3 today · live 2
   const row = (i, n) => { const s = day.since && day.since[i.sym], since = s ? `since ${phtHM(s)}` : "", b = fcRowBits(i);
     const full = [`${i.name}${i.dir ? " " + fcArrow(i.dir) : ""}`, ...b, since].filter(Boolean).join(" · ");
     return `<button class="fcrow" data-fs="${xEsc(i.sym)}" aria-label="${xEsc(full)}" title="Open the chart"><span class="rk">${n + 1}</span>
-      <b class="fcnm">${xEsc(i.name)}${i.dir ? ` <span class="${i.dir === "up" ? "up" : "dn"}">${fcArrow(i.dir)}</span>` : ""}</b><span class="fcwhy">${b.join("&nbsp;· ")}</span><span class="meta fcsince">${since}</span></button>`; };
+      <b class="fcnm">${xEsc(i.name)}${i.dir ? ` <span class="${i.dir === "up" ? "up" : "dn"}">${fcArrow(i.dir)}</span>` : ""}${sitTagHTML({ sym: i.sym, name: i.name }, now)}</b><span class="fcwhy">${b.join("&nbsp;· ")}</span><span class="meta fcsince">${since}</span></button>`; };
   const none = rows.some(r => fcGroupOf(r) && dayUsed(r.day, r.price)) ? "Not enough markets loaded" : "Nothing is open right now";   // open markets without pace data vs all closed
   return `<div class="fctoday"><div class="pbhead"><h2>Top 3 today</h2><span class="meta fcmeta fcwhen">${stamp}</span></div>
     ${top.length ? `<div class="fctop">${top.map(row).join("")}</div>` : `<div class="empty">${none}</div>`}</div>`;
@@ -13605,6 +13900,12 @@ function fcEventsHTML(w, now) {                        // the next 3 high-impact
   const L = (typeof calAll === "function" ? calAll() : []).filter(x => x.impact === "High" && x.type !== "Earnings" && x.at > now && x.at < w.open + 7 * 864e5).slice(0, 3);
   return L.length ? `<p class="fcline fcev"><span class="mute">${w.next ? "Next week" : "This week"}:</span> ${L.map(x => `${fcWhen(x.at)} ${xEsc([x.ccy === "USD" ? "US" : x.ccy, x.title].filter(Boolean).join(" "))}`).join(" · ")}</p>` : "";
 }
+function fcSitText(c, now) {                           // " Sit out until Thu 9:00 AM (Fed week), then trade it." when a top-3 market of the leading group is in a sit-out
+  try { const wins = sitWins(now);
+    for (const i of (c.top3 || []).filter(x => x.k === c.leader)) { const s = sitFor({ sym: i.sym, name: i.name }, now, wins);
+      if (s.state === "sit") return ` Sit out until ${phtDay(s.win.end).slice(0, 3)} ${phtHM(s.win.end)} (${s.win.label}), then trade it.`; } } catch (e) {}
+  return "";
+}
 function fcWeekHTML(live, now, w) {                    // the week's call (or the live ranking while it loads), why, its top 3, the live line and the week's events
   const call = FC.call && FC.call.key === w.key ? FC.call : null, src = call || live;
   const lead = src && src.leader ? `<span class="fclead">${FC_GROUPS[src.leader].label}</span>` : "";
@@ -13618,10 +13919,10 @@ function fcWeekHTML(live, now, w) {                    // the week's call (or th
   const y = src && src.leader && src.why && src.why[src.leader], lean = !y ? "" : src.leader === "fx" ? (y.ccy ? `${fcCcyName(y.ccy)} ${y.dir}` : y.dir || "")
     : y.dir === "up" ? "leaning up" : y.dir === "down" ? "leaning down" : y.dir ? "two-way" : "";
   const whyL = y && y.reasons && y.reasons.length ? `<p class="fcline fcwhyl">Why ${fcGroupWord(src.leader)}${lean ? ", " + lean : ""}: ${y.reasons.map(xEsc).join(" · ")}</p>` : "";
-  const t3 = src && src.top3 && src.top3.length ? `<div class="fcline fct3"><span class="mute">Top 3 this week:</span>${src.top3.map(i => `<button class="qchip" data-fs="${xEsc(i.sym)}" title="Open the chart">${xEsc(i.name)}${i.trend ? " " + fcArrow(i.trend) : ""}${i.range != null ? ` <span>${fcPct(i.range)}</span>` : ""}</button>`).join("")}</div>` : "";
+  const t3 = src && src.top3 && src.top3.length ? `<div class="fcline fct3"><span class="mute">Top 3 this week:</span>${src.top3.map(i => `<button class="qchip" data-fs="${xEsc(i.sym)}" title="Open the chart">${xEsc(i.name)}${i.trend ? " " + fcArrow(i.trend) : ""}${i.range != null ? ` <span>${fcPct(i.range)}</span>` : ""}${sitTagHTML({ sym: i.sym, name: i.name }, now)}</button>`).join("")}</div>` : "";
   return `<div class="pbhead"><h2>${w.next ? "Next week" : "Focus this week"}</h2><span class="meta fcmeta">${meta}</span></div>
     ${sh ? `<div class="fcshift">The flow has shifted to ${FC_GROUPS[sh.to].label} since Monday <span class="meta">live ${sh.score} vs ${fcGroupWord(sh.from)} ${sh.vs}</span></div>` : ""}
-    ${note ? `<p class="fcnote">${note}</p>` : ""}<div class="xbars">${bars}</div>${whyL}${t3}${call && live && !w.next ? fcNowHTML(call, live) : ""}${fcEventsHTML(w, now)}`;
+    ${note ? `<p class="fcnote">${note}</p>` : ""}<div class="xbars">${bars}</div>${whyL}${call && fcSitText(call, now) ? `<p class="fcline fcsit">${xEsc(fcSitText(call, now).trim())}</p>` : ""}${t3}${call && live && !w.next ? fcNowHTML(call, live) : ""}${fcEventsHTML(w, now)}`;
 }
 let fcDrawOn = null;                                   // the call load the card already redraws after (one redraw per load)
 function renderFocus(rows, now = Date.now()) {         // draws only, from FC.call / FC.live / FC.day: never alerts or saves
@@ -13664,7 +13965,7 @@ function fcWeekLine(now = Date.now()) {                // Trading day, This week
   if (!c || c.key !== w.key || !FC_GROUPS[c.leader]) return "";
   const names = (c.top3 || []).filter(i => i.k === c.leader).slice(0, 2).map(i => i.name), sh = !w.next && FC.shift && FC.shift.key === w.key && FC_GROUPS[FC.shift.to] ? FC.shift.to : null;
   const read = FC.shift && FC.shift.key === w.key, since = w.next || !read ? "" : sh ? ` Since Monday: shifted to ${fcGroupWord(sh)}.` : ` Since Monday: still ${fcGroupWord(c.leader)}.`;   // "still" only once the shift was read this week
-  return `<p class="tdnote fcl"><button class="fclb" data-fcweek="1" title="Open the focus card">${w.next ? "Next week" : "Focus this week"}: ${FC_GROUPS[c.leader].label}${names.length ? ` (${names.map(xEsc).join(", ")})` : ""}.${since}</button></p>`;
+  return `<p class="tdnote fcl"><button class="fclb" data-fcweek="1" title="Open the focus card">${w.next ? "Next week" : "Focus this week"}: ${FC_GROUPS[c.leader].label}${names.length ? ` (${names.map(xEsc).join(", ")})` : ""}.${since}${xEsc(fcSitText(c, now))}</button></p>`;
 }
 function fcLineBind(el) { el.querySelectorAll("[data-fcs]").forEach(b => b.onclick = () => openChart(b.dataset.fcs)); el.querySelectorAll("[data-fcweek]").forEach(b => b.onclick = fcOpenCard); }
 </script>

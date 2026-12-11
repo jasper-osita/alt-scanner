@@ -280,7 +280,56 @@ async def part7(pg, q, wait):
     check("CLOSE: with the sit-out on, closing still goes through the book's own Sure? step only", N11() == n + 1, N11() - n)
     await j(RESTORE6)
 
-PARTS = [part1, part2, part3, part4, part5, part6, part7]
+# ---- part 8: the final review's fixes ----
+FOCUS8 = STUB + """const g = MACRO.rows.find(r => r.name === 'Gold'); if (!g) return 'no gold row';
+  window.__keep8 = { call: FC.call, day: FC.day }; const w = fcWeek(now);
+  FC.call = { key: w.key, open: w.open, at: now, leader: 'metals', groups: [], top3: [{ sym: g.symbol, name: 'Gold', k: 'metals' }] };
+  FC.day = { top: [{ sym: g.symbol, name: 'Gold', dir: 'up' }], since: { [g.symbol]: now - 3600e3 } };
+  goPage('macroov'); await new Promise(r => setTimeout(r, 300));
+  const read = () => { renderFocus(xRows()); const row = document.querySelector('#xFocus .fcrow'); if (!row) return null; const rk = row.querySelector('.rk').getBoundingClientRect(), sn = row.querySelector('.fcsince').getBoundingClientRect();
+    return [row.children.length, Math.round(rk.height), !!row.querySelector('.tag.sit'), sn.left >= rk.right]; };
+  window.sitWins = () => []; const off = read(); window.sitWins = () => window.__fed(); const on = read(); return [off, on];"""
+OPPSET8 = """const keep = { at: MACRO.at, kl: window.klines }; window.klines = () => new Promise(() => {}); SIT.k = {}; MACRO.at = 0; lsSet(RISK_SEEN, {}); NC.length = 0; SIT.oppSeen = {};"""
+OPPEND8 = """window.klines = keep.kl; MACRO.at = keep.at; SIT.k = {}; window.sitWins = window.__sw; SIT.wins = null;"""
+SAME8 = STUB + OPPSET8 + """const wins = [mk('sit', 'cpi', 'USD', now + 2 * H, now - 3 * H, now + 10 * H, 'US CPI', 'CPI day'), mk('opp', 'fed', 'USD', now - 30 * H, now - 3 * H, now + 10 * H, 'Fed decision', 'after the Fed')];
+  const lines = sitNow(now, wins).map(x => x.line); window.sitWins = () => wins; sitTick(); SIT.oppSeen['opp:fed:t'] = now - 4 * 60e3; sitTick();
+  const out = [lines, NC.filter(n => n.title.startsWith('✅')).length, !!lsGet(RISK_SEEN, {})['opp:fed:t']]; """ + OPPEND8 + " return out;"
+DIFF8 = STUB + OPPSET8 + """const wins = [mk('sit', 'nfp', 'USD', now + 2 * H, now - 3 * H, now + 10 * H, 'US NFP', 'NFP day'), mk('opp', 'ecb', 'EUR', now - 30 * H, now - 3 * H, now + 10 * H, 'ECB decision', 'after the ECB')];
+  const lines = sitNow(now, wins).map(x => x.line); window.sitWins = () => wins; sitTick(); SIT.oppSeen['opp:ecb:t'] = now - 4 * 60e3; sitTick();
+  const a = NC.filter(n => n.title.startsWith('✅')); const out = [lines, a.map(n => n.title), a.map(n => n.detail.slice(0, 40))]; """ + OPPEND8 + " return out;"
+GATE8 = STUB + """const c = x => sitCcys({ sym: x, name: x }).slice().sort().join('+'), gate = sitGate('MX:XAU_USDT');
+  const q = sitQuiet({ kind: 'Setups', sym: 'MX:XAU_USDT', title: 'x' }).title.slice(0, 8);
+  const keep = { c: localStorage.getItem(MXT_KEY), p: MXT.positions }; lsSet(MXT_KEY, { key: 'k', secret: 's' }); MXT.positions = [{ positionId: 5, symbol: 'EUR_USDT', positionType: 1 }];
+  window.sitWins = () => [mk('sit', 'ecb', 'EUR', now + 30 * H, now - 48 * H, now + 36 * H, 'ECB decision', 'ECB week')]; lsSet(RISK_SEEN, {}); NC.length = 0; sitTick();
+  const pos = NC.filter(n => n.title.startsWith('🛡️')).length; if (keep.c == null) localStorage.removeItem(MXT_KEY); else localStorage.setItem(MXT_KEY, keep.c); MXT.positions = keep.p; window.sitWins = window.__sw; SIT.wins = null;
+  return [gate && gate.ask, c('MX:XAU_USDT'), c('MX:NAS100_USDT'), c('XAUUSDT'), c('MX:EUR_USDT'), c('BTCUSDT'), c('MX:BTC_USDT'), q, pos];"""
+BACK8 = STUB + """const D = (d, h, m = 0) => Date.UTC(2027, 0, d, h, m), s = { id: 'sit:cpi:x', kind: 'sit', ev: 'cpi', ccy: 'USD', at: D(13, 13, 30), start: D(13, 1), end: D(14, 1), opp: D(14, 1), from: D(13, 1), title: 'US CPI', label: 'CPI day' };
+  const gold = { sym: 'CT:XAUUSD', name: 'Gold' }, n1 = D(13, 15), n2 = D(13, 17);
+  const msg = n => sitFor(gold, n, [s]).msg, line = n => sitNow(n, [s])[0].line;
+  lsSet(RISK_SEEN, {}); NC.length = 0; window.sitWins = () => [s]; sitTick(n2); const al = NC.filter(n => n.title.startsWith('🚫')).map(n => n.detail);
+  window.sitWins = window.__sw; SIT.wins = null; lsSet(RISK_SEEN, {}); NC.length = 0;
+  return [msg(n1).includes('back tomorrow from 9:00 AM'), msg(n2).includes('back today from 9:00 AM'), line(n1).includes('back tomorrow'), line(n2).includes('back today'), al.length === 1 && al[0].includes('back today from 9:00 AM'), msg(n2)];"""
+
+async def part8(pg, q, wait):
+    print("8) final review fixes")
+    j = lambda js, _q=q: _q("() => { " + js + " }")
+    ja = lambda js, _q=q: _q("async () => { " + js + " }")
+    r = await ja(FOCUS8)
+    ok = isinstance(r, list) and r[0] and r[1] and r[0][0] == r[1][0] == 4 and r[0][1] > 0 and r[1][1] <= r[0][1] + 2 and r[1][2] is True and r[1][3] is True
+    check("Focus: a tag keeps the row at 4 cells, rank cell doesn't grow, 'since' stays right of it", ok, r)
+    await j("if (window.__keep8) { FC.call = window.__keep8.call; FC.day = window.__keep8.day; } window.sitWins = window.__sw; SIT.wins = null; return 1;")
+    r = await ja(SAME8); check("same currency: a live sit-out replaces the opportunity day (no line, no alert, not stamped)", isinstance(r, list) and r[1] == 0 and r[2] is False and all("Opportunity day" not in x for x in r[0]), r)
+    r = await ja(DIFF8)
+    check("other currency: the opportunity line and alert stay and name the exception", isinstance(r, list) and any("Opportunity day after the ECB: euro pairs are back, except against the dollar (US NFP day: sit out). Trade Asia to New York today." == x for x in r[0])
+        and r[1] == ["✅ Opportunity day after the ECB: euro pairs are back, except against the dollar"] and r[2][0].startswith("US NFP day: dollar pairs sit out today. "), r)
+    r = await ja(GATE8)
+    check("MEXC and TradFi markets answer to their currencies; sitGate, sitQuiet and the position alert follow", r == ["Sit out: place anyway?", "USD", "USD", "USD", "EUR+USD", "USD", "USD", "Sit out ", 1], r)
+    r = await ja(BACK8)
+    check("back today after midnight, tomorrow before it (strip text, chip text, alert)", isinstance(r, list) and all(r[:5]), r)
+    await j(RESTORE6)
+
+
+PARTS = [part1, part2, part3, part4, part5, part6, part7, part8]
 async def main():
     serve()
     async with async_playwright() as pw:

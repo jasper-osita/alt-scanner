@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.10.2219">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.11.0900">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -3161,19 +3161,19 @@ function sitWindows(from, to, cal = []) {            // every window overlapping
 const SIT_SHORT = { USD: "dollar markets", EUR: "euro pairs", GBP: "pound pairs" };
 const SIT_WORDS = { USD: "dollar markets (dollar pairs, metals, US indices, coins)", EUR: "euro pairs", GBP: "pound pairs" };
 const phtWd = ms => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(ms + PHT_MS).getUTCDay()];
-const sitBack = w => phtDayKey(w.opp) === phtDayKey(w.at) + 1 ? "tomorrow" : phtWd(w.opp);      // when the market is back, in a word
+const sitBack = (w, now) => { const d = phtDayKey(w.opp) - phtDayKey(now == null ? w.at : now); return now != null && d === 0 ? "today" : d === 1 ? "tomorrow" : phtWd(w.opp); };      // when the market is back, in a word: today / tomorrow / the weekday, counted from now (from the release when now is missing)
 function sitCcys(m) {            // which currencies' news a market answers to: a pair → its two, the dollar index, metals, US indices and coins → the dollar
   m = m || {}; const raw = String(m.sym || ""), sym = raw.toUpperCase().replace(/CT:|MX:|_|\//g, "");
   const row = typeof MACRO !== "undefined" && MACRO.by ? MACRO.by[m.sym] : null;
-  let name = m.name || (row && row.name) || "";
-  if (!name && sym) { const c = CT_CFD.find(x => x[1].includes(sym)); if (c) name = c[0]; }
+  const cfd = sym ? CT_CFD.find(x => x[1].includes(sym)) : null, mx = isMX(raw) && typeof MX_INFO !== "undefined" ? MX_INFO[raw.slice(3)] : null;
+  let cn = ""; if (raw && typeof chName === "function") { try { cn = chName(raw) || ""; } catch (e) {} }
   const set = new Set([...FX_PAIRS, ...FX_MORE].flatMap(p => [p.slice(0, 3), p.slice(3, 6)]));
   const pair = (a, b) => set.has(a) && set.has(b) ? (a === b ? [a] : [a, b]) : null;
-  const nm = /^([A-Za-z]{3})\/([A-Za-z]{3})$/.exec(name);
-  if (nm) { const p = pair(nm[1].toUpperCase(), nm[2].toUpperCase()); if (p) return p; }
+  const names = [m.name, row && row.name, cn, mx && mx[0], cfd && cfd[0]].filter(Boolean);      // the raw symbol often arrives as the name (MEXC, TradFi): try each, move on when one says nothing
+  for (const name of names) { const nm = /^([A-Za-z]{3})\/([A-Za-z]{3})$/.exec(name); if (nm) { const p = pair(nm[1].toUpperCase(), nm[2].toUpperCase()); if (p) return p; } }
   if (/^[A-Z]{6}$/.test(sym)) { const p = pair(sym.slice(0, 3), sym.slice(3)); if (p) return p; }
-  if (name === "US Dollar Index" || FC_GROUPS.metals.names.includes(name) || FC_GROUPS.idx.names.includes(name)) return ["USD"];
-  if (/(USDT|USDC)$/.test(sym) && !/^CT:/i.test(raw) && !isMX(raw) && !TRADFI_SYMS.has(m.sym) && !TRADFI_SYMS.has(raw) && !row) return ["USD"];
+  if (names.some(name => name === "US Dollar Index" || FC_GROUPS.metals.names.includes(name) || FC_GROUPS.idx.names.includes(name))) return ["USD"];
+  if (/(USDT|USDC)$/.test(sym) && !/^CT:/i.test(raw) && !(isMX(raw) && mx) && !TRADFI_SYMS.has(m.sym) && !TRADFI_SYMS.has(raw) && !row) return ["USD"];
   return [];
 }
 const sitRank = w => { const i = SIT_ORDER.indexOf(w.ev); return i < 0 ? 99 : i; };
@@ -3190,7 +3190,7 @@ function sitFor(m, now, wins) {            // the one answer for a market now: s
   if (win.kind === "sit") {
     state = "sit"; short = `Sit out · ${win.label}`;
     msg = B ? `${win.label}: sit out until ${D(win.end)} ${HM(win.end)}. The ${B.bank} decides ${D(win.at)} ${HM(win.at)}; ${phtWd(win.opp)} from ${HM(win.opp)} is the opportunity day.`
-      : `US ${win.label}: sit out today. ${win.ev.toUpperCase()} at ${HM(win.at)}; back ${sitBack(win)} from ${HM(win.opp)}.`;
+      : `US ${win.label}: sit out today. ${win.ev.toUpperCase()} at ${HM(win.at)}; back ${sitBack(win, now)} from ${HM(win.opp)}.`;
   } else if (win.kind === "careful") {
     state = "careful"; const mins = Math.round((win.at - now) / 60e3), before = mins > 0;
     short = `Careful · ${win.label}${before ? ` ${mins}m` : ""}`;
@@ -3199,14 +3199,21 @@ function sitFor(m, now, wins) {            // the one answer for a market now: s
   } else { state = "opp"; short = "Opportunity day"; msg = `Opportunity day ${win.label}: trade Asia to New York today.`; }
   return { state, win, until: win.end, msg, short, also };
 }
+const SIT_PAIRS = { USD: "dollar pairs", EUR: "euro pairs", GBP: "pound pairs" }, SIT_CCYW = { USD: "dollar", EUR: "euro", GBP: "pound" };
+const sitWhy = w => SIT_BANKS[w.ev] ? w.label : `US ${w.label}`;      // "Fed week", "US NFP day"
+function sitOppHold(w, wins, now) {            // a live sit-out replaces an opportunity day for the same currency; a different currency's sit-out becomes the exception
+  const live = (wins || []).filter(x => x.kind === "sit" && x.start <= now && now < x.end);
+  return { same: live.some(x => x.ccy === w.ccy), other: live.filter(x => x.ccy !== w.ccy) };
+}
+const sitExcept = other => other.length ? `, except against the ${[...new Set(other.map(x => SIT_CCYW[x.ccy] || x.ccy))].join(" and the ")}` : "";
 function sitNow(now, wins) {            // one line per sit or opportunity window that is on now (not per market)
-  const live = (wins || []).filter(w => w.start <= now && now < w.end && (w.kind === "sit" || w.kind === "opp"));
+  const live = (wins || []).filter(w => w.start <= now && now < w.end && (w.kind === "sit" || w.kind === "opp")).filter(w => w.kind !== "opp" || !sitOppHold(w, wins, now).same);
   const rank = w => (w.kind === "sit" ? 0 : 100) + sitRank(w);
   return live.sort((a, b) => rank(a) - rank(b)).map(w => {
-    const D = t => phtDay(t).slice(0, 3);
-    const line = w.kind === "opp" ? `Opportunity day ${w.label}: ${SIT_SHORT[w.ccy]} are back. Trade Asia to New York today.`
+    const D = t => phtDay(t).slice(0, 3), o = w.kind === "opp" ? sitOppHold(w, wins, now).other : [];
+    const line = w.kind === "opp" ? `Opportunity day ${w.label}: ${SIT_SHORT[w.ccy]} are back${sitExcept(o)}${o.length ? ` (${o.map(x => `${sitWhy(x)}: sit out`).join("; ")})` : ""}. Trade Asia to New York today.`
       : SIT_BANKS[w.ev] ? `${w.label}: ${SIT_WORDS[w.ccy]}. Sit out until ${D(w.end)} ${phtHM(w.end)}.`
-      : `US ${w.label}: ${SIT_WORDS[w.ccy]}. Sit out today; back ${sitBack(w)} from ${phtHM(w.opp)}.`;
+      : `US ${w.label}: ${SIT_WORDS[w.ccy]}. Sit out today; back ${sitBack(w, now)} from ${phtHM(w.opp)}.`;
     return { win: w, state: w.kind, line };
   });
 }
@@ -4950,7 +4957,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.10.2219";
+const APP_VERSION = "2026.12.11.0900";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -10606,7 +10613,7 @@ function riskPositions() {                         // your real open trades (not
   const out = [];
   if (typeof CTT !== "undefined" && CTT.state === "ready") CTT.positions.forEach(p => { const td = p.tradeData || {}, x = CTT.byId[td.symbolId] || {}, buy = +td.tradeSide === 1, q = CTT.spots[td.symbolId] || {}, cur = buy ? q.bid : q.ask, en = +p.price, sl = +p.stopLoss || 0;
     const locked = !!sl && (buy ? sl >= en : sl <= en); out.push({ id: "ct" + p.positionId, sym: x.symbolName || "#" + td.symbolId, buy, locked, noStop: !sl, r: cur && sl && !locked ? (cur - en) / Math.abs(en - sl) * (buy ? 1 : -1) : null, pnl: CTT.pnl[p.positionId] ?? null }); });
-  if (typeof mxtOn === "function" && mxtOn()) MXT.positions.forEach(p => out.push({ id: "mx" + p.positionId, sym: String(p.symbol).replace("_", ""), buy: +p.positionType === 1, locked: false, noStop: true, r: null, pnl: typeof mxtUpnl === "function" ? mxtUpnl(p) : null }));
+  if (typeof mxtOn === "function" && mxtOn()) MXT.positions.forEach(p => out.push({ id: "mx" + p.positionId, sym: String(p.symbol).replace("_", ""), sitSym: "MX:" + p.symbol, buy: +p.positionType === 1, locked: false, noStop: true, r: null, pnl: typeof mxtUpnl === "function" ? mxtUpnl(p) : null }));
   return out;
 }
 function sitTick(now = Date.now()) {            // once a minute: a sit-out starting, an opportunity day starting, open trades going into a sit-out
@@ -10617,16 +10624,16 @@ function sitTick(now = Date.now()) {            // once a minute: a sit-out star
     if (!once(w.id, w.end)) return;
     const rate = !!SIT_BANKS[w.ev], what = rate ? "" : w.ev.toUpperCase();
     notify(`🚫 ${w.label}: sit out ${SIT_SHORT[w.ccy]} until ${D(w.end)} ${HM(w.end)}`,
-      `Off: ${SIT_WORDS[w.ccy]}. ${rate ? `${phtWd(w.opp)} from ${HM(w.opp)} is the opportunity day.` : `${what} at ${HM(w.at)}; back ${sitBack(w)} from ${HM(w.opp)}.`} You planned to keep risk off the table.`, { ...say, icon: "🚫" });
+      `Off: ${SIT_WORDS[w.ccy]}. ${rate ? `${phtWd(w.opp)} from ${HM(w.opp)} is the opportunity day.` : `${what} at ${HM(w.at)}; back ${sitBack(w, now)} from ${HM(w.opp)}.`} You planned to keep risk off the table.`, { ...say, icon: "🚫" });
   });
-  wins.filter(w => w.kind === "opp" && on(w) && !seen[w.id]).forEach(w => {
-    const t0 = SIT.oppSeen[w.id] || (SIT.oppSeen[w.id] = now), lines = sitBoxLines(now, wins), late = l => /not ready/.test(l);    // sitBoxLines also starts fetching the candles it lacks
+  wins.filter(w => w.kind === "opp" && on(w) && !seen[w.id] && !sitOppHold(w, wins, now).same).forEach(w => {      // same currency still sitting out: the opportunity day is replaced, never announced (and not stamped)
+    const o = sitOppHold(w, wins, now).other, t0 = SIT.oppSeen[w.id] || (SIT.oppSeen[w.id] = now), lines = sitBoxLines(now, wins), late = l => /not ready/.test(l);    // sitBoxLines also starts fetching the candles it lacks
     if (lines.some(late) && now - t0 < 3 * 60e3) return;                      // wait for the box reads, up to 3 minutes
     once(w.id, w.end); const ok = lines.filter(l => !late(l));
-    notify(`✅ Opportunity day ${w.label}: ${SIT_SHORT[w.ccy]} are back`, ok.length ? ok.join(" ") : "Box reads not ready yet.", { ...say, icon: "✅", tone: "up" });
+    notify(`✅ Opportunity day ${w.label}: ${SIT_SHORT[w.ccy]} are back${sitExcept(o)}`, o.map(x => `${sitWhy(x)}: ${SIT_PAIRS[x.ccy] || x.ccy} sit out today. `).join("") + (ok.length ? ok.join(" ") : "Box reads not ready yet."), { ...say, icon: "✅", tone: "up" });
   });
   riskPositions().forEach(p => {
-    const m = { sym: p.sym }, f = sitFor(m, now, wins); if (f.state !== "sit") return;
+    const m = { sym: p.sitSym || p.sym }, f = sitFor(m, now, wins); if (f.state !== "sit") return;
     const w = f.win, row = typeof MACRO !== "undefined" ? MACRO.rows.find(x => x.symbol === p.sym || x.symbol === "CT:" + p.sym || x.pair === p.sym) : null, name = row ? row.name : p.sym, side = p.buy ? "long" : "short";
     if (once(`pos:${p.id}:${w.id}`, w.end)) notify(`🛡️ You hold a ${name} ${side} into a ${w.label}`, `Decide before ${D(w.at)} ${HM(w.at)}: close it, take partial profit, or move the stop to break-even.`, { ...say, icon: "🛡️" });
     if (w.at > now && w.at - now <= 3600e3 && once(`pos:${p.id}:rel:${w.id.slice(4)}`, w.end))      // the same id the 1.5R rule builds from the release-hour item
@@ -13870,7 +13877,7 @@ function fcTodayHTML(rows, day, now) {                 // "Top 3 today · live 2
   const row = (i, n) => { const s = day.since && day.since[i.sym], since = s ? `since ${phtHM(s)}` : "", b = fcRowBits(i);
     const full = [`${i.name}${i.dir ? " " + fcArrow(i.dir) : ""}`, ...b, since].filter(Boolean).join(" · ");
     return `<button class="fcrow" data-fs="${xEsc(i.sym)}" aria-label="${xEsc(full)}" title="Open the chart"><span class="rk">${n + 1}</span>
-      <b class="fcnm">${xEsc(i.name)}${i.dir ? ` <span class="${i.dir === "up" ? "up" : "dn"}">${fcArrow(i.dir)}</span>` : ""}</b>${sitTagHTML({ sym: i.sym, name: i.name }, now)}<span class="fcwhy">${b.join("&nbsp;· ")}</span><span class="meta fcsince">${since}</span></button>`; };
+      <b class="fcnm">${xEsc(i.name)}${i.dir ? ` <span class="${i.dir === "up" ? "up" : "dn"}">${fcArrow(i.dir)}</span>` : ""}${sitTagHTML({ sym: i.sym, name: i.name }, now)}</b><span class="fcwhy">${b.join("&nbsp;· ")}</span><span class="meta fcsince">${since}</span></button>`; };
   const none = rows.some(r => fcGroupOf(r) && dayUsed(r.day, r.price)) ? "Not enough markets loaded" : "Nothing is open right now";   // open markets without pace data vs all closed
   return `<div class="fctoday"><div class="pbhead"><h2>Top 3 today</h2><span class="meta fcmeta fcwhen">${stamp}</span></div>
     ${top.length ? `<div class="fctop">${top.map(row).join("")}</div>` : `<div class="empty">${none}</div>`}</div>`;

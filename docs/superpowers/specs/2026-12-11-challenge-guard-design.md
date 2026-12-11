@@ -1,6 +1,6 @@
 # Challenge guard: automatic closes for prop firm challenges — design
 
-Status: draft for Jas to approve. Mockup: Design canvas, board "Challenge guard"
+Status: updated with Jas's answers, for approval. Mockup: Design canvas, board "Challenge guard"
 (https://claude.ai/artifact/CzLyyYsAivYdgtDQdWykv8).
 
 ## Why
@@ -24,22 +24,30 @@ futures-style rules such as a trailing drawdown), with the settings adjusted per
   already runs all the time and updates itself from GitHub.
 - **It doesn't need to be told he is away.** The guard in The Finder and the one on the Mac both watch all the time;
   whichever sees a limit first closes, the other finds nothing left to do.
+- **No Telegram for now.** Every guard alert is in the app only (bell, banner, sound). No phone messages, and no Telegram
+  token on the Mac.
+- **Target reached before the minimum trading days:** allow tiny trades (0.01 lots) that exit fast, to count the days left.
+- **Free Upstash Redis** holds the store, so the Mac can check in every 30 seconds.
+- **He is on Alpha Capital now**, so its presets come first.
 - **Build order:** after journal Tasks 1–4 (server login, log in/out, hiding trading when logged out), then the rest of the
   journal.
 
 ## Goals
 
 1. When equity reaches the profit target (plus a small buffer), every open trade on that account closes within ~2 seconds,
-   pending orders are cancelled, and new orders are blocked until Jas starts the next phase.
+   pending orders are cancelled, and new orders are blocked until Jas starts the next phase (or, if trading days are still
+   needed, limited to tiny day-counting trades: §3).
 2. The same for the daily loss limit (blocked until the day resets) and the max loss limit (blocked until he unblocks it).
 3. It keeps working with The Finder closed, the phone locked or the laptop asleep, as long as the Mac at home is on.
 4. Rules come from a firm preset or are typed in, for each challenge, and both guards use the same saved rules.
 5. Jas can see at a glance how far each limit is, in money, and gets a heads-up at 80% of the way.
-6. A phone alert when a limit closes the account, and when the Mac guard goes quiet while trades are open.
+6. An in-app alert (bell, banner, sound) when a limit closes the account, and a clear "Mac guard quiet since …" in The
+   Finder when the Mac stops checking in.
 
 ## Non-goals
 
 - Futures platforms, other brokers, MetaTrader.
+- Phone or Telegram alerts (maybe later).
 - Taking trades or managing exits trade by trade (trailing stops, partials). The guard only closes all and blocks.
 - Guaranteeing the firm's own numbers: the firm's server is the judge. The guard closes a buffer early (loss side) or late
   (target side) to allow for slippage, and says so.
@@ -51,9 +59,10 @@ futures-style rules such as a trailing drawdown), with the settings adjusted per
   can cost as much as a missed one.
 - Opening a trade, ever. Neither guard places an order other than a close or a cancel.
 - Silently not watching. If a guard can't see the account (logged out, socket down, Mac asleep), Jas must be able to see
-  that, and get a phone alert if trades are open.
+  that the moment it opens The Finder on any device.
 - Blocking or closing the wrong account: a rule belongs to one account (cTrader account id), never "the current account".
-- Breaking his rule on secrets: no cTrader or Telegram token in code, commits or chat.
+- Breaking his rule on secrets: no cTrader or Telegram token in code, commits or chat; the cTrader login is never written
+  to disk on the Mac.
 
 ## Constraints
 
@@ -79,13 +88,15 @@ futures-style rules such as a trailing drawdown), with the settings adjusted per
 3. **The Finder + a guard on our own always-on server.** Paid hosting, or a free cloud computer with a sign-up. Rejected
    for cost (no paid hosting); kept as a later move for the Mac guard.
 4. **The Finder + a guard on the Mac at home (chosen).** Free, uses the local app that already runs all the time and
-   updates itself. Works only while the Mac is on and online; covered by a "Mac went quiet" phone alert.
+   updates itself. Works only while the Mac is on and online; The Finder shows when the Mac went quiet.
 
 ## The design
 
 ### 1. A challenge (the settings)
 
-Stored per challenge in the journal store (`journal/guard.json`, same store, same ETag writes as the journal):
+Stored per challenge in the journal store (`journal/guard.json`, same store and same conditional writes as the journal).
+The store is free Upstash Redis (Jas approved): connect it before the journal build starts. The keeper already prefers Redis
+when it's connected, so the keeper, the journal and the guard all live there; the cTrader login is seeded into it once.
 
 - `id`, `name` (e.g. "Alpha Capital 100k · Alpha Pro 8%"), `venue` ("ct" | "mexc"), `acctId` (cTrader `ctidTraderAccountId`;
   MEXC: "mexc"), `acctLogin` (shown), `on` (guarding or paused).
@@ -96,12 +107,16 @@ Stored per challenge in the journal store (`journal/guard.json`, same store, sam
 - `max`: `{amount, type: "static" | "trailEod" | "trailLive", lockAtStart: bool}`.
 - `buffer` (default 0.05% of start): target closes at target + buffer, losses at limit − buffer.
 - `friClose`: `{on, at: "HH:MM" PHT}` (close all before the weekend; Friday night US = Saturday morning PHT).
-- `onHit`: `{cancelPending: true, block: true, phone: true}` (closing all is always on).
+- `onHit`: `{cancelPending: true, block: true, bell: true}` (closing all is always on).
+- `early`: what happens when the target comes before the minimum days: `{lots: 0.01, holdSec: 60}` (§3).
 - `warnAt`: 80 (% of the way to any limit).
 - `extras`: firm rules beyond the limits, each `{kind, value, enforce}`:
-  - `bestDay` (e.g. 40%): no day's profit over that share of total profit. Enforced: when today's profit reaches the cap,
+  - `bestDay` (e.g. 40%), with the phases it applies to (Alpha Capital: funded accounts with on-demand payouts only): no
+    day's profit over that share of total profit. Enforced: when today's profit reaches the cap,
     new orders are blocked for the rest of the day (closing open trades at the cap is a setting, off by default).
-  - `minDays` (e.g. 3 trading days) and `minProfitDays`: counted and shown, reminder only.
+  - `minDays` (e.g. 3 trading days per phase): counted and shown, and used by the early-target mode (§3). A trading day is
+    a firm day (from the reset) with at least one trade opened.
+  - `minProfitDays`: counted and shown, reminder only (tiny trades can't make profitable days).
   - `newsBan` (minutes either side of high-impact news): enforced in The Finder through `sitGate`/the sit-out windows; the
     Mac guard doesn't place orders, so it doesn't need it.
   - `weekendFlat`: turns `friClose` on.
@@ -109,11 +124,21 @@ Stored per challenge in the journal store (`journal/guard.json`, same store, sam
   (highest end-of-day balance, or highest equity for live trailing), `blocked {why, until}`, `hit` history, last heartbeat
   of each guard.
 
-**Presets** (`GUARD_PRESETS` in core): FTMO (2-step, 1-step), Alpha Capital (Alpha Pro 8%, Alpha Pro 10%, Alpha One),
-FundedNext (Stellar 2-step, 1-step), Funding Pips (2-step, 1-step), The5ers (High Stakes), and Blank. Each program lists its
-phases' targets, daily and max loss, max-loss type, daily basis, reset time and zone, and extras. Review sites disagree on
-some numbers (notably Alpha One), so every preset is checked against the firm's own rules page when built, carries
-`presetChecked`, and the setup screen asks Jas to confirm the numbers before the guard goes on.
+**Presets** (`GUARD_PRESETS` in core): Alpha Capital first (Alpha Pro 8%, 10%, 6%; Alpha One), then FTMO (2-step,
+1-step), FundedNext (Stellar 2-step, 1-step), Funding Pips (2-step, 1-step), The5ers (High Stakes), and Blank. Each program
+lists its phases' targets, daily and max loss, max-loss type, daily basis, reset time and zone, and extras.
+
+Alpha Capital, from its Terms and Conditions (via search; its own site is blocked from the build environment):
+- daily loss: Pro 8% = 4% balance-based, Pro 10% = 5% balance-based, Pro 6% = 3% on the higher of start-of-day balance or
+  equity; measured from the daily candle open at 00:00 broker time (GMT+2, GMT+3 in US summer) = 5 PM New York, so the
+  reset is stored as `17:00 America/New_York` (6 AM PHT in December, 5 AM in US summer);
+- minimum 3 trading days in each phase for Pro (and Swing), 1 for Alpha One;
+- best day 40% applies to on-demand payouts on funded accounts, not to the challenge phases.
+- Targets and max loss (Pro 8%: 8% then 5%, max 8% static; Pro 10%: 10% then 5%, max 10%; Pro 6%: 6% and 6%, max 6%) come
+  from review sites and still need checking against the firm's page, as do all of Alpha One's numbers.
+
+Every preset carries `presetChecked` (or "Not checked yet"), and the setup screen asks Jas to confirm each number before the
+guard goes on.
 
 ### 2. The math (core, shared by both guards)
 
@@ -141,6 +166,12 @@ positions opened during a block are closed by whichever guard sees them. Blocks 
 (he picks it; the rules change to that phase); daily → at the next reset; max → only by Jas, with a typed confirm; best day
 → at the next reset.
 
+**Target before the minimum days (early-target mode).** If the target is hit while the phase still needs trading days:
+everything closes as usual, then from the next firm day the account allows only trades of `early.lots` (0.01) lots. Each one
+is closed by the guard after `early.holdSec` (60 s), and the guard closes all if equity falls back to the target line
+(`start + target`). Anything bigger, or held longer, is closed by whichever guard sees it. The panel shows "Target reached ·
+days still needed: 2". When the days are done, the block becomes the normal "start the next phase" block.
+
 **Friday close-all** and the **80% heads-up** (once per limit per day) work the same way.
 
 ### 4. The guard in The Finder
@@ -151,7 +182,7 @@ positions opened during a block are closed by whichever guard sees them. Blocks 
 - UI on the Trade page: a "Challenge guard" panel (mockup): your challenges list, the three meters, the rules (firm / program
   / phase chips that fill the fields, then the fields), "Other rules on this challenge", the always-on guard status, and
   "What it did" (the log). A small meter chip in the Trade watch and the desk order ticket shows the nearest limit.
-- Bell kind "Challenge" (`NC_KINDS`), phone via Telegram as now.
+- Bell kind "Challenge" (`NC_KINDS`), in-app only: no phone column for it (`ncPhoneHook` skips it).
 
 ### 5. The guard on the Mac (always-on)
 
@@ -164,43 +195,29 @@ positions opened during a block are closed by whichever guard sees them. Blocks 
   the Mac guard reads the challenges from the journal store and borrows the cTrader login from the keeper in memory (never
   written to disk), renewing it the way devices do.
 - Watches each challenge account on one trading socket; re-reads rules every 60 s (and when The Finder on the Mac pokes
-  `localhost:8787/guard/poke` after a save). Writes a heartbeat every 30 s to `journal/guard-state.json`.
+  `localhost:8787/guard/poke` after a save). Writes a heartbeat every 30 s (Redis) and its own log lines, which The Finder
+  shows in "What it did" and in the bell the next time it opens.
 - If the session token is refused (e.g. "Log out all devices"), it keeps guarding with the last rules it had, and The Finder
   shows "Mac guard needs you to log in again on the Mac".
 - Mac settings it needs: never sleep while plugged in (shown in setup, with the steps).
 
-### 6. Phone alerts
+### 6. Alerts (in the app only)
 
-- Limit hit, blocked, couldn't close, 80% heads-up: from whichever guard acted.
-- The Mac guard goes quiet (no heartbeat for 3 minutes) while that account has open trades: sent by the cloud watcher
-  (`.github/workflows/cloud-watch.yml`, every 5 minutes, already has the Telegram secrets), which reads the heartbeat
-  through `api/journal.js` with a new secret Jas adds. GitHub runs that schedule late sometimes, so this alert can be
-  10–20 minutes late; The Finder, when open, shows it at once.
-- See open question 1 for how the Mac guard itself sends alerts.
+- Limit hit, blocked, couldn't close, early-target mode, 80% heads-up: in the bell with a banner and sound on any open
+  device; actions taken by the Mac guard while no device was open show up when The Finder next opens.
+- Mac guard quiet (no heartbeat for 3 minutes): the always-on card turns red ("Mac guard quiet since 2:14 PM"), and the bell
+  says so once, more loudly if that account has open trades.
 
 ### 7. Tests
 
 - Core: `t_guard` cases for each max-loss type, each daily basis, reset across DST (Prague, New York), the two-reads rule,
-  stale reads, best day cap, funded (no target), buffer on both sides, and each preset loading.
+  stale reads, best day cap and the phases it applies to, funded (no target), buffer on both sides, early-target mode
+  (0.01 lots allowed, bigger refused, 60 s hold, fall back to the target line), and each preset loading.
 - App with mocks (`tests/mock.py`): equity crossing the target → cancels then closes then blocks, ticket refused while
   blocked, Friday close, 80% heads-up once, a single bad tick doesn't close, a pause stops it, two accounts kept apart.
 - Mac guard: a Python test (no network) against a fake cTrader socket: the same hit/no-hit cases as core, heartbeat, rules
   reload, refused token keeps guarding.
 - Never real orders: the mock socket records closes and cancels.
-
-## Open questions for Jas
-
-1. **Mac guard's own phone alerts.** Option A: keep the Telegram bot token in `~/.finder-guard.json` on the Mac (private
-   file, mode 600; instant alerts). That bends the rule "the Telegram token lives only in the browser". Option B: the Mac
-   guard writes the alert to the store and the cloud watcher sends it (5–20 minutes late; the trades are already closed by
-   then, so it's only the news). My pick: A.
-2. **Target reached before the minimum trading days.** Blocking until the next phase would stop him taking the small trades
-   that count the remaining days. My pick: after the target, allow new trades again from the next day only while trading
-   days are still needed, each risking at most 0.25% of the start, and close all if equity falls back to the target line.
-3. **Where the heartbeat lives.** The free Upstash Redis plan (added from Vercel; free, not a paid host) takes a heartbeat every
-   30 seconds easily, and the keeper already supports it. Without it, the "Mac went quiet" alert can't work from the store.
-   My pick: connect free Upstash Redis.
-4. **Which challenges he's on now**, so those presets are checked first.
 
 ## Calls I made (Jas can overrule)
 
@@ -214,10 +231,9 @@ positions opened during a block are closed by whichever guard sees them. Blocks 
 
 - **The Mac's login doesn't lapse.** `api/journal.js` gets a `renew` action: a token past half its life is swapped for a new
   30-day one (same `gen`). The Mac guard renews daily, so it never expires while the Mac is on; "Log out all devices" still
-  ends it. If renewal fails for 3 days, The Finder and the phone say so. This adds one small action to journal Task 1.
-- **Store traffic.** The Hobby Blob store's operation quota can't take a 30-second heartbeat or 60-second rule reads (see
-  open question 3). Whatever the answer, the Mac guard reads rules only when they change: The Finder bumps a small
-  `guard-rev` value on save, and the Mac reads the rules only when that value moves.
+  ends it. If renewal fails for 3 days, The Finder says so. This adds one small action to journal Task 1.
+- **Store traffic.** Even on Redis, the Mac guard reads the rules only when they change: The Finder bumps a small
+  `guard-rev` value on save, and the Mac reads the full rules only when that value moves.
 - **Presets that can't be checked.** A preset whose numbers couldn't be checked against the firm's own page is marked
   "Not checked yet", and the setup screen makes Jas confirm each number before the guard goes on. Checked ones show the date.
 

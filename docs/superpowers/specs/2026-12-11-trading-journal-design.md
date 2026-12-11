@@ -1,6 +1,6 @@
 # Trading journal, with a login for your trading — design
 
-Date: 2026-12-11 · Status: written for Jas's approval · Mockups: the "Trading journal" row of the design canvas
+Date: 2026-12-11 · Status: approved by Jas · Mockups: the "Trading journal" row of the design canvas
 "The Finder chart-first layouts" (artboards Journal, Journal-trade, Journal-guard, Journal-day).
 
 ## Why
@@ -403,6 +403,15 @@ Each is shown only with enough days (at least 5 on each side), as one plain sent
 
 **Existing suites** to re-run: `t_smoke`, `t_charts`, `t_keeper`, `t_keeper_ui`, `t_sitout`, `t_desk`, `t_tabs`, `t_nc`,
 `t_ncset`, `t_td`, `t_dst`.
+
+## Approved as written (2026-12-11)
+
+Jas approved the doc without choosing on two open questions, so they stay as the doc already reads:
+
+- **Accounts:** only the cTrader account The Finder is connected to, plus MEXC. Trades placed elsewhere arrive from history
+  without a stop, and Jas types the stop on the trade page. Reading every cTrader account in the background is a possible
+  later addition.
+- **2% basis:** the real account balance (section 3 `riskPct`), not a typed Manual account size.
 
 ## Calls made after the builder check (mine; Jas can overrule)
 

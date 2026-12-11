@@ -264,7 +264,8 @@ broken rule (mockup Journal-guard, left):
   - over `pairRisk` → "Over your 2% limit on EUR/USD: 1.5% here + 1.1% open = 2.6%".
   - An open trade on that pair with no stop → "EUR/USD already has a trade with no stop, so its risk is unknown."
   - An order with no stop → "No stop on this order."
-- **Trades open:** open positions on that account ≥ `maxOpen` → "2 trades already open (your limit is 2)".
+- **Trades open:** real open trades ≥ `maxOpen`, counted as in "Calls made after the builder check" → "2 trades already open
+  (your limit is 2)".
 - **Session:** the session clock now is not in `sessions` → "Outside Asia and London (now: Pre-NY)".
 - **News:** `sitGate` as today.
 
@@ -402,6 +403,38 @@ Each is shown only with enough days (at least 5 on each side), as one plain sent
 
 **Existing suites** to re-run: `t_smoke`, `t_charts`, `t_keeper`, `t_keeper_ui`, `t_sitout`, `t_desk`, `t_tabs`, `t_nc`,
 `t_ncset`, `t_td`, `t_dst`.
+
+## Calls made after the builder check (mine; Jas can overrule)
+
+- **Counting trades open:** the gate, `openAtEntry` and plan check 4 all count the same thing:
+  - every real open trade across cTrader live accounts and MEXC together;
+  - demo trades count only against other demo trades.
+
+  His habit is too many positions in total, not per venue.
+- **Scanner setup when no scan was running:** `setup` is read on the device that sees the trade first:
+  - at the order, for orders placed through The Finder;
+  - or when the position first appears.
+
+  It needs a scan of that market under 2 hours old on that device. Without one, `setup` is "unknown": plan check 1 is left
+  out of the score (section 3's rule) and the trade stays out of the "no scanner setup" row. There is no server log of hits.
+- **Risk of open trades in the pair rule:** the risk they still carry now: current stop distance × size. A trade with its
+  stop at breakeven or better adds 0%. A trade with no stop is "unknown" and is itself named in the warning.
+- **Store writes:** the design must fit the Vercel Hobby Blob limits as well as Pro. That means:
+  - notes and daily-journal edits are debounced and sent in batches (at most one write per 5 s per record, and on leaving
+    the page);
+  - `putOpen` only when a new position appears or its stop first appears or widens;
+  - the close check reads only;
+  - "cancelled at the ask" is batched into the next write;
+  - requests that carry a valid token skip the attempt counters, which only run on login and passphrase actions.
+
+  If Upstash Redis is connected, it is used instead, as the keeper already does. The target is under 50 writes on a busy
+  trading day.
+- **Lost device:** the threat Jas named is a stranger with the link, and the design covers it. For a lost logged-in device:
+  - "Log out all devices" takes effect when that device next reaches the server. A logged-in device re-checks its token on
+    start and every hour while open; this is a read only.
+  - For full safety the cTrader access itself can be cut from cTrader's own settings (revoke the app). The journal settings
+    say so next to "Log out all devices".
+  - The keeper's renewal stays untouched.
 
 ## Left to the builder
 

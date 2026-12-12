@@ -726,6 +726,7 @@ section.mrow:has(.xstatcard){grid-template-columns:1fr}.xstatcard .xstat{grid-te
 .ctsso{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:8px 0}.ctsso code{word-break:break-all;background:var(--bg);padding:1px 5px;border-radius:5px}.ctmanual summary{cursor:pointer}.ctmanual label{margin-top:8px}
 .ctform input,.ctform select{background:var(--bg);border:1px solid var(--pill-b);border-radius:8px;padding:8px 10px;color:var(--text);font:inherit}
 .ctsteps{margin:0;padding-left:18px;line-height:1.6}
+.cthas summary{cursor:pointer}.cthg{margin-top:6px}.cthl{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:2px 12px;margin-top:2px}
 .ctacts{display:flex;gap:8px}
 .mstk{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center}.mstk>span{white-space:nowrap}
 input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
@@ -1559,6 +1560,7 @@ const MACRO = { rows: [], by: {}, at: null, running: false, err: null };
 function macroPaint(r) {                             // a live price lands on every board showing this instrument
   document.querySelectorAll(`[data-mp="${r.symbol}"]`).forEach(e => e.textContent = fmtPrice(r.price));
   document.querySelectorAll(`[data-mc="${r.symbol}"]`).forEach(e => e.innerHTML = pctCell(r.chg24h));
+  if (BOND_TENOR[r.name] && typeof bondEstHTML === "function") document.querySelectorAll(`[data-be="${r.symbol}"]`).forEach(e => e.innerHTML = bondEstHTML(r.name));
 }
 const SPOT_HOSTS = ["https://data-api.binance.vision", "https://api.binance.com"];
 const STABLES = new Set(["USDC","USDT","FDUSD","TUSD","USDP","DAI","BUSD","USDE","PYUSD","EUR","EURI","USD1","RLUSD","XUSD","UST","USTC","SUSD","AEUR","BFUSD"]);
@@ -6193,7 +6195,7 @@ function macroRowHTML(r, i) {
   const p = coinPlay(r), m = r.momo;
   return `<div class="row" data-s="${r.symbol}" tabindex="0" role="button"><span class="rk">${i + 1}</span>
     <div><div class="nm"><b class="mname">${r.name}</b><span class="tag">${coin(r.symbol)}</span>${ratingHTML(r.rating)}</div>
-      <div class="ln"><b class="mpx" data-mp="${r.symbol}">${fmtPrice(r.price)}</b> <span data-mc="${r.symbol}">${pctCell(r.chg24h)}</span>${m ? ` <span class="tag ${m.dir === "Long" ? "long" : "short"}">${MOMO_STAGE[m.stage]}</span>` : ""}</div>
+      <div class="ln"><b class="mpx" data-mp="${r.symbol}">${fmtPrice(r.price)}</b> <span data-mc="${r.symbol}">${pctCell(r.chg24h)}</span>${BOND_TENOR[r.name] ? ` <span data-be="${r.symbol}">${typeof bondEstHTML === "function" ? bondEstHTML(r.name) : ""}</span>` : ""}${m ? ` <span class="tag ${m.dir === "Long" ? "long" : "short"}">${MOMO_STAGE[m.stage]}</span>` : ""}</div>
       <div class="ln mstk"><span>1H ${chip(r.s1h)} 4H ${chip(r.s4h)} D ${chip(r.s1d)}</span><span class="rsis">RSI 1H ${rsiChip(r.rsi && r.rsi.h1)} 4H ${rsiChip(r.rsi && r.rsi.h4)}</span></div>
       <div class="ln">${p.short}${p.kind === "setup" && p.lv && p.lv.trig ? ' <span class="tag long trig">Triggered</span>' : ""}${r.wicky ? ' <span class="tag flag">Wicky</span>' : ""} ${dayTag(r)}${sitTagHTML(r)}</div></div>
     <span class="sc" title="Day score">${r.dayScore}</span>${chartBtn(r.symbol)}</div>`;
@@ -6657,6 +6659,14 @@ function ctShareBind() {
     if (typeof cttClose === "function" && typeof CTT !== "undefined") { cttClose(); CTT.state = "off"; }                // the Trade page was on the borrowed login too
     ctSaveCfg({ clientId: c.clientId, clientSecret: c.clientSecret, prefer: c.prefer }); openCTSettings(); msg("This device no longer uses the shared login. Sign in or use it again any time."); renderMacro(); };
 }
+function ctHasHTML() {                             // "What your broker has": every market the app knows, by group, with the broker's symbol or "missing"
+  const all = [...FX_PAIRS.map(p => ({ name: p.slice(0, 3) + "/" + p.slice(3), group: "Forex", x: CT.symbols[p] })), ...FX_MORE.map(p => ({ name: p.slice(0, 3) + "/" + p.slice(3), group: "Other Forex", x: CT.symbols[p] })),
+    ...CT_CFD.map(([name, al, , group]) => ({ name, group, x: al.map(a => CT.symbols[a]).find(Boolean) }))];
+  const on = all.filter(m => m.x).length, esc = v => String(v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  return `<details class="meta cthas" open><summary><b>What your broker has</b> · ${on} of ${all.length} markets on ${esc(CT.broker || "your account")}</summary>
+    ${MACRO_GROUPS.map(g => { const ms = all.filter(m => m.group === g); return ms.length ? `<div class="cthg"><b>${g}</b><div class="cthl">${ms.map(m => `<span>${esc(m.name)} ${m.x ? `<span class="up">✓ ${esc(m.x.symbolName)}</span>` : `<span class="mute">missing</span>`}</span>`).join("")}</div></div>` : ""; }).join("")}
+    <p class="mute">Missing ones aren't on your broker under a name the app knows, so they're left off the boards and charts.</p></details>`;
+}
 function openCTSettings() {
   killChart();
   const c = ctCfg() || {}, esc = v => String(v || "").replace(/"/g, "&quot;");
@@ -6680,8 +6690,7 @@ function openCTSettings() {
       ${c.keeper ? `<p class="meta">The shared login is renewed on your website; this device picks up each renewal by itself.</p>`
         : c.expAt ? `<p class="meta">Access ${c.refreshToken ? "renews automatically; next renewal" : "expires"} around ${new Date(c.expAt - (c.refreshToken ? CT_RENEW_MS : 0)).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}.</p>` : ""}
       ${CT.accounts.length > 1 ? `<label>Account<select id="ctAcct">${CT.accounts.map(a => `<option value="${a.ctidTraderAccountId}" ${String(a.ctidTraderAccountId) === String(c.accountId) ? "selected" : ""}>${typeof trTitle === "function" ? trTitle(a.brokerTitleShort || "Broker") : a.brokerTitleShort || "Broker"} · ${a.traderLogin || a.ctidTraderAccountId} · ${a.isLive ? "Live" : "Demo"}</option>`).join("")}</select></label>` : ""}
-      ${CT.state === "ready" ? (() => { const got = ctList(), miss = [...FX_PAIRS.map(p => p.slice(0, 3) + "/" + p.slice(3)), ...CT_CFD.filter(x => x[3] !== "Commodities").map(x => x[0])].filter(n => !got.some(o => o.name === n));
-        return `<div class="meta ctfound"><b>Found on your account (${got.length}):</b> ${got.filter(o => !/Forex/.test(o.group)).map(o => `${o.name} <span class="mute">${o.x.symbolName}</span>`).join(", ")}${got.some(o => /Forex/.test(o.group)) ? `, plus ${got.filter(o => /Forex/.test(o.group)).length} forex pairs` : ""}.${miss.length ? ` <b>Not found:</b> ${miss.join(", ")} (not on your broker, so not shown).` : ""}</div>`; })() : ""}
+      ${CT.state === "ready" ? ctHasHTML() : ""}
       ${ctShareHTML(c)}
       <p class="meta">Saved in this browser and sent only to cTrader (and to your own website when you share it). Without sharing, each address keeps its own copy and renewing on one signs the others out. The login reads prices and your accounts; orders are placed only from the Trade page and Quick trade, with a trading-access sign-in.</p>
       <div class="meta" id="ctMsg" aria-live="polite">${CT.state === "error" && CT.err ? `<span class="dn">${CT.err}</span>` : ""}</div>
@@ -8637,7 +8646,8 @@ function chLegend(P, prm) {
   el.innerHTML = `${S.slTitle ? `<b>${chName(chPS(P))}</b> · ${CH_TFL[P.tf]}` : ""}${S.slSrc && fd.s ? ` · <span class="chfeed" title="${chEsc(fd.l)}">${chEsc(fd.s)}</span>` : ""}`
     + (S.slOHLC ? ` <span class="mute">O</span> ${f(o)} <span class="mute">H</span> ${f(h)} <span class="mute">L</span> ${f(l)} <span class="mute">C</span> <span class="${up ? "up" : "dn"}">${f(c)}</span>` : "")
     + (S.slChg ? ` <span class="${up ? "up" : "dn"}">${S.slOHLC ? "" : f(c) + " "}(${ch >= 0 ? "+" : ""}${ch.toFixed(2)}%)</span>` : "")
-    + (S.slVol && P.v && P.v[i] != null ? ` <span class="mute">Vol</span> ${chIndNum(+P.v[i])}` : "");
+    + (S.slVol && P.v && P.v[i] != null ? ` <span class="mute">Vol</span> ${chIndNum(+P.v[i])}` : "")
+    + (BOND_TENOR[chName(chPS(P))] && typeof bondEstHTML === "function" ? " " + bondEstHTML(chName(chPS(P)), c) : "");     // US bonds: the yield at the close shown
 }
 function chIdx(P, t) { const T = P.t; let lo = 0, hi = T.length - 1, a = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (T[m] <= t) { a = m; lo = m + 1; } else hi = m - 1; } return a; }
 function chOnCross(P, prm) {
@@ -10653,6 +10663,29 @@ async function fundUST(force) {
     if (!n.length) throw new Error("no yields came back"); FUND.ust = { at: Date.now(), rows: n }; FUND.real = { at: Date.now(), rows: r }; FUND.err.ust = null; }
   catch (e) { FUND.err.ust = e.message; }
 }
+/* Bonds: the broker's US Treasury futures price → an estimated live yield on top of the Treasury's latest official one */
+const BEST = { k: {}, ustTry: 0 };                  // daily closes per bond (kept 6 h), when the Treasury yields were last asked for
+function bondEst(name, price) {                    // { est, D, y0, at } for a US bond market (at = the Treasury yield's date), or null until both are loaded
+  const ten = BOND_TENOR[name], row = ten && typeof macroRow === "function" ? macroRow(name) : null; if (!row) return null;
+  const P = price != null ? price : row.price, ust = FUND.ust && FUND.ust.rows, now = Date.now();
+  if (!ust || !ust.length) { if (now - BEST.ustTry > 600e3) { BEST.ustTry = now; fundUST().then(() => { if (FUND.ust) renderMacro(); }).catch(() => {}); } return null; }
+  let c = BEST.k[name];
+  if ((!c || now - c.at > 6 * 3600e3) && !(c && c.busy)) {
+    BEST.k[name] = c = { ...(c || { at: 0 }), busy: true };
+    ctKlines(row.symbol, "1d", 90).then(k => { BEST.k[name] = { at: Date.now(), closes: k.t.map((t, i) => [new Date(t + 12 * 3600e3).toISOString().slice(0, 10), k.c[i]]) }; renderMacro(); })   // a daily candle is dated by its middle, whatever hour the broker opens it
+      .catch(() => { BEST.k[name] = { ...BEST.k[name], busy: false, at: Date.now() - 6 * 3600e3 + 600e3 }; });   // try again in 10 min
+  }
+  if (!c.closes || !c.closes.length) return null;
+  const close = {}; c.closes.forEach(([d, v]) => close[d] = v);
+  const u = ust.find(r => r.v && r.v[ten] != null && close[new Date(r.t).toISOString().slice(0, 10)] > 0); if (!u) return null;   // the latest Treasury day the broker has a close for
+  const D = bondDur(bondPairs(c.closes, ust, ten), ten), y0 = u.v[ten], est = bondEstYield(P, close[new Date(u.t).toISOString().slice(0, 10)], y0, D);
+  return est == null ? null : { est, D, y0, at: u.t };
+}
+const bondEstTip = b => `Estimated from today's price move on top of the US Treasury's latest yield (${new Date(b.at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}).`;
+function bondEstHTML(name, price) {                // "≈ 4.13% est." with its tooltip, or "" (not a US bond, or not loaded yet)
+  const b = BOND_TENOR[name] ? bondEst(name, price) : null;
+  return b ? `<span class="mute best" title="${bondEstTip(b)}">≈ ${b.est.toFixed(2)}% est.</span>` : "";
+}
 // CFTC Commitments of Traders (legacy, futures only): large speculators' net position as % of open interest
 const COT_MK = [["Gold", "088691", "Metals & energy"], ["Silver", "084691", "Metals & energy"], ["Platinum", "076651", "Metals & energy"], ["Palladium", "075651", "Metals & energy"], ["Copper", "085692", "Metals & energy"],
   ["Crude oil", "067651", "Metals & energy"], ["Natural gas", "023651", "Metals & energy"], ["Nasdaq 100", "209742", "Stocks & crypto"], ["S&P 500", "13874A", "Stocks & crypto"], ["Bitcoin (CME)", "133741", "Stocks & crypto"],
@@ -10841,6 +10874,7 @@ function fundStrip() {
   const g = n => fRow(n), u = FUND.ust && FUND.ust.rows[0], btc = typeof bySym !== "undefined" && (bySym.BTCUSDT || bySym.BTC_USDT), vix = fundLast("VIXCLS");
   const cell = (l, v, c) => `<span class="fsi"><span class="mu">${l}</span> <b>${v}</b> ${c || ""}</span>`, m = (n, l) => { const r = g(n); return r ? cell(l, fmtPrice(r.price), `<span class="${fCls(r.chg24h)}">${fPct(r.chg24h)}</span>`) : ""; };
   return [m(["US Dollar Index", "USDX"], "DXY"), u && u.v["10yr"] != null ? cell("US10Y", u.v["10yr"].toFixed(2) + "%", FUND.ust.rows[1] && FUND.ust.rows[1].v["10yr"] != null ? `<span class="${fCls(u.v["10yr"] - FUND.ust.rows[1].v["10yr"])}">${((u.v["10yr"] - FUND.ust.rows[1].v["10yr"]) * 100 >= 0 ? "+" : "") + Math.round((u.v["10yr"] - FUND.ust.rows[1].v["10yr"]) * 100)}bp</span>` : "") : "",
+    (() => { const b = typeof bondEst === "function" ? bondEst("US 10Y T-Note") : null; return b ? `<span class="fsi" title="${bondEstTip(b)}"><span class="mu">US10Y now</span> <b>≈ ${b.est.toFixed(2)}% est.</b></span>` : ""; })(),
     m(["Gold"], "Gold"), m(["Nasdaq 100"], "NAS100"), m(["WTI Crude Oil"], "WTI"), vix ? cell("VIX", vix[0][1].toFixed(1), "") : "", btc ? cell("BTC", fmtPrice(btc.price), `<span class="${fCls(btc.chg24h)}">${fPct(btc.chg24h)}</span>`) : ""].join("");
 }
 const fAt = (s, t) => { const o = s && s.find(x => x[0] <= t); return o ? o[1] : null; };      // a FRED series' value on or before a date (series are newest first)

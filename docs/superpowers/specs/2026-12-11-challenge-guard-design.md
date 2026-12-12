@@ -28,13 +28,17 @@ futures-style rules such as a trailing drawdown), with the settings adjusted per
   token on the Mac.
 - **Target reached before the minimum trading days:** allow tiny trades (0.01 lots) that exit fast, to count the days left.
 - **Free Upstash Redis** holds the store, so the Mac can check in every 30 seconds.
-- **He is on Alpha Capital now**, so its presets come first.
+- **He is on Alpha Capital, Alpha Pro, now**, so its presets come first and Alpha Pro is the default.
+- **The target closes immediately**: the moment equity reaches it, with no waiting or double-checking on that side.
+- **Best day 40% only for on-demand payouts.** A funded account has a payout type (On-demand / Bi-weekly); the rule is
+  only there for on-demand.
 - **Build order:** after journal Tasks 1–4 (server login, log in/out, hiding trading when logged out), then the rest of the
   journal.
 
 ## Goals
 
-1. When equity reaches the profit target (plus a small buffer), every open trade on that account closes within ~2 seconds,
+1. The moment equity reaches the profit target, every open trade on that account closes at once (all close requests sent
+   together, within about half a second of the price tick that got there),
    pending orders are cancelled, and new orders are blocked until Jas starts the next phase (or, if trading days are still
    needed, limited to tiny day-counting trades: §3).
 2. The same for the daily loss limit (blocked until the day resets) and the max loss limit (blocked until he unblocks it).
@@ -100,18 +104,22 @@ when it's connected, so the keeper, the journal and the guard all live there; th
 
 - `id`, `name` (e.g. "Alpha Capital 100k · Alpha Pro 8%"), `venue` ("ct" | "mexc"), `acctId` (cTrader `ctidTraderAccountId`;
   MEXC: "mexc"), `acctLogin` (shown), `on` (guarding or paused).
-- `firm`, `program`, `phase` (1, 2, … or "funded"), `presetChecked` (date the preset numbers were checked).
+- `firm`, `program`, `phase` (1, 2, … or "funded"), `payout` ("onDemand" | "biWeekly", funded only), `presetChecked`
+  (date the preset numbers were checked).
 - `start` (starting balance), `unit` ("%" | "$"; the stored values are always money, the unit is only how they're shown).
 - `target`: money, or `null` (funded / no target).
 - `daily`: `{amount, basis: "balance" | "equity" | "higher", reset: "HH:MM", tz: IANA zone}`.
 - `max`: `{amount, type: "static" | "trailEod" | "trailLive", lockAtStart: bool}`.
-- `buffer` (default 0.05% of start): target closes at target + buffer, losses at limit − buffer.
+- `targetCushion` (default 0.02% of start, can be 0): the target trigger is `start + target + targetCushion`, so the fills
+  land at or above the target after the half second it takes to close.
+- `lossBuffer` (default 0.05% of start): losses close at limit + buffer, before the firm's line.
 - `friClose`: `{on, at: "HH:MM" PHT}` (close all before the weekend; Friday night US = Saturday morning PHT).
 - `onHit`: `{cancelPending: true, block: true, bell: true}` (closing all is always on).
 - `early`: what happens when the target comes before the minimum days: `{lots: 0.01, holdSec: 60}` (§3).
 - `warnAt`: 80 (% of the way to any limit).
 - `extras`: firm rules beyond the limits, each `{kind, value, enforce}`:
-  - `bestDay` (e.g. 40%), with the phases it applies to (Alpha Capital: funded accounts with on-demand payouts only): no
+  - `bestDay` (e.g. 40%), with when it applies (Alpha Capital: funded accounts with `payout` "onDemand" only; never during
+    the challenge phases, never on bi-weekly payouts): no
     day's profit over that share of total profit. Enforced: when today's profit reaches the cap,
     new orders are blocked for the rest of the day (closing open trades at the cap is a setting, off by default).
   - `minDays` (e.g. 3 trading days per phase): counted and shown, and used by the early-target mode (§3). A trading day is
@@ -143,20 +151,26 @@ guard goes on.
 ### 2. The math (core, shared by both guards)
 
 `guardRead(ch, acct, now)` → `{eq, bal, dayStart, floors: {daily, max}, targetAt, dist: {target, daily, max}, pct, state}`:
-- equity = balance + unrealized P&L of all open positions (cTrader 2187, the broker's own numbers, not our prices);
+- equity = balance + net unrealized P&L of all open positions (commission and swap included). To react at once, each guard
+  subscribes to live prices for the symbols it holds (cTrader spot events) and recomputes equity on every tick from the
+  positions and the tick (the close side: bid for buys, ask for sells, converted to the account currency as cTrader does);
+  every 5 s the broker's own number (2187) corrects it, and a gap over 0.02% of start is logged;
 - daily floor = day-start basis (balance, equity, or the higher) − `daily.amount`;
 - max floor: static `start − amount`; trailing EOD `peakEodBalance − amount`; trailing live `peakEquity − amount`;
   `lockAtStart` stops it rising above `start`;
-- target hit when `eq ≥ start + target + buffer`; loss hits when `eq ≤ floor + buffer`.
+- target hit when `eq ≥ start + target + targetCushion`; loss hits when `eq ≤ floor + lossBuffer`.
 - `guardDayKey(ch, now)`: the firm's day from `reset` in `tz` (DST-correct).
 - `guardBestDay(ch, closedDeals, todayPnl)`: today's cap = `p/(1−p) ×` profit before today.
 
-A hit needs two equity reads in a row past the line (≤ 1 s apart) from a socket that is up, so one bad tick can't close the
-account (anti-goal 1). Reads older than 5 s don't count.
+**Target side: no waiting.** The first fresh reading at or past the target closes everything. A reading only counts when the
+socket is up and the prices are under 5 s old, and the 5-second broker check catches any drift in our own sum.
+
+**Loss side:** two readings in a row past the line (≤ 1 s apart), so one bad tick can't close the account (anti-goal 1).
 
 ### 3. What happens at a hit
 
-In order: cancel pending orders (2108) → close every open position (2111, full volume) → re-read positions; if any are
+In order: close every open position (2111, full volume, all requests sent at once, not one after another) and cancel
+pending orders (2108) in the same burst → re-read positions; if any are
 left (e.g. market closed for that symbol), retry every 5 s and alert "couldn't close X: market closed" → set `blocked`
 → log and alert.
 
@@ -211,7 +225,7 @@ days still needed: 2". When the days are done, the block becomes the normal "sta
 ### 7. Tests
 
 - Core: `t_guard` cases for each max-loss type, each daily basis, reset across DST (Prague, New York), the two-reads rule,
-  stale reads, best day cap and the phases it applies to, funded (no target), buffer on both sides, early-target mode
+  stale reads, the target closing on the first reading, best day only on funded on-demand, funded (no target), buffer on both sides, early-target mode
   (0.01 lots allowed, bigger refused, 60 s hold, fall back to the target line), and each preset loading.
 - App with mocks (`tests/mock.py`): equity crossing the target → cancels then closes then blocks, ticket refused while
   blocked, Friday close, 80% heads-up once, a single bad tick doesn't close, a pause stops it, two accounts kept apart.
@@ -224,7 +238,8 @@ days still needed: 2". When the days are done, the block becomes the normal "sta
 - MEXC: guarded by The Finder only. The Mac guard could guard MEXC too, but that needs the MEXC keys on the Mac; not now.
 - Blocks after a max-loss hit need a typed confirm to lift ("the challenge is over" is the usual case).
 - Best day: blocks new orders at the cap, doesn't close open trades (setting, off by default).
-- Two reads in a row ≤ 1 s apart, reads older than 5 s ignored.
+- Loss side: two reads in a row ≤ 1 s apart; target side: the first read. Reads older than 5 s ignored.
+- Target cushion 0.02% by default (on 100k: $20), because closing takes a moment; Jas can set it to 0.
 - Mac heartbeat every 30 s, quiet after 3 minutes.
 
 ## Calls made after the builder check (mine; Jas can overrule)

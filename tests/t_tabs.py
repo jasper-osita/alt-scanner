@@ -216,7 +216,11 @@ async def main():
         pg = await ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.route_web_socket("wss://fstream.binance.com/stream", lambda ws: None)
         await pg.route_web_socket("wss://contract.mexc.com/edge", mx_ws_handler)
-        await pg.goto("http://localhost:8765/"); await pg.evaluate("() => localStorage.clear()"); await pg.reload(); await ready(pg)
+        await pg.route_web_socket(__import__("re").compile(r"wss://(live|demo)\.ctraderapi\.com:5036.*"), ct_handler({"secret": "sec", "token": "tok", "live": True}))   # gold comes from the broker
+        await pg.goto("http://localhost:8765/"); await pg.evaluate("() => { localStorage.clear(); localStorage.setItem('finder-ctrader', JSON.stringify({ clientId: 'cid', clientSecret: 'sec', accessToken: 'tok' })); }"); await pg.reload(); await ready(pg)
+        for _ in range(240):
+            if await pg.evaluate("() => CT.state === 'ready' && MACRO.rows.length > 0 && !MACRO.running"): break
+            await asyncio.sleep(0.5)
         q = lambda js: pg.evaluate(js)
         async def wait(js, secs=30):
             for _ in range(secs * 2):

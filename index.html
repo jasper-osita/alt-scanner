@@ -1423,7 +1423,7 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
   </section>
 
   <section class="card macrocard xovhead" data-page="macroov macromomo macropair">
-    <div class="momohead"><h2 id="xovTitle">Forex, Metals &amp; Indices</h2><span class="meta xmeta">Binance TradFi perpetuals</span>
+    <div class="momohead"><h2 id="xovTitle">Forex, Metals &amp; Indices</h2><span class="meta xmeta">Your broker via cTrader</span>
       <button class="btn xrun" style="margin-left:auto">Refresh</button></div>
     <div class="ctbar xctbar"></div>
   </section>
@@ -1469,9 +1469,9 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
   </section>
 
   <section class="card macrocard" id="macro" data-page="macro">
-    <div class="momohead"><h2>Forex, Gold &amp; Indices</h2><span class="meta" id="macroMeta">Binance TradFi perpetuals</span>
+    <div class="momohead"><h2>Forex, Gold &amp; Indices</h2><span class="meta" id="macroMeta">Your broker via cTrader</span>
       <button class="btn" id="macroRun" style="margin-left:auto">Refresh</button></div>
-    <div class="why">Read with the same 20/50/100 structure, RSI, momentum and setups as your coins. Forex and your broker's gold and index prices come from your cTrader account. With the exchange set to MEXC, forex, metals, oil and the indices (Nasdaq 100, S&amp;P 500, Dow, Nikkei, Hang Seng, KOSPI) come from MEXC's 24/7 perpetuals, no cTrader needed. Otherwise gold, oil and the US index ETFs (S&amp;P 500 via SPY, Nasdaq 100 via QQQ) come from Binance's 24/7 TradFi perpetuals, which track the real market while it's open but trade thin and can drift on weekends and after hours. Chart opens the real market on TradingView.</div>
+    <div class="why">Read with the same 20/50/100 structure, RSI, momentum and setups as your coins. Forex, metals, energy, the indices, the VIX and bonds all come from your broker through your cTrader account; the exchanges (Binance, Bybit, MEXC) are used for crypto only. Chart opens the real market on TradingView.</div>
     <div id="ctBar" class="ctbar"></div>
     <div id="macroRead" class="macroread"></div>
     <div id="macroBody"><div class="empty">Open this page or press Refresh to load gold, oil and the indices.</div></div>
@@ -1555,20 +1555,11 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
 
 <script id="core">/* ===================== scanner core: structure, models, sessions, calendar rules (DOM-free; cloud/watch.mjs runs it too) ===================== */
 const FAPI = "https://fapi.binance.com";
-/* Binance TradFi perpetuals (gold, oil, index ETFs): always read from Binance futures, whatever exchange the crypto scan uses */
-const TRADFI_SYMS = new Set();
 const MACRO = { rows: [], by: {}, at: null, running: false, err: null };
 function macroPaint(r) {                             // a live price lands on every board showing this instrument
   document.querySelectorAll(`[data-mp="${r.symbol}"]`).forEach(e => e.textContent = fmtPrice(r.price));
   document.querySelectorAll(`[data-mc="${r.symbol}"]`).forEach(e => e.innerHTML = pctCell(r.chg24h));
 }
-const MACRO_INFO = {      // base → [name, group, the real market on TradingView]
-  XAU: ["Gold", "Metals", "OANDA:XAUUSD"], XAG: ["Silver", "Metals", "OANDA:XAGUSD"], XPT: ["Platinum", "Metals", "OANDA:XPTUSD"],
-  XPD: ["Palladium", "Metals", "OANDA:XPDUSD"], COPPER: ["Copper", "Metals", "OANDA:XCUUSD"],
-  CL: ["WTI Crude Oil", "Energy", "TVC:USOIL"], BZ: ["Brent Crude Oil", "Energy", "TVC:UKOIL"], NATGAS: ["Natural Gas", "Energy", "OANDA:NATGASUSD"],
-  SPY: ["S&P 500", "US Indices", "OANDA:SPX500USD"], QQQ: ["Nasdaq 100", "US Indices", "OANDA:NAS100USD"], DIA: ["Dow Jones", "US Indices", "OANDA:US30USD"],
-  IWM: ["Russell 2000", "US Indices", "OANDA:US2000USD"], SMH: ["Semiconductors", "US Indices", "NASDAQ:SMH"], UVXY: ["Volatility (VIX)", "US Indices", "TVC:VIX"],
-};
 const SPOT_HOSTS = ["https://data-api.binance.vision", "https://api.binance.com"];
 const STABLES = new Set(["USDC","USDT","FDUSD","TUSD","USDP","DAI","BUSD","USDE","PYUSD","EUR","EURI","USD1","RLUSD","XUSD","UST","USTC","SUSD","AEUR","BFUSD"]);
 const MAJORS = new Set(["BTC","ETH","SOL"]);
@@ -1633,7 +1624,6 @@ function mxAgg(rows, ms) {                                 // rows [t, o, h, l, 
   if (cur) out.push(cur); return out;
 }
 const mxF = s => s.startsWith("MX:") ? s.slice(3) : s.includes("_") ? s : s.replace(/(USDT|USDC)$/, "_$1"), mxBack = s => s.replace("_", "");
-const isMX = s => typeof s === "string" && s.startsWith("MX:");
 /* MEXC's contract API refuses bursts ("Requests are too frequent", code 510). Measured on the live API (Oct 2026):
    back-to-back bursts trip it after ~5 requests; one request every 0.28–0.5 s never did. Every contract call goes
    through this pacer, and a refusal backs off and retries. */
@@ -1657,62 +1647,24 @@ async function pingMexc(spot) {
   }
   return false;
 }
-/* MEXC's own gold, oil, index, forex and stock perpetuals ("MX:XAU_USDT"): read from MEXC whatever exchange the crypto scan uses */
-const MX_SYMS = new Set();
-const MX_INFO = {      // contract → [name, group, the real market on TradingView, forex pair code]
-  XAU_USDT: ["Gold", "Metals", "OANDA:XAUUSD"], SILVER_USDT: ["Silver", "Metals", "OANDA:XAGUSD"], XPT_USDT: ["Platinum", "Metals", "OANDA:XPTUSD"],
-  XPD_USDT: ["Palladium", "Metals", "OANDA:XPDUSD"], COPPER_USDT: ["Copper", "Metals", "OANDA:XCUUSD"],
-  ALUMINUM_USDT: ["Aluminium", "Metals", "MEXC:ALUMINUMUSDT.P"], NICKEL_USDT: ["Nickel", "Metals", "MEXC:NICKELUSDT.P"], ZINC_USDT: ["Zinc", "Metals", "MEXC:ZINCUSDT.P"], LEAD_USDT: ["Lead", "Metals", "MEXC:LEADUSDT.P"],
-  USOIL_USDT: ["WTI Crude Oil", "Energy", "TVC:USOIL"], UKOIL_USDT: ["Brent Crude Oil", "Energy", "TVC:UKOIL"], NGAS_USDT: ["Natural Gas", "Energy", "OANDA:NATGASUSD"],
-  NAS100_USDT: ["Nasdaq 100", "Indices", "OANDA:NAS100USD"], SPX500_USDT: ["S&P 500", "Indices", "OANDA:SPX500USD"], US30_USDT: ["Dow Jones", "Indices", "OANDA:US30USD"],
-  JP225_USDT: ["Nikkei 225", "Indices", "OANDA:JP225USD"], HK50_USDT: ["Hang Seng", "Indices", "TVC:HSI"], KOSPI_USDT: ["KOSPI", "Indices", "KRX:KOSPI"],
-  EUR_USDT: ["EUR/USD", "Forex", "FX:EURUSD", "EURUSD"], GBP_USDT: ["GBP/USD", "Forex", "FX:GBPUSD", "GBPUSD"], AUD_USDT: ["AUD/USD", "Forex", "FX:AUDUSD", "AUDUSD"],
-  JPY_USDT: ["USD/JPY", "Forex", "FX:USDJPY", "USDJPY"], CAD_USDT: ["USD/CAD", "Forex", "FX:USDCAD", "USDCAD"],
-  CHF_USDT: ["USD/CHF", "Forex", "FX:USDCHF", "USDCHF"], TRY_USDT: ["USD/TRY", "Forex", "FX:USDTRY", "USDTRY"], BRL_USDT: ["USD/BRL", "Forex", "FX:USDBRL", "USDBRL"],
-};
-/* MEXC quotes every currency in dollars (JPY_USDT = the yen's price in USD, about 0.0063). For the five that the market quotes
-   the other way round, everything read from MEXC (candles, tickers, live pushes, funding) is flipped into the usual USD/JPY,
-   USD/CAD, USD/CHF, USD/TRY and USD/BRL, so 158.20 reads like every other chart. A long here is a short on MEXC's contract. */
-const MX_INV = new Set(["JPY_USDT", "CAD_USDT", "CHF_USDT", "TRY_USDT", "BRL_USDT"]);
-const mxInv = s => MX_INV.has(String(s).replace(/^MX:/, ""));
-const inv = v => { const x = +v; return x > 0 ? 1 / x : v; };
-const mxInvRow = r => [r[0], inv(r[1]), inv(r[3]), inv(r[2]), inv(r[4]), r[5]];        // high and low swap places
-function mxInvTick(x) {
-  const o = { ...x, rawLast: x.lastPrice, lastPrice: inv(x.lastPrice) };
-  ["fairPrice", "indexPrice"].forEach(k => { if (x[k] != null) o[k] = inv(x[k]); });
-  if (x.bid1 != null && x.ask1 != null) { o.bid1 = inv(x.ask1); o.ask1 = inv(x.bid1); }
-  if (x.high24Price != null && x.lower24Price != null) { o.high24Price = inv(x.lower24Price); o.lower24Price = inv(x.high24Price); }
-  if (x.riseFallRate != null && +x.riseFallRate > -1) o.riseFallRate = 1 / (1 + +x.riseFallRate) - 1;
-  if (x.fundingRate != null) o.fundingRate = -x.fundingRate;            // longs of USD/JPY are the shorts of JPY_USDT
-  return o;
-}
-const MX_ALIAS = { XAU: "XAU", SILVER: "XAG", USOIL: "CL", SPX500: "SPY", NAS100: "QQQ" };      // so the macro read-out finds gold, silver, oil and the indices
-Object.keys(MX_INFO).forEach(k => MX_SYMS.add("MX:" + k));
-let MX_DETAIL = { at: 0, list: null }, MX_TICK = { at: 0, by: null }, MX_STOCKS = [];
-const MX_NAME = {};                                   // stock perps: "MX:AAPLSTOCK_USDT" → "AAPL"
+let MX_DETAIL = { at: 0, list: null }, MX_TICK = { at: 0, by: null };
 const mxIsTradfi = c => c.type === 2 || (c.conceptPlate || []).includes("mc-trade-zone-tradfi");
 async function mxDetail(maxAge = 10 * 60e3) {
   if (MX_DETAIL.list && Date.now() - MX_DETAIL.at < maxAge) return MX_DETAIL.list;
   const L = [].concat(await mxGet("/api/v1/contract/detail") || []); MX_DETAIL = { at: Date.now(), list: L };
-  MX_STOCKS = L.filter(c => c.state === 0 && c.quoteCoin === "USDT" && mxIsTradfi(c) && !MX_INFO[c.symbol]).map(c => {
-    const k = "MX:" + c.symbol; MX_SYMS.add(k); MX_NAME[k] = String(c.displayNameEn || c.symbol).replace(/ PERPETUAL$/i, "").replace(/_USDT$/, ""); return k; });
   return L;
 }
 async function mxTickers(maxAge = 5000) {              // every contract's ticker in one request (cached briefly)
   if (MX_TICK.by && Date.now() - MX_TICK.at < maxAge) return MX_TICK.by;
-  const L = [].concat(await mxGet("/api/v1/contract/ticker", {}, 1) || []); MX_TICK = { at: Date.now(), by: Object.fromEntries(L.map(x => [x.symbol, MX_INV.has(x.symbol) ? mxInvTick(x) : x])) };
+  const L = [].concat(await mxGet("/api/v1/contract/ticker", {}, 1) || []); MX_TICK = { at: Date.now(), by: Object.fromEntries(L.map(x => [x.symbol, x])) };
   return MX_TICK.by;
-}
-async function mxStockList() {                         // MEXC stock and ETF perps, most traded first
-  await mxDetail(); let by = {}; try { by = await mxTickers(60e3); } catch (e) {}
-  return MX_STOCKS.slice().sort((a, b) => (+((by[b.slice(3)] || {}).amount24) || 0) - (+((by[a.slice(3)] || {}).amount24) || 0));
 }
 async function mxKlinesF(sym, iv, startMs, endMs) {          // ascending rows [t, o, h, l, c, quote volume]
   if (MX_AGG[iv]) { const [b, k] = MX_AGG[iv], ms = MX_IVMS[iv]; return mxAgg(await mxKlinesF(sym, b, Math.floor(startMs / ms) * ms, endMs), ms); }
   const p = MXF_IV[iv]; if (!p) throw new Error(`MEXC has no ${iv} candles`);
   const d = await mxGet(`/api/v1/contract/kline/${mxF(sym)}`, { interval: p, start: Math.floor(startMs / 1000), end: Math.floor(endMs / 1000) });
   const rows = (d.time || []).map((t, i) => [t * 1000, +d.open[i], +d.high[i], +d.low[i], +d.close[i], +((d.amount || [])[i] ?? 0)]);
-  return mxInv(sym) ? rows.map(mxInvRow) : rows;
+  return rows;
 }
 const mxSpotRow = k => [+k[0], +k[1], +k[2], +k[3], +k[4], +k[7]];
 async function mxSpotKl(sym, iv, limit) {                    // latest spot candles, forming one included
@@ -1913,22 +1865,22 @@ async function spend(w) {
 const klineWeight = limit => MODE === "spot" ? 2 : limit < 100 ? 1 : limit < 500 ? 2 : limit <= 1000 ? 5 : 10;
 async function klines(sym, interval, limit) {
   if (CT_SYMS.has(sym)) return ctKlines(sym, interval, limit);
-  if ((EXCHANGE === "mexc" && !TRADFI_SYMS.has(sym)) || isMX(sym)) {
+  if (EXCHANGE === "mexc") {
     const iv = MX_IVMS[interval]; if (!iv) throw new Error(`MEXC has no ${interval} candles`);
-    if (!isMX(sym)) await spend(1);
-    const now = Date.now(), fut = MODE === "futures" || isMX(sym);
+    await spend(1);
+    const now = Date.now(), fut = MODE === "futures";
     const rows = fut && ((interval === "1h" && limit <= 670) || (interval === "4h" && limit <= 165)) ? (interval === "1h" ? await mxH1(sym) : mxAgg(await mxH1(sym), iv))
       : fut ? await mxKlinesF(sym, interval, now - (limit + 2) * iv, now) : await mxSpotKl(sym, interval, limit + 1);
     return mxRowsToK(rows.filter(r => r[0] + iv <= now).slice(-limit));       // closed candles only
   }
-  if (EXCHANGE === "bybit" && !TRADFI_SYMS.has(sym)) {
+  if (EXCHANGE === "bybit") {
     await spend(1);
     const res = await byGet("/v5/market/kline", { category: byCat(), symbol: sym, interval: BY_IV[interval], limit: Math.min(1000, limit) });
     const raw = res.list.slice().reverse().slice(0, -1);      // Bybit sends newest first; drop the candle still forming
     return { t: raw.map(k => +k[0]), o: raw.map(k => +k[1]), h: raw.map(k => +k[2]), l: raw.map(k => +k[3]), c: raw.map(k => +k[4]), qv: raw.map(k => +k[6]) };
   }
   await spend(klineWeight(limit));
-  const base = MODE === "futures" || TRADFI_SYMS.has(sym) ? `${FAPI}/fapi/v1/klines` : `${SPOT_BASE}/api/v3/klines`;
+  const base = MODE === "futures" ? `${FAPI}/fapi/v1/klines` : `${SPOT_BASE}/api/v3/klines`;
   const raw = (await getJSON(`${base}?${qs({symbol: sym, interval, limit})}`)).slice(0, -1);
   return { t: raw.map(k => +k[0]), o: raw.map(k => +k[1]), h: raw.map(k => +k[2]), l: raw.map(k => +k[3]), c: raw.map(k => +k[4]), qv: raw.map(k => +k[7]) };
 }
@@ -1942,8 +1894,6 @@ async function klinesSpan(sym, interval, fromMs, toMs) {         // closed candl
       k.t.forEach((t, j) => { if (t >= fromMs && t < to) rows.push([t, k.o[j], k.h[j], k.l[j], k.c[j], k.qv[j]]); });
       if (k.t[0] >= to || k.t[0] <= fromMs) break; to = k.t[0];
     }
-  } else if (isMX(sym)) {
-    for (let s = fromMs; s < toMs; s += 2000 * iv) rows.push(...await mxKlinesF(sym, interval, s, Math.min(toMs, s + 2000 * iv - 1)));
   } else {
     for (let s = fromMs, i = 0; s < toMs && i < 40; i++) {
       await spend(10);                    // a 1500-candle page weighs 10
@@ -2387,7 +2337,7 @@ async function analyse(c, maFn) {
   const dayParts = { structure: r1(s1h.pts * 0.8), rvol: r1(rvNowPts), vol: r1(volPts * 0.6), rs: 0, loc: lp };
   const swingParts = { structure: r1(0.5 * s4h.pts + 0.5 * s1d.pts), rvol: r1(rvolPts * 0.8), vol: r1(volPts * 0.6), rs: 0 };
   const sum = o => r1(Object.values(o).reduce((a, b) => a + b, 0));
-  const intra = CT_SYMS.has(c.symbol) || TRADFI_SYMS.has(c.symbol) || isMX(c.symbol);     // forex, metals, indices: opens for "since the session opened"
+  const intra = CT_SYMS.has(c.symbol);     // forex, metals, indices: opens for "since the session opened"
   const k15 = intra ? await klines(c.symbol, "15m", 120).catch(() => null) : null, kq = k15 && k15.t.length ? k15 : k1h;   // 15m only for these few (coins scan without it)
   return { ...c, price: k1h.c.at(-1), s1h, s4h, s1d, day: dayRange(k1d, [k1h, k15]), ...(intra ? { opens: { t: kq.t.slice(kq === k15 ? -120 : -30), o: kq.o.slice(kq === k15 ? -120 : -30) },
              c1: { t: k1h.t.slice(-220), c: k1h.c.slice(-220) }, k1: { t: k1h.t.slice(-120), o: k1h.o.slice(-120), h: k1h.h.slice(-120), l: k1h.l.slice(-120), c: k1h.c.slice(-120) }, c4: { t: k4h.t.slice(-160), c: k4h.c.slice(-160) },
@@ -2434,13 +2384,12 @@ const CT_CFD = [      // [name (same as the exchange rows), broker symbol aliase
   ["Corn", ["CORN", "CORNUSD"], "CBOT:ZC1!", "Commodities"], ["Wheat", ["WHEAT", "WHEATUSD"], "CBOT:ZW1!", "Commodities"], ["Soybeans", ["SOYBEANS", "SOYBEAN", "SOYBEANUSD"], "CBOT:ZS1!", "Commodities"],
   ["Coffee", ["COFFEE", "COFFEEUSD", "COFFEEARABICA"], "ICEUS:KC1!", "Commodities"], ["Cocoa", ["COCOA", "COCOAUSD"], "ICEUS:CC1!", "Commodities"], ["Sugar", ["SUGAR", "SUGARUSD", "SUGARRAW"], "ICEUS:SB1!", "Commodities"],
   ["Cotton", ["COTTON", "COTTONUSD"], "ICEUS:CT1!", "Commodities"]];
-const CT_ALIAS = { "Gold": "XAU", "Silver": "XAG", "WTI Crude Oil": "CL", "S&P 500": "SPY", "Nasdaq 100": "QQQ" };   // so the macro read-out finds them
-const ctPrefer = () => ctConfigured() && (ctCfg() || {}).prefer !== false;          // use the broker's prices wherever it lists the market
+const ctPrefer = () => ctConfigured();          // forex, metals, indices and bonds come only from the broker
 function ctList() {                                       // the broker markets The Finder reads: 28 forex pairs plus metals, energy and indices
   const list = [];
   FX_PAIRS.forEach(p => { const x = CT.symbols[p]; if (x) list.push({ x, name: p.slice(0, 3) + "/" + p.slice(3), group: "Forex", fb: "FX:" + p }); });
   FX_MORE.forEach(p => { const x = CT.symbols[p]; if (x) list.push({ x, name: p.slice(0, 3) + "/" + p.slice(3), group: "Other Forex", fb: "FX:" + p }); });
-  CT_CFD.forEach(([name, al, fb, group]) => { const x = al.map(a => CT.symbols[a]).find(Boolean); if (x) list.push({ x, name, group, fb, alias: CT_ALIAS[name] || null }); });
+  CT_CFD.forEach(([name, al, fb, group]) => { const x = al.map(a => CT.symbols[a]).find(Boolean); if (x) list.push({ x, name, group, fb }); });
   return list;
 }
 /* Bonds: an estimated live yield for the US tenors = the Treasury's latest official yield moved by today's price change */
@@ -2689,7 +2638,7 @@ async function ctScan(maFn) {
   list.forEach(o => CT_SYMS.add("CT:" + o.x.symbolName));
   const out = await pool(list, 2, o => analyse({ symbol: "CT:" + o.x.symbolName, base: ctNorm(o.x.symbolName), quote: "", vol24h: 0, chg24h: 0, funding: null, spotVol: null }, maFn), () => {});
   return out.map((r, i) => { if (!r) return null; const o = list[i];
-    Object.assign(r, { macro: true, ct: true, name: o.name, group: o.group, alias: o.alias || null, tv: ctTV(o.x.symbolName, o.group, o.fb), symbolId: o.x.symbolId,
+    Object.assign(r, { macro: true, ct: true, name: o.name, group: o.group, tv: ctTV(o.x.symbolName, o.group, o.fb), symbolId: o.x.symbolId,
       chg24h: r.ret24 != null ? r.ret24 * 100 : 0, ref24: r.ret24 != null ? r.price / (1 + r.ret24) : null, rs24: null, rs7: null, sector: null });
     r.mom = momentum(r); return r; }).filter(Boolean);
 }
@@ -2756,40 +2705,6 @@ async function ctSubscribe(rows) {
   try { await ctReq(2127, { ctidTraderAccountId: CT.acct.ctidTraderAccountId, symbolId: rows.map(r => r.symbolId) }); } catch (e) {}
 }
 
-/* ---- gold, oil and the US index ETFs: Binance TradFi perpetuals, same analysis as the coins ---- */
-async function scanMacro(maFn, progress = () => {}, skip = new Set()) {
-  const [info, tick, prem] = await Promise.all([getJSON(`${FAPI}/fapi/v1/exchangeInfo`), getJSON(`${FAPI}/fapi/v1/ticker/24hr`), getJSON(`${FAPI}/fapi/v1/premiumIndex`)]);
-  const meta = {};
-  info.symbols.forEach(s => {
-    if (s.contractType !== "TRADIFI_PERPETUAL" || s.status !== "TRADING" || s.quoteAsset !== "USDT") return;
-    const known = MACRO_INFO[s.baseAsset];
-    if ((known || s.underlyingType === "COMMODITY") && !(known && skip.has(known[0]))) meta[s.symbol] = { base: s.baseAsset, info: known || [s.baseAsset, "Commodities", `BINANCE:${s.symbol}.P`] };
-  });
-  const fund = {}; prem.forEach(f => fund[f.symbol] = +(f.lastFundingRate || 0));
-  const coins = tick.filter(t => meta[t.symbol]).map(t => ({ symbol: t.symbol, base: meta[t.symbol].base, quote: "USDT", vol24h: +t.quoteVolume,
-    chg24h: +t.priceChangePercent, funding: fund[t.symbol] ?? 0, spotVol: null }));
-  coins.forEach(c => TRADFI_SYMS.add(c.symbol));
-  const out = await pool(coins, 4, c => analyse(c, maFn), progress);
-  const order = Object.keys(MACRO_INFO), rank = b => { const i = order.indexOf(b); return i < 0 ? 99 : i; };
-  return out.filter(Boolean).map(r => {
-    const [name, group, tv] = meta[r.symbol].info;
-    Object.assign(r, { macro: true, name, group, tv, rs24: null, rs7: null, sector: null }); r.mom = momentum(r); return r;
-  }).sort((a, b) => rank(a.base) - rank(b.base));
-}
-async function mxScanMacro(maFn, progress = () => {}, skip = new Set()) {
-  if (!(await pingMexc(false))) throw new Error("MEXC's futures API is unreachable from this network");
-  const det = await mxDetail(0), tick = await mxTickers(0), live = new Set(det.filter(c => c.state === 0).map(c => c.symbol));
-  const coins = Object.keys(MX_INFO).filter(k => live.has(k) && !skip.has(MX_INFO[k][0])).map(k => { const t = tick[k] || {};
-    return { symbol: "MX:" + k, base: k.replace(/_USDT$/, ""), quote: "USDT", vol24h: +t.amount24 || 0, chg24h: 0, funding: +(t.fundingRate || 0), spotVol: null }; });
-  if (!coins.length) { if (skip.size) return []; throw new Error("MEXC lists none of its gold, index or forex contracts right now"); }
-  const out = await pool(coins, 3, c => analyse(c, maFn), progress), order = Object.keys(MX_INFO);
-  return out.filter(Boolean).map(r => {
-    const [name, group, tv, pair] = MX_INFO[r.symbol.slice(3)];
-    Object.assign(r, { macro: true, mx: true, src: "MEXC", name, group: group === "Forex" ? "MEXC Forex" : group, tv, pair: pair || null, alias: MX_ALIAS[r.base] || null,
-      chg24h: r.ret24 != null ? r.ret24 * 100 : 0, ref24: r.ret24 != null ? r.price / (1 + r.ret24) : null, rs24: null, rs7: null, sector: null });
-    r.mom = momentum(r); return r;
-  }).sort((a, b) => order.indexOf(a.symbol.slice(3)) - order.indexOf(b.symbol.slice(3)));
-}
 async function maxLeverage(sym, levMax = 20) {
   const k = await klines(sym, "15m", 100);
   const a = atr(k.h, k.l, k.c).at(-1) || 0, stop = 1.5 * a / k.c.at(-1);
@@ -2814,7 +2729,7 @@ async function bnPositioning(sym) {
 const DRV_FIELDS = ["oiChg", "oiUsd", "topLS", "globLS", "takerRatio", "fundNow", "fundAvg"];
 async function drivers(r) {
   const d = { priceChg: r.chg24h, oiChg: null, oiUsd: null, topLS: null, globLS: null, takerRatio: null, fundNow: null, fundAvg: null, src: {} };
-  const EXq = r.mx ? "mexc" : r.macro ? "binance" : EXCHANGE, MDq = r.macro ? "futures" : MODE, safe = p => p.catch(() => null);
+  const EXq = EXCHANGE, MDq = MODE, safe = p => p.catch(() => null);
   const take = (o, name) => { if (!o) return; DRV_FIELDS.forEach(k => { if (d[k] == null && o[k] != null && isFinite(o[k])) { d[k] = o[k]; d.src[k] = name; } }); };
   // 1) the exchange's own numbers (its perpetual for this coin, also when you scan spot)
   if (EXq === "bybit") {
@@ -2832,7 +2747,7 @@ async function drivers(r) {
     try { const [tk, det] = await Promise.all([mxTickers(30e3), mxDetail()]), t = tk[cs], c = det.find(x => x.symbol === cs);
       if (t) { if (t.fundingRate != null) o.fundNow = +t.fundingRate; if (t.holdVol != null && c) o.oiUsd = +t.holdVol * (+c.contractSize || 1) * (+(t.rawLast ?? t.lastPrice) || r.price); } } catch (e) {}
     try { const h = await mxGet("/api/v1/contract/funding_rate/history", { symbol: cs, page_num: 1, page_size: 21 }, 1);
-      const L = (h && (h.resultList || h)) || []; if (L.length) o.fundAvg = (MX_INV.has(cs) ? -1 : 1) * L.reduce((s, x) => s + +x.fundingRate, 0) / L.length; } catch (e) {}
+      const L = (h && (h.resultList || h)) || []; if (L.length) o.fundAvg = L.reduce((s, x) => s + +x.fundingRate, 0) / L.length; } catch (e) {}
     take(o, "MEXC");
   } else take(await bnPositioning(r.symbol), "Binance");
   // 2) spot scans: taker flow from spot trades (Binance spot)
@@ -3203,15 +3118,17 @@ const sitBack = (w, now) => { const d = phtDayKey(w.opp) - phtDayKey(now == null
 function sitCcys(m) {            // which currencies' news a market answers to: a pair → its two, the dollar index, metals, US indices and coins → the dollar
   m = m || {}; const raw = String(m.sym || ""), sym = raw.toUpperCase().replace(/CT:|MX:|_|\//g, "");
   const row = typeof MACRO !== "undefined" && MACRO.by ? MACRO.by[m.sym] : null;
-  const cfd = sym ? CT_CFD.find(x => x[1].includes(sym)) : null, mx = isMX(raw) && typeof MX_INFO !== "undefined" ? MX_INFO[raw.slice(3)] : null;
+  const cfd = sym ? CT_CFD.find(x => x[1].includes(sym)) : null;
   let cn = ""; if (raw && typeof chName === "function") { try { cn = chName(raw) || ""; } catch (e) {} }
   const set = new Set([...FX_PAIRS, ...FX_MORE].flatMap(p => [p.slice(0, 3), p.slice(3, 6)]));
   const pair = (a, b) => set.has(a) && set.has(b) ? (a === b ? [a] : [a, b]) : null;
-  const names = [m.name, row && row.name, cn, mx && mx[0], cfd && cfd[0]].filter(Boolean);      // the raw symbol often arrives as the name (MEXC, TradFi): try each, move on when one says nothing
+  const names = [m.name, row && row.name, cn, cfd && cfd[0]].filter(Boolean);      // the raw symbol often arrives as the name: try each, move on when one says nothing
   for (const name of names) { const nm = /^([A-Za-z]{3})\/([A-Za-z]{3})$/.exec(name); if (nm) { const p = pair(nm[1].toUpperCase(), nm[2].toUpperCase()); if (p) return p; } }
   if (/^[A-Z]{6}$/.test(sym)) { const p = pair(sym.slice(0, 3), sym.slice(3)); if (p) return p; }
-  if (names.some(name => name === "US Dollar Index" || FC_GROUPS.metals.names.includes(name) || FC_GROUPS.idx.names.includes(name))) return ["USD"];
-  if (/(USDT|USDC)$/.test(sym) && !/^CT:/i.test(raw) && !(isMX(raw) && mx) && !TRADFI_SYMS.has(m.sym) && !TRADFI_SYMS.has(raw) && !row) return ["USD"];
+  if (names.includes("Euro Bund")) return ["EUR"];
+  if (names.includes("UK Gilt")) return ["GBP"];
+  if (names.some(name => name === "US Dollar Index" || name === "Volatility (VIX)" || /^US \d+Y T-/.test(name) || FC_GROUPS.metals.names.includes(name) || FC_GROUPS.idx.names.includes(name))) return ["USD"];
+  if (/(USDT|USDC)$/.test(sym) && !/^CT:/i.test(raw) && !row) return ["USD"];
   return [];
 }
 const sitRank = w => { const i = SIT_ORDER.indexOf(w.ev); return i < 0 ? 99 : i; };
@@ -3309,7 +3226,7 @@ const FC_GROUPS = {
 function fcGroupOf(r) {                             // which of the three groups a scanned row belongs to (null = none)
   if (!r) return null;
   for (const k of ["metals", "idx"]) if (FC_GROUPS[k].names.includes(r.name)) return k;
-  if (r.group === "Forex" || r.group === "MEXC Forex") return FX_PAIRS.includes(r.pair || coin(r.symbol)) ? "fx" : null;
+  if (r.group === "Forex") return FX_PAIRS.includes(r.pair || coin(r.symbol)) ? "fx" : null;
   return null;
 }
 function fcWeek(ms) {                               // the week shown at ms: its Monday Asia open, and whether it is next week's (from Friday's close to Monday's open)
@@ -3371,7 +3288,7 @@ function fcDayScore(r, now) {                       // how much a market is runn
   return { sym: r.symbol, name: r.name, k: fcGroupOf(r), score: Math.round((pp + mom + room) * 100) / 100, pace, dir, used: u.pct, parts: { pace: pp, mom, room } };
 }
 function fcDayTop(rows, now) {                      // the 3 markets running most today: one forex feed, closed markets left out, a tie goes to pace
-  const fxg = rows.some(r => r.group === "Forex") ? "Forex" : "MEXC Forex";
+  const fxg = "Forex";
   return rows.filter(r => fcGroupOf(r) && (fcGroupOf(r) !== "fx" || r.group === fxg)).map(r => fcDayScore(r, now)).filter(Boolean)
     .sort((a, b) => b.score - a.score || b.pace - a.pace).slice(0, 3);
 }
@@ -3661,8 +3578,7 @@ function tickClock() {
 }
 
 /* ---- formatting ---- */
-const coin = s => s.startsWith("CT:") ? s.slice(3) : s.startsWith("MX:") ? (MX_NAME[s] || (MX_INFO[s.slice(3)] || [])[3] || s.slice(3).replace(/_(USDT|USDC)$/, "")) : s.replace(/(USDT|USDC)$/, "");
-const mxInvTag = r => r && r.mx && mxInv(r.symbol) ? `<span class="tag" title="MEXC lists this as ${r.symbol.slice(3)}: the ${r.symbol.slice(3, 6)} priced in dollars. The Finder flips it to the usual ${r.name}, so a long here is a short on MEXC's contract (and the other way round).">⇄ ${r.symbol.slice(3)} on MEXC</span>` : "";
+const coin = s => s.startsWith("CT:") ? s.slice(3) : s.startsWith("MX:") ? s.slice(3).replace(/_(USDT|USDC)$/, "") : s.replace(/(USDT|USDC)$/, "");
 const fmtPrice = p => p >= 100 ? p.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : p >= 10 ? p.toFixed(3) : p >= 1 ? p.toFixed(4) : p >= 0.01 ? p.toFixed(5) : p.toPrecision(4);
 const fmtVol = v => v >= 1e12 ? (v / 1e12).toFixed(2) + " T" : v >= 1e9 ? (v / 1e9).toFixed(2) + " B" : v >= 1e6 ? (v / 1e6).toFixed(2) + " M" : (v / 1e3).toFixed(1) + " K";
 const fmtRS = v => v == null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}%`;
@@ -3674,7 +3590,7 @@ const dirSel = () => ($("dirF") ? $("dirF").value : "Both");
 const dirOK = d => dirSel() === "Both" || d === dirSel();
 const pctCell = v => `<span class="${v >= 0 ? "up" : "dn"}">${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}%</span>`;
 const PALETTE = ["#2962ff","#089981","#f7a600","#9c27b0","#e91e63","#00bcd4","#ff5722","#607d8b"];
-const MACRO_COL = { Metals: "#b8892b", Energy: "#4a5361", Commodities: "#4a5361", "US Indices": "#2f5bd8" };
+const MACRO_COL = { Metals: "#b8892b", Energy: "#4a5361", Commodities: "#4a5361", "US Indices": "#2f5bd8", Indices: "#2f5bd8", Bonds: "#5b6b7f" };
 function logoHTML(r) {
   if (r.macro) return `<span class="logo fb" style="background:${MACRO_COL[r.group] || "#4a5361"}">${r.name[0]}</span>`;
   const b = r.base.replace(/^1000+/, ""), col = PALETTE[[...b].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
@@ -3833,7 +3749,7 @@ const drvCache = {};
 async function getDrivers(r) {
   if (r.ct) return { head: "No positioning data for broker prices", tag: null, health: null, oiUsd: null, spotShare: null, takerRatio: null, globLS: null, topLS: null,
     lines: ["Forex and CFD prices from your broker don't come with open interest or funding. Use Ask Claude Why for the news and macro behind the move."] };
-  const k = `${r.mx || r.macro ? "x" : EXCHANGE}|${MODE}|${r.symbol}`, c = drvCache[k];       // per exchange and market, fresh for 5 minutes
+  const k = `${EXCHANGE}|${MODE}|${r.symbol}`, c = drvCache[k];       // per exchange and market, fresh for 5 minutes
   if (c && Date.now() - c.at < 5 * 60e3) return c.d;
   const d = await drivers(r); drvCache[k] = { at: Date.now(), d }; return d; }
 function driversHTML(d) {
@@ -3860,9 +3776,9 @@ function fundHTML(f) {
     </div>${warn.map(w => `<div class="tag flag">${w}</div>`).join("")}${f.desc ? `<p class="meta desc">${f.desc}</p>` : ""}`;
 }
 function askClaudeText(r, d, f) {
-  if (r.macro) return `Why is ${r.name} moving? I'm reading it from Binance's ${coin(r.symbol)} TradFi perpetual (tracks ${r.tv.split(":")[1]}): price ${fmtPrice(r.price)}, ${r.chg24h >= 0 ? "+" : ""}${r.chg24h.toFixed(1)}% in 24h.
+  if (r.macro) return `Why is ${r.name} moving? I'm reading it from my broker's ${coin(r.symbol)} price (tracks ${r.tv.split(":")[1]}): price ${fmtPrice(r.price)}, ${r.chg24h >= 0 ? "+" : ""}${r.chg24h.toFixed(1)}% in 24h.
 Structure: 1H ${r.s1h.state}, 4H ${r.s4h.state}, Daily ${r.s1d.state}. RSI 1H ${r.rsi && r.rsi.h1 != null ? r.rsi.h1.toFixed(0) : "n/a"}, 4H ${r.rsi && r.rsi.h4 != null ? r.rsi.h4.toFixed(0) : "n/a"}.
-Search the last 7 days for the catalyst: Fed and rates, US data (CPI, jobs, PMI), the dollar, yields, geopolitics and supply news${r.group === "US Indices" ? ", plus big-tech earnings and guidance" : ""}. Tell me what's driving it, what's scheduled next that could move it, and what would end the move.`;
+Search the last 7 days for the catalyst: Fed and rates, US data (CPI, jobs, PMI), the dollar, yields, geopolitics and supply news${r.group === "Indices" ? ", plus big-tech earnings and guidance" : ""}. Tell me what's driving it, what's scheduled next that could move it, and what would end the move.`;
   return `Why is ${r.symbol} moving? Price ${fmtPrice(r.price)}, ${r.chg24h >= 0 ? "+" : ""}${r.chg24h.toFixed(1)}% in 24h on $${fmtVol(r.vol24h)}.
 Derivatives read: ${d ? d.head + (d.health ? " (" + d.health + ")" : "") + ". " + d.lines.join(" ") : "not loaded"}
 Fundamentals: ${f && !f.missing ? `${f.name}, narrative ${f.cats.join(", ") || "n/a"}, mcap $${f.mcap ? fmtVol(f.mcap) : "n/a"}, FDV $${f.fdv ? fmtVol(f.fdv) : "n/a"}, ${f.unlocked !== null ? (f.unlocked * 100).toFixed(0) + "% unlocked" : "unlock % n/a"}` : "not loaded"}
@@ -4026,14 +3942,14 @@ function passFilters(r) {
   return FS.match === "all" ? fs.every(f => testFilter(r, f)) : fs.some(f => testFilter(r, f));
 }
 const passBoards = r => !FS.boards || passFilters(r);
-/* ---- Markets on the boards: crypto from the scan, plus forex, indices and metals & energy (the same detectors, from cTrader or the exchange's TradFi perps) ---- */
+/* ---- Markets on the boards: crypto from the scan, plus forex, indices, metals & energy and bonds from your cTrader broker (the same detectors) ---- */
 const MK_OPTS = [["all", "All"], ["crypto", "Crypto"], ["fx", "Forex"], ["idx", "Indices"], ["metals", "Metals & energy"]];
 const MK = { sel: (() => { try { const v = localStorage.getItem("finder-markets"); return MK_OPTS.some(o => o[0] === v) ? v : "crypto"; } catch (e) { return "crypto"; } })() };
 const mkCls = r => !r.macro ? "crypto" : /Forex/.test(r.group || "") ? "fx" : /Indices/.test(r.group || "") ? "idx" : "metals";
 const mkOn = () => MK.sel !== "crypto";
 const mktOK = r => MK.sel === "all" || mkCls(r) === MK.sel;
 const rowOf = sym => bySym[sym] || (typeof MACRO !== "undefined" && MACRO.by ? MACRO.by[sym] : null);
-const volOK = (r, min) => r.macro || r.vol24h >= min;                            // broker and TradFi markets aren't judged by crypto volume
+const volOK = (r, min) => r.macro || r.vol24h >= min;                            // broker markets aren't judged by crypto volume
 const shortOK = r => r.macro || data.canShort;                                   // CFDs and perps can always be shorted
 function boardRows() {                                                          // what the boards pick from
   const cr = MK.sel === "all" || MK.sel === "crypto" ? (data ? data.all : []) : [];
@@ -4781,7 +4697,6 @@ async function checkPrices() {
       : EXCHANGE === "bybit"
       ? Object.fromEntries((await byGet("/v5/market/tickers", { category: byCat() }, 1)).list.map(x => [x.symbol, +x.lastPrice]))
       : Object.fromEntries((await getJSON(MODE === "futures" ? `${FAPI}/fapi/v1/ticker/price` : `${SPOT_BASE}/api/v3/ticker/price`, 1)).map(x => [x.symbol, +x.price]));
-    if (live.some(a => isMX(a.sym))) { try { const by = await mxTickers(); Object.entries(by).forEach(([k, x]) => px["MX:" + k] = +x.lastPrice); } catch (e) {} }
     let fired = false;
     live.forEach(a => { const p = px[a.sym]; if (p == null) return;
       if ((a.dir === "above" && p >= a.price) || (a.dir === "below" && p <= a.price)) { a.fired = Date.now(); fired = true;
@@ -4970,7 +4885,7 @@ async function drawChart(r, tf) {
     const sym0 = r.symbol, pull = async () => { try { const b = await formingBar(sym0, tf); if (b && LIVE.chart && LIVE.chart.sym === sym0 && LIVE.chart.tf === tf) chartLiveBar(b); } catch (e) {} };
     pull();                                                         // show the forming candle immediately
     clearInterval(LIVE.chartTimer); let tick = 0;
-    LIVE.chartTimer = setInterval(() => { chartDecor(); if (++tick % 3 === 0 && (LIVE.state !== "live" || TRADFI_SYMS.has(sym0) || CT_SYMS.has(sym0) || (isMX(sym0) && LIVE.kind !== "mexc"))) pull(); }, 1000);
+    LIVE.chartTimer = setInterval(() => { chartDecor(); if (++tick % 3 === 0 && (LIVE.state !== "live" || CT_SYMS.has(sym0))) pull(); }, 1000);
     if (window.ResizeObserver) { if (mRO) mRO.disconnect(); mRO = new ResizeObserver(() => { if (mChart && el.isConnected) { mChart.applyOptions({ width: el.clientWidth, height: Math.max(160, el.clientHeight) }); if (chartFit && LIVE.chart && LIVE.chart.times.length <= 120) chartFit(); } }); mRO.observe(el); }
   } catch (e) { el.innerHTML = `<div class="meta cload">Couldn't load the chart (${e.message}).</div>`; }
 }
@@ -5087,16 +5002,16 @@ const TF_MS = { "15m": 900e3, "1h": 3600e3, "4h": 14400e3, "1d": 86400e3 };
 async function formingBar(sym, tf) {                 // the candle that's still forming (the scanner's normal candles skip it)
   if (CT_SYMS.has(sym)) { const k = await ctKlines(sym, tf, 1, true), i = k.t.length - 1; return i >= 0 ? { t: k.t[i], o: k.o[i], h: k.h[i], l: k.l[i], c: k.c[i], v: k.qv[i] } : null; }
   await spend(1);
-  if ((EXCHANGE === "mexc" && !TRADFI_SYMS.has(sym)) || isMX(sym)) {
+  if (EXCHANGE === "mexc") {
     const iv = MX_IVMS[tf]; if (!iv) return null; const now = Date.now();
-    const rows = MODE === "futures" || isMX(sym) ? await mxKlinesF(sym, tf, now - 3 * iv, now + iv) : await mxSpotKl(sym, tf, 1);
+    const rows = MODE === "futures" ? await mxKlinesF(sym, tf, now - 3 * iv, now + iv) : await mxSpotKl(sym, tf, 1);
     const k = rows.at(-1); return k ? { t: k[0], o: k[1], h: k[2], l: k[3], c: k[4], v: k[5] } : null;
   }
-  if (EXCHANGE === "bybit" && !TRADFI_SYMS.has(sym)) {
+  if (EXCHANGE === "bybit") {
     const res = await byGet("/v5/market/kline", { category: byCat(), symbol: sym, interval: BY_IV[tf], limit: 1 }, 1);
     const k = res.list[0]; return k ? { t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[6] } : null;
   }
-  const base = MODE === "futures" || TRADFI_SYMS.has(sym) ? `${FAPI}/fapi/v1/klines` : `${SPOT_BASE}/api/v3/klines`;
+  const base = MODE === "futures" ? `${FAPI}/fapi/v1/klines` : `${SPOT_BASE}/api/v3/klines`;
   const raw = await getJSON(`${base}?${qs({ symbol: sym, interval: tf, limit: 1 })}`, 1);
   const k = raw.at(-1); return k ? { t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[7] } : null;
 }
@@ -5163,18 +5078,17 @@ function desiredStreams() {
     want.add("!miniTicker@arr"); if (data.mode === "futures") want.add("!markPrice@arr@1s");
     want.add("btcusdt@kline_1h");
     focus.forEach(s => want.add(s.toLowerCase() + "@kline_1h"));
-    if (LIVE.chart && !CT_SYMS.has(LIVE.chart.sym) && !isMX(LIVE.chart.sym) && (!TRADFI_SYMS.has(LIVE.chart.sym) || data.mode === "futures")) want.add(LIVE.chart.sym.toLowerCase() + "@kline_" + LIVE.chart.tf);
+    if (LIVE.chart && !CT_SYMS.has(LIVE.chart.sym)) want.add(LIVE.chart.sym.toLowerCase() + "@kline_" + LIVE.chart.tf);
   } else if (T === "mexc") {
     want.add("tickers");
     focus.forEach(s => want.add("kline.Min60." + mxF(s)));
     want.add("kline.Min60.BTC_USDT");
-    if (MACRO.rows.some(r => r.mx)) MACRO.rows.filter(r => r.mx).forEach(r => want.add("kline.Min60." + mxF(r.symbol)));
-    if (LIVE.chart && !TRADFI_SYMS.has(LIVE.chart.sym) && !CT_SYMS.has(LIVE.chart.sym) && MXF_IV[LIVE.chart.tf]) want.add(`kline.${MXF_IV[LIVE.chart.tf]}.${mxF(LIVE.chart.sym)}`);
+    if (LIVE.chart && !CT_SYMS.has(LIVE.chart.sym) && MXF_IV[LIVE.chart.tf]) want.add(`kline.${MXF_IV[LIVE.chart.tf]}.${mxF(LIVE.chart.sym)}`);
   } else {
     data.all.forEach(r => want.add("tickers." + r.symbol));
     want.add("kline.60.BTCUSDT");
     focus.forEach(s => want.add("kline.60." + s));
-    if (LIVE.chart && !TRADFI_SYMS.has(LIVE.chart.sym) && !CT_SYMS.has(LIVE.chart.sym) && !isMX(LIVE.chart.sym)) want.add(`kline.${BY_IV[LIVE.chart.tf]}.${LIVE.chart.sym}`);
+    if (LIVE.chart && !CT_SYMS.has(LIVE.chart.sym)) want.add(`kline.${BY_IV[LIVE.chart.tf]}.${LIVE.chart.sym}`);
   }
   if (typeof chStreams === "function") chStreams().forEach(s => want.add(s));
   return want;
@@ -5245,26 +5159,17 @@ function liveTick(sym, fields) {
   LIVE.dirty.add(sym);
 }
 const MX_LASTBAR = {};
-function mxLiveQuote(mk, price) {                      // live price for a MEXC gold / index / forex / stock row
-  if (!isFinite(price)) return;
-  const r = MACRO.by[mk];
-  if (r) { r.price = price; if (r.ref24) r.chg24h = (price / r.ref24 - 1) * 100;
-    macroPaint(r); }
-  if (typeof CHQ !== "undefined" && CHQ[mk]) CHQ[mk].price = price;
-}
 function liveMessage(m) {
   if (LIVE.kind === "mexc") {
     const ch = m.channel || "", d = m.data; if (!d) return;
     if (ch === "push.tickers") [].concat(d).forEach(t => {
-      const mk = "MX:" + t.symbol, price = MX_INV.has(t.symbol) ? inv(t.lastPrice) : +t.lastPrice;
-      if (MX_SYMS.has(mk)) { mxLiveQuote(mk, price); return; }
+      const price = +t.lastPrice;
       const sym = mxBack(t.symbol), r = bySym[sym];             // 24h change from the scan's reference (MEXC's own change runs from midnight UTC+8)
       liveTick(sym, { price, chg: r && r.ref24 && isFinite(price) ? (price / r.ref24 - 1) * 100 : null, vol: t.amount24 != null ? +t.amount24 : null, funding: t.fundingRate != null ? +t.fundingRate : null });
     });
     else if (ch === "push.kline") {
-      const raw = d.symbol || m.symbol || "", sym = MX_SYMS.has("MX:" + raw) ? "MX:" + raw : mxBack(raw), iv = MXF_IV_BACK[d.interval]; if (!raw || !iv) return;
-      const bar = MX_INV.has(raw) ? { t: +d.t * 1000, o: inv(d.o), h: inv(d.l), l: inv(d.h), c: inv(d.c), v: d.a != null ? +d.a : undefined }
-        : { t: +d.t * 1000, o: +d.o, h: +d.h, l: +d.l, c: +d.c, v: d.a != null ? +d.a : undefined }, key = sym + "|" + iv, prev = MX_LASTBAR[key];
+      const raw = d.symbol || m.symbol || "", sym = mxBack(raw), iv = MXF_IV_BACK[d.interval]; if (!raw || !iv) return;
+      const bar = { t: +d.t * 1000, o: +d.o, h: +d.h, l: +d.l, c: +d.c, v: d.a != null ? +d.a : undefined }, key = sym + "|" + iv, prev = MX_LASTBAR[key];
       if (prev && bar.t > prev.t) onLiveKline(sym, iv, prev, true);        // MEXC doesn't flag closes: a new candle means the last one closed
       MX_LASTBAR[key] = bar; onLiveKline(sym, iv, bar, false);
     }
@@ -5710,7 +5615,7 @@ function openDetail(sym) {
   const nSet = (r.models || []).length, X = r.base.replace(/^1000+/, "");
   $("dlgBody").innerHTML = `
     <div class="dhead">
-      <h3>${M ? `<b class="mname">${r.name}</b>` : starBtn(r.symbol)}${instHTML(r)} ${ratingHTML(r.rating)}${M ? `<span class="tag">${r.group}</span>${mxInvTag(r)}` : r.sector ? `<span class="tag">${r.sector}</span>` : ""}</h3>
+      <h3>${M ? `<b class="mname">${r.name}</b>` : starBtn(r.symbol)}${instHTML(r)} ${ratingHTML(r.rating)}${M ? `<span class="tag">${r.group}</span>` : r.sector ? `<span class="tag">${r.sector}</span>` : ""}</h3>
       <span class="meta"><span class="lp" data-sym="${r.symbol}">${fmtPrice(r.price)}</span> ${r.quote} · <span class="lc" data-sym="${r.symbol}">${pctCell(r.chg24h)}</span> ${r.ct ? "" : `· $${fmtVol(r.vol24h)} volume `}· Day <b>${r.dayScore}</b> · Swing <b>${r.swingScore}</b></span>
       <div class="dacts"><button class="btn" data-openchart="${r.symbol}">Charts</button><button class="btn" data-trade="${r.symbol}">Trade</button><button class="btn primary" data-tv="${r.symbol}">Open in TradingView</button><button class="btn" id="dlgClose" aria-label="Close">Close</button></div>
     </div>
@@ -5788,7 +5693,7 @@ function claudeText() {
     t += `Top gainers: ${top.map(r => `${coin(r.symbol)} ${r.chg24h >= 0 ? "+" : ""}${r.chg24h.toFixed(1)}%`).join(", ")}\nTop losers: ${bot.map(r => `${coin(r.symbol)} ${r.chg24h.toFixed(1)}%`).join(", ")}\n`; }
   { const M = momoRows(), f = k => M[k].map(x => `${coin(x.r.symbol)} ${x.m.dir}${x.m.stretched ? " (stretched)" : ""}${x.m.h4ok ? " 4H✓" : ""}`).join(", ") || "none";
     t += `Momentum board (1H): in momentum ${f("momentum")} | awaiting ${f("awaiting")} | breaking out ${f("breakout")}\n`; }
-  if (MACRO.rows.length) t += `Forex, gold & indices (cTrader broker prices and Binance TradFi perps): ${MACRO.rows.map(r => `${r.name} ${fmtPrice(r.price)} ${r.chg24h >= 0 ? "+" : ""}${r.chg24h.toFixed(2)}% ${r.rating}, 4H ${r.s4h.state}${r.rsi && r.rsi.h1 != null ? ", RSI 1H " + r.rsi.h1.toFixed(0) : ""}`).join(" | ")}\n`;
+  if (MACRO.rows.length) t += `Forex, gold, indices & bonds (your cTrader broker's prices): ${MACRO.rows.map(r => `${r.name} ${fmtPrice(r.price)} ${r.chg24h >= 0 ? "+" : ""}${r.chg24h.toFixed(2)}% ${r.rating}, 4H ${r.s4h.state}${r.rsi && r.rsi.h1 != null ? ", RSI 1H " + r.rsi.h1.toFixed(0) : ""}`).join(" | ")}\n`;
   if (data.rotation) { const R = data.rotation, m = R.m, f = v => v == null ? "n/a" : (v >= 0 ? "+" : "") + v.toFixed(1) + "%";
     t += `Money flow (30d vs BTC): ${R.label} | BTC ${f(m.b30)}, ETH ${f(m.e30)}, large caps ${f(m.L)}, mid ${f(m.Mi)}, small ${f(m.Sm)}, memes ${f(m.Me)} | ${m.breadth}% of alts beating BTC | leaders ${R.counts.Leader}, laggards ${R.counts.Laggard} | top leaders: ${R.leaders.slice(0, 5).map(x => `${coin(x.r.symbol)} ${fmtRS(x.c.rel30)}`).join(", ") || "none"}\n`; }
   if (data.env) { const e = data.env, by = l => MODEL_KEYS.filter(k => e.fit[k] === l).join(", ") || "none";
@@ -6050,7 +5955,7 @@ function ncGo(id) {                                  // open the market behind a
   if (n.action === "brief") { goPage("fund"); if (typeof fbOpen === "function") setTimeout(() => fbOpen(n.mk), 60); return; }      // a headline or a release read: that market's brief
   if (!n.sym) return;
   if (bySym[n.sym] || MACRO.by[n.sym]) { openDetail(n.sym); return; }
-  if (n.sym.startsWith("CT:") || isMX(n.sym) || TRADFI_SYMS.has(n.sym)) { goPage("macro"); toast(`<b>${coin(n.sym)}</b> loads with the Forex, Gold &amp; Indices page; open it there.`); return; }
+  if (n.sym.startsWith("CT:")) { goPage("macro"); toast(`<b>${coin(n.sym)}</b> loads with the Forex, Gold &amp; Indices page; open it there.`); return; }
   openChart(n.sym);                                    // no longer in the current scan: open its chart (where "Open charts in" says)
 }
 function ncToast(n) {
@@ -6090,7 +5995,7 @@ function macroAlerts(rows) {                           // newly triggered setups
     const key = `${r.symbol}|${p.model}|${p.dir}|${new Date(now + PHT_MS).toISOString().slice(0, 10)}`; if (seen[key]) return; seen[key] = now;
     if (first) return;                                 // the first read only records what's already open, so you aren't flooded
     ncAdd({ sym: r.symbol, kind: "Setups", icon: (MODELS[p.model] || {}).icon || "🎯", tone: p.dir === "Short" ? "down" : "gold",
-      title: `${r.name}: ${p.model} ${p.dir.toLowerCase()} triggered`, detail: `${r.ct ? CT.broker + " · " : "Binance TradFi · "}${p.lv.entry != null ? `Entry ${fmtPrice(p.lv.entry)} · Stop ${fmtPrice(p.lv.stop)}` : p.lv.state}` });
+      title: `${r.name}: ${p.model} ${p.dir.toLowerCase()} triggered`, detail: `${CT.broker ? CT.broker + " · " : ""}${p.lv.entry != null ? `Entry ${fmtPrice(p.lv.entry)} · Stop ${fmtPrice(p.lv.stop)}` : p.lv.state}` });
   });
   try { localStorage.setItem(NC_MACRO_SEEN, JSON.stringify(seen)); } catch (e) {}
 }
@@ -6224,9 +6129,10 @@ try { if (localStorage.getItem("finder-navcol") === "1") navCollapse(true); } ca
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (h && h !== page) goPage(h); });
 
 /* ===================== Gold, Oil & Indices page ===================== */
-const MACRO_GROUPS = ["Forex", "MEXC Forex", "Other Forex", "Metals", "Energy", "Commodities", "Indices", "US Indices"];
-const macroSrcName = r => r.ct ? (CT.broker || "Broker") : r.mx ? "MEXC" : "Binance";
-const MACRO_TITLE = (g, rs = []) => `${g === "MEXC Forex" ? (MACRO.rows.some(r => r.group === "Forex") ? "More Forex" : "Forex") : g} <span class="meta">${[...new Set(rs.map(macroSrcName))].join(" + ")}</span>`;
+const MACRO_GROUPS = ["Forex", "Other Forex", "Metals", "Energy", "Commodities", "Indices", "Bonds"];
+const MACRO_TITLE = g => `${g} <span class="meta">${CT.broker || "Broker"}</span>`;
+const macroRow = name => MACRO.rows.find(r => r.name === name);        // a broker market by its name ("S&P 500", "Volatility (VIX)")
+const CT_NEED = "Connect cTrader to see forex, metals and indices";
 function fxSession(ms) {                              // forex: Sunday 5 PM to Friday 5 PM New York time
   const { wd, m } = etClock(ms), tip = "Forex trades around the clock from Sunday 5 PM to Friday 5 PM New York time. Prices freeze over the weekend.";
   if (wd === "Sat" || (wd === "Sun" && m < 1020) || (wd === "Fri" && m >= 1020)) return { label: "Forex market closed", cls: "closed", tip };
@@ -6234,16 +6140,15 @@ function fxSession(ms) {                              // forex: Sunday 5 PM to F
 }
 function ccyStrength(rows) {                          // 24h change of each currency against the others, averaged over its pairs
   const acc = {};
-  const fxg = rows.some(r => r.group === "Forex") ? "Forex" : "MEXC Forex";          // cTrader's 28 pairs when connected, else MEXC's
-  rows.filter(r => r.group === fxg).forEach(r => { const p = r.pair || coin(r.symbol), b = p.slice(0, 3), q = p.slice(3, 6);
+  rows.filter(r => r.group === "Forex").forEach(r => { const p = r.pair || coin(r.symbol), b = p.slice(0, 3), q = p.slice(3, 6);
     (acc[b] = acc[b] || []).push(r.chg24h); (acc[q] = acc[q] || []).push(-r.chg24h); });
   return Object.entries(acc).map(([c, v]) => [c, v.reduce((a, x) => a + x, 0) / v.length]).sort((a, b) => b[1] - a[1]);
 }
 function ctBarHTML() {
   const c = ctCfg();
-  if (!c) return `<span>Connect your cTrader account to use your broker's prices for forex (28 pairs), gold, oil and the indices, on these boards and the charts.</span><button class="btn primary sm" id="ctOpen">Connect cTrader</button>`;
+  if (!c) return `<span>${CT_NEED}: your broker's prices for forex (28 pairs), metals, oil, the indices, the VIX and bonds, on these boards and the charts. The exchanges carry crypto only.</span><button class="btn primary sm" id="ctOpen">Connect cTrader</button>`;
   if (CT.state === "connecting" || (MACRO.running && CT.state !== "error")) return `<span class="mute">Connecting to cTrader…</span><button class="btn sm" id="ctOpen">Settings</button>`;
-  if (CT.state === "ready" || (CT.state === "closed" && CT.acct)) return `<span><span class="${CT.state === "ready" ? "up" : "mute"}">●</span> cTrader · ${CT.broker} ${CT.live ? "live" : "demo"} account ${CT.acct.traderLogin || CT.acct.ctidTraderAccountId}${CT.state === "ready" ? (ctPrefer() ? ` · ${CT.broker} prices for forex, metals, energy and indices` : " · exchange prices first (change in Settings)") : " · reconnecting…"}</span><button class="btn sm" id="ctOpen">Settings</button>`;
+  if (CT.state === "ready" || (CT.state === "closed" && CT.acct)) return `<span><span class="${CT.state === "ready" ? "up" : "mute"}">●</span> cTrader · ${CT.broker} ${CT.live ? "live" : "demo"} account ${CT.acct.traderLogin || CT.acct.ctidTraderAccountId}${CT.state === "ready" ? ` · ${CT.broker} prices for forex, metals, energy, indices and bonds` : " · reconnecting…"}</span><button class="btn sm" id="ctOpen">Settings</button>`;
   return `<span class="dn">cTrader: ${CT.err || "not connected"}.</span><button class="btn sm" id="ctOpen">Settings</button>`;
 }
 function etClock(ms) {                                // weekday and minutes after midnight in New York (handles daylight saving)
@@ -6252,7 +6157,7 @@ function etClock(ms) {                                // weekday and minutes aft
   return { wd: p.weekday, m: (+p.hour % 24) * 60 + +p.minute };
 }
 function usSession(ms) {                              // NYSE cash session (holidays not included)
-  const { wd, m } = etClock(ms), tip = "The perps trade 24/7. Outside 9:30 AM to 4:00 PM New York time they're thin and can drift from the real index.";
+  const { wd, m } = etClock(ms), tip = "Your broker's index prices trade nearly round the clock. Outside 9:30 AM to 4:00 PM New York time they're thin and move less.";
   if (wd === "Sat" || wd === "Sun") return { label: "US market closed", cls: "closed", tip };
   if (m >= 570 && m < 960) return { label: "US market open", cls: "open", tip };
   if (m >= 240 && m < 570) return { label: "US pre-market", cls: "closed", tip };
@@ -6260,7 +6165,7 @@ function usSession(ms) {                              // NYSE cash session (holi
   return { label: "US market closed", cls: "closed", tip };
 }
 function cmeSession(ms) {                             // CME metals and energy: Sunday 6 PM to Friday 5 PM New York time, daily 5–6 PM break
-  const { wd, m } = etClock(ms), tip = "The perps trade 24/7. While the futures market is shut they're thin and can drift from your broker's price.";
+  const { wd, m } = etClock(ms), tip = "Metals and energy follow the futures market: Sunday 6 PM to Friday 5 PM New York time, with a daily 5–6 PM break.";
   if (wd === "Sat" || (wd === "Sun" && m < 1080) || (wd === "Fri" && m >= 1020)) return { label: "Futures market closed", cls: "closed", tip };
   if (m >= 1020 && m < 1080) return { label: "Futures daily break", cls: "closed", tip };
   return { label: "Futures market open", cls: "open", tip };
@@ -6271,11 +6176,11 @@ function macroTrend(r) {
   return up(r.s4h) && up(r.s1d) ? "Uptrend" : dn(r.s4h) && dn(r.s1d) ? "Downtrend" : "Mixed";
 }
 function macroReadHTML() {
-  const by = b => MACRO.rows.find(r => (r.alias || r.base) === b), cls = v => v === "Uptrend" || v === "Risk-on" ? "up" : v === "Downtrend" || v === "Risk-off" ? "dn" : "";
-  const spy = macroTrend(by("SPY")), qqq = macroTrend(by("QQQ")), vix = by("UVXY"), chips = [];
+  const cls = v => v === "Uptrend" || v === "Risk-on" ? "up" : v === "Downtrend" || v === "Risk-off" ? "dn" : "";
+  const spy = macroTrend(macroRow("S&P 500")), qqq = macroTrend(macroRow("Nasdaq 100")), vix = macroRow("Volatility (VIX)"), chips = [];
   if (spy && qqq) { const tone = spy === "Uptrend" && qqq === "Uptrend" ? "Risk-on" : spy === "Downtrend" && qqq === "Downtrend" ? "Risk-off" : "Mixed";
     chips.push(`<span class="mchip">US risk tone <b class="${cls(tone)}">${tone}</b>${vix && vix.chg24h >= 5 ? " · volatility rising" : ""}</span>`); }
-  [["XAU", "Gold"], ["XAG", "Silver"], ["CL", "Oil"]].forEach(([b, n]) => { const t = macroTrend(by(b)); if (t) chips.push(`<span class="mchip">${n} <b class="${cls(t)}">${t}</b></span>`); });
+  [["Gold", "Gold"], ["Silver", "Silver"], ["WTI Crude Oil", "Oil"]].forEach(([b, n]) => { const t = macroTrend(macroRow(b)); if (t) chips.push(`<span class="mchip">${n} <b class="${cls(t)}">${t}</b></span>`); });
   const cs = ccyStrength(MACRO.rows);
   if (cs.length >= 4) chips.unshift(`<span class="mchip">Currency strength 24h ${cs.map(([c, v]) => `<b class="${v >= 0 ? "up" : "dn"}">${c} ${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}%</b>`).join(" ")}</span>`);
   return chips.join("") + (chips.length ? `<span class="meta">Trend = 4H and Daily stacks agree</span>` : "");
@@ -6287,7 +6192,7 @@ function dayTag(r) {                               // how much of an average day
 function macroRowHTML(r, i) {
   const p = coinPlay(r), m = r.momo;
   return `<div class="row" data-s="${r.symbol}" tabindex="0" role="button"><span class="rk">${i + 1}</span>
-    <div><div class="nm"><b class="mname">${r.name}</b><span class="tag">${coin(r.symbol)}</span>${MACRO.rows.some(x => x.ct) && !r.ct ? `<span class="tag" title="Your broker doesn't list this one, so it comes from ${macroSrcName(r)}">${macroSrcName(r)}</span>` : ""}${mxInvTag(r)}${ratingHTML(r.rating)}</div>
+    <div><div class="nm"><b class="mname">${r.name}</b><span class="tag">${coin(r.symbol)}</span>${ratingHTML(r.rating)}</div>
       <div class="ln"><b class="mpx" data-mp="${r.symbol}">${fmtPrice(r.price)}</b> <span data-mc="${r.symbol}">${pctCell(r.chg24h)}</span>${m ? ` <span class="tag ${m.dir === "Long" ? "long" : "short"}">${MOMO_STAGE[m.stage]}</span>` : ""}</div>
       <div class="ln mstk"><span>1H ${chip(r.s1h)} 4H ${chip(r.s4h)} D ${chip(r.s1d)}</span><span class="rsis">RSI 1H ${rsiChip(r.rsi && r.rsi.h1)} 4H ${rsiChip(r.rsi && r.rsi.h4)}</span></div>
       <div class="ln">${p.short}${p.kind === "setup" && p.lv && p.lv.trig ? ' <span class="tag long trig">Triggered</span>' : ""}${r.wicky ? ' <span class="tag flag">Wicky</span>' : ""} ${dayTag(r)}${sitTagHTML(r)}</div></div>
@@ -6295,49 +6200,39 @@ function macroRowHTML(r, i) {
 }
 function renderMacro() {
   const body = $("macroBody"); if (!body) return;
-  if (!MACRO.rows.length) body.innerHTML = `<div class="empty">${MACRO.err ? (MACRO.src === "mexc" ? `Couldn't load MEXC's gold, index and forex data (${MACRO.err}). If MEXC loads in your browser but not here, open the scanner from the Mac app (localhost), which relays MEXC's data.` : `Couldn't load Binance's gold, oil and index data (${MACRO.err}). If Binance is blocked on your network, try DNS 1.1.1.1 or a VPN, then press Refresh.`)
-    : MACRO.running ? "Reading gold, oil and the index ETFs…" : "Open this page or press Refresh to load gold, oil and the indices."}</div>`;
+  if (!MACRO.rows.length) body.innerHTML = `<div class="empty">${!ctConfigured() ? CT_NEED + "." : MACRO.err ? `Couldn't load your broker's markets (${MACRO.err}). Check the cTrader connection in Settings, then press Refresh.`
+    : MACRO.running ? "Reading forex, metals and the indices from your broker…" : "Open this page or press Refresh to load forex, metals and the indices."}</div>`;
   else {
     const now = Date.now(), groups = MACRO_GROUPS.map(g => [g, MACRO.rows.filter(r => r.group === g)]).filter(([, rs]) => rs.length);
-    body.innerHTML = `<div class="mgrid">${groups.map(([g, rs]) => { const st = g === "US Indices" || g === "Indices" ? usSession(now) : g === "Forex" || g === "MEXC Forex" ? fxSession(now) : cmeSession(now);
-      return `<div class="board${g === "Forex" ? " wide" : ""}"><div class="board-head"><h2>${MACRO_TITLE(g, rs)}</h2><span class="mstat ${st.cls}" title="${st.tip}">● ${st.label}</span></div>${g === "MEXC Forex" ? `<div class="why mxfxnote">${MACRO.rows.some(r => r.group === "Forex") ? "MEXC currencies your broker doesn't list. " : "These are all the currencies MEXC lists, each against the dollar. NZD and crosses like EUR/JPY or GBP/JPY aren't on MEXC; connect cTrader for all 28 pairs. "}USD/JPY, USD/CAD, USD/CHF, USD/TRY and USD/BRL are flipped from MEXC's JPY_USDT-style contracts so they read like every other chart: a long here is a short on MEXC.</div>` : ""}<div class="${g === "Forex" ? "rows3" : ""}">${rs.map(macroRowHTML).join("")}</div></div>`; }).join("")}</div>`;
+    body.innerHTML = `<div class="mgrid">${groups.map(([g, rs]) => { const st = g === "Indices" ? usSession(now) : g === "Forex" || g === "Other Forex" || g === "Bonds" ? fxSession(now) : cmeSession(now);
+      return `<div class="board${g === "Forex" ? " wide" : ""}"><div class="board-head"><h2>${MACRO_TITLE(g)}</h2><span class="mstat ${st.cls}" title="${st.tip}">● ${st.label}</span></div><div class="${g === "Forex" ? "rows3" : ""}">${rs.map(macroRowHTML).join("")}</div></div>`; }).join("")}</div>`;
     bindRows(body);
   }
   $("macroRead").innerHTML = MACRO.rows.length ? macroReadHTML() : "";
   $("ctBar").innerHTML = ctBarHTML(); if ($("ctOpen")) $("ctOpen").onclick = openCTSettings;
-  const srcName = MACRO.src === "mexc" ? "MEXC perpetuals (forex, metals, energy, indices)" : "Binance TradFi perpetuals";
-  if (!MACRO.running) $("macroMeta").textContent = MACRO.at ? `${MACRO.rows.some(r => r.ct) ? CT.broker + " via cTrader + " : ""}${srcName} · updated ${fmtPHT(new Date(MACRO.at + PHT_MS)).split(", ")[1]}${MACRO.err ? " · last refresh failed" : ""}` : srcName;
+  const srcName = ctConfigured() ? `${CT.broker || "Your broker"} via cTrader` : "Your broker via cTrader (not connected)";
+  if (!MACRO.running) $("macroMeta").textContent = MACRO.at && MACRO.rows.length ? `${srcName} · updated ${fmtPHT(new Date(MACRO.at + PHT_MS)).split(", ")[1]}${MACRO.err ? " · last refresh failed" : ""}` : srcName;
   $("macroRun").disabled = MACRO.running; $("macroRun").textContent = MACRO.running ? "Loading…" : "Refresh";
   if (typeof renderMacroBoards === "function") renderMacroBoards();
 }
-const macroSrc = () => $("exF").value === "mexc" ? "mexc" : "binance";     // gold, indices (and MEXC's forex) follow the exchange picker
-async function macroScan(force) {
-  if (MACRO.src && MACRO.src !== macroSrc()) force = true;
-  if (MACRO.running) { if (MACRO.src !== macroSrc()) MACRO.again = true; return; }          // switched exchange mid-refresh: run again when this one ends
+async function macroScan(force) {                  // forex, metals, energy, indices, the VIX and bonds: your cTrader broker only
+  if (MACRO.running) return;
   if (!force && MACRO.at && Date.now() - MACRO.at < 10 * 60e3) return;
-  MACRO.running = true; MACRO.err = null; MACRO.src = macroSrc(); renderMacro();
+  MACRO.running = true; MACRO.err = null; renderMacro();
   try {
-    const maFn = $("maType").value === "sma" ? sma : ema;
-    let skip = new Set();
-    if (ctPrefer()) { try { if (CT.state !== "ready") await ctConnect(); skip = new Set(ctList().map(o => o.name)); } catch (e) {} }
-    let [bin, ct] = await Promise.allSettled([
-      (MACRO.src === "mexc" ? mxScanMacro : scanMacro)(maFn, (d, n) => { const t = `Reading ${d} of ${n}…`; $("macroMeta").textContent = t; document.querySelectorAll(".xmeta").forEach(e => e.textContent = t); }, skip),
-      ctConfigured() ? ctScan(maFn) : Promise.resolve([])]);
-    if (skip.size && !(ct.status === "fulfilled" && ct.value.length))         // the broker didn't deliver: fill in from the exchange after all
-      [bin] = await Promise.allSettled([(MACRO.src === "mexc" ? mxScanMacro : scanMacro)(maFn, () => {})]);
-    if (ct.status === "rejected") { CT.state = "error"; CT.err = ct.reason && ct.reason.message || "couldn't load forex";
-      if (NC_STATE.ctErr !== CT.err) { NC_STATE.ctErr = CT.err; ncAdd({ kind: "System", icon: "⚠️", tone: "warn", sym: null, action: "ctrader", title: "cTrader didn't connect", detail: CT.err.charAt(0).toUpperCase() + CT.err.slice(1) + "." }); } }
-    else if (ct.status === "fulfilled" && ct.value.length) NC_STATE.ctErr = null;
-    const rows = [...(ct.status === "fulfilled" ? ct.value : []), ...(bin.status === "fulfilled" ? bin.value : [])];
-    if (bin.status === "rejected") MACRO.err = bin.reason && bin.reason.message || (MACRO.src === "mexc" ? "MEXC didn't answer" : "Binance didn't answer");
-    if (!rows.length) throw new Error(MACRO.err || "no instruments found");
-    MACRO.rows = rows; MACRO.by = Object.fromEntries(rows.map(r => [r.symbol, r])); MACRO.at = Date.now();
-    ctSubscribe(rows.filter(r => r.ct)); macroAlerts(rows); if (LIVE.kind === "mexc") liveSync();
+    if (!ctConfigured()) { MACRO.rows = []; MACRO.by = {}; MACRO.at = Date.now(); }
+    else {
+      const maFn = $("maType").value === "sma" ? sma : ema;
+      try { const rows = await ctScan(maFn); NC_STATE.ctErr = null;
+        MACRO.rows = rows; MACRO.by = Object.fromEntries(rows.map(r => [r.symbol, r])); MACRO.at = Date.now();
+        ctSubscribe(rows); macroAlerts(rows);
+      } catch (e) { CT.state = "error"; CT.err = e && e.message || "couldn't load forex"; MACRO.err = CT.err;
+        if (NC_STATE.ctErr !== CT.err) { NC_STATE.ctErr = CT.err; ncAdd({ kind: "System", icon: "⚠️", tone: "warn", sym: null, action: "ctrader", title: "cTrader didn't connect", detail: CT.err.charAt(0).toUpperCase() + CT.err.slice(1) + "." }); } }
+    }
   } catch (e) { MACRO.err = e.message || String(e); }
   MACRO.running = false;
   try { if (typeof fcTick === "function") fcTick(Date.now(), false); } catch (e) {}   // Focus: the live read and its checks on the fresh rows (renderMacro draws the card)
   renderMacro(); navBadges(); mkAfterMacro();
-  if (MACRO.again || MACRO.src !== macroSrc()) { MACRO.again = false; if (MACRO.src !== macroSrc()) macroScan(true); }
 }
 $("macroRun").onclick = () => macroScan(true);
 /* ===================== Forex, metals & indices: Overview and Momentum boards (same reads as the coin boards) ===================== */
@@ -6405,7 +6300,7 @@ const xRet = (r, w) => w === "sess" ? xSessRet(r, xSessStart().t) : w === "24h" 
 const avg = a => { const v = a.filter(x => x != null && isFinite(x)); return v.length ? v.reduce((p, x) => p + x, 0) / v.length : null; };
 function xClassRet(rows, cls, w) { const ns = X_CLASS[cls]; return avg(rows.filter(r => ns.includes(r.name)).map(r => xRet(r, w))); }
 function xCcy(rows, w) {                               // each currency's change against the others it's quoted with, averaged
-  const acc = {}, fxg = rows.some(r => r.group === "Forex") ? "Forex" : "MEXC Forex";
+  const acc = {}, fxg = "Forex";
   rows.filter(r => r.group === fxg).forEach(r => { const v = xRet(r, w); if (v == null) return; const p = r.pair || coin(r.symbol), b = p.slice(0, 3), q = p.slice(3, 6);
     (acc[b] = acc[b] || []).push(v); (acc[q] = acc[q] || []).push(-v); });
   return Object.fromEntries(Object.entries(acc).map(([c, v]) => [c, avg(v)]));
@@ -6433,7 +6328,7 @@ function renderXStat(rows) {
       <div class="meta">bull / bear stacks · ${pool.length} instruments</div></div>
     <div class="tile"><div class="tl">Strongest / Weakest <span class="mute">24h</span></div><div class="tv">${ccy.length >= 2 ? `<span class="up">${ccy[0][0]}</span> <span class="mute">/</span> <span class="dn">${ccy.at(-1)[0]}</span>` : "—"}</div>
       <div class="meta">${ccy.length >= 2 ? `${sgn(ccy[0][1])} · ${sgn(ccy.at(-1)[1])}` : "Needs forex pairs"}</div></div>
-    ${vix ? `<div class="tile wide"><div class="tl">Volatility (VIX via UVXY)</div><div class="tv"><span class="mchg" data-mc="${vix.symbol}">${pctCell(vix.chg24h)}</span></div>
+    ${vix ? `<div class="tile wide"><div class="tl">Volatility (VIX)</div><div class="tv"><span data-mp="${vix.symbol}">${fmtPrice(vix.price)}</span> <span class="mchg" data-mc="${vix.symbol}">${pctCell(vix.chg24h)}</span></div>
       <div class="meta">${vix.chg24h >= 5 ? "Fear rising: stocks usually struggle while this climbs" : vix.chg24h <= -5 ? "Fear easing" : "Calm"} · 24h</div></div>` : ""}`;
 }
 function xMoverRow(r, i) {
@@ -6441,10 +6336,10 @@ function xMoverRow(r, i) {
     <span class="mvp" data-mp="${r.symbol}">${fmtPrice(r.price)}</span><span data-mc="${r.symbol}">${pctCell(r.chg24h)}</span></div>`;
 }
 const X_CLASSES = [["fx", "Forex"], ["cmd", "Commodities"], ["idx", "Indices"]];
-const xClassOf = r => /Forex/.test(r.group || "") ? "fx" : /Indices/.test(r.group || "") ? "idx" : "cmd";
+const xClassOf = r => /Forex/.test(r.group || "") ? "fx" : /Indices/.test(r.group || "") ? "idx" : r.group === "Bonds" ? "bond" : "cmd";
 const XMV = { fx: "g", cmd: "g", idx: "g" };
 function renderXMovers(rows) {
-  const pool = rows.filter(r => r.name !== "Volatility (VIX)" && isFinite(r.chg24h));
+  const pool = rows.filter(r => r.name !== "Volatility (VIX)" && r.group !== "Bonds" && isFinite(r.chg24h));
   X_CLASSES.forEach(([k]) => {
     const el = $("xMv_" + k); if (!el) return;
     const P = pool.filter(r => xClassOf(r) === k), up = XMV[k] === "g";
@@ -6549,7 +6444,7 @@ function xMomoRows(rows) {
 function xMomoRowHTML(x, i) {
   const r = x.r, m = x.m;
   return `<div class="row" data-s="${r.symbol}" tabindex="0" role="button"><span class="rk">${i + 1}</span>
-    <div><div class="nm"><b class="mname">${r.name}</b><span class="tag">${(r.group || "").replace(/^MEXC /, "")}</span>${mxInvTag(r)}${biasTag(m.dir)}<span class="rsis"><span class="mute mrsi">1H</span>${rsiChip(r.rsi && r.rsi.h1)}<span class="mute mrsi">4H</span>${rsiChip(r.rsi && r.rsi.h4)}</span></div>
+    <div><div class="nm"><b class="mname">${r.name}</b><span class="tag">${r.group || ""}</span>${biasTag(m.dir)}<span class="rsis"><span class="mute mrsi">1H</span>${rsiChip(r.rsi && r.rsi.h1)}<span class="mute mrsi">4H</span>${rsiChip(r.rsi && r.rsi.h4)}</span></div>
       <div class="ln"><b class="mpx" data-mp="${r.symbol}">${fmtPrice(r.price)}</b> <span data-mc="${r.symbol}">${pctCell(r.chg24h)}</span> · ${momoLine(r, m)}</div>
       <div class="ln">${m.h4ok ? '<span class="tag long">4H agrees</span>' : '<span class="tag">4H not yet</span>'}${m.stretched ? `<span class="tag flag">Stretched: don't chase</span>` : ""}${dayTag(r)}${r.macro ? sitTagHTML(r) : ""}${r.aots1h ? '<span class="tag">AOTS 1H</span>' : ""}</div></div>
     <span class="sc">${x.s}</span>${chartBtn(r.symbol)}</div>`;
@@ -6670,7 +6565,7 @@ function renderMacroBoards() {
   renderXHours();
   const rows = xRows();
   if (!rows.length) {
-    const msg = MACRO.err ? `Couldn't load the data (${MACRO.err}). Press Refresh to try again.` : MACRO.running ? "Reading forex, metals and the indices…" : "Press Refresh to load forex, metals and the indices.";
+    const msg = !ctConfigured() ? CT_NEED + "." : MACRO.err ? `Couldn't load the data (${MACRO.err}). Press Refresh to try again.` : MACRO.running ? "Reading forex, metals and the indices…" : "Press Refresh to load forex, metals and the indices.";
     ["xStat", "xMomo", "ppBody", ...X_CLASSES.map(([k]) => "xMv_" + k)].forEach(id => { if ($(id)) $(id).innerHTML = `<div class="empty">${msg}</div>`; }); if ($("xMomoTabs")) $("xMomoTabs").innerHTML = "";
     $("xFlow").innerHTML = `<h2>Money Flow</h2><div class="empty">${msg}</div>`; if ($("xFocus")) $("xFocus").innerHTML = `<h2>Focus this week</h2><div class="empty">${msg}</div>`; return;
   }
@@ -6786,8 +6681,7 @@ function openCTSettings() {
         : c.expAt ? `<p class="meta">Access ${c.refreshToken ? "renews automatically; next renewal" : "expires"} around ${new Date(c.expAt - (c.refreshToken ? CT_RENEW_MS : 0)).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}.</p>` : ""}
       ${CT.accounts.length > 1 ? `<label>Account<select id="ctAcct">${CT.accounts.map(a => `<option value="${a.ctidTraderAccountId}" ${String(a.ctidTraderAccountId) === String(c.accountId) ? "selected" : ""}>${typeof trTitle === "function" ? trTitle(a.brokerTitleShort || "Broker") : a.brokerTitleShort || "Broker"} · ${a.traderLogin || a.ctidTraderAccountId} · ${a.isLive ? "Live" : "Demo"}</option>`).join("")}</select></label>` : ""}
       ${CT.state === "ready" ? (() => { const got = ctList(), miss = [...FX_PAIRS.map(p => p.slice(0, 3) + "/" + p.slice(3)), ...CT_CFD.filter(x => x[3] !== "Commodities").map(x => x[0])].filter(n => !got.some(o => o.name === n));
-        return `<div class="meta ctfound"><b>Found on your account (${got.length}):</b> ${got.filter(o => !/Forex/.test(o.group)).map(o => `${o.name} <span class="mute">${o.x.symbolName}</span>`).join(", ")}${got.some(o => /Forex/.test(o.group)) ? `, plus ${got.filter(o => /Forex/.test(o.group)).length} forex pairs` : ""}.${miss.length ? ` <b>Not found:</b> ${miss.join(", ")} (MEXC or Binance fill these in).` : ""}</div>`; })() : ""}
-      <label class="chk ctpref"><input type="checkbox" id="ctPrefer" ${c.prefer === false ? "" : "checked"}> Use my broker's prices for forex, gold, oil and the indices wherever it lists them (boards, charts, pop-ups); MEXC or Binance fill in the rest</label>
+        return `<div class="meta ctfound"><b>Found on your account (${got.length}):</b> ${got.filter(o => !/Forex/.test(o.group)).map(o => `${o.name} <span class="mute">${o.x.symbolName}</span>`).join(", ")}${got.some(o => /Forex/.test(o.group)) ? `, plus ${got.filter(o => /Forex/.test(o.group)).length} forex pairs` : ""}.${miss.length ? ` <b>Not found:</b> ${miss.join(", ")} (not on your broker, so not shown).` : ""}</div>`; })() : ""}
       ${ctShareHTML(c)}
       <p class="meta">Saved in this browser and sent only to cTrader (and to your own website when you share it). Without sharing, each address keeps its own copy and renewing on one signs the others out. The login reads prices and your accounts; orders are placed only from the Trade page and Quick trade, with a trading-access sign-in.</p>
       <div class="meta" id="ctMsg" aria-live="polite">${CT.state === "error" && CT.err ? `<span class="dn">${CT.err}</span>` : ""}</div>
@@ -6798,12 +6692,12 @@ function openCTSettings() {
   $("ctSignIn").onclick = () => {
     const id = $("ctId").value.trim(), sec = $("ctSecret").value.trim();
     if (!id || !sec) { $("ctMsg").innerHTML = '<span class="dn">Fill in the Client ID and Secret first.</span>'; return; }
-    ctSaveCfg({ ...(ctCfg() || {}), clientId: id, clientSecret: sec, prefer: $("ctPrefer").checked });
+    ctSaveCfg({ ...(ctCfg() || {}), clientId: id, clientSecret: sec });
     ctSignIn();
   };
   $("ctSave").onclick = async () => {
     const old = ctCfg() || {}, tok = $("ctToken").value.trim();
-    const cfg = { ...old, clientId: $("ctId").value.trim(), clientSecret: $("ctSecret").value.trim(), accessToken: tok, refreshToken: $("ctRefresh").value.trim(), prefer: $("ctPrefer").checked };
+    const cfg = { ...old, clientId: $("ctId").value.trim(), clientSecret: $("ctSecret").value.trim(), accessToken: tok, refreshToken: $("ctRefresh").value.trim() };
     if (tok !== old.accessToken) cfg.expAt = Date.now() + (CT_TOKEN_DAYS - 2) * 864e5;           // a freshly pasted token: assume about 30 days left
     if (cfg.refreshToken) { cfg.keeper = false; ctSaveCfg(cfg); }                                // pasted its own refresh token: not borrowing any more
     if ($("ctAcct")) cfg.accountId = $("ctAcct").value;
@@ -6826,8 +6720,7 @@ function openCTSettings() {
 setInterval(async () => {                             // live prices while the page is open; full re-read every 15 minutes
   if (!MACRO_PAGES.includes(page) || document.hidden || MACRO.running || !MACRO.rows.length) return;
   if (Date.now() - MACRO.at > 15 * 60e3) { macroScan(true); return; }
-  if (MACRO.rows.some(r => r.mx)) { try { const by = await mxTickers(8000); MACRO.rows.filter(r => r.mx).forEach(r => { const x = by[r.symbol.slice(3)]; if (x) { r.price = +x.lastPrice; if (r.ref24) r.chg24h = (r.price / r.ref24 - 1) * 100; } }); } catch (e) {} }
-  await Promise.all(MACRO.rows.filter(r => !r.ct && !r.mx).map(async r => { try { await spend(1); const t = await getJSON(`${FAPI}/fapi/v1/ticker/24hr?symbol=${r.symbol}`, 1); r.price = +t.lastPrice; r.chg24h = +t.priceChangePercent; } catch (e) {} }));
+  // broker rows get live prices from the cTrader stream (ctSubscribe); nothing to poll
   MACRO.rows.forEach(macroPaint);
 }, 10000);
 // the first page is shown by the tabs script (the end of the page), once every script has loaded
@@ -6859,7 +6752,7 @@ if (typeof CH.layout === "number" || !CH_LAYOUTS[CH.layout]) CH.layout = { 1: "1
 CH.sizes = CH.sizes || {};
 let CHD = chLoadJSON(CHD_KEY, {});                          // symbol → drawings, stored in time (ms) and price so every timeframe can draw them
 var CHA = chLoadJSON("finder-chart-alerts", []);                // alerts made on the chart (price, a drawn line, an indicator): see chaDialog
-let CHW = chLoadJSON(CHW_KEY, null) || ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XAUUSDT", "XAGUSDT", "CLUSDT", "QQQUSDT", "SPYUSDT"];
+let CHW = chLoadJSON(CHW_KEY, null) || ["BTCUSDT", "ETHUSDT", "SOLUSDT"];       // gold, oil and the indices join from your broker once cTrader is connected
 function ovcMigrate(st) {                            // once: the old session switch (Nasdaq 1m at the US open, Gold 5m in London) left 1m/5m saved; you trade 15m all day now
   const x = st && st.x; if (!x || x.m15) return st;
   if (x.auto !== false && Array.isArray(x.tfs)) x.tfs = x.tfs.map(tf => tf === "1m" || tf === "5m" ? "15m" : tf);
@@ -6933,8 +6826,6 @@ function chFeed(s) {                                         // where a chart's 
   if (!s) return { s: "", l: "" };
   const bk = CT.broker && typeof trTitle === "function" ? trTitle(CT.broker) : CT.broker;
   if (s.startsWith("CT:")) return { s: `${bk || "Broker"} · cTrader`, l: `Your ${bk || "broker"} ${CT.live ? "live" : "demo"} account through the cTrader Open API (bid prices). Symbol ${s.slice(3)}.` };
-  if (isMX(s)) { const c = s.slice(3); return { s: "MEXC", l: `MEXC USDT-M perpetual ${c}${mxInv(s) ? `, flipped from MEXC's ${c} quote to the usual one` : ""}. Live from MEXC's stream when the exchange is MEXC, polled every few seconds otherwise.` }; }
-  if (chIsTF(s)) return { s: "Binance TradFi", l: `Binance USDT-M TradFi perpetual ${s}. Tracks the real market while it's open; thin and can drift on weekends and after hours.` };
   const ex = typeof exName === "function" ? exName() : "Binance", spot = MODE === "spot";
   return { s: `${ex}${spot ? " spot" : ""}`, l: `${ex} ${spot ? "spot" : "USDT-M perpetual"} ${s}, the exchange picked in the scan settings.` };
 }
@@ -7603,7 +7494,7 @@ function chCmpSym(q) {                             // a typed market ("DXY", "Go
 function chCmpData(sym, tf) {
   const k = sym + "|" + tf, x = CHCMP[k] || (CHCMP[k] = {}), ttl = (CH_IV[tf] || 60e3) <= 15 * 60e3 ? 60e3 : 300e3;
   if (!x.busy && (!x.at || Date.now() - x.at > ttl)) { x.busy = true;
-    (async () => { try { if (sym.startsWith("CT:")) CT_SYMS.add(sym); if (chKind(sym) === "tradfi") TRADFI_SYMS.add(sym);
+    (async () => { try { if (sym.startsWith("CT:")) CT_SYMS.add(sym);
         const why = chSourceOK(sym); if (why) throw new Error(why); const kk = await klines(sym, tf, 500); x.t = kk.t; x.c = kk.c; x.err = null; } catch (e) { x.err = e.message; }
       x.at = Date.now(); x.busy = false; CHP.forEach(P => { if (P.chart && P.t && P.t.length && chIndActive(P).some(I => IND[I.type] && IND[I.type].cat === "Comparison")) chIndData(P); }); chDirty = true; })();
   }
@@ -8062,36 +7953,30 @@ function chNormDrawings() {                               // drawings saved befo
   Object.values(CHD).forEach(L => (L || []).forEach(d => { if (d.color && !d.s) { d.s = { c: d.color }; if (d.type === "text") d.s.tc = d.color; if (d.type === "rect") d.s.f = d.color; } if (d.type === "text" && d.text != null && !(d.s && d.s.txt)) { d.s = d.s || {}; d.s.txt = d.text; } }));
 }
 
-/* ---- symbols: crypto (scan exchange), gold/oil/index perps (Binance TradFi), forex (cTrader) ---- */
+/* ---- symbols: crypto (the scan's exchange); forex, metals, energy, indices, the VIX and bonds (your cTrader broker) ---- */
 const chBase = s => s.replace(/USDT$/, "");
-const chIsTF = s => !s.startsWith("CT:") && !isMX(s) && (TRADFI_SYMS.has(s) || (!!MACRO_INFO[chBase(s)] && !bySym[s]));
-const chKind = s => s.startsWith("CT:") ? "ct" : isMX(s) ? "mx" : chIsTF(s) ? "tradfi" : "crypto";
-const mxGroup = s => { const i = MX_INFO[s.slice(3)]; return !i ? "Stocks" : i[1] === "Forex" ? "Forex & CFDs" : i[1] === "Indices" ? "Indices" : "Metals & Energy"; };
+const chKind = s => s.startsWith("CT:") ? "ct" : "crypto";
 function chCtInfo(s) { if (!s || !s.startsWith("CT:") || typeof ctList !== "function") return null; const n = s.slice(3); return ctList().find(o => o.x.symbolName === n) || null; }
-function ctEquiv(s) {                                        // the same market on your cTrader broker, when you prefer its prices
-  if (!s || s.startsWith("CT:") || typeof ctPrefer !== "function" || !ctPrefer() || CT.state !== "ready") return null;
-  const name = isMX(s) ? (MX_INFO[s.slice(3)] || [])[0] : !bySym[s] || TRADFI_SYMS.has(s) ? (MACRO_INFO[chBase(s)] || [])[0] : null; if (!name) return null;
+function ctEquiv(s) {                                        // an old exchange symbol (gold, an index, MEXC forex) → the same market on your cTrader broker
+  if (!s || s.startsWith("CT:") || CT.state !== "ready") return null;
+  const name = ctOnlyName(s); if (!name) return null;
   const o = ctList().find(o => o.name === name); if (!o) return null;
   CT_SYMS.add("CT:" + o.x.symbolName); return "CT:" + o.x.symbolName;
 }
 function chName(s) {
   if (s.startsWith("CT:")) { const r = MACRO.by[s], o = r ? null : chCtInfo(s); return r && r.name ? r.name : o ? o.name : s.slice(3); }
-  if (isMX(s)) { const i = MX_INFO[s.slice(3)]; return i ? i[0] : coin(s); }
-  if (chIsTF(s) && MACRO_INFO[chBase(s)]) return MACRO_INFO[chBase(s)][0];
-  return coin(s);
+  return ctOnlyName(s) || coin(s);
 }
 function chGroup(s) {
-  if (s.startsWith("CT:")) { const g = (MACRO.by[s] || chCtInfo(s) || {}).group; return g === "Metals" || g === "Energy" ? "Metals & Energy" : g === "Indices" ? "Indices" : "Forex & CFDs"; }
-  if (isMX(s)) return mxGroup(s);
-  if (chIsTF(s)) { const g = (MACRO_INFO[chBase(s)] || [])[1]; return g === "US Indices" ? "US Indices" : "Metals & Energy"; }
-  return "Crypto";
+  if (s.startsWith("CT:")) { const g = (MACRO.by[s] || chCtInfo(s) || {}).group; return g === "Metals" || g === "Energy" ? "Metals & Energy" : g === "Indices" ? "Indices" : g === "Bonds" ? "Bonds" : "Forex & CFDs"; }
+  return ctOnlyName(s) ? "Moved to your broker" : "Crypto";
 }
 function chQuote(s) { const r = bySym[s] || MACRO.by[s] || CHQ[s]; return r && r.price != null ? { price: r.price, chg: r.chg24h } : null; }
 const chFmt = (p, ref) => { if (p == null || !isFinite(p)) return "—"; const d = pricePrec(Math.abs(ref || p)); return (+p).toLocaleString("en-US", { minimumFractionDigits: Math.min(d, 2), maximumFractionDigits: d }); };
 function chSourceOK(s) {
   if (s.startsWith("CT:")) return CT_SYMS.has(s) || CT.state === "ready" ? "" : "Connect cTrader (Forex, Gold & Indices page) to chart forex.";
-  if (isMX(s)) return "";
-  if (chIsTF(s) && EXCHANGE === "bybit") return "Gold, oil and index perps come from Binance: switch the exchange to Binance.";
+  const old = ctOnlyName(s);           // an old exchange symbol: these markets now come from the broker only
+  if (old) return `${old} now comes from your broker: ${ctConfigured() ? "pick it again from the market list" : "connect cTrader (Forex, Gold & Indices page) to chart it"}.`;
   return "";
 }
 
@@ -8265,7 +8150,6 @@ async function chPageShown(on) {
 function chSetSym(sym, exact) {                            // exact: picked from a specific source in the picker, so don't swap in the broker's version
   if (!sym) return; if (!exact) sym = ctEquiv(sym) || sym;
   const why = chSourceOK(sym); if (why) { toast(why); return; }
-  if (chKind(sym) === "tradfi") TRADFI_SYMS.add(sym);
   if (CHM && CHM.tw && CHM.list[0].sym !== sym) CHM = null;
   CH.sym = sym; CH.symExact = !!exact; CH.recent = [sym, ...(CH.recent || []).filter(x => x !== sym)].slice(0, 12); chSave(); chSel = null; chDraft = null; chMeasure = null; chUndo = []; chRedo = [];
   (OVC.on === "x" ? [CHP[OVC.act]] : chVis()).forEach(P => { if (OVC.on === "x") P.psym = sym; chLoad(P); }); chHeader(); chWLRender(); chSelBar(); if (typeof sitChip === "function") sitChip();
@@ -8274,39 +8158,21 @@ function chSetSym(sym, exact) {                            // exact: picked from
   if (typeof liveSync === "function") liveSync();
 }
 /* ---- market picklists by category ---- */
-const CH_CATS = [["all", "All"], ["crypto", "Crypto"], ["fx", "Forex"], ["indices", "Indices"], ["metals", "Metals & energy"], ["stocks", "Stocks"], ["recent", "Recent"]];
-const chMexc = () => EXCHANGE === "mexc" || $("exF").value === "mexc";
+const CH_CATS = [["all", "All"], ["crypto", "Crypto"], ["fx", "Forex"], ["indices", "Indices"], ["metals", "Metals & energy"], ["bonds", "Bonds"], ["recent", "Recent"]];
 let chPickCat = "all", chPickQ = "", chPickSel = 0, chPickSrc = "all", chPickView = "list", chPickOpenK = null;
 const CH_POP_CRYPTO = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "SUIUSDT"];
 function chCatOf(s) {
-  if (isMX(s)) return { "Forex & CFDs": "fx", "Indices": "indices", "Stocks": "stocks" }[mxGroup(s)] || "metals";
-  if (s.startsWith("CT:")) { const g = (MACRO.by[s] || chCtInfo(s) || {}).group; return g === "Metals" || g === "Energy" ? "metals" : g === "Indices" ? "indices" : "fx"; }
-  if (chIsTF(s)) return ((MACRO_INFO[chBase(s)] || [])[1] === "US Indices") ? "indices" : "metals";
+  if (s.startsWith("CT:")) { const g = (MACRO.by[s] || chCtInfo(s) || {}).group; return g === "Metals" || g === "Energy" ? "metals" : g === "Indices" ? "indices" : g === "Bonds" ? "bonds" : "fx"; }
   return "crypto";
 }
-function chSrc(s) { return s.startsWith("CT:") ? (CT.broker || "cTrader") : isMX(s) ? (mxInv(s) ? "MEXC perp, flipped to USD/xxx" : "MEXC perp") : chIsTF(s) ? "Binance TradFi perp" : `${exName()} ${MODE === "spot" ? "spot" : "perp"}`; }
+function chSrc(s) { return s.startsWith("CT:") ? (CT.broker || "cTrader") : `${exName()} ${MODE === "spot" ? "spot" : "perp"}`; }
 function chCatList(cat) {
   const out = []; let add = s => { if (s && !out.includes(s)) out.push(s); };
-  const ctRows = [...new Set([...(CT.state === "ready" && ctPrefer() ? ctList().map(o => { CT_SYMS.add("CT:" + o.x.symbolName); return "CT:" + o.x.symbolName; }) : []), ...MACRO.rows.filter(r => r.ct).map(r => r.symbol)])];
-  const add0 = add; { const prefer = ctRows.length && ctPrefer(); if (prefer) add = s => add0(ctEquiv(s) || s); }
+  const ctRows = [...new Set([...(CT.state === "ready" ? ctList().map(o => { CT_SYMS.add("CT:" + o.x.symbolName); return "CT:" + o.x.symbolName; }) : []), ...MACRO.rows.filter(r => r.ct).map(r => r.symbol)])];
   if (cat === "recent") [CH.sym, ...(CH.recent || [])].forEach(add);
-  if (cat === "crypto" || cat === "all") { (data ? data.all.filter(r => !r.macro).sort((a, b) => b.vol24h - a.vol24h).map(r => r.symbol) : CH_POP_CRYPTO).forEach(add); CHW.filter(s => chCatOf(s) === "crypto").forEach(add); }
-  const mx = chMexc(), mxOf = c => Object.keys(MX_INFO).map(k => "MX:" + k).filter(k => chCatOf(k) === c);
-  if (cat === "metals" || cat === "all") ctRows.filter(s => chCatOf(s) === "metals").forEach(add0);
-  if (cat === "indices" || cat === "all") ctRows.filter(s => chCatOf(s) === "indices").forEach(add0);
-  if (cat === "fx" || cat === "all") ctRows.filter(s => chCatOf(s) === "fx").forEach(add0);
-  if (cat === "metals" || cat === "all") { if (mx) mxOf("metals").forEach(add); else if (EXCHANGE !== "bybit") Object.entries(MACRO_INFO).filter(([, v]) => v[1] !== "US Indices").forEach(([b]) => add(b + "USDT")); }
-  if (cat === "metals" || cat === "all") ctRows.filter(s => chCatOf(s) === "metals").forEach(add);
-  if (cat === "indices" || cat === "all") { if (mx) mxOf("indices").forEach(add); else if (EXCHANGE !== "bybit") Object.entries(MACRO_INFO).filter(([, v]) => v[1] === "US Indices").forEach(([b]) => add(b + "USDT")); }
-  if (cat === "indices" || cat === "all") ctRows.filter(s => chCatOf(s) === "indices").forEach(add);
-  if (cat === "fx" || cat === "all") { ctRows.filter(s => chCatOf(s) === "fx").forEach(add); if (mx) mxOf("fx").forEach(add); }
-  if ((cat === "stocks" || cat === "all") && mx) MX_STOCK_ORDER.forEach(add);
+  if (cat === "crypto" || cat === "all") { (data ? data.all.filter(r => !r.macro).sort((a, b) => b.vol24h - a.vol24h).map(r => r.symbol) : CH_POP_CRYPTO).forEach(add); CHW.filter(s => chCatOf(s) === "crypto" && !ctOnlyName(s)).forEach(add); }
+  ["metals", "indices", "fx", "bonds"].forEach(c => { if (cat === c || cat === "all") ctRows.filter(s => chCatOf(s) === c).forEach(add); });
   return out;
-}
-let MX_STOCK_ORDER = [];
-async function chMxLists() {                           // MEXC's stock perps for the picker, most traded first
-  if (!chMexc()) return; try { MX_STOCK_ORDER = await mxStockList(); } catch (e) {} chPickRender();
-  const p = $("chPick"); if (p && !p.hidden) chQuotesFetch(chCatList(chPickCat).slice(0, 24));
 }
 let chPickFor = null;                                        // set when the picker chooses for something else (compare), not the chart's symbol
 function chPickDo(s, exact) { const f = chPickFor; chPickClose(); if (f) f(s, exact); else chSetSym(s, exact); }
@@ -8317,18 +8183,16 @@ function chPickOpen(cat, onPick) {
   if (!$("chPickBg")) { const bg = document.createElement("div"); bg.id = "chPickBg"; bg.className = "pkbg"; document.body.appendChild(bg); }
   chPickRender(true);
   chQuotesFetch(pkMarkets(cat, chPickSrc).slice(0, 24).map(m => m.syms[0]));
-  if (chMexc() && (cat === "stocks" || cat === "all") && (!MX_STOCK_ORDER.length || Date.now() - MX_DETAIL.at > 10 * 60e3)) chMxLists();
 }
 function chPickClose() { chPickFor = null; const p = $("chPick"); if (p && p.tbHome && p.parentNode !== p.tbHome[0]) { const [par, nx] = p.tbHome; par.insertBefore(p, nx && nx.parentNode === par ? nx : null); } if (p) p.hidden = true; const bg = $("chPickBg"); if (bg) bg.remove(); const b = $("chSymBtn"); if (b) b.setAttribute("aria-expanded", "false"); }
 /* ---- the market picker, TradingView style: one row per market, its other sources under "+N", a sources filter ---- */
 const PK_CCY = { USD: ["🇺🇸", "US dollar"], EUR: ["🇪🇺", "Euro"], GBP: ["🇬🇧", "British pound"], JPY: ["🇯🇵", "Japanese yen"], CHF: ["🇨🇭", "Swiss franc"], CAD: ["🇨🇦", "Canadian dollar"],
   AUD: ["🇦🇺", "Australian dollar"], NZD: ["🇳🇿", "New Zealand dollar"], TRY: ["🇹🇷", "Turkish lira"], BRL: ["🇧🇷", "Brazilian real"] };
-const pkSrcOf = sym => sym.startsWith("CT:") ? "ct" : isMX(sym) ? "mexc" : chIsTF(sym) ? "binance" : (EXCHANGE === "bybit" ? "bybit" : EXCHANGE === "mexc" ? "mexc" : "binance");
+const pkSrcOf = sym => sym.startsWith("CT:") ? "ct" : (EXCHANGE === "bybit" ? "bybit" : EXCHANGE === "mexc" ? "mexc" : "binance");
 const pkSrcName = k => k === "ct" ? `${CT.broker || "Pepperstone"} (cTrader)` : { binance: "Binance", bybit: "Bybit", mexc: "MEXC" }[k] || k;
 function pkType(sym) {
-  if (sym.startsWith("CT:")) { const g = (MACRO.by[sym] || chCtInfo(sym) || {}).group; return { Forex: "Forex CFD", Metals: "Metal CFD", Energy: "Energy CFD", Indices: "Index CFD" }[g] || "CFD"; }
-  if (isMX(sym)) return mxGroup(sym) === "Stocks" ? "Stock perp" : "Perpetual";
-  return chIsTF(sym) || MODE !== "spot" ? "Perpetual" : "Spot";
+  if (sym.startsWith("CT:")) { const g = (MACRO.by[sym] || chCtInfo(sym) || {}).group; return { Forex: "Forex CFD", Metals: "Metal CFD", Energy: "Energy CFD", Indices: "Index CFD", Bonds: "Bond CFD" }[g] || "CFD"; }
+  return MODE !== "spot" ? "Perpetual" : "Spot";
 }
 const pkKey = sym => chName(sym).toLowerCase().replace(/[^a-z0-9]/g, "");
 const pkPair = name => { const m = /^([A-Z]{3})\/([A-Z]{3})$/.exec(name); return m && PK_CCY[m[1]] && PK_CCY[m[2]] ? [m[1], m[2]] : null; };
@@ -8336,22 +8200,20 @@ function pkIcon(sym) {
   const nm = chName(sym), pr = pkPair(nm), cat = chCatOf(sym);
   if (pr) return `<span class="pkico pkfx" aria-hidden="true"><i>${PK_CCY[pr[0]][0]}</i><i>${PK_CCY[pr[1]][0]}</i></span>`;
   if (cat === "crypto") return `<span class="pkico" aria-hidden="true">${logoHTML({ macro: false, base: chBase(sym).replace(/^1000+/, "") })}</span>`;
-  const g = chGroup(sym), col = MACRO_COL[g === "Metals & Energy" ? "Metals" : g === "US Indices" || g === "Indices" ? "US Indices" : g] || "#4a5361";
+  const g = chGroup(sym), col = MACRO_COL[g === "Metals & Energy" ? "Metals" : g] || "#4a5361";
   return `<span class="pkico" aria-hidden="true"><span class="logo fb" style="background:${col}">${chEsc(nm[0] || "?")}</span></span>`;
 }
-const pkTick = sym => sym.startsWith("CT:") ? sym.slice(3) : isMX(sym) ? coin(sym) : sym;
+const pkTick = sym => sym.startsWith("CT:") ? sym.slice(3) : sym;
 function pkDesc(sym) { const nm = chName(sym), pr = pkPair(nm); return pr ? `${PK_CCY[pr[0]][1]} / ${PK_CCY[pr[1]][1]}` : chCatOf(sym) === "crypto" ? `${nm} / ${sym.endsWith("USDC") ? "USD Coin" : "Tether"}` : nm; }
 function pkMarkets(cat, src = "all") {                       // [{ key, name, desc, type, cat, syms }] with syms[0] the preferred source
   const cand = [], add = x => { if (x && !cand.includes(x)) cand.push(x); };
   const ct = CT.state === "ready" ? ctList().map(o => { CT_SYMS.add("CT:" + o.x.symbolName); return "CT:" + o.x.symbolName; }) : [];
-  const tf = EXCHANGE !== "bybit" ? Object.keys(MACRO_INFO).map(b => b + "USDT") : [], mx = Object.keys(MX_INFO).map(k => "MX:" + k);
   if (cat === "recent") [CH.sym, ...(CH.recent || [])].forEach(add);
   else {
-    if (cat === "all" || cat === "crypto") { (data ? data.all.filter(r => !r.macro).sort((a, b) => b.vol24h - a.vol24h).map(r => r.symbol) : CH_POP_CRYPTO).forEach(add); CHW.filter(x => chCatOf(x) === "crypto").forEach(add); }
-    ["fx", "indices", "metals"].forEach(c => { if (cat === "all" || cat === c) [...ct, ...tf, ...mx].filter(x => chCatOf(x) === c).forEach(add); });
-    if (cat === "all" || cat === "stocks") { MX_STOCK_ORDER.forEach(add); mx.filter(x => chCatOf(x) === "stocks").forEach(add); }
+    if (cat === "all" || cat === "crypto") { (data ? data.all.filter(r => !r.macro).sort((a, b) => b.vol24h - a.vol24h).map(r => r.symbol) : CH_POP_CRYPTO).forEach(add); CHW.filter(x => chCatOf(x) === "crypto" && !ctOnlyName(x)).forEach(add); }
+    ["fx", "indices", "metals", "bonds"].forEach(c => { if (cat === "all" || cat === c) ct.filter(x => chCatOf(x) === c).forEach(add); });
   }
-  const pref = x => (x.startsWith("CT:") && ctPrefer() ? 0 : pkSrcOf(x) === (EXCHANGE === "bybit" ? "bybit" : EXCHANGE === "mexc" ? "mexc" : "binance") ? 1 : 2);
+  const pref = x => x.startsWith("CT:") ? 0 : 1;
   const groups = new Map();
   cand.filter(x => src === "all" || pkSrcOf(x) === src).forEach(x => { const k = pkKey(x) || x; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
   return [...groups.entries()].map(([key, syms]) => { syms.sort((a, b) => pref(a) - pref(b)); return { key, name: chName(syms[0]), desc: pkDesc(syms[0]), type: pkType(syms[0]), cat: chCatOf(syms[0]), syms }; });
@@ -8378,8 +8240,7 @@ function chPickRender(focus) {
     return t.includes(q) || n === q ? 1 : t.some(x => x.startsWith(q)) ? 2 : n.startsWith(q) ? 3 : t.some(x => x.includes(q)) || m.syms.some(x => x.toLowerCase().includes(q)) ? 4 : n.includes(q) ? 5 : m.desc.toLowerCase().includes(q) ? 6 : 0; };
   const list = pkMarkets(chPickCat, chPickSrc).map((m, i) => ({ m, r: rank(m), i })).filter(x => !q || x.r).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.m).slice(0, 150);
   chPickSel = Math.max(0, Math.min(chPickSel, list.length - 1));
-  const fxNote = chPickCat === "fx" && !list.length ? `<div class="meta chpnote">Forex comes from cTrader (connect it on the <a href="#macro" data-go2="macro">Forex, Gold &amp; Indices</a> page) or MEXC's forex perpetuals.</div>` : "";
-  const stNote = chPickCat === "stocks" && !list.length ? `<div class="meta chpnote">${chMexc() ? "Loading MEXC's stock perpetuals…" : "Stocks come from MEXC's stock perpetuals: set the exchange to MEXC in the scan settings to list them here."}</div>` : "";
+  const fxNote = ["fx", "indices", "metals", "bonds"].includes(chPickCat) && !list.length ? `<div class="meta chpnote">${CT_NEED}: these come from your broker (connect it on the <a href="#macro" data-go2="macro">Forex, Gold &amp; Indices</a> page). The exchanges carry crypto only.</div>` : "";
   const px = x => { const qd = chQuote(x), c = qd && qd.chg; return `<span class="v">${chFmt(qd && qd.price)}</span><span class="v ${c >= 0 ? "up" : "dn"}">${c == null ? "" : (c >= 0 ? "+" : "") + c.toFixed(2) + "%"}</span>`; };
   p.innerHTML = head + `<div class="pkq"><span aria-hidden="true">${chIco("M9 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM13.5 13.5l4.5 4.5", 16)}</span><input id="chPickQ" type="search" placeholder="Symbol or name" value="${chPickQ.replace(/"/g, "&quot;")}" autocomplete="off" aria-label="Search markets"></div>
     <div class="pkbar"><div class="chptabs" role="tablist">${CH_CATS.map(([k, l]) => `<button role="tab" data-pc="${k}" class="${k === chPickCat ? "on" : ""}" aria-selected="${k === chPickCat}">${l}</button>`).join("")}</div>
@@ -8390,12 +8251,12 @@ function chPickRender(focus) {
         <span class="n"><b>${chEsc(pkTick(x))}</b><small>${chEsc(m.desc)} <i class="pktag">${chEsc(m.type)}</i></small></span>${px(x)}
         <span class="pksrc">${chEsc(pkSrcName(pkSrcOf(x)))}</span>${more ? `<button class="pkmore ${open ? "on" : ""}" data-more="${chEsc(m.key)}" aria-expanded="${open}" title="Other sources">+${more} ▾</button>` : `<span></span>`}</div>
         ${more ? `<div class="pksubs" data-subs="${chEsc(m.key)}" ${open ? "" : "hidden"}>${m.syms.slice(1).map(y => `<div class="pksub" data-ps="${y}" role="option"><span class="pksrc">${chEsc(pkSrcName(pkSrcOf(y)))}</span><span class="mute">${chEsc(pkTick(y))} · ${chEsc(pkType(y))}</span>${px(y)}</div>`).join("")}</div>` : ""}`; }).join("")
-      || (fxNote || stNote || `<div class="meta chpnote">${chPickQ.trim() ? `No market matches “${chEsc(chPickQ.trim())}”.` : "No markets in this list yet."}</div>`)}</div>`;
+      || (fxNote || `<div class="meta chpnote">${chPickQ.trim() ? `No market matches “${chEsc(chPickQ.trim())}”.` : "No markets in this list yet."}</div>`)}</div>`;
   p.querySelectorAll("[data-pc]").forEach(b => b.onclick = e => { e.stopPropagation(); chPickCat = b.dataset.pc; chPickSel = 0; chPickRender(true); chQuotesFetch(pkMarkets(chPickCat, chPickSrc).slice(0, 24).map(m => m.syms[0])); });
   $("pkSrcB").onclick = e => { e.stopPropagation(); chPickView = "src"; p.dataset.srcq = ""; chPickRender(true); };
   p.querySelectorAll("[data-more]").forEach(b => b.onclick = e => { e.stopPropagation(); chPickOpenK = chPickOpenK === b.dataset.more ? null : b.dataset.more; chPickRender(); });
   p.querySelectorAll("[data-ps]").forEach(r => r.onclick = e => { if (e.target.closest("[data-star]") || e.target.closest("[data-more]")) return; e.stopPropagation(); chPickDo(r.dataset.ps, r.classList.contains("pksub") || chPickSrc !== "all"); });
-  p.querySelectorAll("[data-star]").forEach(b => b.onclick = e => { e.stopPropagation(); const x = b.dataset.star; CHW = CHW.includes(x) ? CHW.filter(y => y !== x) : [...CHW, x]; if (chIsTF(x)) TRADFI_SYMS.add(x); chSaveWL(); chWLRender(); chPickRender(); });
+  p.querySelectorAll("[data-star]").forEach(b => b.onclick = e => { e.stopPropagation(); const x = b.dataset.star; CHW = CHW.includes(x) ? CHW.filter(y => y !== x) : [...CHW, x]; chSaveWL(); chWLRender(); chPickRender(); });
   const a = p.querySelector("[data-go2]"); if (a) a.onclick = e => { e.preventDefault(); chPickClose(); goPage("macro"); };
   const inp = $("chPickQ");
   inp.oninput = () => { chPickQ = inp.value; chPickSel = 0; const pos = inp.selectionStart; chPickRender(); const n = $("chPickQ"); n.focus(); n.setSelectionRange(pos, pos); };
@@ -8422,7 +8283,6 @@ async function chDlgStart(host, sym, tf) {
   CHDLG.on = true;
   chMenuClose(); chColorClose(); chPickClose();
   host.innerHTML = ""; host.appendChild(el); el.classList.add("chdlg");
-  if (chKind(sym) === "tradfi") TRADFI_SYMS.add(sym);
   sym = ctEquiv(sym) || sym; CH.sym = sym; CH.symExact = false; CH.max = 0;
   const P = CHP[0]; P.tf = CH.tfs[0] = CH_TFS.includes(CH.dlgTf) ? CH.dlgTf : tf; P.sym = null;
   const sel = P.pane.querySelector(".chtf"); if (sel) sel.value = P.tf;
@@ -8463,7 +8323,7 @@ function ovcSyms(mode) {                           // your last pick, else Bitco
   const saved = (OVC.st[mode] && OVC.st[mode].syms) || [];
   if (mode === "c") return [saved[0] || "BTCUSDT"];
   const rows = xRows(), nm = n => { const r = xFind(rows, n); return r && r.symbol; };
-  const fx = p => { const r = rows.find(r => (r.group === "Forex" || r.group === "MEXC Forex") && (r.pair || coin(r.symbol)) === p); return r && r.symbol; };
+  const fx = p => { const r = rows.find(r => r.group === "Forex" && coin(r.symbol) === p); return r && r.symbol; };
   return [saved[0] || nm("US Dollar Index") || fx("EURUSD"), saved[1] || nm("Nasdaq 100")];
 }
 function ovcSessApply(load) {                     // the forex overview charts sit on your own pick (15m to start); with "Same timeframe" on, the other follows
@@ -8677,7 +8537,6 @@ async function chLoad(P) {
     }
     if (why) throw new Error(why); P.ctTries = 0;
     if (sym.startsWith("CT:") && !CT_SYMS.has(sym) && CT.state === "ready") { if (!CT.symbols[ctNorm(sym.slice(3))]) throw new Error(`${sym.slice(3)} isn't available on this cTrader account`); CT_SYMS.add(sym); }
-    if (chKind(sym) === "tradfi") TRADFI_SYMS.add(sym);
     const k = await klines(sym, tf, 500); if (tok !== P.tok) return;
     let fb = null; try { fb = await formingBar(sym, tf); } catch (e) {}
     if (tok !== P.tok) return;
@@ -8694,17 +8553,17 @@ async function chOlderBars(sym, tf, endMs, limit) {           // candles that cl
   const iv = CH_IV[tf], from = endMs - (limit + 2) * iv, K = rows => mxRowsToK(rows.filter(r => r[0] < endMs).slice(-limit));
   if (CT_SYMS.has(sym)) { const k = await ctKlines(sym, tf, limit, false, endMs - 1); const j = k.t.findIndex(t => t >= endMs);
     return j < 0 ? k : { t: k.t.slice(0, j), o: k.o.slice(0, j), h: k.h.slice(0, j), l: k.l.slice(0, j), c: k.c.slice(0, j), qv: k.qv.slice(0, j) }; }
-  if ((EXCHANGE === "mexc" && !TRADFI_SYMS.has(sym)) || isMX(sym)) {
-    if (MODE === "futures" || isMX(sym)) return K(await mxKlinesF(sym, tf, from, endMs - 1));
+  if (EXCHANGE === "mexc") {
+    if (MODE === "futures") return K(await mxKlinesF(sym, tf, from, endMs - 1));
     if (MX_AGG[tf] || !MXS_IV[tf]) return K([]);
     return K((await getJSON(`${MXS}/api/v3/klines?${qs({ symbol: sym, interval: MXS_IV[tf], endTime: endMs - 1, limit: Math.min(1000, limit) })}`)).map(mxSpotRow));
   }
-  if (EXCHANGE === "bybit" && !TRADFI_SYMS.has(sym)) {
+  if (EXCHANGE === "bybit") {
     const res = await byGet("/v5/market/kline", { category: byCat(), symbol: sym, interval: BY_IV[tf], end: endMs - 1, limit: Math.min(1000, limit) }, 1);
     return K(res.list.slice().reverse().map(k => [+k[0], +k[1], +k[2], +k[3], +k[4], +k[6]]));
   }
   await spend(klineWeight(limit));
-  const base = MODE === "futures" || TRADFI_SYMS.has(sym) ? `${FAPI}/fapi/v1/klines` : `${SPOT_BASE}/api/v3/klines`;
+  const base = MODE === "futures" ? `${FAPI}/fapi/v1/klines` : `${SPOT_BASE}/api/v3/klines`;
   return K((await getJSON(`${base}?${qs({ symbol: sym, interval: tf, endTime: endMs - 1, limit })}`, 1)).map(k => [+k[0], +k[1], +k[2], +k[3], +k[4], +k[7]]));
 }
 async function chLoadOlder(P) {
@@ -8749,10 +8608,10 @@ function chStreams() {
   if (!chOn || !chBuilt) return [];
   const out = [];
   chVis().forEach(P => { const s = chPS(P);
-    if (s.startsWith("CT:") || (isMX(s) && LIVE.kind !== "mexc")) return;          // MEXC TradFi on another exchange's stream: the chart polls instead
-    if (LIVE.kind === "binance") { if (!TRADFI_SYMS.has(s) || (data && data.mode === "futures")) out.push(s.toLowerCase() + "@kline_" + P.tf); }
-    else if (LIVE.kind === "mexc") { if (!TRADFI_SYMS.has(s) && MXF_IV[P.tf]) out.push(`kline.${MXF_IV[P.tf]}.${mxF(s)}`); }
-    else if (!TRADFI_SYMS.has(s) && BY_IV[P.tf]) out.push(`kline.${BY_IV[P.tf]}.${s}`);
+    if (s.startsWith("CT:")) return;
+    if (LIVE.kind === "binance") { out.push(s.toLowerCase() + "@kline_" + P.tf); }
+    else if (LIVE.kind === "mexc") { if (MXF_IV[P.tf]) out.push(`kline.${MXF_IV[P.tf]}.${mxF(s)}`); }
+    else if (BY_IV[P.tf]) out.push(`kline.${BY_IV[P.tf]}.${s}`);
   });
   return out;
 }
@@ -9410,7 +9269,7 @@ function chWLRender() {
   const el = $("chWL"); if (!el || !chOn) return;
   if (typeof dkOwnsPanel === "function" && dkOwnsPanel()) return;             // another desk panel has the column
   const wl = CH.wl || (typeof dkOn === "function" && dkOn());                  // in desk mode the strip opens and closes it
-  const items = chWLItems(), groups = ["Starred", "Crypto", "Metals & Energy", "US Indices", "Indices", "Forex & CFDs", "Stocks"];
+  const items = chWLItems(), groups = ["Starred", "Crypto", "Metals & Energy", "Indices", "Forex & CFDs", "Bonds", "Moved to your broker"];
   const row = x => { const q = chQuote(x.sym), p = q && q.price, c = q && q.chg, abs = p != null && c != null ? p - p / (1 + c / 100) : null;
     return `<div class="chwr ${x.sym === CH.sym ? "on" : ""}" data-s="${x.sym}" role="button" tabindex="0"><span class="n">${chName(x.sym)}</span><span class="v">${chFmt(p)}</span><span class="v ${c >= 0 ? "up" : "dn"}">${abs == null ? "" : (abs >= 0 ? "+" : "") + chFmt(abs, p)}</span><span class="v ${c >= 0 ? "up" : "dn"}">${c == null ? "—" : (c >= 0 ? "+" : "") + c.toFixed(2) + "%"}</span>${x.user ? `<button class="x" data-rm="${x.orig || x.sym}" aria-label="Remove ${chName(x.sym)}">×</button>` : ""}</div>`; };
   document.querySelector(".chbody").classList.toggle("nowl", !wl);
@@ -9420,7 +9279,6 @@ function chWLRender() {
   if (chWLAdd) {
     const q = chWLQ.trim().toLowerCase(), pool = [];
     (data ? data.all : []).slice().sort((a, b) => b.vol24h - a.vol24h).forEach(r => pool.push(r.symbol));
-    if (EXCHANGE !== "bybit") Object.keys(MACRO_INFO).forEach(b => pool.push(b + "USDT"));
     MACRO.rows.filter(r => r.ct).forEach(r => pool.push(r.symbol));
     const hits = [...new Set(pool)].filter(s => !q || chName(s).toLowerCase().includes(q) || s.toLowerCase().includes(q)).slice(0, 40);
     html += `<div class="chwadd"><input id="chWLQ" type="search" placeholder="Coin, gold, Nasdaq, EURUSD…" value="${chWLQ.replace(/"/g, "&quot;")}" autocomplete="off">
@@ -9436,24 +9294,24 @@ function chWLRender() {
   $("chWLHide").onclick = () => { if (typeof dkOn === "function" && dkOn()) { dkOpen(null); return; } CH.wl = false; chSave(); chWLRender(); requestAnimationFrame(chResizeAll); }; chSideBind(el);
   $("chWLAddB").onclick = () => { chWLAdd = !chWLAdd; chWLQ = ""; chWLRender(); if (chWLAdd && $("chWLQ")) $("chWLQ").focus(); };
   if ($("chWLQ")) $("chWLQ").oninput = () => { chWLQ = $("chWLQ").value; const pos = $("chWLQ").selectionStart; chWLRender(); const n = $("chWLQ"); n.focus(); n.setSelectionRange(pos, pos); };
-  el.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { const s = b.dataset.add; CHW = CHW.includes(s) ? CHW.filter(x => x !== s) : [...CHW, s]; if (MACRO_INFO[chBase(s)] && !s.startsWith("CT:")) TRADFI_SYMS.add(s); chSaveWL(); chWLRender(); chQuotesFetch(); });
+  el.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { const s = b.dataset.add; CHW = CHW.includes(s) ? CHW.filter(x => x !== s) : [...CHW, s]; chSaveWL(); chWLRender(); chQuotesFetch(); });
 }
 async function chQuotesFetch(list) {
   const tabs = typeof tbCharts === "function" && !isPhone() ? tbCharts().map(t => t.ch.sym) : [];
   if (!chOn && !list && !tabs.length) return;
-  const need = [...new Set(list || [...(chOn ? chWLItems().map(x => x.sym) : []), ...tabs])].filter(s => !s.startsWith("CT:") && !(bySym[s] && bySym[s].price != null) && !MACRO.by[s]).slice(0, 40);
-  if (need.some(s => isMX(s) || (EXCHANGE === "mexc" && MODE === "futures" && !chIsTF(s)))) {     // MEXC: every ticker in one request
+  const need = [...new Set(list || [...(chOn ? chWLItems().map(x => x.sym) : []), ...tabs])].filter(s => !s.startsWith("CT:") && !ctOnlyName(s) && !(bySym[s] && bySym[s].price != null) && !MACRO.by[s]).slice(0, 40);      // crypto only: old exchange gold/index symbols are never fetched
+  const mxAll = EXCHANGE === "mexc" && MODE === "futures";
+  if (mxAll && need.length) {     // MEXC: every ticker in one request
     try { const by = await mxTickers(8000);
-      need.forEach(s => { if (!isMX(s) && !(EXCHANGE === "mexc" && MODE === "futures" && !chIsTF(s))) return; const x = by[mxF(s)]; if (x) CHQ[s] = { price: +x.lastPrice, chg24h: +x.riseFallRate * 100 }; }); } catch (e) {}
+      need.forEach(s => { const x = by[mxF(s)]; if (x) CHQ[s] = { price: +x.lastPrice, chg24h: +x.riseFallRate * 100 }; }); } catch (e) {}
   }
-  for (const s of need.filter(s => !isMX(s) && !(EXCHANGE === "mexc" && MODE === "futures" && !chIsTF(s))).slice(0, 20)) {
+  for (const s of (mxAll ? [] : need).slice(0, 20)) {
     try {
-      const tf = chIsTF(s); if (tf && EXCHANGE === "bybit") continue;
       let t;
-      if (!tf && EXCHANGE === "mexc") {
+      if (EXCHANGE === "mexc") {
         { const x = await getJSON(`${MXS}/api/v3/ticker/24hr?symbol=${s}`, 1); if (x) t = { lastPrice: x.lastPrice, priceChangePercent: +x.openPrice > 0 ? (x.lastPrice - x.openPrice) / x.openPrice * 100 : 0 }; }
       }
-      else if (tf || (EXCHANGE !== "bybit" && MODE === "futures")) t = await getJSON(`${FAPI}/fapi/v1/ticker/24hr?symbol=${s}`, 1);
+      else if (EXCHANGE !== "bybit" && MODE === "futures") t = await getJSON(`${FAPI}/fapi/v1/ticker/24hr?symbol=${s}`, 1);
       else if (EXCHANGE !== "bybit") t = await getJSON(`${SPOT_BASE}/api/v3/ticker/24hr?symbol=${s}`, 1);
       else { const r = await byGet("/v5/market/tickers", { category: byCat(), symbol: s }, 1); const x = r.list && r.list[0]; if (x) t = { lastPrice: x.lastPrice, priceChangePercent: +x.price24hPcnt * 100 }; }
       if (t) CHQ[s] = { price: +t.lastPrice, chg24h: +t.priceChangePercent };
@@ -9880,7 +9738,7 @@ async function chCmpSync(P) {
 function chCmpAdd(sym) {
   const L = chCmpList(); if (sym === CH.sym) { chToast("That's the chart's own market."); return; } if (L.some(x => x.sym === sym)) { chToast(`${chEsc(chName(sym))} is already on the chart.`); return; }
   if (L.length >= 4) { chToast("Up to 4 markets can be compared. Remove one first (× next to its name)."); return; }
-  CH.cmp = [...L, { sym, c: CMP_COL.find(c => !L.some(x => x.c === c)) || CMP_COL[0] }]; chSave(); if (chIsTF(sym)) TRADFI_SYMS.add(sym);
+  CH.cmp = [...L, { sym, c: CMP_COL.find(c => !L.some(x => x.c === c)) || CMP_COL[0] }]; chSave();
   chVis().forEach(chCmpSync); chToast(`Comparing with <b>${chEsc(chName(sym))}</b>. The price scale shows percent while markets are compared.`);
 }
 function chCmpRemove(sym) { CH.cmp = chCmpList().filter(x => x.sym !== sym); chSave(); CHP.forEach(P => { if (P.chart) chCmpSync(P); }); }
@@ -10037,7 +9895,6 @@ async function chaCandles(sym, tf) {
   if (!c || now - c.at > (CH_IV[tf] <= 300e3 ? 10e3 : 20e3)) {
     if (chSourceOK(sym)) return null;
     if (sym.startsWith("CT:") && !CT_SYMS.has(sym)) { if (CT.state !== "ready" || !CT.symbols[ctNorm(sym.slice(3))]) return null; CT_SYMS.add(sym); }
-    if (chKind(sym) === "tradfi") TRADFI_SYMS.add(sym);
     const k = await klines(sym, tf, 300); let fb = null; try { fb = await formingBar(sym, tf); } catch (e) {}
     const K = { sym, tf, t: k.t.slice(), o: k.o.slice(), h: k.h.slice(), l: k.l.slice(), c: k.c.slice(), v: (k.qv || []).map(Number) };
     if (fb && (!K.t.length || fb.t > K.t.at(-1))) { ["t", "o", "h", "l", "c"].forEach(f => K[f].push(fb[f])); K.v.push(fb.v || 0); }
@@ -10639,8 +10496,9 @@ function riskRead(now = Date.now()) {              // { level: 0 calm, 1 elevate
   const N = (typeof FUND !== "undefined" && FUND.news && FUND.news.items) || [], hot = N.filter(x => x.t > now - 3 * 3600e3 && RISK_WORDS.test(x.title)), sev = hot.find(x => RISK_SEVERE.test(x.title));
   if (sev) add(2, "news:" + sev.title.slice(0, 60), "shock headline", `Shock headline ${inTxt(Math.max(60e3, now - sev.t))} ago: "${sev.title}" (${sev.src})`);
   else if (hot.length >= 3) add(1, "news3:" + hot[0].title.slice(0, 40), `${hot.length} risk headlines`, `${hot.length} risk headlines in 3 hours, e.g. "${hot[0].title}"`);
-  const vx = typeof MACRO !== "undefined" && MACRO.rows.find(r => r.name === "Volatility (VIX)");
-  if (vx && vx.chg24h >= 8) add(vx.chg24h >= 15 ? 2 : 1, "vix:" + phtDayKey(now), "fear jumping", `Fear is jumping: the VIX (via UVXY) is ${fPct(vx.chg24h, 0)} in 24 hours`);
+  const vx = typeof macroRow === "function" ? macroRow("Volatility (VIX)") : null;
+  if (vx && vx.chg24h >= 8) add(vx.chg24h >= 15 ? 2 : 1, "vix:" + phtDayKey(now), "fear jumping", `Fear is jumping: the VIX is ${fPct(vx.chg24h, 0)} in 24 hours`);
+  else if (!vx && typeof MACRO !== "undefined" && MACRO.rows.some(r => r.ct)) items.push({ lvl: 0, id: "novix", short: "VIX not on your broker", txt: "VIX not on your broker: the fear check is off", noAlert: true });
   const ny = zClock(now, "America/New_York"); if (ny.wd === "Fri" && ny.m >= 13 * 60) add(1, "wknd:" + phtDayKey(now), "weekend gap", "Weekend ahead: open trades can gap at the Sunday open");
   const wins = sitWins(now);
   wins.filter(w => w.kind === "sit" && SIT_ORDER.includes(w.ev) && Math.abs(w.at - now) <= 3600e3).forEach(w =>      // the release hour: a high level on the banner, but no alert
@@ -13774,7 +13632,7 @@ function fcStoreSave(s) {                             // the newest 8 weeks are 
 const fcMaFn = () => { const m = typeof $ === "function" && $("maType"); return m && m.value === "sma" ? sma : ema; };
 const fcChg5 = c => c && c.length >= 6 && c[c.length - 6] > 0 ? (c[c.length - 1] / c[c.length - 6] - 1) * 100 : null;   // % over the last 5 daily closes
 function fcPool(rows) {                               // the markets that count: one forex feed, one row per market (the broker's wins), plus the volatility row
-  const fxg = rows.some(r => r.group === "Forex") ? "Forex" : "MEXC Forex", by = new Map();
+  const fxg = "Forex", by = new Map();
   rows.forEach(r => { const k = fcGroupOf(r) ? (fcGroupOf(r) === "fx" && r.group !== fxg ? null : "g|" + (r.name || r.symbol)) : r.name === "Volatility (VIX)" ? "vol" : null; if (!k) return;
     const o = by.get(k); if (!o || (r.ct && !o.ct)) by.set(k, r); });
   return [...by.values()];

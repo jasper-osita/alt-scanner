@@ -170,7 +170,7 @@ async def ready(pg, secs=150):
 # ---------------- mock cTrader Open API (JSON over WebSocket) ----------------
 CT_FX = ["EURUSD","GBPUSD","USDJPY","USDCHF","USDCAD","AUDUSD","NZDUSD","EURGBP","EURJPY","EURCHF","EURCAD","EURAUD","EURNZD","GBPJPY",
          "GBPCHF","GBPCAD","GBPAUD","GBPNZD","AUDJPY","AUDCHF","AUDCAD","AUDNZD","NZDJPY","NZDCHF","NZDCAD","CADJPY","CADCHF","CHFJPY"]
-CT_LIST = CT_FX + ["XAUUSD", "XAGUSD", "US500", "NAS100", "US30", "SpotCrude", "GER40", "AAPL.US", "XPTUSD", "SpotBrent", "NatGas", "JPN225", "HK50", "UK100"] + ["USDCNH", "USDSEK", "USDMXN", "Corn", "Coffee.f"]     # other dollar pairs, grains and softs
+CT_LIST = CT_FX + ["XAUUSD", "XAGUSD", "US500", "NAS100", "US30", "SpotCrude", "GER40", "AAPL.US", "XPTUSD", "SpotBrent", "NatGas", "JPN225", "HK50", "UK100"] + ["USDCNH", "USDSEK", "USDMXN", "Corn", "Coffee.f"] + ["VIX", "UST2Y", "UST5Y", "UST10Y", "UST30Y", "BUND", "GILT"]     # other dollar pairs, grains and softs; then the VIX and bonds other dollar pairs, grains and softs
 _DK = lambda y, m, d: (date(y, m, d) - date(1970, 1, 1)).days
 CT_HOL = {"NAS100": [{"holidayId": 1, "name": "Thanksgiving", "holidayDate": _DK(2026, 11, 26), "isRecurring": False, "scheduleTimeZone": "America/New_York"},
                      {"holidayId": 2, "name": "Day after Thanksgiving", "holidayDate": _DK(2026, 11, 27), "isRecurring": False, "startSecond": 46800, "endSecond": 86400, "scheduleTimeZone": "America/New_York"}],
@@ -179,12 +179,13 @@ CT_HOL = {"NAS100": [{"holidayId": 1, "name": "Thanksgiving", "holidayDate": _DK
 CT_IV = {1: "1m", 3: "3m", 5: "5m", 7: "15m", 8: "30m", 9: "1h", 10: "4h", 12: "1d", 13: "1w", 14: "1M"}   # 14 = MN1 (seasonality)
 CT_LOG = []
 CT_ASSET = {"USD": 1, "EUR": 2, "JPY": 3, "XAU": 4, "GBP": 5}
-def CT_BASE(n): return CT_ASSET.get(n[:3], 9) if len(n) == 6 and n.isupper() else 9
-def CT_QUOTE(n): return CT_ASSET.get(n[3:6], 9) if len(n) == 6 and n.isupper() else (2 if n in ("GER40",) else 3 if n == "JPN225" else 5 if n == "UK100" else 1)
+def CT_BASE(n): return 9 if n in CT_QUOTE_FIX else CT_ASSET.get(n[:3], 9) if len(n) == 6 and n.isupper() else 9
+CT_QUOTE_FIX = {"VIX": 1, "UST2Y": 1, "UST5Y": 1, "UST10Y": 1, "UST30Y": 1, "BUND": 2, "GILT": 5}
+def CT_QUOTE(n): return CT_QUOTE_FIX[n] if n in CT_QUOTE_FIX else CT_ASSET.get(n[3:6], 9) if len(n) == 6 and n.isupper() else (2 if n in ("GER40",) else 3 if n == "JPN225" else 5 if n == "UK100" else 1)
 CT_TRADE = {"pos": [], "ord": [], "log": [], "deals": []}
 CT_AUTH = {"access": set(), "refresh": set(), "n": 0}      # opts["rotate"]: like the real service, one live sign-in; each renewal ends the old pair
 def ct_handler(opts):
-    """opts: {'secret': 'sec', 'token': 'tok', 'live': True} — what the fake server accepts."""
+    """opts: {'secret': 'sec', 'token': 'tok', 'live': True} — what the fake server accepts; 'drop': symbol names this broker doesn't list; 'rename': {name: the broker's own name}."""
     def handler(ws):
         def on(msg):
             m = json.loads(msg); t = m.get("payloadType"); p = m.get("payload") or {}; cid = m.get("clientMsgId")
@@ -207,7 +208,7 @@ def ct_handler(opts):
                 if opts.get("demo2"): accts.append({"ctidTraderAccountId": 777, "isLive": False, "traderLogin": 900777, "brokerTitleShort": "Demo Broker"})
                 return reply(2150, {"accessToken": p["accessToken"], "permissionScope": opts.get("scope", "SCOPE_VIEW"), "ctidTraderAccount": accts})
             if t == 2102: return reply(2103, {"ctidTraderAccountId": p["ctidTraderAccountId"]})
-            if t == 2114: return reply(2115, {"ctidTraderAccountId": p["ctidTraderAccountId"], "symbol": [{"symbolId": i + 1, "symbolName": n, "enabled": True, "baseAssetId": CT_BASE(n), "quoteAssetId": CT_QUOTE(n)} for i, n in enumerate(CT_LIST)]})
+            if t == 2114: return reply(2115, {"ctidTraderAccountId": p["ctidTraderAccountId"], "symbol": [{"symbolId": i + 1, "symbolName": opts.get("rename", {}).get(n, n), "enabled": True, "baseAssetId": CT_BASE(n), "quoteAssetId": CT_QUOTE(n)} for i, n in enumerate(CT_LIST) if n not in opts.get("drop", ())]})
             if t == 2137:
                 name = CT_LIST[p["symbolId"] - 1]; iv = CT_IV[p["period"]]
                 rows = candles(name, iv); rows = [x for x in rows if p["fromTimestamp"] <= x[0] <= p["toTimestamp"]][-p.get("count", 500):]

@@ -62,11 +62,11 @@ async def main():
         await pg.click("#chLayBtn"); await pg.click('#chLayPop [data-lay="2c"]'); await asyncio.sleep(0.4)
         print("   layout 2:", await q("() => CH.layout + ' visible panes ' + document.querySelectorAll('#chGrid .chpane').length"))
         await pg.click("#chLayBtn"); await pg.click('#chLayPop [data-lay="4g"]'); await asyncio.sleep(0.4)
-        await pg.click('#chWL .chwr[data-s="XAUUSDT"]')
+        await pg.click('#chWL .chwr[data-s="ETHUSDT"]')
         for _ in range(40):
-            if await q("() => CH.sym === 'XAUUSDT' && CHP.every(P => P.sym === 'XAUUSDT')"): break
+            if await q("() => CH.sym === 'ETHUSDT' && CHP.every(P => P.sym === 'ETHUSDT')"): break
             await asyncio.sleep(0.25)
-        print("7) gold:", await q("() => document.getElementById('chSymName').textContent + ' | panes ' + CHP.map(P => P.sym).join(',') + ' | drawings ' + (CHD.XAUUSDT || []).length + ' (BTC keeps ' + CHD.BTCUSDT.length + ')'"))
+        print("7) ETH:", await q("() => document.getElementById('chSymName').textContent + ' | panes ' + CHP.map(P => P.sym).join(',') + ' | drawings ' + (CHD.ETHUSDT || []).length + ' (BTC keeps ' + CHD.BTCUSDT.length + ')'"))
         # watchlist add
         await pg.click("#chWLAddB"); await pg.fill("#chWLQ", "nasd"); await asyncio.sleep(0.2)
         print("8) search 'nasd':", await q("() => [...document.querySelectorAll('#chWL [data-add]')].map(b => b.innerText.replace(/\\s+/g, ' ')).join(' | ')"))

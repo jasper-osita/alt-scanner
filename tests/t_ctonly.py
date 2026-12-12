@@ -122,13 +122,51 @@ async def part2(b):
     print("errors part2b:", errs[:4] or "none"); F.extend(errs[:4])
     await ctx.close()
 
+SEED3 = """() => { localStorage.setItem('finder-chart-wl', JSON.stringify(['BTCUSDT', 'XAUUSDT', 'MX:NAS100_USDT', 'MX:KOSPI_USDT']));
+  localStorage.setItem('finder-drawings', JSON.stringify({ XAUUSDT: [{ id: 'd1', type: 'hline', pts: [{ t: Date.now() - 864e5, p: 4000 }], s: {} }] }));
+  localStorage.setItem('finder-chart-alerts', JSON.stringify([{ id: 'a1', sym: 'QQQUSDT', tf: '1h', L: { k: 'price' }, op: 'cross', R: { k: 'val', v: 1 }, trig: 'once', on: true, n: 0, fired: 0, created: 1 }])); }"""
+MIG = """() => ({ wl: CHW, draw: Object.keys(CHD).filter(k => CHD[k].length), d: (CHD['CT:XAUUSD'] || []).map(d => d.id), a: CHA.map(a => a.sym),
+  tabs: TB.list.filter(t => t.kind === 'chart').map(t => t.ch.sym), bell: NC.filter(n => /^Moved to your broker/.test(n.title)).map(n => n.title) })"""
+async def part3(b):
+    ctx = await b.new_context(viewport={"width": 1600, "height": 950}, color_scheme="dark"); await setup(ctx)
+    pg, errs, reqs = await open_app(ctx, ct=False)
+    q = lambda js: pg.evaluate(js)
+    await q(SEED3); await pg.reload(); await ready(pg); reqs.clear()
+    await q("() => tbOpenChart('XAUUSDT')"); await asyncio.sleep(3)
+    msg = await q("() => CHP.filter(P => P.chart && !P.msg.hidden).map(P => P.msg.textContent).join(' | ')")
+    bad = [u for u in reqs if "binance" in u and "XAUUSDT" in u]
+    check("OLD_TAB_NO_CT", "Connect cTrader to see this market" in msg and not bad and not errs, [msg[:160], bad[:2], errs[:2]])
+    await q("() => localStorage.setItem('finder-ctrader', JSON.stringify({ clientId: 'cid', clientSecret: 'sec', accessToken: 'tok' }))")
+    await pg.reload(); await ready(pg)
+    ok = await wait(pg, "() => CT.state === 'ready' && !!localStorage.getItem('finder-ct-only')", 90)
+    m = await q(MIG)
+    check("MIGRATE", ok and m["wl"] == ["BTCUSDT", "CT:XAUUSD", "CT:NAS100"] and m["draw"] == ["CT:XAUUSD"] and m["d"] == ["d1"] and m["a"] == ["CT:NAS100"] and m["tabs"] == ["CT:XAUUSD"], m)
+    check("MIGRATE_BELL", m["bell"] == ["Moved to your broker: 5 · no match: KOSPI"], m["bell"])
+    await pg.reload(); await ready(pg); await wait(pg, "() => CT.state === 'ready'", 90); await asyncio.sleep(2)
+    m2 = await q(MIG)
+    check("MIGRATE_ONCE", len(m2["bell"]) == 1 and m2["wl"] == m["wl"], m2["bell"])
+    await q("() => SYNC_PARTS.draw.set({ ...CHD, 'MX:XAU_USDT': [{ id: 'd2', type: 'hline', pts: [{ t: Date.now() - 864e5, p: 4010 }], s: {} }] })")
+    s3 = await q("() => ({ keys: Object.keys(CHD).filter(k => CHD[k].length), d: (CHD['CT:XAUUSD'] || []).map(d => d.id), saved: Object.keys(JSON.parse(localStorage.getItem('finder-drawings'))) })")
+    check("SYNC_IN_MIGRATES", "MX:XAU_USDT" not in s3["keys"] and "MX:XAU_USDT" not in s3["saved"] and "d2" in s3["d"], s3)
+    check("JOIN_DRAWINGS", sorted(s3["d"]) == ["d1", "d2"], s3)
+    print("errors part3:", errs[:4] or "none"); F.extend(errs[:4])
+    await ctx.close()
+    ctx = await b.new_context(viewport={"width": 1600, "height": 950}, color_scheme="dark"); await setup(ctx)
+    pg, errs, reqs = await open_app(ctx)
+    await wait(pg, "() => CT.state === 'ready' && !!localStorage.getItem('finder-ct-only')", 90)
+    wl = await pg.evaluate("() => CHW")
+    check("WL_DEFAULT", wl == ["BTCUSDT", "ETHUSDT", "SOLUSDT", "CT:XAUUSD", "CT:XAGUSD", "CT:SpotCrude", "CT:NAS100", "CT:US500"], wl)
+    print("errors part3b:", errs[:4] or "none"); F.extend(errs[:4])
+    await ctx.close()
+
 async def main():
     serve()
     async with async_playwright() as pw:
         b = await pw.chromium.launch()
-        parts = sys.argv[1:] or ["part1", "part2"]
+        parts = sys.argv[1:] or ["part1", "part2", "part3"]
         if "part1" in parts: await part1(b)
         if "part2" in parts: await part2(b)
+        if "part3" in parts: await part3(b)
         await b.close()
     print("errors:", F or "none")
 asyncio.run(main())

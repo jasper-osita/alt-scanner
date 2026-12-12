@@ -108,16 +108,23 @@ when it's connected, so the keeper, the journal and the guard all live there; th
   (date the preset numbers were checked).
 - `start` (starting balance), `unit` ("%" | "$"; the stored values are always money, the unit is only how they're shown).
 - `target`: money, or `null` (funded / no target).
-- `daily`: `{amount, basis: "balance" | "equity" | "higher", reset: "HH:MM", tz: IANA zone}`.
-- `max`: `{amount, type: "static" | "trailEod" | "trailLive", lockAtStart: bool}`.
+- `daily`: `{pct, amount, pctOf: "dayStart" | "start", basis: "balance" | "equity" | "higher", reset: "HH:MM", tz: IANA zone}`.
+- `max`: `{amount, type: "static" | "trailEod" | "trailBalance" | "trailLive", lockAtStart: bool}`.
 - `targetCushion` (default 0.02% of start, can be 0): the target trigger is `start + target + targetCushion`, so the fills
   land at or above the target after the half second it takes to close.
 - `lossBuffer` (default 0.05% of start): losses close at limit + buffer, before the firm's line.
 - `friClose`: `{on, at: "HH:MM" PHT}` (close all before the weekend; Friday night US = Saturday morning PHT).
 - `onHit`: `{cancelPending: true, block: true, bell: true}` (closing all is always on).
-- `early`: what happens when the target comes before the minimum days: `{lots: 0.01, holdSec: 60}` (§3).
+- `early`: what happens when the target comes before the minimum days: `{lots: 0.01, holdSec: 300}` (§3; over 2 minutes
+  because of Alpha's 2-minute rule; must close before the firm's day ends so it counts).
 - `warnAt`: 80 (% of the way to any limit).
 - `extras`: firm rules beyond the limits, each `{kind, value, enforce}`:
+  - `maxRiskPerMarket` (Alpha funded: 2% or 3% by size): open loss on one market, losing trades added up and chained
+    within 10 minutes in the same direction. Enforced: that market's trades close at the limit − 0.1%.
+  - `maxLots` (Alpha funded $100k: 40): The Finder refuses an order that would take open lots over it.
+  - `shortTrades` (Alpha, all stages): average trade length > 2 min, and profit from trades ≤ 2 min < 50% of the target
+    (or of gross profit when funded). Tracked and shown; the 80% warning applies.
+  - `inactiveDays` (Alpha: 30): reminder on day 25.
   - `bestDay` (e.g. 40%), with when it applies (Alpha Capital: funded accounts with `payout` "onDemand" only; never during
     the challenge phases, never on bi-weekly payouts): no
     day's profit over that share of total profit. Enforced: when today's profit reaches the cap,
@@ -125,8 +132,11 @@ when it's connected, so the keeper, the journal and the guard all live there; th
   - `minDays` (e.g. 3 trading days per phase): counted and shown, and used by the early-target mode (§3). A trading day is
     a firm day (from the reset) with at least one trade opened.
   - `minProfitDays`: counted and shown, reminder only (tiny trades can't make profitable days).
-  - `newsBan` (minutes either side of high-impact news): enforced in The Finder through `sitGate`/the sit-out windows; the
-    Mac guard doesn't place orders, so it doesn't need it.
+  - `newsBan` (minutes either side, which releases and markets, whether closing is banned too, which phases): new orders
+    are refused in the window (The Finder, through the sit-out windows). Where closing is banned too (Alpha funded), the
+    guard holds back its own closes in the window (Friday close-all, the early-target hold, the target) and closes right
+    after it; it closes anyway when a loss limit would otherwise break, because losing the account is worse than a soft
+    breach. Alpha's list of releases and markets goes into the preset.
   - `weekendFlat`: turns `friClose` on.
 - State kept by the guards (in `journal/guard-state.json`, per challenge): `dayStart {at, balance, equity}`, `peak`
   (highest end-of-day balance, or highest equity for live trailing), `blocked {why, until}`, `hit` history, last heartbeat
@@ -136,14 +146,38 @@ when it's connected, so the keeper, the journal and the guard all live there; th
 1-step), FundedNext (Stellar 2-step, 1-step), Funding Pips (2-step, 1-step), The5ers (High Stakes), and Blank. Each program
 lists its phases' targets, daily and max loss, max-loss type, daily basis, reset time and zone, and extras.
 
-Alpha Capital, from its Terms and Conditions (via search; its own site is blocked from the build environment):
-- daily loss: Pro 8% = 4% balance-based, Pro 10% = 5% balance-based, Pro 6% = 3% on the higher of start-of-day balance or
-  equity; measured from the daily candle open at 00:00 broker time (GMT+2, GMT+3 in US summer) = 5 PM New York, so the
-  reset is stored as `17:00 America/New_York` (6 AM PHT in December, 5 AM in US summer);
-- minimum 3 trading days in each phase for Pro (and Swing), 1 for Alpha One;
-- best day 40% applies to on-demand payouts on funded accounts, not to the challenge phases.
-- Targets and max loss (Pro 8%: 8% then 5%, max 8% static; Pro 10%: 10% then 5%, max 10%; Pro 6%: 6% and 6%, max 6%) come
-  from review sites and still need checking against the firm's page, as do all of Alpha One's numbers.
+Alpha Capital, read on its own help centre (help.alphacapitalgroup.uk, 12 Dec 2026; articles "Alpha Pro 8%/10%",
+"Alpha Pro 6%", "Alpha One", "Daily Risk Limits", "Maximum Total Loss", "Can I trade news?", "Max Risk Rule",
+"2-minute average trade duration", "If I pass before the minimum trading days…", "Weekend", "On-Demand" and "Bi-Weekly
+performance fee", "Inactivity", "EA"):
+
+| Program | Targets | Daily loss | Max loss | Min days |
+|---|---|---|---|---|
+| Alpha Pro 8% | 8%, then 5% | 4% of start-of-day balance | 8% static | 3 per phase |
+| Alpha Pro 10% | 10%, then 5% | 5% of start-of-day balance | 10% static | 3 per phase |
+| Alpha Pro 6% | 6%, then 6% | 3% of the higher of start-of-day balance or equity | 6% static | 3 per phase |
+| Alpha One 6% / 10% / 12% | 6% / 10% / 12% | 3% (4% funded) / 4% / 5%, higher of balance or equity | 4% / 6% / 8% trailing the highest balance, locks at the start | 1 |
+
+- The daily loss is a percentage of that day's starting amount (not of the initial balance), measured at the daily candle
+  open, 00:00 broker time (GMT+2; GMT+3 in US summer per the Terms) = 17:00 New York, stored as `17:00 America/New_York`.
+  So `daily` needs `pctOf: "dayStart" | "start"` (FTMO-style firms use the initial balance).
+- `max.type` needs `"trailBalance"`: trails the highest balance (closed trades), locks at the start balance.
+- A trading day = a trade opened and closed on the same day (a trade spanning days counts once). If the target comes before
+  the minimum days, "you must place at least one trade per day for the remaining days"; no lot size rule in the challenge.
+- 2-minute rule (all accounts): the average trade length must be over 2 minutes, and profit from trades of 2 minutes or less
+  must stay under 50% of the target (challenge) or of gross profit (funded). Breaking it after passing means restarting
+  Phase 1. So the guard's day-counting trades are held 5 minutes, and the guard tracks both numbers.
+- News: during the challenge phases, trading news is free. On funded (Qualified) Pro/One accounts, no opening or closing on
+  the affected markets from 5 minutes before to 5 minutes after the listed releases (a take profit or stop filling there
+  counts too). Breaking it is a soft breach (those profits don't count).
+- Funded only: Max Risk Rule (open loss on one market, losing trades on it added up and chained within 10 minutes in the
+  same direction, under 2% on $50k–$200k, 3% on $5k–$25k; costs included; closes the account); weekend holding not allowed
+  on Pro (soft breach), allowed on One; max lots open: $100k = 40 (assessed at withdrawal); best day 40% only with
+  on-demand payouts (bi-weekly has none).
+- 30 days without a trade closes the account (all stages).
+- EAs: "EA functionality is not currently available for cTrader"; risk-management tools are the approved kind, fully
+  automated trading is banned. The guard only closes and blocks (risk management) through the cTrader Open API, but Jas
+  should confirm with Alpha support that this is fine on a cTrader account before relying on it.
 
 Every preset carries `presetChecked` (or "Not checked yet"), and the setup screen asks Jas to confirm each number before the
 guard goes on.
@@ -156,7 +190,9 @@ guard goes on.
   positions and the tick (the close side: bid for buys, ask for sells, converted to the account currency as cTrader does);
   every 5 s the broker's own number (2187) corrects it, and a gap over 0.02% of start is logged;
 - daily floor = day-start basis (balance, equity, or the higher) − `daily.amount`;
-- max floor: static `start − amount`; trailing EOD `peakEodBalance − amount`; trailing live `peakEquity − amount`;
+- daily amount = `pct ×` the day-start basis when `pctOf` is "dayStart", else `pct × start`;
+- max floor: static `start − amount`; trailing EOD `peakEodBalance − amount`; trailing balance `peakBalance − amount`;
+  trailing live `peakEquity − amount`;
   `lockAtStart` stops it rising above `start`;
 - target hit when `eq ≥ start + target + targetCushion`; loss hits when `eq ≤ floor + lossBuffer`.
 - `guardDayKey(ch, now)`: the firm's day from `reset` in `tz` (DST-correct).
@@ -182,7 +218,7 @@ positions opened during a block are closed by whichever guard sees them. Blocks 
 
 **Target before the minimum days (early-target mode).** If the target is hit while the phase still needs trading days:
 everything closes as usual, then from the next firm day the account allows only trades of `early.lots` (0.01) lots. Each one
-is closed by the guard after `early.holdSec` (60 s), and the guard closes all if equity falls back to the target line
+is closed by the guard after `early.holdSec` (5 minutes), always before the firm's day ends, and the guard closes all if equity falls back to the target line
 (`start + target`). Anything bigger, or held longer, is closed by whichever guard sees it. The panel shows "Target reached ·
 days still needed: 2". When the days are done, the block becomes the normal "start the next phase" block.
 
@@ -226,7 +262,9 @@ days still needed: 2". When the days are done, the block becomes the normal "sta
 
 - Core: `t_guard` cases for each max-loss type, each daily basis, reset across DST (Prague, New York), the two-reads rule,
   stale reads, the target closing on the first reading, best day only on funded on-demand, funded (no target), buffer on both sides, early-target mode
-  (0.01 lots allowed, bigger refused, 60 s hold, fall back to the target line), and each preset loading.
+  (0.01 lots allowed, bigger refused, 5-minute hold, closed before the day ends, fall back to the target line), daily % of
+  the day-start amount, trailing on the highest balance with the lock, max risk per market with the 10-minute chain,
+  holding closes back in a no-close news window except for loss limits, and each preset loading.
 - App with mocks (`tests/mock.py`): equity crossing the target → cancels then closes then blocks, ticket refused while
   blocked, Friday close, 80% heads-up once, a single bad tick doesn't close, a pause stops it, two accounts kept apart.
 - Mac guard: a Python test (no network) against a fake cTrader socket: the same hit/no-hit cases as core, heartbeat, rules
@@ -249,6 +287,9 @@ days still needed: 2". When the days are done, the block becomes the normal "sta
   ends it. If renewal fails for 3 days, The Finder says so. This adds one small action to journal Task 1.
 - **Store traffic.** Even on Redis, the Mac guard reads the rules only when they change: The Finder bumps a small
   `guard-rev` value on save, and the Mac reads the full rules only when that value moves.
+- **Where preset numbers come from.** The firms' own sites are now allowed in this environment (Alpha Capital, FTMO,
+  FundedNext, Funding Pips, The5ers). Alpha Capital is checked (above). The others are read from their own help pages
+  during the build (Funding Pips' and The5ers' help addresses still need finding).
 - **Presets that can't be checked.** A preset whose numbers couldn't be checked against the firm's own page is marked
   "Not checked yet", and the setup screen makes Jas confirm each number before the guard goes on. Checked ones show the date.
 

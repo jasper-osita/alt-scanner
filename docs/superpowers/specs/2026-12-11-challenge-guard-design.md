@@ -1,6 +1,6 @@
 # Challenge guard: automatic closes for prop firm challenges — design
 
-Status: updated with Jas's answers, for approval. Mockup: Design canvas, board "Challenge guard"
+Status: approved by Jas (2026-12-12). Mockup: Design canvas, board "Challenge guard"
 (https://claude.ai/artifact/CzLyyYsAivYdgtDQdWykv8).
 
 ## Why

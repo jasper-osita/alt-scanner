@@ -339,7 +339,8 @@ async def main():
         await pg.route_web_socket("wss://fstream.binance.com/stream", lambda ws: None)
         await pg.route_web_socket("wss://contract.mexc.com/edge", mx_ws_handler)
         await pg.route_web_socket(re.compile(r"wss://(live|demo)\.ctraderapi\.com:5036.*"), ct_handler(OPTS))
-        await pg.goto("http://localhost:8765/"); await ready(pg)
+        await pg.goto("http://localhost:8765/")
+        await pg.evaluate("() => localStorage.setItem('finder-ctrader', JSON.stringify({ clientId: 'cid', clientSecret: 'sec', accessToken: 'tok' }))"); await pg.reload(); await ready(pg)   # gold and the indices come from the broker only
         await pg.evaluate("() => { window.sitWins = window.__sitReal; }")   # this suite is about the real windows: bring the real function back (mock.ready turns it off for the others)
         q = lambda js: pg.evaluate(js)
         async def wait(js, secs=60):

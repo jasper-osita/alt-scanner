@@ -133,8 +133,10 @@ async def part3(b):
     ctx = await b.new_context(viewport={"width": 1600, "height": 950}, color_scheme="dark"); await setup(ctx)
     pg, errs, reqs = await open_app(ctx, ct=False)
     q = lambda js: pg.evaluate(js)
-    await q(SEED3); await pg.reload(); await ready(pg); reqs.clear()
-    await q("() => tbOpenChart('XAUUSDT')"); await asyncio.sleep(3)
+    await q(SEED3); await pg.reload(); await ready(pg)
+    await q("() => { const id = tbOpenChart('ETHUSDT'); const t = TB.list.find(t => t.kind === 'chart' && t.ch.sym === 'ETHUSDT'); t.ch.sym = 'XAUUSDT'; tbSave(); }")   # a tab saved before the move
+    await pg.reload(); await ready(pg); reqs.clear()
+    await q("() => tbActivate(TB.list.find(t => t.kind === 'chart' && t.ch.sym === 'XAUUSDT').id)"); await asyncio.sleep(3)
     msg = await q("() => CHP.filter(P => P.chart && !P.msg.hidden).map(P => P.msg.textContent).join(' | ')")
     bad = [u for u in reqs if "binance" in u and "XAUUSDT" in u]
     check("OLD_TAB_NO_CT", "Connect cTrader to see this market" in msg and not bad and not errs, [msg[:160], bad[:2], errs[:2]])
@@ -142,8 +144,8 @@ async def part3(b):
     await pg.reload(); await ready(pg)
     ok = await wait(pg, "() => CT.state === 'ready' && !!localStorage.getItem('finder-ct-only')", 90)
     m = await q(MIG)
-    check("MIGRATE", ok and m["wl"] == ["BTCUSDT", "CT:XAUUSD", "CT:NAS100"] and m["draw"] == ["CT:XAUUSD"] and m["d"] == ["d1"] and m["a"] == ["CT:NAS100"] and m["tabs"] == ["CT:XAUUSD"], m)
-    check("MIGRATE_BELL", m["bell"] == ["Moved to your broker: 5 · no match: KOSPI"], m["bell"])
+    check("MIGRATE", ok and m["wl"] == ["BTCUSDT", "CT:XAUUSD", "CT:NAS100"] and m["draw"] == ["CT:XAUUSD"] and m["d"] == ["d1"] and m["a"] == ["CT:NAS100"] and m["tabs"] == ["BTCUSDT", "CT:XAUUSD"], m)
+    check("MIGRATE_BELL", m["bell"] == ["Moved to your broker: 4 · no match: KOSPI"], m["bell"])
     await pg.reload(); await ready(pg); await wait(pg, "() => CT.state === 'ready'", 90); await asyncio.sleep(2)
     m2 = await q(MIG)
     check("MIGRATE_ONCE", len(m2["bell"]) == 1 and m2["wl"] == m["wl"], m2["bell"])

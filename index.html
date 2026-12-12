@@ -2513,6 +2513,7 @@ async function ctConnect(cfg = ctCfg()) {
         { const cur = ctCfg() || {}, next = { ...cfg, accountId: a.ctidTraderAccountId, live };      // merge with what's stored now: a Share during this connect wins
           if (cur.keeper) { next.keeper = true; next.refreshToken = ""; } ctSaveCfg(next); }
         CT.retry = 0; setTimeout(ctResubscribe, 0);                // whoever reconnected, live prices come back
+        if (typeof ctOnlyMigrate === "function") setTimeout(() => { try { ctOnlyMigrate(); } catch (e) {} }, 0);   // saved charts on old exchange markets move to the broker's symbols
         return CT;
       }
       throw new Error("couldn't match the account to a cTrader server");
@@ -6761,7 +6762,8 @@ if (typeof CH.layout === "number" || !CH_LAYOUTS[CH.layout]) CH.layout = { 1: "1
 CH.sizes = CH.sizes || {};
 let CHD = chLoadJSON(CHD_KEY, {});                          // symbol → drawings, stored in time (ms) and price so every timeframe can draw them
 var CHA = chLoadJSON("finder-chart-alerts", []);                // alerts made on the chart (price, a drawn line, an indicator): see chaDialog
-let CHW = chLoadJSON(CHW_KEY, null) || ["BTCUSDT", "ETHUSDT", "SOLUSDT"];       // gold, oil and the indices join from your broker once cTrader is connected
+const CHW_FRESH = chLoadJSON(CHW_KEY, null) == null;
+let CHW = chLoadJSON(CHW_KEY, null) || ["BTCUSDT", "ETHUSDT", "SOLUSDT"];       // gold, silver, oil and the US indices join from your broker once cTrader is connected (ctOnlyMigrate)
 function ovcMigrate(st) {                            // once: the old session switch (Nasdaq 1m at the US open, Gold 5m in London) left 1m/5m saved; you trade 15m all day now
   const x = st && st.x; if (!x || x.m15) return st;
   if (x.auto !== false && Array.isArray(x.tfs)) x.tfs = x.tfs.map(tf => tf === "1m" || tf === "5m" ? "15m" : tf);
@@ -6769,6 +6771,41 @@ function ovcMigrate(st) {                            // once: the old session sw
 }
 const OVC = { on: null, prev: null, home: null, act: 0, ro: null, resume: null, st: ovcMigrate(chLoadJSON("finder-ovch", {})) };   // the overview pages borrowing this chart (see ovcHost)
 const chSave = () => { chSaveJSON(CH_KEY, OVC.on ? { ...CH, ...OVC.prev } : CH); if (typeof tbSyncActiveChart === "function") tbSyncActiveChart(); }, chSaveDraw = () => chSaveJSON(CHD_KEY, CHD), chSaveWL = () => chSaveJSON(CHW_KEY, CHW);
+/* ---- cTrader only: saved charts on old exchange markets (Binance/MEXC TradFi) move to the broker's symbols once it's connected ---- */
+const CTO_KEY = "finder-ct-only", CTO_WL = ["Gold", "Silver", "WTI Crude Oil", "Nasdaq 100", "S&P 500"];
+function ctOnlyGate(sym) {                           // why an old exchange symbol can't load (null = not an old one)
+  const name = ctOnlyName(sym); if (!name) return null;
+  return CT.state === "ready" ? `${name} isn't on your broker` : "Connect cTrader to see this market";
+}
+function ctOnlyMigrate(src = "local") {              // → { moved, missing: [names] }, or null while cTrader isn't ready
+  if (CT.state !== "ready") return null;
+  const list = ctList(), st = chLoadJSON(CTO_KEY, {}) || {}, miss = new Set(); let n = 0;
+  const M = s => { const t = ctOnlyMap(s, list); if (t === null) miss.add(ctOnlyName(s)); return t; };   // "CT:…", null (no match) or undefined (not old)
+  const wl = []; let wlCh = false;
+  CHW.forEach(s => { const t = M(s); if (t === undefined) wl.push(s); else { wlCh = true; if (t) { n++; wl.push(t); } } });     // no match: off the watchlist
+  if (src === "local" && !st.wlDef && CHW_FRESH) { CTO_WL.forEach(nm => { const o = list.find(o => o.name === nm); if (o) { wl.push("CT:" + o.x.symbolName); wlCh = true; } }); }
+  st.wlDef = true;
+  if (wlCh) { CHW = [...new Set(wl)]; chSaveWL(); }
+  let dCh = false;
+  Object.keys(CHD).forEach(k => { const t = M(k); if (!t) return; CHD[t] = (CHD[t] || []).concat(CHD[k] || []); delete CHD[k]; dCh = true; if ((CHD[t] || []).length) n++; });   // joined with what's already there
+  if (dCh) { chSaveDraw(); chDirty = true; }
+  let aCh = false; CHA.forEach(a => { const t = a && M(a.sym); if (t) { a.sym = t; n++; aCh = true; } });       // no match: kept, shown as missing
+  if (aCh) chaSave();
+  let cCh = false; const t0 = M(CH.sym); if (t0) { CH.sym = t0; CH.symExact = false; cCh = true; }
+  if (Array.isArray(CH.cmp)) { const L = []; CH.cmp.forEach(x => { const t = x && M(x.sym); if (t === undefined) L.push(x); else { cCh = true; if (t) { n++; L.push({ ...x, sym: t }); } } }); CH.cmp = L; }
+  if (typeof TB !== "undefined") {
+    let tCh = false; TB.list.forEach(tab => { const t = tab.kind === "chart" && tab.ch && M(tab.ch.sym); if (t) { tab.ch.sym = t; tab.ch.symExact = false; n++; tCh = true; } });   // (the open chart has usually moved already: ctEquiv on connect)
+    [...TB.mem.keys()].forEach(k => { if (ctOnlyName(k.split("|")[0])) TB.mem.delete(k); });
+    if (tCh) tbSave();
+  }
+  if (cCh) { chSave(); if (chBuilt) CHP.forEach(P => { if (P.chart && !P.psym) chLoad(P); }); }
+  const missing = [...miss].filter(Boolean), fresh = missing.filter(x => !(st.missing || []).includes(x));
+  chSaveJSON(CTO_KEY, { ...st, done: true, missing });
+  if (n > 0 || fresh.length) ncAdd({ kind: "System", title: `Moved to your broker: ${n}${missing.length ? ` · no match: ${missing.join(", ")}` : ""}`,
+    detail: "Saved charts, drawings, alerts and tabs on exchange copies of gold, oil and the indices now use your broker's prices." + (missing.length ? " The ones with no match aren't on your broker." : "") });
+  if (wlCh && chOn) chWLRender(); if (aCh) chaListRender();
+  return { moved: n, missing };
+}
 const CHP = [];                                              // the four panes
 let CHM = null;                                              // a trade marked on the chart (clicked in the trade watch): { list: [trade], i: 0 }
 const chPS = P => P.psym || CH.sym;                          // the symbol a pane shows: its own on the forex overview, else the chart's
@@ -7984,9 +8021,8 @@ function chQuote(s) { const r = bySym[s] || MACRO.by[s] || CHQ[s]; return r && r
 const chFmt = (p, ref) => { if (p == null || !isFinite(p)) return "—"; const d = pricePrec(Math.abs(ref || p)); return (+p).toLocaleString("en-US", { minimumFractionDigits: Math.min(d, 2), maximumFractionDigits: d }); };
 function chSourceOK(s) {
   if (s.startsWith("CT:")) return CT_SYMS.has(s) || CT.state === "ready" ? "" : "Connect cTrader (Forex, Gold & Indices page) to chart forex.";
-  const old = ctOnlyName(s);           // an old exchange symbol: these markets now come from the broker only
-  if (old) return `${old} now comes from your broker: ${ctConfigured() ? "pick it again from the market list" : "connect cTrader (Forex, Gold & Indices page) to chart it"}.`;
-  return "";
+  return ctOnlyGate(s) || "";          // an old exchange symbol: these markets now come from the broker only
+
 }
 
 /* ---- time axis in PHT ---- */
@@ -8540,7 +8576,7 @@ async function chLoad(P) {
   try {
     await ensureLWC(); if (!P.chart) chMakeChart(P);
     const why = chSourceOK(sym);
-    if (why && sym.startsWith("CT:") && typeof ctConfigured === "function" && ctConfigured() && (P.ctTries = (P.ctTries || 0) + 1) <= 12) {   // forex needs the cTrader price link: start it and load once it's up
+    if (why && (sym.startsWith("CT:") || (ctOnlyName(sym) && CT.state !== "ready")) && typeof ctConfigured === "function" && ctConfigured() && (P.ctTries = (P.ctTries || 0) + 1) <= 12) {   // forex needs the cTrader price link: start it and load once it's up
       P.msg.textContent = `Connecting to cTrader for ${chName(sym)}…`; if (CT.state !== "ready" && !CT.connecting) ctConnect().catch(() => {});
       setTimeout(() => { if (tok === P.tok) chLoad(P); }, 2500); return;
     }
@@ -12914,6 +12950,7 @@ function tbSyncApply(v, show) {                        // the pulled list replac
   return true;
 }
 SYNC_PARTS.tabs = { l: "Your tabs", get: tbSyncGet, set: tbSyncSet, quiet: () => isPhone(), firstOld: true, joinPull: true };   // firstOld: a first look isn't a change; joinPull: joining takes the gist's list
+["draw", "alerts", "wl", "tabs"].forEach(k => { const P = SYNC_PARTS[k], set = P.set; P.set = v => { set(v); ctOnlyMigrate("sync"); }; });   // another device's old exchange symbols move to the broker too (when it's connected)
 if (!isPhone()) TB.loadApplied = tbSyncLoad();          // a list pulled last time
 
 /* ---- the router: every page opens in a tab (Home's pages inside Home), Charts in a chart tab ---- */

@@ -2425,6 +2425,11 @@ const CT_CFD = [      // [name (same as the exchange rows), broker symbol aliase
   ["DAX 40", ["GER40", "DE40", "GER30", "DAX40", "DE30"], "XETR:DAX", "Indices"], ["FTSE 100", ["UK100", "FTSE100"], "TVC:UKX", "Indices"],
   ["Euro Stoxx 50", ["EUSTX50", "EU50", "STOXX50", "ESTX50"], "TVC:SX5E", "Indices"], ["CAC 40", ["FRA40", "FR40", "CAC40"], "TVC:CAC40", "Indices"],
   ["ASX 200", ["AUS200", "AU200", "ASX200"], "TVC:XJO", "Indices"], ["US Dollar Index", ["USDX", "DXY", "USDINDEX"], "TVC:DXY", "Indices"],
+  ["Volatility (VIX)", ["VIX", "VIXX", "USVIX", "VOLX"], "TVC:VIX", "Indices"],
+  // bonds: the broker's futures-based CFDs, quoted as a price (a rising price = a falling yield)
+  ["US 2Y T-Note", ["UST2Y", "US2YR", "US2YT", "TNOTE2Y", "USTN2Y"], "CBOT:ZT1!", "Bonds"], ["US 5Y T-Note", ["UST5Y", "US5YR", "US5YT", "TNOTE5Y", "USTN5Y"], "CBOT:ZF1!", "Bonds"],
+  ["US 10Y T-Note", ["UST10Y", "US10YR", "US10YT", "TNOTE10Y", "USTN10Y", "TNOTE"], "CBOT:ZN1!", "Bonds"], ["US 30Y T-Bond", ["UST30Y", "US30YR", "USTBOND", "TBOND", "US30YT"], "CBOT:ZB1!", "Bonds"],
+  ["Euro Bund", ["BUND", "EUBUND", "GERBUND", "BUND10Y", "FGBL"], "EUREX:FGBL1!", "Bonds"], ["UK Gilt", ["GILT", "UKGILT", "UKGILT10Y", "LONGGILT"], "ICEEUR:G1!", "Bonds"],
   // grains and softs: full names only (short codes like KC or CC can clash with share tickers)
   ["Corn", ["CORN", "CORNUSD"], "CBOT:ZC1!", "Commodities"], ["Wheat", ["WHEAT", "WHEATUSD"], "CBOT:ZW1!", "Commodities"], ["Soybeans", ["SOYBEANS", "SOYBEAN", "SOYBEANUSD"], "CBOT:ZS1!", "Commodities"],
   ["Coffee", ["COFFEE", "COFFEEUSD", "COFFEEARABICA"], "ICEUS:KC1!", "Commodities"], ["Cocoa", ["COCOA", "COCOAUSD"], "ICEUS:CC1!", "Commodities"], ["Sugar", ["SUGAR", "SUGARUSD", "SUGARRAW"], "ICEUS:SB1!", "Commodities"],
@@ -2437,6 +2442,39 @@ function ctList() {                                       // the broker markets 
   FX_MORE.forEach(p => { const x = CT.symbols[p]; if (x) list.push({ x, name: p.slice(0, 3) + "/" + p.slice(3), group: "Other Forex", fb: "FX:" + p }); });
   CT_CFD.forEach(([name, al, fb, group]) => { const x = al.map(a => CT.symbols[a]).find(Boolean); if (x) list.push({ x, name, group, fb, alias: CT_ALIAS[name] || null }); });
   return list;
+}
+/* Bonds: an estimated live yield for the US tenors = the Treasury's latest official yield moved by today's price change */
+const BOND_TENOR = { "US 2Y T-Note": "2yr", "US 5Y T-Note": "5yr", "US 10Y T-Note": "10yr", "US 30Y T-Bond": "30yr" };   // keys of FUND.ust rows' v
+const BOND_DUR = { "2yr": 1.9, "5yr": 4.3, "10yr": 6.3, "30yr": 11.5 };                // a futures contract's usual duration, when there isn't enough history to fit one
+function bondDur(pairs, tenor) {                          // pairs [{dp: % price change, dy: yield change in points}] → duration (least squares through 0)
+  const P = (pairs || []).filter(p => isFinite(p.dp) && isFinite(p.dy));
+  if (P.length >= 20) { let n = 0, d = 0; P.forEach(p => { n += p.dp * p.dy; d += p.dy * p.dy; }); const D = d > 0 ? -n / d : NaN; if (D >= 0.5 && D <= 30) return D; }
+  return BOND_DUR[tenor] || 6.3;
+}
+function bondEstYield(P, P0, y0, D) {
+  if (![P, P0, y0, D].every(v => typeof v === "number" && isFinite(v)) || P0 <= 0 || D <= 0) return null;
+  return y0 - (P - P0) / (P0 * D) * 100;
+}
+function bondPairs(closes, ust, key) {                     // closes [["YYYY-MM-DD", close]], ust FUND.ust.rows ({t: UTC ms of the date, v}) → up to 60 day-to-day pairs
+  const y = {}; (ust || []).forEach(r => { if (r && r.v && r.v[key] != null) y[new Date(r.t).toISOString().slice(0, 10)] = r.v[key]; });
+  const m = (closes || []).filter(([d, c]) => y[d] != null && c > 0).sort((a, b) => a[0] < b[0] ? -1 : 1), out = [];
+  for (let i = 1; i < m.length; i++) out.push({ dp: (m[i][1] / m[i - 1][1] - 1) * 100, dy: y[m[i][0]] - y[m[i - 1][0]] });
+  return out.slice(-60);
+}
+/* Old exchange symbols (Binance TradFi, MEXC TradFi and stock perpetuals) → the market name, so saved charts move to the broker */
+const CT_ONLY_BIN = { XAU: "Gold", XAG: "Silver", XPT: "Platinum", XPD: "Palladium", COPPER: "Copper", CL: "WTI Crude Oil", BZ: "Brent Crude Oil", NATGAS: "Natural Gas",
+  SPY: "S&P 500", QQQ: "Nasdaq 100", DIA: "Dow Jones", IWM: "Russell 2000", SMH: "Semiconductors", UVXY: "Volatility (VIX)" };
+const CT_ONLY_MX = { XAU: "Gold", SILVER: "Silver", XPT: "Platinum", XPD: "Palladium", COPPER: "Copper", ALUMINUM: "Aluminium", NICKEL: "Nickel", ZINC: "Zinc", LEAD: "Lead",
+  USOIL: "WTI Crude Oil", UKOIL: "Brent Crude Oil", NGAS: "Natural Gas", NAS100: "Nasdaq 100", SPX500: "S&P 500", US30: "Dow Jones", JP225: "Nikkei 225", HK50: "Hang Seng", KOSPI: "KOSPI",
+  EUR: "EUR/USD", GBP: "GBP/USD", AUD: "AUD/USD", JPY: "USD/JPY", CAD: "USD/CAD", CHF: "USD/CHF", TRY: "USD/TRY", BRL: "USD/BRL" };
+function ctOnlyName(sym) {                                 // "Gold" for XAUUSDT or MX:XAU_USDT; null when it isn't an old exchange market
+  const s = String(sym || "");
+  if (s.startsWith("MX:")) { const b = s.slice(3).replace(/_(USDT|USDC)$/, ""); return CT_ONLY_MX[b] || b.replace(/STOCK$/, "") || null; }
+  const m = s.match(/^([A-Z0-9]+)USDT$/); return m && CT_ONLY_BIN[m[1]] || null;
+}
+function ctOnlyMap(sym, list) {                            // → "CT:<broker symbol>", null (an old market your broker doesn't list), or undefined (not an old symbol)
+  const name = ctOnlyName(sym); if (!name) return undefined;
+  const o = (list || []).find(o => o.name === name); return o ? "CT:" + o.x.symbolName : null;
 }
 const CT_TV = { pepperstone: "PEPPERSTONE", icmarkets: "ICMARKETS", fxpro: "FXPRO", blackbull: "BLACKBULL", fusionmarkets: "FUSIONMARKETS", fpmarkets: "FPMARKETS" };
 const ctNorm = n => String(n || "").toUpperCase().split(/[._\s]/)[0].replace(/[^A-Z0-9]/g, "");

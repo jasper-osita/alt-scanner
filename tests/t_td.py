@@ -47,7 +47,7 @@ async def part2(q):
     check("Forex Factory USD holiday maps to the US", await q("() => ffHolidays([{ at: Date.parse('2026-11-26T00:00:00-05:00'), ccy: 'USD', title: 'Bank Holiday', impact: 'Holiday' }])[0].key === hdKey(2026, 11, 26)"))
     check("Forex Factory: other currencies and other impacts dropped", await q("() => ffHolidays([{ at: Date.parse('2026-11-26T00:00:00-05:00'), ccy: 'NZD', title: 'Bank Holiday', impact: 'Holiday' }, { at: Date.parse('2026-11-26T08:30:00-05:00'), ccy: 'USD', title: 'GDP', impact: 'High' }]).length === 0"))
     check("plain wording", await q("() => holSay({ mk: 'US', n: 'Day after Thanksgiving', half: true }) === 'US half day (Day after Thanksgiving)' && holSay({ mk: 'US', n: 'Thanksgiving', half: false }) === 'US Thanksgiving' && holSay({ mk: 'FX', n: 'Christmas', half: false }) === 'Your broker is closed (Christmas)' && holSay({ mk: 'FX', n: 'Christmas Eve', half: true }) === 'Your broker closes early (Christmas Eve)'"))
-    check("no cTrader: a clear error, not a crash", (await q("() => ctHolidays(true).then(() => 'ok', e => 'err ' + e.message)")) == "err cTrader isn't connected")
+    check("no cTrader: a clear error, not a crash", (await q("() => { const st = CT.state; CT.state = 'closed'; return ctHolidays(true).then(() => 'ok', e => 'err ' + e.message).finally(() => { CT.state = st; }); }")) == "err cTrader isn't connected")
 
 async def part2b(ctx):
     print("2b) the broker's holiday list from cTrader")

@@ -95,9 +95,10 @@ LASTK = "const hr = Math.floor(Date.now() / 3600e3) * 3600e3, lastk = () => { co
 BANNER = KH + LASTK + STUB + """const g = MACRO.rows.find(r => r.name === 'Gold'); if (!g) return 'no gold row';
   const vx = MACRO.rows.find(r => r.name === 'Volatility (VIX)'); window.__keep = { call: FC.call, day: FC.day, k1: g.k1, at: MACRO.at, vx: vx && vx.chg24h }; if (vx) vx.chg24h = 0;   // a calm VIX, so only the sit-out is on show
   g.k1 = lastk(); MACRO.at = Date.now(); FC.call = { top3: [{ sym: g.symbol, name: 'Gold', k: 'metals' }] }; FC.day = { top: [], since: 0 };
+  window.sitWins = () => []; const calm = riskRead().level === 0;   // other reasons (the Friday weekend gap) may be on; sit lines must not add to them
   window.sitWins = () => window.__fed(); goPage('tday'); await new Promise(r => setTimeout(r, 400)); riskRender();
   const t = s => [...document.querySelectorAll(s)].map(e => e.textContent.trim());
-  return [t('#rkSit .rksl')[0].slice(0, 24), t('#rkSit .rkbx')[0].slice(0, 26), t('#riskBar .rkh b')[0], t('#rkSit .rksoon').length];"""
+  return [t('#rkSit .rksl')[0].slice(0, 24), t('#rkSit .rkbx')[0].slice(0, 26), t('#riskBar .rkh b')[0], t('#rkSit .rksoon').length, calm];"""
 READ = """const c = fundCardsData(), w = n => c.find(x => x.k === n).L.filter(x => !x[0]);
   return [w('Gold')[0][1].startsWith('Sit out: Fed week until '), w('Gold')[0][1], w('Oil (WTI)').some(x => /Sit out/.test(x[1])), fundReadHTML().includes('⚠ Sit out: Fed week')];"""
 FRESH = KH + LASTK + """const g = MACRO.rows.find(r => r.name === 'Gold'), sym = g.symbol, calls = [], now = Date.now(); window.__kl = window.__kl || klines;
@@ -116,7 +117,7 @@ async def part4(pg, q, wait):
     ja = lambda js, _q=q: _q("async () => { " + js + " }")
     r = await j(R1); check("sit lines don't raise the level; the release hour is level 2 without an alert", r == [True, ["Fed week: dollar marke"], False, 2, ["Fed decision in 40m"], "rel:fed:t"], r)
     r = await j(SOON); check("the weekend before a Fed week, calendar empty: coming up from the table", r == "Coming up: Fed week, dollar markets off from Mon Dec 7 9:00 AM", r)
-    r = await ja(BANNER); check("banner: sit line, box line under it, header still calm", isinstance(r, list) and r[0] == "Fed week: dollar markets" and r[1] == "Gold: Stuck in a box since" and "No event risk" in r[2] and r[3] == 0, r)
+    r = await ja(BANNER); check("banner: sit line, box line under it, header still calm", isinstance(r, list) and r[0] == "Fed week: dollar markets" and r[1] == "Gold: Stuck in a box since" and ("No event risk" in r[2] if r[4] else "No event risk" not in r[2]) and r[3] == 0, r)
     r = await j(READ); check("Today's read: Gold card warns first, Oil doesn't, header bit", r[0] is True and r[2] is False and r[3] is True, r)
     r = await ja(FRESH); check("fresh reads: one fetch per 15 min, 'not ready yet' on failure, an opp day never uses older row candles", r == [1, True, ["Gold: Box read not ready yet."], True, None], r)
     await j(RESTORE)
@@ -157,7 +158,7 @@ async def part5(pg, q, wait):
     print("5) alerts: sit-out start, opportunity day, protect your trade, the quiet phone")
     j = lambda js, _q=q: _q("() => { " + js + " }")
     r = await j(START); check("sit-out start: one alert, twice ticked", r[0] == 1 and r[1] is True, r)
-    await pg.reload(); await ready(pg)
+    await pg.reload(); await ready(pg); await wait("() => !MACRO.running && MACRO.rows.some(r => r.name === 'Gold')", 200)   # the broker's rows come back after a reload
     r = await j(RELOAD); check("a reload doesn't repeat it (seen ids persist)", r == [True, 0] or r == [True, 1], r)
     r = await j(OPP); check("opportunity day waits for the box reads, then 3 minutes", r == [0, True, 1, "✅ Opportunity day after the Fed: dollar markets are back", "Box reads not ready yet."], r)
     r = await j(PROTECT); check("protect: pair 2 alerts, +5R gold start + 1 (merged), no plain Fed alert", r[0] == 2 and r[1] == 2 and r[2] is False, r)

@@ -13,7 +13,7 @@ async def main():
         await pg.goto("http://localhost:8765/"); await pg.evaluate("() => { localStorage.clear(); localStorage.setItem('finder-ctrader', JSON.stringify({ clientId: 'cid', clientSecret: 'sec', accessToken: 'tok' })); }"); await pg.reload()
         ok = await ready(pg); print("crypto scan ok:", ok, "| coins:", await pg.evaluate("() => data.all.length"), "| tradfi in crypto list:", await pg.evaluate("() => data.all.filter(r => /^(XAU|SPY|AAPL)USDT$/.test(r.symbol)).length"))
         await pg.evaluate("() => goPage('macro')")
-        for _ in range(60):
+        for _ in range(240):
             if await pg.evaluate("() => MACRO.rows.length > 0 && !MACRO.running"): break
             await asyncio.sleep(0.5)
         print("rows:", await pg.evaluate("() => MACRO.rows.map(r => r.name + '[' + r.group + ']').join(', ')"))

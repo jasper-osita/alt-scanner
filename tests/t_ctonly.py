@@ -101,6 +101,8 @@ async def part2(b):
     after = await row("US 10Y T-Note")
     check("EST_SHOWN", got is not None and abs(got["est"] - want) < 1e-9 and (f"{want:.2f}% est.") in (after or ""), [got, want, after])
     check("EST_LATER (after)", "est." in (after or "") and "NaN" not in (after or ""), after)
+    strip = await q("() => { goPage('fund'); return document.getElementById('fundStrip') ? document.getElementById('fundStrip').innerText : ''; }")
+    check("STRIP_EST", "US10Y now" in strip and "% est." in strip, strip[:200])
     bund = await row("Euro Bund")
     check("EST_NOT_EU", bund is not None and "est." not in bund and await q("() => bondEst('Euro Bund') === null"), bund)
     await q("() => { goPage('charts'); chSetSym('CT:UST10Y'); }"); await asyncio.sleep(3)

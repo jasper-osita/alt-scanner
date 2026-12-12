@@ -10668,11 +10668,11 @@ const BEST = { k: {}, ustTry: 0 };                  // daily closes per bond (ke
 function bondEst(name, price) {                    // { est, D, y0, at } for a US bond market (at = the Treasury yield's date), or null until both are loaded
   const ten = BOND_TENOR[name], row = ten && typeof macroRow === "function" ? macroRow(name) : null; if (!row) return null;
   const P = price != null ? price : row.price, ust = FUND.ust && FUND.ust.rows, now = Date.now();
-  if (!ust || !ust.length) { if (now - BEST.ustTry > 600e3) { BEST.ustTry = now; fundUST().then(() => { if (FUND.ust) renderMacro(); }).catch(() => {}); } return null; }
+  if (!ust || !ust.length) { if (now - BEST.ustTry > 600e3) { BEST.ustTry = now; fundUST().then(() => { if (FUND.ust) bondEstDraw(); }).catch(() => {}); } return null; }
   let c = BEST.k[name];
   if ((!c || now - c.at > 6 * 3600e3) && !(c && c.busy)) {
     BEST.k[name] = c = { ...(c || { at: 0 }), busy: true };
-    ctKlines(row.symbol, "1d", 90).then(k => { BEST.k[name] = { at: Date.now(), closes: k.t.map((t, i) => [new Date(t + 12 * 3600e3).toISOString().slice(0, 10), k.c[i]]) }; renderMacro(); })   // a daily candle is dated by its middle, whatever hour the broker opens it
+    ctKlines(row.symbol, "1d", 90).then(k => { BEST.k[name] = { at: Date.now(), closes: k.t.map((t, i) => [new Date(t + 12 * 3600e3).toISOString().slice(0, 10), k.c[i]]) }; bondEstDraw(); })   // a daily candle is dated by its middle, whatever hour the broker opens it
       .catch(() => { BEST.k[name] = { ...BEST.k[name], busy: false, at: Date.now() - 6 * 3600e3 + 600e3 }; });   // try again in 10 min
   }
   if (!c.closes || !c.closes.length) return null;
@@ -10681,6 +10681,7 @@ function bondEst(name, price) {                    // { est, D, y0, at } for a U
   const D = bondDur(bondPairs(c.closes, ust, ten), ten), y0 = u.v[ten], est = bondEstYield(P, close[new Date(u.t).toISOString().slice(0, 10)], y0, D);
   return est == null ? null : { est, D, y0, at: u.t };
 }
+function bondEstDraw() { renderMacro(); if (page === "fund") fundRender(); }      // the estimate's data came in: the boards and the Fundamentals strip show it
 const bondEstTip = b => `Estimated from today's price move on top of the US Treasury's latest yield (${new Date(b.at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}).`;
 function bondEstHTML(name, price) {                // "≈ 4.13% est." with its tooltip, or "" (not a US bond, or not loaded yet)
   const b = BOND_TENOR[name] ? bondEst(name, price) : null;

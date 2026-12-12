@@ -3,8 +3,8 @@
 Read this first. Keep answers and diffs tight; Jas architects, Claude executes.
 
 ## What it is
-Single-page screener PWA for Jas (Philippines, PHT = UTC+8). Crypto boards (Binance/Bybit/MEXC), forex/metals/indices from his
-Pepperstone cTrader account, a TradingView-style Charts engine, economic calendar, alerts.
+Single-page screener PWA for Jas (Philippines, PHT = UTC+8). Crypto boards (Binance/Bybit/MEXC: crypto only), forex/metals/indices/VIX/bonds only from his
+Pepperstone cTrader account (no exchange copies; without cTrader those boards say "Connect cTrader…"), a TradingView-style Charts engine, economic calendar, alerts.
 Trading scope: NBB setup, executed on 15m: entries in Asia and London, held for the day (no longer tied to one session); AOTS = price beyond 20/50/100 with them stacked.
 Sessions (PHT): Asia 8–12, London 12–18, London lunch 18–19:30, Pre-NY 19:30–21:30, NY AM 21:30–24, NY PM 0–4.
 These are New York based and written as in US summer time: from November to March (New York winter time) they all land 1 hour later in PHT.
@@ -22,7 +22,10 @@ Never compare session times with plain PHT: use the session clock in core (`sess
   Cache (IndexedDB `finder-cache`, `SC`): `scShow` draws the last scan for these settings on open (`data.cached`: alerts skip it),
   `scSave` stores each fresh one; during a scan `klines` keeps closed candles and fetches only new ones (`klinesNet` is the real fetch, `klFlush` saves).
 - cTrader markets: `FX_PAIRS` (28, group "Forex": the strength meter), `FX_MORE` (USD/CNH, SEK, NOK, MXN, ZAR, SGD: group "Other Forex", counted in the dollar's
-  lean and movers, not the meter), `CT_CFD` (metals, energy, indices, dollar index, grains and softs in group "Commodities"; aliases are full names only).
+  lean and movers, not the meter), `CT_CFD` (metals, energy, indices, dollar index, VIX, grains and softs in group "Commodities", US T-Notes/T-Bond, Bund and Gilt in group "Bonds"; aliases are full names only).
+  Bonds: `BOND_TENOR` (US tenors → `FUND.ust` keys), `bondEst(name, price)` (Treasury's latest yield moved by the price change since that day, duration fitted by `bondDur`/`bondPairs`; daily closes cached 6 h in `BEST`), `bondEstHTML` ("≈ 4.13% est." on rows, chart legend, Fundamentals strip). VIX row "Volatility (VIX)" feeds `riskRead` (+8% / +15%).
+  Symbol check in the cTrader settings: `ctHasHTML` ("What your broker has"). Old exchange symbols (`XAUUSDT`, `MX:XAU_USDT`…): `ctOnlyName`/`ctOnlyMap`, `ctOnlyGate` ("Connect cTrader to see this market"),
+  `ctOnlyMigrate` (on cTrader ready and on sync receive: watchlist, drawings, chart alerts, tabs, compare → `CT:` symbols; bell "Moved to your broker"; `finder-ct-only`). Test `t_ctonly` (part1 sources, part2 bonds and the check, part3 migration).
 - cTrader: `ctKlines(sym, tf, limit, keepForming, toMs)`, `ctAccountInfo`, `ctSpec`, `ctLots`, `CT_PERIOD/CT_MS/CT_SPAN`, `ctPrefer`, `ctEquiv`.
   Staying connected: `ctSignIn`/`ctOAuthReturn` (OAuth; token swap direct, or via `/api/ct-token`: server.py on the Mac, `api/ct-token.js` on Vercel), `ctRenew` (2173), `ctScheduleReconnect`, `ctResubscribe`.
   Shared login: `api/ct-keeper.js` (private Vercel Blob store `the-finder-keeper`, or Upstash Redis if connected; env `FINDER_PASS`; `GET /api/ct-keeper?check=1` = set-up check) holds and renews the one login; devices borrow it (`ctCfg().keeper`, no local refresh token): `ctKeeperSeed`/`ctKeeperJoin`/`ctKeeperPull(bad)`, dialog `ctShareHTML`; passphrase in `finder-keeper`. Tests `t_keeper`, `t_keeper_ui`.
@@ -47,6 +50,7 @@ Never compare session times with plain PHT: use the session clock in core (`sess
 - Trade watch: a row → `twShow` marks the trade cTrader style on the chart (`chTradeMarks`, state `CHM`, `chStudyGo`). Never place real orders in tests; mocks only.
 - Model Guide (`renderGuide`, scanned `MODELS`): your own models `MYM` (localStorage `finder-my-models`; `renderMyGuide`, form `guideEdit`, `mymText` = Copy for Claude); the scanner doesn't look for them. Test: `t_guide`.
 - Models: only NBB and V-Trade (`MODELS`, `detectModels`, A-grade `gradeModels`; Playbook switch "A-grade only" = `EDGE.aOnly`, `liveModels`).
+- Removed on purpose (Dec 2026): Binance TradFi and MEXC TradFi/stock sources (forex, metals, indices, stocks from the exchanges). Markets now come only from cTrader.
 - Removed on purpose (Nov 2026): Bot Simulator, NBB Watch (and its keep-awake and cloud NBB alerts), Session Picks, Scorecard,
   Backtest + Edge Finder, and every model except NBB and V-Trade (OB, Bounce, Fade, Breaker, Pullback, ORB, AMD, Leader, Daily 20 Reset, Ignition). Don't bring them back unasked.
 - Fundamentals page (`fund`, terminal style): "Today's read" on top (`fundSignals` → `fundCardsData`: Gold, Silver, Nasdaq, dollar, EUR/USD, USD/JPY, Oil, Bitcoin tailwind/headwind with reasons; a card shows its top 3 reasons and 2 warnings), live ticks `fundLive`; `fundLoad` → `fundUST` (Treasury curves via /proxy/ust), `fundCOT` (CFTC via /proxy/cot), `fundFRED` (via /proxy/fred; the relay adds its own key: Vercel env FRED_API_KEY in `api/fred.js`, Mac `~/.finder-fred-key`; a key pasted in the panel, `finder-fred`, wins), `fundBIS` (policy rates for BoE/BoJ/RBA/BoC/SNB/RBNZ, daily; OECD monthly via FRED only as fallback) and `fundYields` (euro-area and Japan 2Y/10Y → `fundGaps`: US minus them), both via /proxy/rates/<bis|ecb|jgb|jgb-all> (server.py `RATE_SRC`, Vercel `api/rates.js`), `fundNews` (RSS via /proxy/rss/<name>); relays in server.py `relay_fund` and vercel.json rewrites.

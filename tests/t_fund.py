@@ -10,7 +10,8 @@ async def main():
         await setup(ctx); await setup_mexc(ctx); await setup_extra(ctx); await setup_fund(ctx)
         pg = await ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.route_web_socket("wss://fstream.binance.com/stream", lambda ws: None)
-        await pg.goto("http://localhost:8765/"); await pg.evaluate("() => localStorage.clear()"); await pg.reload(); await ready(pg)
+        await pg.route_web_socket(__import__("re").compile(r"wss://(live|demo)\.ctraderapi\.com:5036.*"), ct_handler({"secret": "sec", "token": "tok", "live": True}))   # gold, indices and the dollar come from the broker
+        await pg.goto("http://localhost:8765/"); await pg.evaluate("() => { localStorage.clear(); localStorage.setItem('finder-ctrader', JSON.stringify({ clientId: 'cid', clientSecret: 'sec', accessToken: 'tok' })); }"); await pg.reload(); await ready(pg)
         q = lambda js: pg.evaluate(js)
         async def wait(js, secs=30):
             for _ in range(secs * 4):
@@ -19,7 +20,7 @@ async def main():
             return False
         print("1) in the menu:", await q("() => [...document.querySelectorAll('#navList [data-go], #navList button, #navList a')].map(x => x.textContent.trim()).filter(t => /Fundamentals/.test(t)).length > 0 || document.getElementById('navList').innerText.includes('Fundamentals')"))
         await q("() => goPage('fund')")
-        await wait("() => FUND.ust && FUND.cot && FUND.news && !FUND.busy && document.querySelector('#fundBody .fcurve')", 40); await wait("() => MACRO.rows.length > 5", 60); await q("() => fundRender()")
+        await wait("() => FUND.ust && FUND.cot && FUND.news && !FUND.busy && document.querySelector('#fundBody .fcurve')", 40); await wait("() => MACRO.rows.length > 5 && !MACRO.running", 150); await q("() => fundRender()")
         print("2) panels:", await q("() => [...document.querySelectorAll('#fundBody .fph')].map(x => x.firstChild.textContent.trim()).join(' | ')"))
         print("3) strip:", await q("() => document.getElementById('fundStrip').innerText.replace(/\\s+/g, ' ')"))
         print("4) world:", await q("() => [document.querySelectorAll('.fworld tr[data-fsym]').length, document.querySelector('.fworld').innerText.includes('Gold'), document.querySelector('.fworld').innerText.includes('Fear')]"))

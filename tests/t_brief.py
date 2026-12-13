@@ -11,7 +11,8 @@ async def main():
         await setup(ctx); await setup_mexc(ctx); await setup_extra(ctx); await setup_fund(ctx)
         pg = await ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.route_web_socket("wss://fstream.binance.com/stream", lambda ws: None)
-        await pg.goto("http://localhost:8765/"); await pg.evaluate("() => localStorage.clear()"); await pg.reload(); await ready(pg)
+        await pg.route_web_socket(__import__("re").compile(r"wss://(live|demo)\.ctraderapi\.com:5036.*"), ct_handler({"secret": "sec", "token": "tok", "live": True}))   # gold, indices and the dollar come from the broker
+        await pg.goto("http://localhost:8765/"); await pg.evaluate("() => { localStorage.clear(); localStorage.setItem('finder-ctrader', JSON.stringify({ clientId: 'cid', clientSecret: 'sec', accessToken: 'tok' })); }"); await pg.reload(); await ready(pg)
         q = lambda js: pg.evaluate(js)
         async def wait(js, secs=30):
             for _ in range(secs * 4):
@@ -19,7 +20,7 @@ async def main():
                 await asyncio.sleep(0.25)
             return False
         await q("() => goPage('fund')")
-        await wait("() => FUND.ust && FUND.cot && FUND.news && !FUND.busy && document.querySelector('#fundBody .fcurve')", 40); await wait("() => MACRO.rows.length > 5", 60); await q("() => fundRender()")
+        await wait("() => FUND.ust && FUND.cot && FUND.news && !FUND.busy && document.querySelector('#fundBody .fcurve')", 40); await wait("() => MACRO.rows.length > 5 && !MACRO.running", 150); await q("() => fundRender()")
         print("1) clickable:", await q("() => ['.fworld [data-fmk]', '#fundRead [data-fmk]', '.fcot [data-fmk]'].map(s => document.querySelectorAll(s).length).join(' / ')"), "| feeds:", await q("() => [...new Set(FUND.news.items.map(x => x.src))].join(', ')"))
         await q("() => document.querySelector('.fworld tr[data-fmk=\"Gold\"]').click()"); await asyncio.sleep(0.05)
         print("1b) animation on open:", await q("() => { const d = document.getElementById('fbDlg'), a = d.getAnimations(); return [a.length, a[0] && a[0].effect.getKeyframes()[0].transform.slice(0, 40), document.querySelectorAll('#fbBody .fbs, #fbBody .fblean').length > 0 && [...document.querySelectorAll('#fbBody .fbs')].some(e => e.getAnimations().length), document.querySelector('.fworld tr[data-fmk=\"Gold\"]').classList.contains('fbpress')]; }"))

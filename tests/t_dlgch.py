@@ -51,7 +51,7 @@ async def run(pw, phone):
     print("reopen remembers tf:", await q("() => chVis()[0].tf"), "| drawing shown:", await q("() => chList().length"))
     await q("() => document.querySelector('#dlgBody [data-openchart]').click()"); await asyncio.sleep(2.5)
     print("Charts button:", await q("() => [page, document.getElementById('dlg').open, CH.sym, chVis().map(P => P.sym).join(',')]"))
-    mx = await q("() => { const r = MACRO.rows.find(r => r.mx || TRADFI_SYMS.has(r.symbol)); return r ? r.symbol : null; }")
+    mx = await q("() => { const r = MACRO.rows.find(r => r.ct); return r ? r.symbol : null; }")
     if mx:
         await q(f"() => {{ goPage('overview'); openDetail('{mx}'); }}"); await asyncio.sleep(3)
         print("macro dialog:", mx, await q("() => [CH.sym, chVis()[0].tf, chVis()[0].t.length, chVis()[0].msg.hidden ? 'ok' : chVis()[0].msg.textContent]"))

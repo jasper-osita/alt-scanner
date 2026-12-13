@@ -1,4 +1,4 @@
-import asyncio, sys
+import asyncio, sys, re
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__))); from mock import *
 from playwright.async_api import async_playwright
 OUT = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "out", "finder")
@@ -8,7 +8,8 @@ async def main():
         b = await pw.chromium.launch(); ctx = await b.new_context(viewport={"width": 1600, "height": 950}, color_scheme="dark"); await setup(ctx)
         pg = await ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.route_web_socket("wss://fstream.binance.com/stream", lambda ws: None)
-        await pg.goto("http://localhost:8765/"); await pg.evaluate("() => localStorage.clear()"); await pg.reload(); await ready(pg)
+        await pg.route_web_socket(re.compile(r"wss://(live|demo)\.ctraderapi\.com:5036.*"), ct_handler({"secret": "sec", "token": "tok", "live": True}))      # metals and indices come from the broker
+        await pg.goto("http://localhost:8765/"); await pg.evaluate("() => { localStorage.clear(); localStorage.setItem('finder-ctrader', JSON.stringify({ clientId: 'cid', clientSecret: 'sec', accessToken: 'tok' })); }"); await pg.reload(); await ready(pg)
         q = lambda js: pg.evaluate(js)
         await q("() => goPage('charts')")
         for _ in range(60):
@@ -26,7 +27,7 @@ async def main():
         print("2) search 'gold':", await q("() => [...document.querySelectorAll('#chPick [data-ps]')].map(r => r.dataset.ps).join(',')"), "| tab:", await q("() => chPickCat"))
         await pg.keyboard.press("Enter")
         for _ in range(40):
-            if await q("() => CH.sym === 'XAUUSDT' && chVis().every(P => P.sym === 'XAUUSDT')"): break
+            if await q("() => CH.sym === 'CT:XAUUSD' && chVis().every(P => P.sym === 'CT:XAUUSD')"): break
             await asyncio.sleep(0.25)
         print("   chose:", await q("() => CH.sym + ' ' + document.getElementById('chSymName').textContent"))
         await pg.click('.chcats [data-cat="crypto"]'); await asyncio.sleep(0.4)
@@ -35,8 +36,8 @@ async def main():
         print("3) arrow keys picked:", want, "→", await q("() => CH.sym"))
         # star from the picklist
         await pg.click('.chcats [data-cat="indices"]'); await asyncio.sleep(0.4)
-        await pg.click('#chPick [data-star="IWMUSDT"]'); await asyncio.sleep(0.2)
-        print("4) starred Russell:", await q("() => CHW.includes('IWMUSDT') && !!document.querySelector('#chWL .chwr[data-s=\"IWMUSDT\"]')"), "| still open:", await q("() => !document.getElementById('chPick').hidden"))
+        await pg.click('#chPick [data-star="CT:US30"]'); await asyncio.sleep(0.2)
+        print("4) starred Dow:", await q("() => CHW.includes('CT:US30') && !!document.querySelector('#chWL .chwr[data-s=\"CT:US30\"]')"), "| still open:", await q("() => !document.getElementById('chPick').hidden"))
         await pg.mouse.click(30, 930); await asyncio.sleep(0.2)   # outside the centred picker
         print("   outside click closes:", await q("() => document.getElementById('chPick').hidden"))
         await pg.click('.chcats [data-cat="recent"]'); await asyncio.sleep(0.3)

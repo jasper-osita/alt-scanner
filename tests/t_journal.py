@@ -278,7 +278,88 @@ async def part5(b):
     check("NEVER_THROWS: the journal failing never stops an order", r == "ok" and n1 == n0 + 1, [r, n1 - n0])
     await ctx.close()
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5}
+# the session clock at a session: Date.now moves back by whole half hours until it lands (and stays 20 min) in that session
+SHIFT = """(want => { const real = window.__realNow || (window.__realNow = Date.now.bind(Date));
+  for (let i = 0; i < 48; i++) { const off = -i * 30 * 60e3; if (sessNameAt(real() + off) === want && sessNameAt(real() + off + 20 * 60e3) === want) { Date.now = () => real() + off; return off; } } return null; })"""
+# a ticket on EURUSD, 1 lot at market, its stop placed so the order risks pct % of the balance
+FILL6 = """(pct => { const e = trEntry(), d = pct / 100 * jnBalance('ct') / 100000 / (jnFx('USD', (CTT.info || {}).ccy || 'USD') || 1);
+  document.getElementById('trSL').value = (e - d).toFixed(6); document.getElementById('trTP').value = ''; document.getElementById('trSize').value = '1'; TR.type = 'market'; TR.armed = 0; trPreview();
+  return [e > 0, document.getElementById('trGo').disabled]; })"""
+FED6 = """(() => { const now = Date.now(), H = 3600e3, mk = (kind, ev, ccy, at, start, end, title, label) => ({ id: kind + ':' + ev + ':t', kind, ev, ccy, at, start, end, opp: end, from: start, title, label });
+  window.sitWins = () => [mk('sit', 'fed', 'USD', now + 30 * H, now - 48 * H, now + 36 * H, 'Fed decision', 'Fed week')]; })"""
+async def part6(b):
+    print("6) your rules ask once more")
+    N06 = lambda: sum(1 for t, _ in CT_TRADE["log"] if t == 2106)
+    N11 = lambda: sum(1 for t, _ in CT_TRADE["log"] if t == 2111)
+    CT_TRADE.update({"pos": [], "ord": [], "log": [], "deals": []})
+    CT_TRADE["pos"] += [{"positionId": 8201, "tradeData": {"symbolId": SID("EURUSD"), "volume": 10000000, "tradeSide": 1}, "price": 1.07, "stopLoss": round(1.07 - 0.00203724, 8), "positionStatus": 1},
+                        {"positionId": 8202, "tradeData": {"symbolId": SID("GBPUSD"), "volume": 1000000, "tradeSide": 1}, "price": 1.25, "stopLoss": 1.245, "positionStatus": 1}]
+    ctx, pg, jst, *_ = await open_app(b, storage={"finder-ctrader": CT_CFG}, hash="overview")
+    E = lambda js: pg.evaluate(js)
+    await E("() => { window.sitWins = () => []; cttConnect(); }")       # the real calendar must not decide this part
+    ok = await wait(pg, "() => CTT.state === 'ready' && JN.loaded.size > 0", 30)
+    await E("async () => { trSave({ ...trCfg(), confirm: false, live: true }); QT.cfDemo = false; QT.cfLive = false; const x = cttSym('EURUSD'); await cttSpec(x); await cttWatch(x); await cttRefresh(); jnSeeOpen(); }")
+    ok = ok and await wait(pg, "() => (CTT.spots[cttSym('EURUSD').symbolId] || {}).ask > 0 && Object.keys(JN.open).length === 2", 15)
+    off = await E(SHIFT + "('Pre-NY')")
+    await E("() => openTrade('CT:EURUSD')"); await wait(pg, "() => TR.sym === 'CT:EURUSD' && !!document.getElementById('trGo')", 10); await asyncio.sleep(0.5)
+    r = await E(FILL6 + "(1.5)"); check("set up: 2 trades open, Pre-NY, a valid 1.5% ticket on EUR/USD", ok and off is not None and r == [True, False], [ok, off, r])
+    n = N06(); await pg.click("#trGo"); await asyncio.sleep(0.8)
+    r = await E("() => [document.getElementById('trGo').textContent, document.getElementById('trWarn').textContent]")
+    want = ["Over your 2% limit on EUR/USD: 1.5% here + 1.1% open = 2.6%", "2 trades already open (your limit is 2)", "Outside Asia and London (now: Pre-NY)"]
+    check("ASK3: the first click sends nothing; the button asks; the warning has each rule", N06() == n and r[0] == "Buy anyway: 3 rules broken" and all(w in r[1] for w in want), [N06() - n, r])
+    await pg.click("#trGo"); await wait(pg, "() => CTT.positions.length === 3", 10)
+    await E("async () => { await cttRefresh(); jnSeeOpen(); }")
+    pid = next((p["positionId"] for p in CT_TRADE["pos"] if p["positionId"] >= 9000), None)
+    r = await pg.evaluate("(pid => { const o = JN.open[jnTradeId('ct', CTT.live, CTT.acct.ctidTraderAccountId, pid)] || {}; return o.askedOnce || null; })", pid)
+    check("PLACE: the second click sends one order; its open record says it was asked once (3 rules)", N06() == n + 1 and r and r.get("placed") is True and sorted(r.get("rules") or []) == ["open", "pair", "session"], [N06() - n, r])
+    await E(FILL6 + "(1.5)"); n = N06(); c0 = await E("() => JN.q.cancelled.length")
+    await pg.click("#trGo"); await asyncio.sleep(5.6)
+    r = await E("() => [JN.q.cancelled.slice(%d), document.getElementById('trGo').textContent]" % c0)
+    c = r[0][0] if len(r[0]) == 1 else {}; day = await pg.evaluate("(at => tdKey(at))", c.get("at") or 0)
+    check("CANCEL: an ask left to expire sends nothing and is kept as cancelled, with the rules",
+          N06() == n and len(r[0]) == 1 and c.get("sym") == "CT:EURUSD" and sorted(c.get("rules") or []) == ["open", "pair", "session"] and c.get("day") == day and not r[1].startswith("Buy anyway"), r)
+    # QUICK: the chart's Sell/Buy
+    await E("() => { goPage('charts'); CH.layout = '1'; chApplyLayout(); chSetSym('CT:EURUSD'); }")
+    await wait(pg, "() => chVis().length && chVis()[0].sym === 'CT:EURUSD' && chVis()[0].t.length > 50", 40)
+    await E("() => { if (!document.getElementById('qtBox')) document.getElementById('chQtBtn').click(); }"); await wait(pg, "() => !!document.getElementById('qtBox')", 10)
+    await wait(pg, "() => (CTT.spots[cttSym(CH.sym).symbolId] || {}).bid > 0", 20); await asyncio.sleep(0.8)
+    await E("() => { QT.cfDemo = false; QT.cfLive = false; QT.armed = null; QT.err = ''; }"); n = N06()
+    await E("() => qtPlace('buy')"); await asyncio.sleep(0.6)
+    r = await E("() => [QT.err, document.getElementById('qtBuyL').textContent]")
+    check("QUICK: the first press sends nothing; it asks the same way", N06() == n and re.match(r"Buy anyway: [23] rules broken$", r[1] or "") and "trades already open (your limit is 2)" in (r[0] or ""), [N06() - n, r])
+    await E("() => qtPlace('buy')"); await asyncio.sleep(1.5)
+    check("QUICK: the second press sends one order", N06() == n + 1, N06() - n)
+    # TOOL: the position tool's order panel
+    await E("""() => { const P = chVis()[0], n = P.t.length, e = P.c.at(-1); CHD[CH.sym] = [{ id: 'pz6', type: 'long', pts: [{ t: P.t[n - 5], p: e * 0.999 }, { t: P.t[n - 1], p: e * 0.997 }, { t: P.t[n - 1], p: e * 1.004 }], s: {} }]; chSaveDraw(); chDirty = true; }""")
+    await wait(pg, "() => !!trPosSize(CHD[CH.sym][0], 0.5)", 20)
+    await E("() => trFromPos(CHD[CH.sym][0])"); await wait(pg, "() => document.getElementById('tpSize') && +document.getElementById('tpSize').value > 0", 15)
+    n = N06(); await E("() => document.getElementById('tpGo').click()"); await asyncio.sleep(0.5)
+    r = await E("() => [document.getElementById('tpGo').textContent, document.getElementById('tpWarn').textContent]")
+    check("TOOL: the first click sends nothing; it asks the same way", N06() == n and re.match(r"Buy anyway: [23] rules broken$", r[0] or "") and "trades already open (your limit is 2)" in (r[1] or ""), [N06() - n, r])
+    await E("() => document.getElementById('tpGo').click()"); await asyncio.sleep(1.5)
+    check("TOOL: the second click sends one order", N06() == n + 1, N06() - n)
+    await E("() => trPosClose()")
+    # NOSITOUT: with the sit-out rule off, a sit-out window isn't asked
+    r = await E("() => { " + FED6 + "(); const o = { side: 'buy', lots: 0.01, price: 1.07, sl: 1.069, venue: 'ct' }, keys = () => ((ruleGate('CT:EURUSD', o) || { rules: [] }).rules).map(x => x.k);"
+                " const a = keys(); jnPut('settings', 's', { rules: { ...JN_RULES_DEF, sitOut: false } }); const b = keys(); jnPut('settings', 's', { rules: { ...JN_RULES_DEF } }); window.sitWins = () => []; return [a, b]; }")
+    check("NOSITOUT: the sit-out asks while the rule is on, not once it's off", "news" in r[0] and "news" not in r[1], r)
+    # CLOSE_FREE: closing is never asked (the chart's ×, confirm off)
+    n = N11(); await E("() => trLineX({ key: 'pos6', role: 'pos', it: { kind: 'pos', ref: CTT.positions[0] } })"); await asyncio.sleep(1)
+    check("CLOSE_FREE: closing a position sends at once, rules or not", N11() == n + 1, N11() - n)
+    # CLEAN: London, nothing open, 1% risk → one click sends
+    CT_TRADE["pos"].clear(); await E("() => cttRefresh()")
+    off = await E(SHIFT + "('London')")
+    await E("() => openTrade('CT:EURUSD')"); await asyncio.sleep(0.6); await E(FILL6 + "(1.0)")
+    n = N06(); await pg.click("#trGo"); await asyncio.sleep(1.2)
+    check("CLEAN: no rule broken, confirm off → one click sends", off is not None and N06() == n + 1, [off, N06() - n])
+    # THROWS_SAFE: a broken rule check never stops an order
+    await E("async () => { await cttRefresh(); window.__pr = jnPairRisk; jnPairRisk = () => { throw new Error('rules down'); }; }")
+    await E(FILL6 + "(1.0)"); n = N06(); await pg.click("#trGo"); await asyncio.sleep(1.2)
+    await E("() => { jnPairRisk = window.__pr; }")
+    check("THROWS_SAFE: with the pair check throwing, a clean order still sends", N06() == n + 1, N06() - n)
+    await ctx.close()
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

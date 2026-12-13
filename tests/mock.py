@@ -143,7 +143,7 @@ async def setup(ctx, start="overview"):
     # window.__noAuth to start logged out. /api/journal is faked here; a test can route its own state after setup().
     await ctx.add_init_script("""(() => { try { if (window.__noAuth || !/^http/.test(location.protocol) || localStorage.getItem('finder-auth-seeded')) return;
       localStorage.setItem('finder-auth', JSON.stringify({ token: 'test-token', exp: Date.now() + 20 * 864e5 })); localStorage.setItem('finder-auth-seeded', '1'); } catch (e) {} })();""")
-    await route_journal(ctx, journal_state())
+    await route_journal(ctx, journal_state(rules_off=True))
 # static server with the app's production headers (from vercel.json)
 APP = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 def serve(port=8765):
@@ -570,8 +570,10 @@ async def route_keeper(ctx, st):
 
 # ---------------- fake login + journal store (/api/journal), shaped like api/journal.js ----------------
 VALID_TOKENS = {"test-token"}                     # tokens the fake keeper also takes
-def journal_state():
-    return {"pass": "correct horse 42", "gen": 0, "tokens": set(), "store": {"settings": {}, "trades": {}, "days": {}, "open": {}, "cancelled": []},
+def journal_state(rules_off=False):
+    # rules_off: the journal's trading rules (pair risk, trades open, sessions) don't ask before orders, so a suite's order clicks don't depend on the hour it runs
+    st = {"rules": {"pairRisk": 0, "maxOpen": 0, "sessions": [], "sitOut": True}, "_t": {"rules": 1}} if rules_off else {}
+    return {"pass": "correct horse 42", "gen": 0, "tokens": set(), "store": {"settings": st, "trades": {}, "days": {}, "open": {}, "cancelled": []},
             "puts": 0, "down": False, "reject": False, "calls": [], "bodies": [], "get_delay": 0}
 def _jmerge(cur, fields, now):
     rec = dict(cur or {}); ts = dict(rec.get("_t") or {}); inc = fields.get("_t") or {}

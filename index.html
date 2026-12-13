@@ -1123,6 +1123,15 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .jnpills{display:flex;flex-wrap:wrap;gap:6px}.jnpills button{border:1px solid var(--line);background:none;color:var(--text);border-radius:14px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer}
 .jnpills button.on{background:var(--accent);border-color:var(--accent);color:#fff}.jnpills button.hint{border-color:var(--amber);color:var(--amber)}.jnpills button.hint.on{color:#fff}
 @media (max-width:760px){.jnminis{grid-template-columns:minmax(0,1fr)}.jnhead .jnnav{margin-left:0}}
+.jnday{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:12px 0}.jnday>section{border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.jnday h3{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.jnday h3 .meta{font-weight:400}
+.jnq{font-size:10.5px;letter-spacing:.06em;color:var(--mute);margin:12px 0 5px;text-transform:uppercase}
+.jnone{border:1px solid var(--accent);border-radius:10px;padding:10px 14px;margin:10px 0}.jnone .jnq{margin-top:0;color:var(--accent)}
+.jnrem{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font-size:13px}.jnrem label{display:flex;gap:6px;align-items:center}
+.jnafter4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.jnafter4 .jntile .jnval{font-size:16px}
+.jncard input[type=text],.jncard input[type=time],.jncard input[type=number],.jncard textarea{border:1px solid var(--pill-b);border-radius:8px;background:var(--pill);color:var(--text);padding:7px 9px;font:inherit;font-size:13.5px}
+.jncard textarea{resize:vertical;line-height:1.45}.jncard input[type=time]{color-scheme:dark light}
+@media (max-width:760px){.jnday{grid-template-columns:minmax(0,1fr)}.jnafter4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .qtbox.compact>:not(.qtbar):not(.qtset):not(#qtPend):not(#qtWarn),.qtbox.compact>#qtWarn:empty{display:none}
 #chQtBtn.on{border-color:var(--accent);color:var(--accent)}
 .trlevauto.on{border-color:var(--accent);color:var(--accent)}
@@ -6065,7 +6074,7 @@ run();
 /* ===================== Notification center: bell + drawer + toast cards ===================== */
 const NC_KEY = "finder-notifs", NC_DAYS = 7, NC_STATE = { filter: "All", ctErr: null, toasts: [] };
 const NC_TONE = { up: "var(--green)", down: "var(--red)", gold: "var(--accent)", blue: "var(--blue)", warn: "var(--amber)" };
-const NC_KINDS = ["All", "Event risk", "News", "Breakouts", "Setups", "Price", "Money flow", "System"];
+const NC_KINDS = ["All", "Event risk", "News", "Breakouts", "Setups", "Price", "Money flow", "Journal", "System"];
 let NC = [];
 try { NC = JSON.parse(localStorage.getItem(NC_KEY) || "[]"); } catch (e) { NC = []; }
 const ncSave = () => { try { localStorage.setItem(NC_KEY, JSON.stringify(NC)); } catch (e) {} };
@@ -6080,7 +6089,7 @@ function ncAgo(t) {
 /* Notification settings: per kind, on/off plus banner, sound and pop-up (phone = Telegram, kept in its own settings) */
 const NC_PREF_KEY = "finder-nc-prefs", NC_QUIET = ["System"];   // starts without sound or pop-up
 const NC_TYPES = [["News", "News", "Calendar reminders, big headlines and release reads"], ["Setups", "Setups", "Watchlist, forex and gold triggers"],
-  ["Breakouts", "Breakouts", "Price breaking its 20/50/100"], ["Price", "Price alerts", "Your price levels and chart alerts"], ["Money flow", "Money flow", "Where to focus this week and new runners today"], ["System", "System", "cTrader connection and orders"]];
+  ["Breakouts", "Breakouts", "Price breaking its 20/50/100"], ["Price", "Price alerts", "Your price levels and chart alerts"], ["Money flow", "Money flow", "Where to focus this week and new runners today"], ["Journal", "Journal reminders", "Before and After you trade, when you switch them on"], ["System", "System", "cTrader connection and orders"]];
 const NC_WAYS = [["on", "On", "Keep it in the bell. Off mutes it everywhere."], ["banner", "Banner", "The card in the corner of The Finder."], ["sound", "Sound", "A short beep."],
   ["device", "Pop-up", "Your computer's or phone's own notification, seen even when The Finder is in the background."], ["phone", "Phone", "A Telegram message."]];
 let NC_PREF = {}; try { NC_PREF = JSON.parse(localStorage.getItem(NC_PREF_KEY) || "{}") || {}; } catch (e) { NC_PREF = {}; }
@@ -6169,6 +6178,7 @@ function ncGo(id) {                                  // open the market behind a
   if (n.action === "chart" && n.sym && typeof openInCharts === "function") { openInCharts(n.sym); return; }
   if (n.action === "ctsignin") { ctSignIn(); return; }                  // cTrader signed this device out: straight back to its sign-in page
   if (n.action === "focus") { fcOpenCard(); return; }   // the focus card on Overview
+  if (n.action === "journal-day" && typeof jnOpenDay === "function") { jnOpenDay(); return; }   // a journal reminder: today's daily journal
   if (n.action === "brief") { goPage("fund"); if (typeof fbOpen === "function") setTimeout(() => fbOpen(n.mk), 60); return; }      // a headline or a release read: that market's brief
   if (!n.sym) return;
   if (bySym[n.sym] || MACRO.by[n.sym]) { openDetail(n.sym); return; }
@@ -6179,7 +6189,7 @@ function ncToast(n) {
   const box = $("ncToasts"), el = document.createElement("div");
   el.className = "nctoast"; el.dataset.t = n.id; el.style.setProperty("--nc", NC_TONE[n.tone] || NC_TONE.gold); el.setAttribute("role", "status");
   el.innerHTML = `<span class="ncic" aria-hidden="true">${ncEsc(n.icon)}</span><div class="ncbody"><div class="nct">${n.sym ? `<b>${ncEsc(coin(n.sym))}</b>` : ""}${ncEsc(n.title)}</div>${n.detail ? `<div class="ncd">${ncEsc(n.detail)}</div>` : ""}
-    <div class="ncacts">${n.sym || n.action ? `<button class="go">${n.action === "ctrader" ? "Open settings" : n.action === "ctsignin" ? "Sign in again" : n.action === "brief" ? "Open brief" : n.action === "focus" ? "Open focus" : "Open market"}</button>` : ""}<button class="no">Dismiss</button></div></div><span class="ncmeta">now</span>`;
+    <div class="ncacts">${n.sym || n.action ? `<button class="go">${n.action === "ctrader" ? "Open settings" : n.action === "ctsignin" ? "Sign in again" : n.action === "brief" ? "Open brief" : n.action === "focus" ? "Open focus" : n.action === "journal-day" ? "Open journal" : "Open market"}</button>` : ""}<button class="no">Dismiss</button></div></div><span class="ncmeta">now</span>`;
   const go = el.querySelector(".go"); if (go) go.onclick = () => ncGo(n.id);
   el.querySelector(".no").onclick = () => ncDropToast(n.id);
   let timer = null; const arm = () => { clearTimeout(timer); timer = setTimeout(() => ncDropToast(n.id), matchMedia("(max-width:760px)").matches ? 5000 : 8000); };
@@ -14653,7 +14663,7 @@ function jnCalHTML() {                                    // this trading month,
   for (let d = k; jnDayMonth(d) === mon; d++) keys.push(d);
   const R = {}; Object.values(JN.trades).forEach(t => { if (t && t.closed && !!t.live === !!JNV.live && jnRok(t)) { const d = jnTKey(t); R[d] = (R[d] || 0) + t.R; } });
   const pad = (new Date(keys[0] * 864e5).getUTCDay() + 6) % 7, done = {}; Object.entries(JN.days).forEach(([d, v]) => { if (v && v.afterAt) done[d] = true; });
-  const streak = jnStreak(done, kn), nm = new Date(keys[0] * 864e5).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const streak = jnDayStreak(), nm = new Date(keys[0] * 864e5).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   return `<h3>${nm}</h3><div class="jncal">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => `<span>${d}</span>`).join("")}${"<span></span>".repeat(pad)}
     ${keys.map(d => `<div class="${jnWeekend(d) ? "we" : ""} ${d === kn ? "tdy" : ""}" title="${new Date(d * 864e5).toISOString().slice(0, 10)}">${new Date(d * 864e5).getUTCDate()}${R[d] != null ? `<b class="${jnCls(R[d])}">${jnSg(R[d])}</b>` : ""}</div>`).join("")}</div>
     <div class="jncalfoot"><span>Daily review: <b>${streak}-day streak</b></span><button class="btn sm" data-jnday>Review today</button></div>`;
@@ -14876,6 +14886,106 @@ function renderJnTrade(id, el = $("jnPage")) {
   });
 }
 JN_SUB.trade = el => renderJnTrade(JNV.view, el);
+/* ---- the daily journal (#journal/day): Before you trade, After you trade, reminders, what your notes say ---- */
+const JN_FEEL = ["Rested", "Tired", "Calm", "Stressed", "Rushed", "Bored"], JN_STUCK = ["Yes", "Mostly", "No"], JN_DID = ["Yes", "Partly", "No"], JN_REM_K = "finder-jn-rem";
+function jnClosedDay(k) { try { return holEntries(k, k).some(h => (h.mk === "US" || h.mk === "UK") && !h.half); } catch (e) { return false; } }   // a US or UK market holiday
+function jnDayStreak(now = Date.now()) { const d = {}; Object.entries(JN.days).forEach(([k, v]) => { if (v && v.afterAt) d[k] = true; }); return jnStreak(d, tdKey(now), jnClosedDay); }
+const jnDayName = k => { const d = new Date(+k * 864e5); return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()]} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]} ${d.getUTCDate()}`; };
+const jnPrevDay = k => { let j = +k - 1; while (jnWeekend(j)) j--; return j; }, jnNextDay = k => { let j = +k + 1; while (jnWeekend(j)) j++; return j; };
+function jnPutDay(key, box, fields) {                     // Before / After: the first edit of a box marks when it was done
+  const d = JN.days[key] || {}, f = { ...fields }, at = box === "before" ? "beforeAt" : "afterAt";
+  if (!d[at]) f[at] = Date.now(); jnPut("days", String(key), f);
+}
+function jnFocusMk() {                                    // this week's Focus markets (the week's call, else the live read)
+  try { if (typeof FC === "undefined") return []; const w = fcWeek(Date.now()), c = FC.call && (!FC.call.key || FC.call.key === w.key) ? FC.call : FC.live;
+    return ((c && c.top3) || []).map(x => ({ sym: x.sym || x.symbol, name: x.name || trName(x.sym || x.symbol) })).filter(x => x.sym); } catch (e) { return []; }
+}
+function jnNewsFor(key) {                                 // that day's sit-out and careful windows, as lines
+  try { const a = tdStart(key), b = tdStart(key + 1), seen = new Set();
+    return sitWins(Date.now()).filter(w => (w.kind === "sit" || w.kind === "careful") && w.start < b && w.end > a).filter(w => { const k = w.kind + (w.label || w.title); if (seen.has(k)) return false; seen.add(k); return true; })
+      .map(w => `${w.kind === "sit" ? "Sit out" : "Careful"} · ${w.label || w.title || w.ev}${w.kind === "careful" && w.at ? " at " + phtHM(w.at) + " PHT" : ""}`); } catch (e) { return []; }
+}
+function jnRulesLines(R) {
+  return [`Risk up to ${+R.pairRisk}% on one pair`, `No more than ${+R.maxOpen} trade${+R.maxOpen === 1 ? "" : "s"} open`, (R.sessions || []).length ? `Trade in ${jnList(R.sessions)}` : "Any session", R.sitOut !== false ? "Stay out of the news sit-out windows" : null].filter(Boolean);
+}
+function jnPickMarket(cb) {                               // the market picker (as for a new chart tab); the pick comes back to cb
+  try { if (typeof chBuilt !== "undefined" && !chBuilt) chBuild(); const p = $("chPick"); if (!p) return;
+    let host = $("tbPickHost"); if (!host) { host = document.createElement("div"); host.id = "tbPickHost"; host.className = "chpickw"; document.body.appendChild(host); }
+    if (!p.tbHome) p.tbHome = [p.parentNode, p.nextSibling]; host.appendChild(p);
+    const f = sym => { try { cb(sym); } catch (e) {} }; f.label = "Add a market to watch today"; chPickOpen("all", f); } catch (e) {}
+}
+function renderJnDay(key, el = $("jnPage")) {
+  if (!el) return;
+  const now = Date.now(), today = key == null, aKey = today ? tdKey(now) : +key, bKey = today ? jnDayKey(now, "before") : aKey;
+  const A = JN.days[aKey] || {}, Bd = JN.days[bKey] || {}, R = jnRules(), yKey = jnPrevDay(aKey), fix = (JN.days[yKey] || {}).fix || "";
+  if (!JNA.asked.has("days")) { JNA.asked.add("days"); const ms = [...new Set([jnDayMonth(aKey), jnDayMonth(yKey), jnDayMonth(bKey)])]; if (ms.some(m => !JN.loaded.has(m))) jnLoad(ms); }
+  const focus = jnFocusMk(), mks = Array.isArray(Bd.markets) ? Bd.markets : focus.map(x => x.sym), mkName = s => (focus.find(x => x.sym === s) || {}).name || trName(s);
+  const shown = [...new Set([...focus.map(x => x.sym), ...mks])], news = jnNewsFor(bKey);
+  const tr = Object.values(JN.trades).filter(t => t && t.closed && jnTKey(t) === aKey && !!t.live === !!JNV.live), rs = tr.filter(jnRok);
+  const sc = tr.map(t => jnScore(t, R)).filter(x => x != null), asked = tr.filter(t => t.askedOnce && t.askedOnce.placed).length, canc = (JN.cancelled || []).filter(c => +c.day === aKey).length;
+  const pills = (attr, list, cur, multi) => `<div class="jnpills">${list.map(v => { const on = multi ? (cur || []).includes(v) : cur === v; return `<button data-${attr}="${jnEsc(v)}" class="${on ? "on" : ""}" aria-pressed="${on}">${jnEsc(v)}</button>`; }).join("")}</div>`;
+  const stars = (attr, n) => `<div class="jnpills">${[1, 2, 3, 4, 5].map(i => `<button data-${attr}="${i}" class="${n >= i ? "on" : ""}" aria-label="${i} of 5">★</button>`).join("")}</div>`;
+  const rem = jnRem(), reads = (() => { try { return jnNoteReads(JN.days, Object.values(JN.trades).filter(t => t && t.closed), R) || []; } catch (e) { return []; } })(), streak = jnDayStreak(now);
+  const tile = (k, l, v, cls) => `<div class="tile jntile" data-jnafter="${k}"><div class="jnlbl">${l}</div><div class="jnval ${cls || ""}">${v}</div></div>`;
+  const netR = jnSum(rs, t => t.R);
+  el.innerHTML = `<div class="jnhead"><button class="btn sm" data-jnback>‹ Journal</button><h2>Daily journal · ${jnDayName(aKey)}</h2>
+      <span class="jnchip" id="jnStreakChip">${streak} day${streak === 1 ? "" : "s"} in a row</span>
+      <span class="jnnav"><button class="btn sm" data-jndgo="${jnPrevDay(aKey)}">‹ Previous day</button><button class="btn sm" data-jndgo="${jnNextDay(aKey)}" ${jnNextDay(aKey) > tdKey(now) ? "disabled" : ""}>Next day ›</button></span></div>
+    ${fix ? `<div class="jnone"><div class="jnq">Your one thing from yesterday</div><b>${jnEsc(fix)}</b></div>` : ""}
+    <div class="jnday">
+      <section id="jnBefore"><h3>Before you trade <span class="meta">${Bd.beforeAt ? "Done at " + phtHM(Bd.beforeAt) : "About 2 minutes, before Asia opens"}</span></h3>
+        ${bKey !== aKey ? `<p class="meta">For today, ${jnDayName(bKey)}</p>` : ""}
+        <div class="jnq">How are you today?</div>${pills("jnfeel", JN_FEEL, Bd.feel, true)}
+        <div class="jnq">Markets you'll watch</div><div class="jnpills">${shown.map(s => `<button data-jnmk="${jnEsc(s)}" class="${mks.includes(s) ? "on" : ""}" aria-pressed="${mks.includes(s)}">${jnEsc(mkName(s))}</button>`).join("")}<button data-jnmkadd>+ Add</button></div>
+        ${focus.length && !Array.isArray(Bd.markets) ? `<p class="meta">Ticked from Focus this week.</p>` : ""}
+        <div class="jnq">News today</div>${news.length ? `<ul class="jnchecks">${news.map(x => `<li>${jnEsc(x)}</li>`).join("")}</ul>` : `<p class="meta">Nothing to sit out today.</p>`}
+        <div class="jnq"><label for="jnPlan">Your plan, in one line</label></div><div class="jnnotes"><input type="text" id="jnPlan" maxlength="300" value="${jnEsc(Bd.plan || "")}" placeholder="e.g. NBB on Gold in London only"></div>
+        <div class="jnq">Your rules</div><ul class="jnchecks">${jnRulesLines(R).map(x => `<li>${jnEsc(x)}</li>`).join("")}</ul>
+        <label class="jnrem"><input type="checkbox" id="jnPledge" ${Bd.pledge ? "checked" : ""}> I've read my rules for today</label></section>
+      <section id="jnAfter"><h3>After you trade <span class="meta">${A.afterAt ? "Done at " + phtHM(A.afterAt) : "About 3 minutes, when you're done for the day"}</span></h3>
+        <div class="jnafter4">${tile("trades", "TRADES", tr.length)}${tile("result", "RESULT", rs.length ? jnSg(netR) + "R" : tr.length ? jnMoney(jnSum(tr, t => t.net)) : "—", jnCls(netR))}
+          ${tile("plan", "PLAN SCORE", sc.length ? Math.round(jnAvg(sc)) : "—")}${tile("asked", "ASKED ONCE MORE", `${asked}${canc ? ` · ${canc} cancelled` : ""}`)}</div>
+        <div class="jnq">Did you stick to your plan?</div>${pills("jnstuck", JN_STUCK, A.stuck)}
+        ${fix || A.did ? `<div class="jnq">Did you do yesterday's one thing?</div>${pills("jndid", JN_DID, A.did)}` : ""}
+        <div class="jnq"><label for="jnWell">What went well</label></div><div class="jnnotes"><input type="text" id="jnWell" maxlength="300" value="${jnEsc(A.well || "")}"></div>
+        <div class="jnq"><label for="jnFix">One thing to fix tomorrow</label> <span class="meta" style="text-transform:none;letter-spacing:0">shows at the top tomorrow</span></div><div class="jnnotes"><input type="text" id="jnFix" maxlength="200" value="${jnEsc(A.fix || "")}"></div>
+        <div class="jnq">Rate how well you traded, not what you made</div>${stars("jndstar", A.stars || 0)}</section></div>
+    <div class="jngrid"><div><h3>Reminders</h3><p class="meta">Off unless you switch them on. Sent to the bell, and to your phone if Telegram is on.</p>
+        <div class="jnrem"><label><input type="checkbox" id="jnRemB" ${rem.before.on ? "checked" : ""}> Before you trade at</label><input type="time" id="jnRemBAt" value="${jnEsc(rem.before.at)}">
+          <label><input type="checkbox" id="jnRemA" ${rem.after.on ? "checked" : ""}> After you trade at</label><input type="time" id="jnRemAAt" value="${jnEsc(rem.after.at)}"></div><p class="meta">Times are PHT.</p></div>
+      <div><h3>What your notes are telling you</h3>${reads.length ? `<ul class="jnchecks">${reads.map(x => `<li>${jnEsc(x)}</li>`).join("")}</ul>` : `<p class="meta">Keep going: this fills in after a week of notes.</p>`}</div></div>`;
+  jnBind(el);
+  const tog = (a, v) => a.includes(v) ? a.filter(x => x !== v) : [...a, v], cur = () => JN.days[bKey] || {};
+  el.querySelectorAll("[data-jndgo]").forEach(b => b.onclick = () => jnOpenDay(+b.dataset.jndgo >= tdKey(Date.now()) ? null : +b.dataset.jndgo));
+  el.querySelectorAll("[data-jnfeel]").forEach(b => b.onclick = () => jnPutDay(bKey, "before", { feel: tog(cur().feel || [], b.dataset.jnfeel) }));
+  el.querySelectorAll("[data-jnmk]").forEach(b => b.onclick = () => jnPutDay(bKey, "before", { markets: tog(Array.isArray(cur().markets) ? cur().markets : mks, b.dataset.jnmk) }));
+  el.querySelectorAll("[data-jnmkadd]").forEach(b => b.onclick = () => jnPickMarket(sym => { const m = Array.isArray(cur().markets) ? cur().markets : mks; if (!m.includes(sym)) jnPutDay(bKey, "before", { markets: [...m, sym] }); }));
+  const inp = (id, key, box, f) => { const i = $(id); if (i) i.addEventListener("change", () => jnPutDay(key, box, { [f]: i.value.trim() })); };
+  inp("jnPlan", bKey, "before", "plan"); inp("jnWell", aKey, "after", "well"); inp("jnFix", aKey, "after", "fix");
+  $("jnPledge").addEventListener("change", e => jnPutDay(bKey, "before", { pledge: e.target.checked }));
+  el.querySelectorAll("[data-jnstuck]").forEach(b => b.onclick = () => jnPutDay(aKey, "after", { stuck: b.dataset.jnstuck }));
+  el.querySelectorAll("[data-jndid]").forEach(b => b.onclick = () => jnPutDay(aKey, "after", { did: b.dataset.jndid }));
+  el.querySelectorAll("[data-jndstar]").forEach(b => b.onclick = () => { const n = +b.dataset.jndstar; jnPutDay(aKey, "after", { stars: (JN.days[aKey] || {}).stars === n ? null : n }); });
+  const remSave = () => { const t = v => /^\d{2}:\d{2}$/.test(v) ? v : null, r = jnRem();
+    jnPut("settings", null, { reminders: { before: { on: $("jnRemB").checked, at: t($("jnRemBAt").value) || r.before.at }, after: { on: $("jnRemA").checked, at: t($("jnRemAAt").value) || r.after.at } } }); };
+  ["jnRemB", "jnRemBAt", "jnRemA", "jnRemAAt"].forEach(id => $(id).addEventListener("change", remSave));
+}
+JN_SUB.day = el => renderJnDay(JNV.day, el);
+function jnRemTick(now = Date.now()) {                     // once a minute: a box you asked to be reminded about, not done yet, once a day (shared across tabs)
+  try {
+    if (!authOn() || !JN.loaded.size) return;
+    const rem = jnRem(), d = new Date(now + PHT_MS), hm = String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0");
+    let sent = {}; try { sent = JSON.parse(localStorage.getItem(JN_REM_K) || "{}") || {}; } catch (e) {}
+    [["before", "beforeAt", "Fill in Before you trade", "About 2 minutes."], ["after", "afterAt", "Fill in After you trade", "About 3 minutes."]].forEach(([box, at, title, body]) => {
+      const r = rem[box]; if (!r.on || hm < r.at) return;
+      const key = jnDayKey(now, box); if (jnWeekend(key) || sent[box] === key || (JN.days[key] || {})[at]) return;
+      sent[box] = key; try { localStorage.setItem(JN_REM_K, JSON.stringify(sent)); } catch (e) {}
+      ncAdd({ kind: "Journal", icon: "📓", tone: "gold", title, detail: body, action: "journal-day" });
+    });
+  } catch (e) {}
+}
+setInterval(() => jnRemTick(), 60e3);
+
 $("authJournalCard").innerHTML = authCardHTML("Your journal is private");
 window.addEventListener("jn-change", () => { if (page === "journal") renderJournal(); });
 if (window.__jnBoot) { JNV.view = window.__jnBoot === "day" ? "day" : window.__jnBoot; delete window.__jnBoot; if (page === "journal") renderJournal(); }

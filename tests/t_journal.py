@@ -594,7 +594,73 @@ async def part9(b):
     check("OPEN_CHART: Open on the chart marks the trade there", r[0] is not None and r[0][1] == "hist" and r[0][0]["entry"] == 1.08 and r[0][0]["sym"] == "EURUSD" and r[1] == "charts", r)
     await ctx.close()
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9}
+# ---- part 10: the daily journal and reminders ----
+def pht_ms(y, mo, d, h, mi):                                   # a PHT wall-clock time → ms
+    import calendar
+    return (calendar.timegm((y, mo, d, h, mi, 0)) - 8 * 3600) * 1000
+async def part10(b):
+    print("10) the daily journal and reminders")
+    jst = journal_state(); now = int(time.time() * 1000)
+    k = (now + 7 * 3600000 - 8 * 3600000) // 86400000                 # today's trading day (New York winter: the session clock is UTC+7)
+    def wk(x): return time.gmtime(x * 86400)[6] >= 5             # Saturday or Sunday
+    y = k - 1
+    while wk(y): y -= 1
+    done, j = [], k
+    while len(done) < 4:                                          # four weekdays in a row with the After written, ending yesterday
+        j -= 1
+        if not wk(j): done.append(j)
+    for d in done: jst["store"]["days"][str(d)] = {"afterAt": d * 86400000 + 12 * 3600000, "stuck": "Yes"}
+    jst["store"]["days"][str(y)].update({"fix": "Wait for the 15m close before entering"})
+    at = (k * 86400000) + (10 - 7) * 3600000                     # today, 10:00 on the session clock
+    for i, R in enumerate([1.5, -1.0]):
+        tid = "ct:L:900777:950%d" % i
+        jst["store"]["trades"][tid] = {"sym": "CT:XAUUSD", "name": "Gold", "venue": "ct", "live": True, "dir": "buy", "entry": 2000, "exit": 2001, "opened": at + i * 3600000,
+            "closed": min(now - 60000, at + i * 3600000 + 1800000), "R": R, "net": R * 100, "riskMoney": 100, "stop": 1999, "stopSrc": "placed", "session": "Asia",
+            "month": time.strftime("%Y-%m", time.gmtime((at + 8 * 3600000) / 1000))}
+    ctx, pg, *_ = await open_app(b, jst=jst, hash="overview")
+    E = lambda js: pg.evaluate(js)
+    await wait(pg, "() => JN.loaded.size > 0", 15)
+    await E("() => jnOpenDay()"); ok = await wait(pg, "() => !!document.getElementById('jnBefore') && !!document.getElementById('jnAfter')", 10)
+    t = await E("() => document.getElementById('jnPage').innerText")
+    check("RENDER: the daily journal shows both boxes and yesterday's one thing", ok and "Before you trade" in t and "After you trade" in t and "YOUR ONE THING FROM YESTERDAY" in t.upper()
+          and "Wait for the 15m close before entering" in t, t[:300])
+    r = await E("() => { const d = {}; Object.entries(JN.days).forEach(([k, v]) => { if (v && v.afterAt) d[k] = true; }); return [jnStreak(d, tdKey(Date.now())), document.getElementById('jnStreakChip').textContent]; }")
+    check("STREAK: the chip shows the review streak", r[0] >= 4 and r[1].startswith("%d day" % r[0]), r)
+    r = await E("""() => { const g = id => (document.querySelector('[data-jnafter=\"' + id + '\"] .jnval') || {}).textContent || '';
+      return [g('trades'), g('result')]; }""")
+    check("AFTER_NUMBERS: today's TRADES and RESULT from your trades", r[0].startswith("2") and r[1].startswith("+0.5R"), r)
+    T = pht_ms(2026, 12, 11, 8, 45)
+    r = await pg.evaluate("""T => { const keep = Date.now; Date.now = () => T; try { JNV.day = null; renderJournal();
+        const t = document.getElementById('jnBefore').innerText; document.querySelector('[data-jnfeel=\"Rested\"]').click();
+        const kb = jnDayKey(T, 'before'); return [kb, tdKey(T), (JN.days[kb] || {}).feel, !!(JN.days[kb] || {}).beforeAt, /For today, /.test(t)]; } finally { Date.now = keep; } }""", T)
+    check("BEFORE_KEY: at 8:45 AM PHT, before Asia opens, Rested goes to the coming day (For today, …)", r[0] != r[1] and r[0] == r[1] + 1 and r[2] == ["Rested"] and r[3] and r[4], r)
+    await E("() => { FC.call = { key: fcWeek(Date.now()).key, top3: [{ sym: 'CT:XAUUSD', name: 'Gold' }] }; JNV.day = null; renderJournal(); }")
+    r = await E("() => { const b = document.querySelector('[data-jnmk=\"CT:XAUUSD\"]'); return b ? [b.textContent, b.classList.contains('on')] : null; }")
+    check("FOCUS_PRETICK: Gold from Focus this week is ticked", r is not None and "Gold" in r[0] and r[1], r)
+    r = await E("() => NC_KINDS.includes('Journal')")
+    await E("() => { const b = document.getElementById('ncBell') || document.querySelector('[data-nc]'); typeof ncShow === 'function' && ncShow(true); typeof ncSetView === 'function' && ncSetView('set'); }"); await asyncio.sleep(0.3)
+    t = await E("() => (document.getElementById('ncDrawer') || document.body).innerText")
+    check("NC_KIND: Journal is a kind in Notification settings", r and "Journal" in t, r)
+    await E("() => { typeof ncShow === 'function' && ncShow(false); }")
+    J = "() => NC.filter(n => n.kind === 'Journal').length"
+    T8 = pht_ms(2026, 12, 14, 8, 0)
+    await E("() => { try { localStorage.removeItem('finder-jn-rem'); } catch (e) {} }")
+    await pg.evaluate("T => jnRemTick(T)", T8)
+    check("REM_OFF: reminders are off until you switch them on", await E(J) == 0, await E(J))
+    await E("() => { JNV.day = null; renderJournal(); const i = document.getElementById('jnRemBAt'); i.value = '07:45'; i.dispatchEvent(new Event('change', { bubbles: true })); }")
+    await E("() => { const c = document.getElementById('jnRemB'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); }")    # the box redraws after each save: find it again
+    T746 = pht_ms(2026, 12, 14, 7, 46)
+    r0 = await E("() => jnRem().before")
+    await pg.evaluate("T => jnRemTick(T)", T746); n1 = await E(J)
+    await pg.evaluate("T => jnRemTick(T)", T746 + 60000); n2 = await E(J)
+    n = await pg.evaluate("T => { const x = NC.find(n => n.kind === 'Journal'); return x ? [x.title, x.detail, x.action] : null; }", T746)
+    await pg.evaluate("T => { NC.splice(0, NC.length, ...NC.filter(n => n.kind !== 'Journal')); localStorage.removeItem('finder-jn-rem'); jnPut('days', String(jnDayKey(T, 'before')), { feel: ['Calm'], beforeAt: T }); jnRemTick(T); }", T746)
+    n3 = await E(J)
+    check("REM_ON: Before on at 7:45 → one reminder at 7:46, not two; none once the box is done", r0 == {"on": True, "at": "07:45"} and n1 == 1 and n2 == 1 and n3 == 0
+          and n == ["Fill in Before you trade", "About 2 minutes.", "journal-day"], [r0, n1, n2, n3, n])
+    await ctx.close()
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9, "part10": part10}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

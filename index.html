@@ -12045,7 +12045,9 @@ async function cttPlace(o) {                   // o: { x, side, type, lots, pric
     if ((o.sl || o.tp) && !(ref > 0)) throw new Error("no live price yet to place the stop and target from; try again in a second");
     if (o.sl) p.relativeStopLoss = rel(o.sl); if (o.tp) p.relativeTakeProfit = rel(o.tp);
   } else { p[o.type === "limit" ? "limitPrice" : "stopPrice"] = cttRound(o.price, spec.digits); if (o.sl) p.stopLoss = cttRound(o.sl, spec.digits); if (o.tp) p.takeProfit = cttRound(o.tp, spec.digits); }
-  return await cttReq(2106, p, 25000);       // the execution event that answers it is logged by the message handler
+  const res = await cttReq(2106, p, 25000);   // the execution event that answers it is logged by the message handler
+  try { if (typeof jnPlaced === "function") jnPlaced(o.x.symbolName, o); } catch (e) {}     // the journal: this position's stop was set at the order
+  return res;
 }
 
 /* ---- MEXC futures (USDT-margined perpetuals): every request signed here; the Mac app or Vercel only forwards it ---- */
@@ -12086,6 +12088,7 @@ async function mxtPlace(o) {                   // o: { sym, side, type, contract
   if (o.sl) p.stopLossPrice = o.sl; if (o.tp) p.takeProfitPrice = o.tp;
   const d = await mxtReq("POST", "/api/v1/private/order/create", p);
   trLog(`MEXC: ${o.side} ${o.contracts} contracts ${p.symbol} sent (order ${d && d.orderId || "?"})`);
+  try { if (typeof jnPlaced === "function") jnPlaced(o.sym, o); } catch (e) {}     // the journal: this position's stop was set at the order
   setTimeout(mxtRefresh, 800); return d;
 }
 
@@ -12708,20 +12711,38 @@ async function twLoadHist(force) {               // closed trades: cTrader deals
   if (TW.histBusy || (!force && Date.now() - TW.histAt < 60e3)) return; TW.histBusy = true; TW.histErr = ""; twRender();
   const out = [], days = TWS().range, now = Date.now();
   try {
-    if (CTT.state === "ready") { const id = CTT.acct.ctidTraderAccountId, deals = [];
-      for (let to = now; to > now - days * 864e5; to -= 7 * 864e5) { const r = await cttReq(2133, { ctidTraderAccountId: id, fromTimestamp: Math.max(now - days * 864e5, to - 7 * 864e5), toTimestamp: to, maxRows: 1000 }); deals.push(...(r.deal || [])); }
-      const opened = {}; deals.forEach(d => { if (!d.closePositionDetail) opened[d.positionId] = +d.executionTimestamp || +d.createTimestamp; });
-      for (const d of deals.filter(d => d.closePositionDetail)) { const c = d.closePositionDetail, sp = CTT.specs[d.symbolId] || (CTT.byId[d.symbolId] ? await cttSpec(CTT.byId[d.symbolId]).catch(() => null) : null), md = c.moneyDigits != null ? +c.moneyDigits : d.moneyDigits != null ? +d.moneyDigits : 2;
-        const dg = sp && sp.digits != null ? +sp.digits : 5, buyOpen = +d.tradeSide !== 1, ep = +c.entryPrice, xp = +d.executionPrice, g = +c.grossProfit / 10 ** md, sw = +(c.swap || 0) / 10 ** md, cm = +(c.commission || 0) / 10 ** md, vol = +(c.closedVolume || d.filledVolume || d.volume);
-        out.push({ venue: "cTrader", sym: (CTT.byId[d.symbolId] || {}).symbolName || "#" + d.symbolId, dir: buyOpen ? "Buy" : "Sell", opened: opened[d.positionId] || null, closed: +d.executionTimestamp || +d.createTimestamp, qtyN: sp ? vol / sp.lotSize : vol / 100, qty: sp ? (vol / sp.lotSize).toFixed(2) + " lots" : vol / 100 + " units",
-          entry: ep, entryS: ep ? ep.toFixed(dg) : "", close: xp, closeS: xp ? xp.toFixed(dg) : "", gross: g, swap: sw, comm: cm, net: g + sw + cm, pips: twPip(sp, (xp - ep) * (buyOpen ? 1 : -1)), bal: c.balance != null ? +c.balance / 10 ** md : null, id: String(d.dealId) }); } }
-    if (mxtOn()) { const r = await mxtReq("GET", "/api/v1/private/position/list/history_positions", { page_num: 1, page_size: 100 }).catch(() => null), L = Array.isArray(r) ? r : (r && (r.resultList || r.data)) || [];
-      L.filter(p => +p.updateTime >= now - days * 864e5).forEach(p => { const long = +p.positionType === 1;
-        out.push({ venue: "MEXC", sym: String(p.symbol).replace("_", ""), dir: long ? "Long" : "Short", opened: +p.createTime || null, closed: +p.updateTime || null, qtyN: +p.closeVol || 0, qty: (p.closeVol || 0) + " contracts", entry: +p.openAvgPrice, entryS: fmtPrice(+p.openAvgPrice || 0), close: +p.closeAvgPrice, closeS: fmtPrice(+p.closeAvgPrice || 0),
-          gross: null, swap: null, comm: null, net: +p.realised || 0, pips: null, bal: null, id: String(p.positionId) }); }); }
+    if (CTT.state === "ready") out.push(...await twDealRows(await twDeals(now - days * 864e5, force)));
+    if (mxtOn()) out.push(...twMxRows(await twMxHist(force), now - days * 864e5));
     TW.hist = out; TW.histAt = Date.now();
   } catch (x) { TW.histErr = x.message; }
   TW.histBusy = false; twRender();
+}
+async function twDeals(fromMs, force) {             // cTrader deals since fromMs; one fetch a minute serves the trade watch and the journal
+  const now = Date.now(), id = CTT.acct.ctidTraderAccountId, c = TW.dealsC;
+  if (!force && c && now - c.at < 60e3 && c.from <= fromMs && c.acct === id) return c.list.filter(d => (+d.executionTimestamp || +d.createTimestamp) >= fromMs);
+  const deals = [];
+  for (let to = now; to > fromMs; to -= 7 * 864e5) { const r = await cttReq(2133, { ctidTraderAccountId: id, fromTimestamp: Math.max(fromMs, to - 7 * 864e5), toTimestamp: to, maxRows: 1000 }); deals.push(...(r.deal || [])); }
+  TW.dealsC = { at: now, from: fromMs, acct: id, list: deals }; return deals;
+}
+async function twMxHist(force) {                     // MEXC closed positions, shared the same way
+  const now = Date.now(), c = TW.mxC; if (!force && c && now - c.at < 60e3) return c.list;
+  const r = await mxtReq("GET", "/api/v1/private/position/list/history_positions", { page_num: 1, page_size: 100 }).catch(() => null), L = Array.isArray(r) ? r : (r && (r.resultList || r.data)) || [];
+  TW.mxC = { at: now, list: L }; return L;
+}
+async function twDealRows(deals) {                   // closing deals → one row per closed trade (pid = the position it closed)
+  const out = [], opened = {}; deals.forEach(d => { if (!d.closePositionDetail) opened[d.positionId] = +d.executionTimestamp || +d.createTimestamp; });
+      for (const d of deals.filter(d => d.closePositionDetail)) { const c = d.closePositionDetail, sp = CTT.specs[d.symbolId] || (CTT.byId[d.symbolId] ? await cttSpec(CTT.byId[d.symbolId]).catch(() => null) : null), md = c.moneyDigits != null ? +c.moneyDigits : d.moneyDigits != null ? +d.moneyDigits : 2;
+        const dg = sp && sp.digits != null ? +sp.digits : 5, buyOpen = +d.tradeSide !== 1, ep = +c.entryPrice, xp = +d.executionPrice, g = +c.grossProfit / 10 ** md, sw = +(c.swap || 0) / 10 ** md, cm = +(c.commission || 0) / 10 ** md, vol = +(c.closedVolume || d.filledVolume || d.volume);
+        out.push({ venue: "cTrader", sym: (CTT.byId[d.symbolId] || {}).symbolName || "#" + d.symbolId, dir: buyOpen ? "Buy" : "Sell", opened: opened[d.positionId] || null, closed: +d.executionTimestamp || +d.createTimestamp, qtyN: sp ? vol / sp.lotSize : vol / 100, qty: sp ? (vol / sp.lotSize).toFixed(2) + " lots" : vol / 100 + " units",
+          entry: ep, entryS: ep ? ep.toFixed(dg) : "", close: xp, closeS: xp ? xp.toFixed(dg) : "", gross: g, swap: sw, comm: cm, net: g + sw + cm, pips: twPip(sp, (xp - ep) * (buyOpen ? 1 : -1)), bal: c.balance != null ? +c.balance / 10 ** md : null, id: String(d.dealId), pid: String(d.positionId), symId: d.symbolId, vol }); }
+  return out;
+}
+function twMxRows(L, fromMs) {
+  const out = [];
+      L.filter(p => +p.updateTime >= fromMs).forEach(p => { const long = +p.positionType === 1;
+        out.push({ venue: "MEXC", sym: String(p.symbol).replace("_", ""), dir: long ? "Long" : "Short", opened: +p.createTime || null, closed: +p.updateTime || null, qtyN: +p.closeVol || 0, qty: (p.closeVol || 0) + " contracts", entry: +p.openAvgPrice, entryS: fmtPrice(+p.openAvgPrice || 0), close: +p.closeAvgPrice, closeS: fmtPrice(+p.closeAvgPrice || 0),
+          gross: null, swap: null, comm: null, net: +p.realised || 0, pips: null, bal: null, id: String(p.positionId), pid: String(p.positionId), mxSym: p.symbol, entryN: +p.openAvgPrice }); });
+  return out;
 }
 function twMount() {                              // the panel lives under the charts; shown when Settings → Trading → Trade watch is on
   const pg = $("chPage"), body = pg && pg.querySelector(".chbody"); if (!body) return null;
@@ -14249,6 +14270,160 @@ function jnWipe() {                                       // Log out: forget the
   Object.assign(JN, { settings: {}, trades: {}, days: {}, open: {}, cancelled: [], loaded: new Set(), q: jnQEmpty(), qAt: 0, err: "", flushT: null, retryT: null, cacheT: null, dirtyM: new Set() });
   try { jnIdb("readwrite", st => st.delete(IDBKeyRange.bound("jn|", "jn|￿"))).catch(() => {}); } catch (e) {}
 }
+/* ---- seeing trades: what opens (every 15 s), what closed (deals and MEXC history), and how far each ran ---- */
+const JW = { placed: [], looked: false, syncing: false, syncedAt: 0, ran: [], ranBusy: 0, seenAt: {} };
+const jnKey = s => String(s || "").toUpperCase().replace(/^(CT|MX):/, "").replace(/[^A-Z0-9]/g, "");
+function jnPlaced(sym, o) {                               // an order sent from here: its stop was set at the order (for the next new position on sym)
+  try { const now = Date.now(); JW.placed = JW.placed.filter(p => now - p.at < 120e3);
+    JW.placed.push({ key: jnKey(sym), side: o && o.side, sl: o && o.sl ? +o.sl : null, at: now, asked: !!(o && o.asked) }); } catch (e) {}
+}
+function jnPositions() {                                   // every real open trade, one shape for both venues
+  const out = [], now = Date.now();
+  try {
+    if (typeof CTT !== "undefined" && CTT.state === "ready" && CTT.acct) CTT.positions.forEach(p => {
+      const td = p.tradeData || {}, x = CTT.byId[td.symbolId] || CTT.byId[+td.symbolId] || {}, name = x.symbolName || "#" + td.symbolId;
+      const id = jnTradeId("ct", CTT.live, CTT.acct.ctidTraderAccountId, p.positionId);
+      out.push({ id, venue: "ct", live: !!CTT.live, acct: String(CTT.acct.ctidTraderAccountId), sym: name, key: jnKey(name), name: trName("CT:" + name), dir: +td.tradeSide === 1 || td.tradeSide === "BUY" ? "buy" : "sell",
+        opened: +td.openTimestamp || JW.seenAt[id] || (JW.seenAt[id] = now), entry: +p.price, volume: +td.volume, stop: +p.stopLoss || null, symId: td.symbolId });
+    });
+    if (typeof mxtOn === "function" && mxtOn()) MXT.positions.forEach(p => {
+      const sym = String(p.symbol).replace("_", ""), id = jnTradeId("mx", true, "futures", p.positionId);
+      out.push({ id, venue: "mx", live: true, acct: "futures", sym, key: jnKey(sym), name: sym, dir: +p.positionType === 1 ? "buy" : "sell", mxSym: p.symbol,
+        opened: +p.createTime || JW.seenAt[id] || (JW.seenAt[id] = now), entry: +p.holdAvgPrice || +p.openAvgPrice, volume: +p.holdVol, stop: +p.stopLossPrice || null });
+    });
+  } catch (e) {}
+  return out;
+}
+function jnFx(from, to) {                                  // 1 unit of `from` in `to` (null when no price is known)
+  from = from === "USDT" ? "USD" : from; to = to === "USDT" ? "USD" : to;
+  if (!from || !to) return null; if (from === to) return 1;
+  const px = pair => { try { const x = CTT.symbols && CTT.symbols[pair]; if (x) { const q = CTT.spots[x.symbolId]; if (q && q.bid > 0) return (q.bid + (q.ask || q.bid)) / 2; }
+      const r = typeof MACRO !== "undefined" && MACRO.rows.find(r => jnKey(r.pair || r.symbol) === pair); return r && r.price > 0 ? r.price : null; } catch (e) { return null; } };
+  const a = px(from + to); if (a) return a; const b = px(to + from); if (b) return 1 / b;
+  if (from !== "USD" && to !== "USD") { const u = jnFx(from, "USD"), v = jnFx("USD", to); if (u && v) return u * v; }
+  return null;
+}
+function jnBalance(venue) { try { return venue === "mx" ? +((MXT.asset || {}).equity || 0) || null : +((CTT.info || {}).balance || 0) || null; } catch (e) { return null; } }
+function jnRiskMoney(sym, venue, entry, stop, volume) {     // money lost if the stop is hit: |entry − stop| × size × value per price unit
+  try {
+    if (!(stop > 0) || !(entry > 0) || !(volume > 0)) return null;
+    const d = Math.abs(entry - stop);
+    if (venue === "mx") { const dt = MXT.detail[mxF(sym)]; if (!dt) { mxtDetail(sym).catch(() => {}); return null; } return d * volume * (+dt.contractSize || 1); }
+    const x = cttSym(sym) || {}, quote = (CTT.assets || {})[x.quoteAssetId] || (/^[A-Z]{6}$/.test(jnKey(sym)) ? jnKey(sym).slice(3) : "USD");
+    const f = jnFx(quote, (CTT.info || {}).ccy || "USD"); return f == null ? null : d * (volume / 100) * f;   // cTrader volume is in hundredths of a unit
+  } catch (e) { return null; }
+}
+const jnLocked = p => !!p.stop && (p.dir === "buy" ? p.stop >= p.entry : p.stop <= p.entry);   // stop at breakeven or better: nothing at risk
+function jnPairRisk(sym, venue, excludeId) {               // what the open trades on this market risk now, as % of the balance
+  let pct = 0, unknown = false;
+  try {
+    const k = jnKey(sym), bal = jnBalance(venue);
+    jnPositions().filter(p => p.key === k && p.venue === venue && p.id !== excludeId).forEach(p => {
+      if (!p.stop) { unknown = true; return; } if (jnLocked(p)) return;
+      const m = jnRiskMoney(p.sym, p.venue, p.entry, p.stop, p.volume); if (m == null || !bal) { unknown = true; return; } pct += m / bal * 100;
+    });
+  } catch (e) { unknown = true; }
+  return { pct: Math.round(pct * 1e4) / 1e4, unknown };
+}
+function jnOpenCount(live) {                               // real open trades: live = cTrader live + MEXC; demo = cTrader demo only
+  try { const ps = jnPositions(); return ps.filter(p => p.venue === "ct" ? p.live === !!live : !!live).length; } catch (e) { return 0; }
+}
+function jnSetupAt(sym, at) {                              // the scanner's setup on this market when the trade opened: {model, grade} | null | "unknown"
+  try {
+    const k = jnKey(sym), when = v => typeof v === "number" ? v : Date.parse(v);
+    const src = [[typeof data !== "undefined" && data ? data.all || [] : [], typeof data !== "undefined" && data ? when(data.at) : NaN],
+      [typeof MACRO !== "undefined" ? MACRO.rows || [] : [], typeof MACRO !== "undefined" ? when(MACRO.at) : NaN]];
+    for (const [rows, t] of src) {
+      if (!(at - t >= 0 && at - t <= 2 * 3600e3)) continue;
+      const r = rows.find(r => [r.symbol, r.pair, r.name].some(v => v && jnKey(v) === k)); if (!r) continue;
+      const ms = (r.models || []).filter(m => m.model === "NBB" || m.model === "V-Trade").sort((a, b) => (b.grade === "A") - (a.grade === "A"));
+      return ms.length ? { model: ms[0].model, grade: ms[0].grade || null } : null;
+    }
+  } catch (e) {}
+  return "unknown";
+}
+function jnRowOf(key) { try { return [...(typeof data !== "undefined" && data ? data.all || [] : []), ...(typeof MACRO !== "undefined" ? MACRO.rows || [] : [])].find(r => [r.symbol, r.pair, r.name].some(v => v && jnKey(v) === key)) || null; } catch (e) { return null; } }
+function jnFocusOf(key) {                                  // was this market in this week's focus group or today's top 3?
+  try { if (typeof FC === "undefined") return null; const top = ((FC.day || {}).top3 || FC.live && FC.live.top3 || []).map(x => jnKey(x.symbol || x.sym || x.name || x));
+    return { top3: top.includes(key), group: (FC.call && FC.call.group) || null }; } catch (e) { return null; }
+}
+function jnNewsAt(sym, at) {
+  try { const f = sitFor({ sym, name: trName(sym) }, at, sitWins(at)); return { state: f.state === "sit" || f.state === "careful" ? f.state : null, label: f.win ? f.win.label : "", why: f.win ? f.win.label || f.win.title || "" : "" }; }
+  catch (e) { return null; }
+}
+function jnSeeOpen() {                                     // new positions → an open record; a stop that appears or widens → noted once
+  try {
+    if (!authOn() || !JN.loaded.size) return;
+    const now = Date.now(), ps = jnPositions(), first = !JW.looked; JW.looked = true;
+    JW.placed = JW.placed.filter(p => now - p.at < 120e3);
+    for (const p of ps) {
+      const cur = JN.open[p.id];
+      if (!cur) {
+        if (JN.trades[p.id] && JN.trades[p.id].closed) continue;
+        const pi = JW.placed.findIndex(x => x.key === p.key && (!x.side || x.side === p.dir)), pl = pi >= 0 ? JW.placed.splice(pi, 1)[0] : null;
+        const scanSym = p.venue === "ct" ? "CT:" + p.sym : p.sym, bal = jnBalance(p.venue), risk = jnRiskMoney(p.sym, p.venue, p.entry, p.stop, p.volume);
+        const riskPct = risk != null && bal ? risk / bal * 100 : null, others = jnPairRisk(p.sym, p.venue, p.id), row = jnRowOf(p.key);
+        jnPut("open", p.id, { sym: scanSym, name: p.name, venue: p.venue, live: p.live, acct: p.acct, dir: p.dir, opened: p.opened, entry: p.entry, volume: p.volume,
+          stop: p.stop, stopSrc: p.stop ? (pl && !first ? "placed" : "seen") : null, stopAt: p.stop ? (pl ? pl.at : now) : null, balance: bal, riskMoney: risk, riskPct,
+          pairRiskPct: riskPct == null || others.unknown ? null : riskPct + others.pct, session: sessNameAt(p.opened), openAtEntry: Math.max(0, jnOpenCount(p.live) - 1),
+          setup: jnSetupAt(scanSym, p.opened), aots: row ? !!row.aots : null, news: jnNewsAt(scanSym, p.opened), focus: jnFocusOf(p.key), askedOnce: !!(pl && pl.asked) });
+      } else if (p.stop && !cur.stop) {                 // a stop added after the open
+        const risk = jnRiskMoney(p.sym, p.venue, cur.entry, p.stop, cur.volume), bal = cur.balance || jnBalance(p.venue);
+        jnPut("open", p.id, { stop: p.stop, stopAt: now, stopSrc: "seen", riskMoney: risk, riskPct: risk != null && bal ? risk / bal * 100 : null });
+      } else if (p.stop && cur.stop && !cur.stopMoved && (p.dir === "buy" ? p.stop < cur.stop : p.stop > cur.stop)) jnPut("open", p.id, { stopMoved: true });
+    }
+    const gone = Object.keys(JN.open).some(id => !ps.some(p => p.id === id) && (id.startsWith("ct:") ? CTT.state === "ready" : mxtOn()));
+    if (gone) jnSyncClosed(90, true);
+  } catch (e) {}
+}
+async function jnSyncClosed(days = 90, force = false) {   // closed trades since the last sync → the journal; best/worst queued
+  if (JW.syncing) return; JW.syncing = true;
+  try {
+    if (!authOn() || !JN.loaded.size) return;
+    const now = Date.now(), last = +JN.settings.syncedTo || 0, since = last ? Math.max(now - days * 864e5, last - 2 * 3600e3) : now - days * 864e5;
+    const missing = Object.keys(JN.open).some(id => !jnPositions().some(p => p.id === id));
+    const rows = [];
+    if (typeof CTT !== "undefined" && CTT.state === "ready" && CTT.acct) (await twDealRows(await twDeals(since, force || missing))).forEach(r => rows.push({ ...r, v: "ct", id: jnTradeId("ct", CTT.live, CTT.acct.ctidTraderAccountId, r.pid) }));
+    if (mxtOn()) twMxRows(await twMxHist(force || missing), since).forEach(r => rows.push({ ...r, v: "mx", id: jnTradeId("mx", true, "futures", r.pid) }));
+    let found = 0;
+    for (const r of rows) {
+      if (!r.closed || (JN.trades[r.id] && JN.trades[r.id].closed)) continue;
+      const o = { ...(JN.open[r.id] || {}) }; delete o._t;
+      const dir = /^(buy|long)$/i.test(r.dir) ? "buy" : "sell", ccy = r.v === "mx" ? "USDT" : (CTT.info || {}).ccy || "USD";
+      const opened = r.opened && (!o.opened || r.opened < o.opened) ? r.opened : o.opened || r.opened || null;
+      const rec = { sym: r.v === "ct" ? "CT:" + r.sym : r.sym, name: r.v === "ct" ? trName("CT:" + r.sym) : r.sym, venue: r.v, live: r.v === "mx" ? true : !!CTT.live, dir, entry: r.entry || r.entryN || null,
+        volume: r.vol || r.qtyN || null, stop: null, stopSrc: null, ...o, opened, session: o.session || (opened ? sessNameAt(opened) : null), closed: r.closed, exit: r.close || null, net: r.net, ccy };
+      rec.R = jnR(r.net, o.riskMoney);
+      jnPut("trades", r.id, { ...rec, month: jnMonth(r.closed) });
+      if (JN.open[r.id]) jnPut("open", r.id, null);
+      if (!JW.ran.includes(r.id)) JW.ran.push(r.id); found++;
+    }
+    Object.entries(JN.trades).forEach(([id, t]) => { if (t.closed && t.best == null && !t.ranFail && !JW.ran.includes(id)) JW.ran.push(id); });   // retries
+    if (found) jnPut("settings", null, { syncedTo: now });
+    JW.syncedAt = now; jnRanPump();
+  } catch (e) {} finally { JW.syncing = false; }
+}
+async function jnRanCandles(t) {                          // candles over the trade: 1m, or 5m when it ran longer than 3 days → [[t, o, h, l, c]]
+  const long = t.closed - t.opened > 3 * 864e5, iv = long ? "5m" : "1m", ms = long ? 300e3 : 60e3, n = Math.min(5000, Math.ceil((t.closed - t.opened) / ms) + 2);
+  if (t.venue === "mx") { const rows = await mxKlinesF(String(t.sym).replace(/^MX:/, ""), iv, t.opened - ms, t.closed + ms); return rows.map(r => r.slice(0, 5)); }
+  const k = await ctKlines(String(t.sym).startsWith("CT:") ? t.sym : "CT:" + t.sym, iv, n, true, t.closed + ms);
+  return k.t.map((x, i) => [x, k.o[i], k.h[i], k.l[i], k.c[i]]);
+}
+async function jnCalcRan(id) {                             // how far the trade ran for and against you while it was open
+  const t = JN.trades[id]; if (!t || !t.opened || !t.closed || !t.entry) return;
+  const k = await jnRanCandles(t), x = jnExcursion(k, t.dir, t.entry, t.stop ? Math.abs(t.entry - t.stop) : null, t.opened, t.closed);
+  if (!x) return;
+  jnPut("trades", id, { ...x, kept: jnKept(t.R, x.mfeR) });
+}
+function jnRanPump() {                                     // at most 2 at a time; a failure waits for the next sync
+  while (JW.ranBusy < 2 && JW.ran.length) {
+    const id = JW.ran.shift(); JW.ranBusy++;
+    jnCalcRan(id).catch(() => {}).finally(() => { JW.ranBusy--; jnRanPump(); });
+  }
+}
+setInterval(() => { if (document.visibilityState === "visible" || jnPositions().length) jnSeeOpen(); }, 15e3);
+setInterval(() => { if (authOn() && (jnPositions().length || Object.keys(JN.open).length)) jnSyncClosed(); }, 60e3);
+setTimeout(() => { if (authOn()) jnSyncClosed(); }, 20e3);       // on start, once the trading connections had time to open
 window.addEventListener("online", () => { if (jnQSize(JN.q)) jnFlush(); });
 window.addEventListener("pagehide", jnBeacon);
 AUTH.hooks.push(on => { if (on && !JN.loaded.size) jnLoad(); });

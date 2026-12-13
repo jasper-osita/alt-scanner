@@ -247,6 +247,9 @@ def ct_handler(opts):
                 sid = p["symbolId"]; px = candles(CT_LIST[sid - 1], "1h")[-1][4]
                 if p.get("orderType") == 1:
                     pid = 9000 + len(CT_TRADE["pos"]); pos = {"positionId": pid, "tradeData": {"symbolId": sid, "volume": p["volume"], "tradeSide": p["tradeSide"]}, "price": px, "positionStatus": 1}
+                    buy = p["tradeSide"] in (1, "BUY")                 # like cTrader: a relative stop sits that far from the fill
+                    if p.get("relativeStopLoss"): pos["stopLoss"] = round(px - p["relativeStopLoss"] / 1e5 if buy else px + p["relativeStopLoss"] / 1e5, 5)
+                    if p.get("relativeTakeProfit"): pos["takeProfit"] = round(px + p["relativeTakeProfit"] / 1e5 if buy else px - p["relativeTakeProfit"] / 1e5, 5)
                     CT_TRADE["pos"].append(pos); return reply(2126, {"executionType": 3, "position": pos, "deal": {"executionPrice": px}})
                 oid = 5000 + len(CT_TRADE["ord"]); o = {"orderId": oid, "tradeData": {"symbolId": sid, "volume": p["volume"], "tradeSide": p["tradeSide"]}, "orderType": p["orderType"], "limitPrice": p.get("limitPrice"), "stopPrice": p.get("stopPrice"), "stopLoss": p.get("stopLoss"), "takeProfit": p.get("takeProfit")}
                 CT_TRADE["ord"].append(o); return reply(2126, {"executionType": 2, "order": o})

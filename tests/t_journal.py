@@ -1,5 +1,5 @@
 """Trading journal: the login for your trading (part1), what a logged-out device hides (part2), and the journal itself (later parts)."""
-import asyncio, sys, os, re, json
+import asyncio, sys, os, re, json, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from mock import *
 from playwright.async_api import async_playwright
 OPTS = {"secret": "sec", "token": "tok", "live": True, "scope": "SCOPE_TRADE", "demo2": True, "names": True}
@@ -213,7 +213,72 @@ async def part4(b):
     check("…jnWipe clears the journal and its cache", r == [0, 0], r)
     await ctx.close()
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4}
+SID = lambda n: CT_LIST.index(n) + 1
+async def part5(b):
+    print("5) seeing trades open and closed")
+    CT_TRADE.update({"pos": [], "ord": [], "log": [], "deals": []})
+    CT_TRADE["pos"].append({"positionId": 8001, "tradeData": {"symbolId": SID("GBPUSD"), "volume": 1000000, "tradeSide": 1}, "price": 1.25, "stopLoss": 1.245, "positionStatus": 1})
+    ctx, pg, jst, *_ = await open_app(b, storage={"finder-ctrader": CT_CFG}, hash="overview")
+    E = lambda js: pg.evaluate(js)
+    await E("() => cttConnect()"); ok = await wait(pg, "() => CTT.state === 'ready' && JN.loaded.size > 0", 30)
+    ID = "(pid => jnTradeId('ct', CTT.live, CTT.acct.ctidTraderAccountId, pid))"
+    await E("() => jnSeeOpen()")
+    r = await E("() => JN.open[" + ID + "(8001)] || null")
+    check("OPEN_SEEN: a position already open at start, with a stop → stop seen", ok and r and r.get("stopSrc") == "seen" and r.get("stop") == 1.245, r and [r.get("stopSrc"), r.get("stop")])
+    await E("async () => { const x = cttSym('EURUSD'); await cttWatch(x); }")
+    await wait(pg, "() => (CTT.spots[cttSym('EURUSD').symbolId] || {}).ask > 0", 10)
+    await E("async () => { const x = cttSym('EURUSD'), ask = CTT.spots[x.symbolId].ask; await cttPlace({ x, side: 'buy', type: 'market', lots: 1, sl: ask - 0.001852 }); await cttRefresh(); jnSeeOpen(); }")
+    pid = next((p["positionId"] for p in CT_TRADE["pos"] if p["positionId"] >= 9000), None)
+    r = await E("() => { const id = " + ID + "(%s), o = JN.open[id] || {}; return { src: o.stopSrc, stop: o.stop, risk: o.riskPct, sess: o.session === sessNameAt(o.opened), want: (CTT.positions.find(p => p.positionId == %s) || {}).stopLoss, name: o.name, setup: o.setup, open: o.openAtEntry }; }" % (pid, pid))
+    check("OPEN_PLACED: placed from here with a stop → stop placed, risk 1.0% of the balance, the session", r["src"] == "placed" and r["stop"] == r["want"] and r["stop"] and abs((r["risk"] or 0) - 1.0) < 0.05 and r["sess"], r)
+    for p in CT_TRADE["pos"]:
+        if p["positionId"] == pid: p["stopLoss"] = round(p["stopLoss"] - 0.001, 5); widened = p["stopLoss"]
+    await E("async () => { await cttRefresh(); jnSeeOpen(); }")
+    r = await E("() => { const o = JN.open[" + ID + "(%s)] || {}; return [o.stopMoved, o.stop]; }" % pid)
+    check("MOVED: the stop widened → marked moved, the first stop kept", r[0] is True and r[1] and r[1] != widened, r)
+    eu = next(p for p in CT_TRADE["pos"] if p["positionId"] == pid)
+    CT_TRADE["pos"].append({"positionId": 8002, "tradeData": {"symbolId": SID("EURUSD"), "volume": 1000000, "tradeSide": 1}, "price": 1.07, "stopLoss": 1.07, "positionStatus": 1})
+    await E("async () => { await cttRefresh(); jnSeeOpen(); }")
+    r = await E("() => [jnPairRisk('EURUSD', 'ct', " + ID + "(%s)), jnPairRisk('EURUSD', 'ct', " % pid + ID + "(8002))]")
+    check("PAIR_RISK: a stop at breakeven carries no risk; the other trade's risk counts", r[0] == {"pct": 0, "unknown": False} and r[1]["pct"] > 1.0 and r[1]["unknown"] is False, r)
+    CT_TRADE["pos"].append({"positionId": 8003, "tradeData": {"symbolId": SID("EURUSD"), "volume": 1000000, "tradeSide": 2}, "price": 1.08, "positionStatus": 1})
+    await E("async () => { await cttRefresh(); jnSeeOpen(); }")
+    r = await E("() => jnPairRisk('EURUSD', 'ct', null)")
+    check("…a trade with no stop makes the pair's risk unknown", r["unknown"] is True, r)
+    r = await E("""() => { const L = CTT.live, P = CTT.positions, M = MXT.positions; localStorage.setItem('finder-mexc-trade', JSON.stringify({ key: 'mk', secret: 'ms' }));
+      MXT.positions = [{ positionId: 1, symbol: 'BTC_USDT', positionType: 1, holdVol: 1, holdAvgPrice: 50000 }]; CTT.positions = [P[0]];
+      try { CTT.live = true; const a = jnOpenCount(true); CTT.live = false; return [a, jnOpenCount(true), jnOpenCount(false)]; }
+      finally { CTT.live = L; CTT.positions = P; MXT.positions = M; localStorage.removeItem('finder-mexc-trade'); } }""")
+    check("OPEN_COUNT: live = cTrader live + MEXC; demo trades count only toward demo", r == [2, 1, 1], r)
+    r = await E("""() => { const now = Date.now(), R = MACRO.rows, A = MACRO.at;
+      try { MACRO.rows = [{ symbol: 'CT:TESTA', name: 'Test A', models: [{ model: 'V-Trade', grade: 'B' }, { model: 'NBB', grade: 'A' }] }, { symbol: 'CT:TESTB', name: 'Test B', models: [] }]; MACRO.at = now - 30 * 60e3;
+        const out = [jnSetupAt('CT:NOPE', now), jnSetupAt('CT:TESTA', now), jnSetupAt('CT:TESTB', now)]; MACRO.at = now - 3 * 3600e3; out.push(jnSetupAt('CT:TESTA', now)); return out; }
+      finally { MACRO.rows = R; MACRO.at = A; } }""")
+    check("SETUP_UNKNOWN: no scan → unknown; scanned 30 min before → the A-grade NBB; scanned, no setup → none; scan too old → unknown", r == ["unknown", {"model": "NBB", "grade": "A"}, None, "unknown"], r)
+    net = 43.40
+    await E("async () => { const p = CTT.positions.find(x => x.positionId == %s); await cttReq(2111, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, positionId: p.positionId, volume: +p.tradeData.volume }); await cttRefresh(); await jnSyncClosed(); }" % pid)
+    r = await E("() => { const id = " + ID + "(%s), t = JN.trades[id] || {}; return { net: t.net, R: t.R, risk: t.riskMoney, month: t.month, open: !!JN.open[id], stop: t.stop, src: t.stopSrc }; }" % pid)
+    check("CLOSE: closed → a trade with net, R = net ÷ the money at risk, its month; no longer open",
+          abs((r["net"] or 0) - net) < 0.01 and r["risk"] and abs((r["R"] or 0) - net / r["risk"]) < 1e-6 and r["month"] and not r["open"] and r["src"] == "placed", r)
+    now = int(time.time() * 1000)
+    CT_TRADE["deals"] += [{"dealId": 901, "positionId": 8100, "symbolId": SID("EURUSD"), "volume": 1000000, "tradeSide": 2, "executionPrice": 1.0810, "executionTimestamp": now - 2 * 3600 * 1000},
+                          {"dealId": 902, "positionId": 8100, "symbolId": SID("EURUSD"), "volume": 1000000, "tradeSide": 1, "executionPrice": 1.0800, "executionTimestamp": now - 3600 * 1000,
+                           "closePositionDetail": {"entryPrice": 1.0810, "grossProfit": 4520, "swap": -30, "commission": -150, "balance": 1852034, "closedVolume": 1000000, "moneyDigits": 2}}]
+    await E("() => jnSyncClosed(90, true)")
+    r = await E("() => { const t = JN.trades[" + ID + "(8100)] || {}; return { net: t.net, R: t.R, stop: t.stop, dir: t.dir, opened: !!t.opened }; }")
+    check("HISTORY_ONLY: a trade the app never saw open → net set, no stop, no R", abs((r["net"] or 0) - net) < 0.01 and r["stop"] is None and r["R"] is None and r["dir"] == "sell" and r["opened"], r)
+    r = await E("""async () => { const id = """ + ID + """(%s); await jnCalcRan(id); const t = JN.trades[id], k = await jnRanCandles(t), x = jnExcursion(k, t.dir, t.entry, Math.abs(t.entry - t.stop), t.opened, t.closed);
+      return { mfe: t.mfeR, mae: t.maeR, best: t.best, xm: x && x.mfeR, xa: x && x.maeR, n: k.length, kept: t.kept }; }""" % pid)
+    check("RAN: best and worst while open, from 1-minute candles", r["n"] > 0 and r["mfe"] is not None and abs(r["mfe"] - r["xm"]) < 1e-9 and abs(r["mae"] - r["xa"]) < 1e-9 and r["best"], r)
+    n0 = sum(1 for t, _ in CT_TRADE["log"] if t == 2106)
+    r = await E("""async () => { const keep = jnPut; jnPut = () => { throw new Error('journal down'); };
+      try { const x = cttSym('EURUSD'); await cttPlace({ x, side: 'sell', type: 'market', lots: 0.1 }); await cttRefresh(); jnSeeOpen(); await jnSyncClosed(90, true); return 'ok'; }
+      catch (e) { return 'threw: ' + e.message; } finally { jnPut = keep; } }""")
+    n1 = sum(1 for t, _ in CT_TRADE["log"] if t == 2106)
+    check("NEVER_THROWS: the journal failing never stops an order", r == "ok" and n1 == n0 + 1, [r, n1 - n0])
+    await ctx.close()
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

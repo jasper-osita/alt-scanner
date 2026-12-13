@@ -452,7 +452,70 @@ async def part7(b):
     check("NOTE_READS: under 5 days on a side → no mood sentence", not any(s.startswith("On days you ticked") for s in nr) and len(nr) <= 4, nr)
     await ctx.close()
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7}
+# ---- part 8: the Journal page ----
+def store8(jst, now_ms):
+    """The Task 9 set moved so its last trades close today: 3 a day over the last 13 trading days; the last 4 trades are demo."""
+    G, days = set7()
+    k_now = (now_ms + 7 * 3600000 - 8 * 3600000) // 86400000          # roughly today's trading day (exact enough: trades sit mid-day)
+    shift = (k_now - 12) - K0
+    for i, t in enumerate(G):
+        t["opened"] += shift * 86400000; t["closed"] += shift * 86400000
+        if t["closed"] > now_ms - 60000: t["opened"] -= 86400000; t["closed"] -= 86400000     # nothing in the future
+        t["month"] = time.strftime("%Y-%m", time.gmtime((t["closed"] + 8 * 3600000) / 1000))
+        if i >= len(G) - 4: t["live"] = False
+        jst["store"]["trades"][t["id"]] = {k: v for k, v in t.items() if k != "g"}
+    return G
+JV = "(() => { const v = jnView(); return v.length; })()"
+async def part8(b):
+    print("8) the Journal page")
+    jst = journal_state(); G = store8(jst, int(time.time() * 1000))
+    ctx, pg, *_ = await open_app(b, jst=jst, hash="overview")
+    E = lambda js: pg.evaluate(js)
+    await E("() => { try { localStorage.removeItem('finder-jn-view'); } catch (e) {} goPage('journal'); }")
+    ok = await wait(pg, "() => !!document.querySelector('#jnPage .jntile')", 20)
+    await E("() => document.querySelector('[data-jnrange=\"all\"]').click()")          # All loads every month it needs
+    ok = ok and await wait(pg, "() => document.querySelectorAll('#jnTrades tr[data-jt]').length === 33", 20)
+    r = await E("""() => { const t = [...document.querySelectorAll('#jnPage .jntile')], s = jnStats(jnView(), jnRules());
+      return { labels: t.map(x => x.querySelector('.jnlbl').textContent), net: t[0] && t[0].querySelector('.jnval').textContent, want: jnSg(s.netR) + 'R', rows: document.querySelectorAll('#jnTrades tr[data-jt]').length, n: jnView().length }; }""")
+    check("PAGE: the six tiles; NET RESULT shows the net R with its sign", ok and r["labels"] == ["NET RESULT", "WIN RATE", "AVERAGE WIN / LOSS", "PER TRADE", "PLAN SCORE", "BIGGEST RISK ON ONE PAIR"]
+          and r["net"].startswith(r["want"]) and r["rows"] == r["n"] == 33, r)
+    all_rows = r["rows"]
+    await E("() => document.querySelector('[data-jnrange=\"week\"]').click()"); await asyncio.sleep(0.3)
+    r = await E("() => [document.querySelectorAll('#jnTrades tr[data-jt]').length, JNV.range]")
+    check("RANGE: Week shows fewer trades than All", r[1] == "week" and 0 < r[0] < all_rows, [r, all_rows])
+    await E("() => document.querySelector('[data-jnrange=\"all\"]').click()")
+    await E("() => document.querySelector('[data-jnlive=\"0\"]').click()"); await asyncio.sleep(0.3)
+    r = await E("() => [...document.querySelectorAll('#jnTrades tr[data-jt]')].map(tr => JN.trades[tr.dataset.jt].live)")
+    check("LIVE_DEMO: Demo shows only the demo trades", len(r) == 4 and not any(r), r)
+    await E("() => document.querySelector('[data-jnlive=\"1\"]').click()"); await asyncio.sleep(0.3)
+    r = await E("""() => { const h = jnHabits(jnView(), JN.days, jnRules(), JN.cancelled)[0], row = document.querySelector('#jnCosting [data-jnh]');
+      const t = row && row.querySelector('.jnhtitle').textContent; row && row.click(); return { want: h.title, got: t, ids: h.ids.length, rows: document.querySelectorAll('#jnTrades tr[data-jt]').length }; }""")
+    check("COSTING: the costliest habit first; its row filters the trades list to its trades", r["got"] == r["want"] and r["rows"] == r["ids"] and r["ids"] > 0, r)
+    await E("() => { JNV.only = null; renderJournal(); }")
+    await E("() => document.querySelector('[data-jnsplit=\"session\"]').click()"); await asyncio.sleep(0.3)
+    r = await E("() => [document.querySelectorAll('#jnSplit tbody tr').length, jnSplits(jnView(), 'session', JN.days).length]")
+    check("SPLIT: the Session table has a row per session", r[0] == r[1] and r[0] > 0, r)
+    await E("() => { const i = document.getElementById('jnRuleOpen'); i.value = '3'; i.dispatchEvent(new Event('change', { bubbles: true })); }")
+    await E("() => jnFlush()"); await asyncio.sleep(1)
+    st = jst["store"]["settings"].get("rules") or {}
+    r = await E("""() => { const keep = jnOpenCount; jnOpenCount = () => 3; try { const g = ruleGate('CT:EURUSD', { side: 'buy', lots: 0.01, price: 1.07, sl: 1.069, venue: 'ct' }); return [jnRules().maxOpen, g && g.rules.map(x => x.text)]; } finally { jnOpenCount = keep; } }""")
+    check("RULES: trades open set to 3 → saved to the journal, and the order check uses 3", st.get("maxOpen") == 3 and r[0] == 3 and any("(your limit is 3)" in x for x in (r[1] or [])), [st, r])
+    await ctx.close()
+    ctx, pg, *_ = await open_app(b, hash="overview"); E = lambda js: pg.evaluate(js)
+    await E("() => goPage('journal')"); await wait(pg, "() => JN.loaded.size > 0", 15); await asyncio.sleep(0.5)
+    r = await E("() => document.getElementById('jnPage').innerText")
+    check("EMPTY: an empty journal says so", "No trades yet in this range." in r, r[:200])
+    await ctx.close()
+    ctx = await b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    await setup(ctx); jst = journal_state(); store8(jst, int(time.time() * 1000)); await route_journal(ctx, jst)
+    pg = await ctx.new_page(); pg.on("pageerror", lambda e: ERRS.append(str(e)))
+    await pg.goto("http://localhost:8765/#journal"); await asyncio.sleep(1.5)
+    await wait(pg, "() => !!document.querySelector('#jnPage .jntile')", 20); await asyncio.sleep(0.5)
+    r = await pg.evaluate("() => [document.documentElement.scrollWidth, innerWidth, page]")
+    check("PHONE: no sideways scroll on a phone", r[2] == "journal" and r[0] <= r[1], r)
+    await ctx.close()
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

@@ -728,6 +728,8 @@ section.mrow:has(.xstatcard){grid-template-columns:1fr}.xstatcard .xstat{grid-te
 .ctsteps{margin:0;padding-left:18px;line-height:1.6}
 .cthas summary{cursor:pointer}.cthg{margin-top:6px}.cthl{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:2px 12px;margin-top:2px}
 .ctacts{display:flex;gap:8px}
+.authbtn{white-space:nowrap}body:not(.authoff) .authbtn{color:var(--mute);border-color:transparent;background:none}
+.authform{max-width:420px}.authform .chk{flex-direction:row;align-items:center;gap:8px;color:var(--text)}.authform .chk input{width:auto}
 .mstk{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center}.mstk>span{white-space:nowrap}
 input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .boards.single{grid-template-columns:minmax(0,1fr)}
@@ -1289,6 +1291,7 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
       <span class="tbstat" id="tbStat" aria-live="polite"><span id="tbStatT">Ready.</span><i id="tbStatP"></i></span>
       <button class="livebadge off" id="liveBadge" title="Live data">○ Live</button>
       <label class="tog"><input type="checkbox" id="auto"> Auto-Refresh (15 min)</label>
+      <button class="btn authbtn" id="authBtn" aria-haspopup="true">Log in</button>
       <button class="bell" id="bellBtn" aria-label="Notifications" aria-expanded="false" aria-controls="ncDrawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bellct" id="bellCt" hidden></span></button>
       <button class="btn" id="copyBtn" disabled>Copy for Claude</button>
       <button class="btn" id="jsonBtn" disabled>Export JSON</button>
@@ -2486,6 +2489,7 @@ function ctReq(type, payload, timeout = 20000) {
   });
 }
 async function ctConnect(cfg = ctCfg()) {
+  if (typeof document !== "undefined" && !authOn()) throw Object.assign(new Error("Log in to see forex, metals and indices."), { status: 401 });   // logged out: no cTrader at all (settings stay)
   if (CT.connecting) return CT.connecting;
   CT.connecting = (async () => {
     if (cfg && cfg.keeper && (!cfg.accessToken || !cfg.expAt || cfg.expAt - Date.now() < 864e5)) { try { cfg = await ctKeeperPull(); } catch (e) {} }    // borrowed login near its end: the keeper has the renewed one
@@ -2553,18 +2557,31 @@ const kpSave = k => { try { if (k) { localStorage.setItem(KP_KEY, JSON.stringify
 const kpUrl = (k = KP()) => { let u = (k.url || (typeof location !== "undefined" ? location.origin : "")).trim().replace(/\/+$/, "");
   if (u && !/^https?:\/\//i.test(u)) u = (/^(localhost|127\.0\.0\.1)(:|$)/i.test(u) ? "http://" : "https://") + u;     // "alt-scanner-three.vercel.app" works as typed
   return u + "/api/ct-keeper"; };
+/* ---- the login for your trading (api/journal.js): a signed 30-day session token in finder-auth. The server is the real check ---- */
+const AUTH_KEY = "finder-auth";
+function authGet() {                                  // localStorage, or sessionStorage when "Keep this device logged in" was off
+  for (const where of ["localStorage", "sessionStorage"]) {
+    try { const S = globalThis[where], a = S && JSON.parse(S.getItem(AUTH_KEY) || "null"); if (a && a.token) return a; } catch (e) {}
+  }
+  return null;
+}
+const authOn = () => { const a = authGet(); return !!(a && a.token && +a.exp > Date.now()); };
 async function ctKeeper(action, extra = {}, k = KP()) {
-  let r; try { r = await fetch(kpUrl(k), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, pass: k.pass, ...extra }) }); }
+  const a = !k.pass && authOn() ? authGet() : null;            // logged in: the session token stands in for the passphrase
+  let r; try { r = await fetch(kpUrl(k), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...(a ? { token: a.token } : { pass: k.pass }), ...extra }) }); }
   catch (e) { throw new Error(`Couldn't reach the shared login${k.url ? " on " + k.url : ""}.`); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || `The shared login answered ${r.status}.`), { status: r.status });
+  if (!r.ok) {
+    if (r.status === 401 && a && typeof authLogout === "function") authLogout({ server: true });   // the server ended this login
+    throw Object.assign(new Error(j.error || `The shared login answered ${r.status}.`), { status: r.status });
+  }
   return j;
 }
 async function ctKeeperPull(bad, k = KP()) {                     // borrow the current login (bad = a token cTrader just rejected, so the keeper renews)
   const CHANGED = "The shared login's passphrase changed: enter it again in Connect cTrader.";
-  if (!k.pass) throw Object.assign(new Error(CT.kpGone ? CHANGED : "Enter the shared login's passphrase in Connect cTrader."), { status: 403 });
+  if (!k.pass && !authOn()) throw Object.assign(new Error(CT.kpGone ? CHANGED : "Log in to use the shared login."), { status: 403 });
   let j; try { j = await ctKeeper("get", bad ? { bad: String(bad).slice(-8) } : {}, k); }
-  catch (e) { if (e.status === 403 && k.pass === KP().pass) { kpSave(null); CT.kpGone = true; e.message = CHANGED; } throw e; }
+  catch (e) { if (e.status === 403 && k.pass && k.pass === KP().pass) { kpSave(null); CT.kpGone = true; e.message = CHANGED; } throw e; }
   if (!j || typeof j.accessToken !== "string" || !j.accessToken || !j.clientId || !j.clientSecret) throw new Error("That address didn't answer like The Finder's shared login. Check the website address.");
   const old = ctCfg() || {};
   const next = { ...old, clientId: j.clientId, clientSecret: j.clientSecret, accessToken: j.accessToken, expAt: j.expAt, scope: j.scope || old.scope, keeper: true, refreshToken: "" };
@@ -2579,7 +2596,7 @@ async function ctKeeperSeed(pass, url) {                          // hand this d
 }
 const ctFreshLogin = (c, fields) => ({ ...c, ...fields, keeper: false });     // a new sign-in here: this device holds its own login again (Share hands it over)
 async function ctKeeperJoin(pass, url) { const k = { pass, url: url || "" }, cfg = await ctKeeperPull("", k); kpSave(k); return cfg; }
-const CT_STOP = /rejected the Client|invalid or expired|revoked|enter your|renew|signed out/i;   // errors a retry can't fix
+const CT_STOP = /rejected the Client|invalid or expired|revoked|enter your|renew|signed out|log in to/i;   // errors a retry can't fix
 function ctScheduleReconnect(now) {
   if (!ctConfigured() || CT.retryT || CT.connecting) return;
   if (now) CT.retry = 0;
@@ -6111,8 +6128,8 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && document.b
 $("mBrand").onclick = e => { e.preventDefault(); goPage("charts"); };
 $("mMore").onclick = () => {
   if (typeof chMenu !== "function") return;
-  chMenu($("mMore"), [{ k: "auto", l: "Auto-refresh every 15 min", on: $("auto").checked }, { k: "copy", l: "Copy for Claude" }, { k: "json", l: "Export JSON" }, { k: "filters", l: "Filters & templates" }, { sep: 1 }, ...(isPhone() ? [{ k: "settings", l: "Scan settings" }] : []), { k: "prefs", l: "Settings" }],
-    { onPick: k => { if (k === "auto") $("auto").click(); else if (k === "copy") $("copyBtn").click(); else if (k === "json") $("jsonBtn").click(); else if (k === "filters") { if (isPhone()) $("fToggle").click(); else goPage("filters"); } else if (k === "prefs") { if (typeof chChartSettings === "function") chChartSettings(); } else pillsOpen(true); } });
+  chMenu($("mMore"), [{ k: "auto", l: "Auto-refresh every 15 min", on: $("auto").checked }, { k: "copy", l: "Copy for Claude" }, { k: "json", l: "Export JSON" }, { k: "filters", l: "Filters & templates" }, { sep: 1 }, ...(isPhone() ? [{ k: "settings", l: "Scan settings" }] : []), { k: "prefs", l: "Settings" }, { k: "auth", l: authOn() ? "Log out" : "Log in" }],
+    { onPick: k => { if (k === "auto") $("auto").click(); else if (k === "copy") $("copyBtn").click(); else if (k === "json") $("jsonBtn").click(); else if (k === "filters") { if (isPhone()) $("fToggle").click(); else goPage("filters"); } else if (k === "prefs") { if (typeof chChartSettings === "function") chChartSettings(); } else if (k === "auth") { if (authOn()) authLogout(); else authDialog(); } else pillsOpen(true); } });
 };
 function pillsOpen(open) { document.body.classList.toggle("pillsopen", open); $("pillSum").setAttribute("aria-expanded", open); if (open) $("pillSum").scrollIntoView({ block: "nearest" }); }
 $("pillSum").onclick = () => pillsOpen(!document.body.classList.contains("pillsopen"));
@@ -6638,20 +6655,20 @@ async function ctOAuthReturn() {                // runs on load: finish a sign-i
 function ctShareHTML(c) {                                         // "Use it on all your devices": share this login, borrow the shared one, or stop
   const k = KP(), esc = v => String(v || "").replace(/[&<>"]/g, x => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[x])), mac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
   const addr = mac ? `<label>Website address<input id="kpUrl" autocomplete="off" spellcheck="false" value="${esc(k.url || KP_SITE)}"></label>` : "";
-  const pass = `<label>Passphrase<input id="kpPass" type="password" autocomplete="off" placeholder="The FINDER_PASS you set in Vercel"></label>`;
+  const pass = authOn() ? "" : `<label>Passphrase<input id="kpPass" type="password" autocomplete="off" placeholder="The FINDER_PASS you set in Vercel"></label>`;   // logged in: your login stands in for it
   if (c.keeper) return `<div class="ctshare"><h4>Use it on all your devices</h4><p class="meta">This device borrows the shared login from ${esc((k.url || location.origin).replace(/^https?:\/\//, ""))}. Only the website renews it, so your other devices stay signed in.</p>
     <div class="ctacts"><button class="btn" id="kpLeave">Stop using the shared login</button></div></div>`;
   return `<div class="ctshare"><h4>Use it on all your devices</h4>
-    <p class="meta">${c.refreshToken ? "Signed in here? Share it so your phone, the Mac app and the website all use this login without signing in again." : "Signed in and shared on another device? Enter the passphrase to use that login here."}</p>
+    <p class="meta">${c.refreshToken ? "Signed in here? Share it so your phone, the Mac app and the website all use this login without signing in again." : authOn() ? "Signed in and shared on another device? Use that login here." : "Signed in and shared on another device? Enter the passphrase to use that login here."}</p>
     ${pass}${addr}<div class="ctacts">${c.refreshToken ? `<button class="btn primary" id="kpShare">Share this login with your other devices</button>` : ""}<button class="btn ${c.refreshToken ? "" : "primary"}" id="kpJoin">Use the shared login</button></div></div>`;
 }
 function ctShareBind() {
   const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, x => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[x]));
   const msg = h => { $("ctMsg").innerHTML = h; }, val = () => ({ pass: ($("kpPass") || {}).value || "", url: ($("kpUrl") ? $("kpUrl").value.trim().replace(/\/+$/, "") : "") });
-  const check = v => { if (v.pass.length < 12) { msg('<span class="dn">The passphrase is the FINDER_PASS you set in Vercel (12 or more characters).</span>'); return false; } return true; };
+  const check = v => { if (!v.pass && authOn()) return true; if (v.pass.length < 12) { msg('<span class="dn">The passphrase is the FINDER_PASS you set in Vercel (12 or more characters).</span>'); return false; } return true; };
   const after = async (ok, b) => { msg(`<span class="up">${ok}</span>`); try { await ctConnect(); macroScan(true); } catch (e) { msg(`<span class="dn">Couldn't connect: ${esc(e.message)}</span>`); } if (b) b.disabled = false; renderMacro(); };
   if ($("kpShare")) $("kpShare").onclick = async () => { const v = val(); if (!check(v)) return; $("kpShare").disabled = true; msg("Sharing…");
-    try { await ctKeeperSeed(v.pass, v.url); await after("Shared. Your other devices can now press “Use the shared login” with the same passphrase.", $("kpShare")); }
+    try { await ctKeeperSeed(v.pass, v.url); await after(v.pass ? "Shared. Your other devices can now press “Use the shared login” with the same passphrase." : "Shared. Your other devices can now press “Use the shared login” once they're logged in.", $("kpShare")); }
     catch (e) { msg(`<span class="dn">${esc(e.message)}</span>`); $("kpShare").disabled = false; } };
   if ($("kpJoin")) $("kpJoin").onclick = async () => { const v = val(); if (!check(v)) return; $("kpJoin").disabled = true; msg("Getting the shared login…");
     try { await ctKeeperJoin(v.pass, v.url); ctClose(); CT.state = "closed"; await after("Using the shared login. Connecting to cTrader…", $("kpJoin")); }
@@ -6734,6 +6751,92 @@ setInterval(async () => {                             // live prices while the p
   MACRO.rows.forEach(macroPaint);
 }, 10000);
 // the first page is shown by the tabs script (the end of the page), once every script has loaded
+
+/* ---- Log in to your trading: the dialog, the top bar control, Log out, and the hourly check (spec: trading journal §1) ---- */
+const AUTH = { out: false, hooks: [] };                  // hooks(on): what hides and stops when logged out (journal Task 4)
+const jnBase = () => {                                   // the Mac app (localhost:8787) has no journal of its own: it asks the website, like the keeper
+  const k = KP(), mac = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.port === "8787";
+  return kpUrl({ url: k.url || (mac ? KP_SITE : "") }).replace(/\/api\/ct-keeper$/, "");
+};
+const jnApiUrl = () => jnBase() + "/api/journal";
+async function authApi(action, body = {}) {
+  const a = action === "login" ? null : authGet();
+  const r = await fetch(jnApiUrl(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...body, ...(a ? { token: a.token } : {}) }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 401 && action !== "login") authLogout({ server: true });
+    throw Object.assign(new Error(j.error || `Your journal answered ${r.status}.`), { status: r.status });
+  }
+  return j;
+}
+async function authLogin(pass, keep = true) {
+  const j = await authApi("login", { pass });
+  const v = JSON.stringify({ token: j.token, exp: j.exp });
+  try { (keep ? localStorage : sessionStorage).setItem(AUTH_KEY, v); (keep ? sessionStorage : localStorage).removeItem(AUTH_KEY); } catch (e) {}
+  const k = KP(), c = ctCfg() || {};
+  if (k.pass || c.keeper) { try { await ctKeeperJoin("", k.url); } catch (e) {} }        // borrow the shared login with the token from now on
+  try { if (localStorage.getItem(KP_KEY)) kpSave({ ...KP(), pass: "" }); } catch (e) {}   // the device no longer keeps the passphrase
+  authApply();
+  if (ctConfigured() && CT.state !== "ready") ctScheduleReconnect(true);
+  if (typeof macroScan === "function") macroScan(true);
+}
+async function authLogout({ all = false, server = false } = {}) {
+  if (AUTH.out) return; AUTH.out = true;
+  try {
+    if (all) await authApi("logoutAll");
+  } catch (e) { if (e.status !== 401) { AUTH.out = false; throw e; } }
+  for (const k of [AUTH_KEY, CT_KEY, CT_OAUTH, CT_AUTO, KP_KEY, typeof MXT_KEY !== "undefined" ? MXT_KEY : "finder-mexc-trade"])
+    try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {}
+  try { const t = JSON.parse(localStorage.getItem("finder-trade") || "null"); if (t && t.acct != null) { delete t.acct; localStorage.setItem("finder-trade", JSON.stringify(t)); } } catch (e) {}   // the account you traded on
+  try { if (typeof jnWipe === "function") jnWipe(); } catch (e) {}
+  try { if (typeof TW !== "undefined") { TW.hist = []; TW.histAt = 0; } } catch (e) {}
+  try { ctClose(); } catch (e) {} try { if (typeof cttClose === "function") cttClose(); } catch (e) {}
+  try { if (server) sessionStorage.setItem("finder-auth-note", "1"); } catch (e) {}
+  location.reload();
+}
+function authApply() {
+  const on = authOn(); document.body.classList.toggle("authoff", !on);
+  const b = $("authBtn"), a = authGet();
+  if (b) { const d = on ? Math.max(1, Math.ceil((a.exp - Date.now()) / 864e5)) : 0; b.textContent = on ? `Logged in · ${d} day${d === 1 ? "" : "s"} left` : "Log in"; }
+  AUTH.hooks.forEach(f => { try { f(on); } catch (e) {} });
+}
+function authDialog() {
+  if (typeof killChart === "function") killChart();
+  $("dlgBody").dataset.sym = "";
+  $("dlgBody").innerHTML = `<div class="dhead"><h3>Log in to your trading</h3><div class="dacts"><button class="btn" id="dlgClose">Close</button></div></div>
+    <form class="ctform authform" id="authForm">
+      <p class="meta">Your accounts, positions, trades and journal only show on devices you've logged in on.</p>
+      <label>Passphrase<input id="authPass" type="password" autocomplete="current-password" required></label>
+      <span class="meta">The passphrase you set as FINDER_PASS in Vercel.</span>
+      <label class="chk"><input type="checkbox" id="authKeep" checked> Keep this device logged in for 30 days</label>
+      <div class="ctacts"><button class="btn primary" id="authGo" type="submit">Log in</button></div>
+      <div class="meta" id="authMsg" aria-live="polite"></div>
+    </form>`;
+  $("dlgClose").onclick = () => $("dlg").close();
+  $("authForm").onsubmit = async e => {
+    e.preventDefault(); const go = $("authGo"); go.disabled = true; $("authMsg").textContent = "Logging in…";
+    try { await authLogin($("authPass").value, $("authKeep").checked); $("dlg").close(); }
+    catch (x) { $("authMsg").innerHTML = `<span class="dn"></span>`; $("authMsg").firstChild.textContent = x.status ? x.message : "Couldn't reach your journal. Check your connection and try again."; go.disabled = false; }
+  };
+  if (!$("dlg").open) $("dlg").showModal();
+  setTimeout(() => $("authPass") && $("authPass").focus(), 30);
+}
+function authMenu(anchor) {
+  if (!authOn()) return authDialog();
+  if (typeof chMenu !== "function") return;
+  chMenu(anchor, [{ k: "out", l: "Log out" }, { k: "all", l: "Log out all devices" }], { onPick: k => {
+    authLogout({ all: k === "all" }).catch(e => ncAdd({ kind: "System", icon: "⚠️", tone: "warn", sym: null, title: "Couldn't log out all devices: " + e.message, detail: "Check your connection and try again." }));
+  } });
+}
+async function authCheck() {                             // a read only: a network error leaves the device as it is; 401 logs out (in authApi)
+  if (!authGet()) return;
+  try { await authApi("check"); } catch (e) {}
+}
+function authCheckLoop() { authCheck(); setInterval(authCheck, 60 * 60e3); }
+$("authBtn").onclick = () => authMenu($("authBtn"));
+authApply(); authCheckLoop();
+try { if (sessionStorage.getItem("finder-auth-note")) { sessionStorage.removeItem("finder-auth-note");
+  ncAdd({ kind: "System", icon: "🔒", tone: "warn", sym: null, title: "You were logged out on this device", detail: "Your login ended (logged out everywhere, or the passphrase changed). Log in again to see your trading." }); } } catch (e) {}
 </script>
 <script id="charts">/* ===================== Charts page: 4 synced timeframes, drawings that follow you across them, watchlist ===================== */
 const CH_IV = { "1m": 60e3, "3m": 180e3, "5m": 300e3, "15m": 900e3, "30m": 1800e3, "1h": 3600e3, "2h": 7200e3, "4h": 14400e3, "1d": 864e5, "1w": 6048e5 };
@@ -11799,6 +11902,7 @@ async function cttOpen(live) {
 const cttTradeScope = ps => ps === 1 || ps === "SCOPE_TRADE";
 const cttMayTrade = () => ctConfigured() && CTT.scopeOk !== false && (ctCfg() || {}).scope !== "accounts" && CTT.state !== "error";
 async function cttConnect() {
+  if (!authOn()) throw new Error("Log in to trade.");                       // logged out: no trading connection
   if (CTT.connecting) return CTT.connecting;
   CTT.connecting = (async () => {
     let c = ctCfg(); const tc = trCfg();

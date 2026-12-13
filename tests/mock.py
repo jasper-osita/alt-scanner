@@ -138,6 +138,12 @@ async def setup(ctx, start="overview"):
     await ctx.route("**/s3-symbol-logo.tradingview.com/**", lambda r: r.abort())
     # The app opens on Charts; most tests were written for Overview, so a plain address starts there unless the test asks (start=None)
     if start: await ctx.add_init_script("if (location.pathname === '/' && !location.hash) history.replaceState(null, '', '#%s');" % start)
+    # Every suite runs on a logged-in device (the trading UI and cTrader need the login): a fake token is put in once per browser
+    # profile, so a test's Log out sticks across reloads, and localStorage.clear() logs back in. An earlier init script can set
+    # window.__noAuth to start logged out. /api/journal is faked here; a test can route its own state after setup().
+    await ctx.add_init_script("""(() => { try { if (window.__noAuth || !/^http/.test(location.protocol) || localStorage.getItem('finder-auth-seeded')) return;
+      localStorage.setItem('finder-auth', JSON.stringify({ token: 'test-token', exp: Date.now() + 20 * 864e5 })); localStorage.setItem('finder-auth-seeded', '1'); } catch (e) {} })();""")
+    await route_journal(ctx, journal_state())
 # static server with the app's production headers (from vercel.json)
 APP = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 def serve(port=8765):
@@ -529,7 +535,7 @@ async def setup_fund(ctx):
 
 # ---------------- fake shared-login keeper (/api/ct-keeper) ----------------
 def keeper_state():
-    return {"pass": "correct horse 42", "login": None, "gets": 0, "seeds": 0, "bads": [], "serve_stale": False, "fail503": False, "junk": False, "err403": None}
+    return {"pass": "correct horse 42", "login": None, "gets": 0, "seeds": 0, "bads": [], "serve_stale": False, "fail503": False, "junk": False, "err403": None, "token_reqs": 0}
 async def route_keeper(ctx, st):
     async def handle(route):
         r = route.request
@@ -538,7 +544,13 @@ async def route_keeper(ctx, st):
         p = json.loads(r.post_data or "{}"); send = lambda code, obj: route.fulfill(status=code, content_type="application/json", body=json.dumps(obj))
         if st["fail503"]: return await send(503, {"error": "The shared login isn't set up yet: add the Upstash Redis store to this Vercel project and set FINDER_PASS."})
         if st["junk"]: return await route.fulfill(status=200, content_type="text/html", body="<html>not the keeper</html>")
-        if p.get("pass") != st["pass"]: return await send(403, {"error": st["err403"] or "That passphrase didn't work."})
+        tok = p.get("token") if not p.get("pass") else None          # a logged-in device shows its login token instead (api/journal.js)
+        if tok:
+            st["token_reqs"] += 1
+            if p.get("action") == "forget": return await send(403, {"error": "Forgetting the shared login needs the passphrase."})
+            if tok not in VALID_TOKENS: return await send(401, {"error": "Log in again."})
+            if st["err403"]: return await send(403, {"error": st["err403"]})
+        elif p.get("pass") != st["pass"]: return await send(403, {"error": st["err403"] or "That passphrase didn't work."})
         if p.get("action") == "seed":
             st["seeds"] += 1; st["login"] = {k: p.get(k) for k in ("clientId", "clientSecret", "accessToken", "refreshToken", "expAt", "scope")}; return await send(200, {"ok": True})
         if p.get("action") == "get":
@@ -552,6 +564,57 @@ async def route_keeper(ctx, st):
         if p.get("action") == "forget": st["login"] = None; return await send(200, {"ok": True})
         return await send(400, {"error": "Unknown action."})
     await ctx.route("**/api/ct-keeper", handle)
+
+# ---------------- fake login + journal store (/api/journal), shaped like api/journal.js ----------------
+VALID_TOKENS = {"test-token"}                     # tokens the fake keeper also takes
+def journal_state():
+    return {"pass": "correct horse 42", "gen": 0, "tokens": set(), "store": {"settings": {}, "trades": {}, "days": {}, "open": {}, "cancelled": []},
+            "puts": 0, "down": False, "reject": False, "calls": [], "bodies": []}
+def _jmerge(cur, fields, now):
+    rec = dict(cur or {}); ts = dict(rec.get("_t") or {}); inc = fields.get("_t") or {}
+    for f, v in fields.items():
+        if f == "_t": continue
+        t = inc.get(f) or now
+        if not (ts.get(f, 0) > t): rec[f] = v; ts[f] = t
+    rec["_t"] = ts; return rec
+async def route_journal(ctx, st):
+    async def handle(route):
+        r = route.request
+        if r.method == "OPTIONS": return await route.fulfill(status=204, body="")
+        if st["down"]: return await route.abort()
+        if r.method != "POST": return await route.fulfill(status=405, body="")
+        p = json.loads(r.post_data or "{}"); a = p.get("action"); st["calls"].append(a); now = int(time.time() * 1000)
+        send = lambda code, obj: route.fulfill(status=code, content_type="application/json", body=json.dumps(obj))
+        if a == "login":
+            if p.get("pass") != st["pass"]: return await send(403, {"error": "That passphrase didn't work."})
+            tok = "tok-j-%d-%d" % (st["gen"], len(st["tokens"]) + 1); st["tokens"].add(tok); VALID_TOKENS.add(tok)
+            return await send(200, {"token": tok, "exp": now + 30 * 864 * 10**5})
+        tk = p.get("token") or ""
+        ok = not st["reject"] and ((tk == "test-token" and st["gen"] == 0) or (tk in st["tokens"] and tk.startswith("tok-j-%d-" % st["gen"])))
+        if not ok: return await send(401, {"error": "Log in again."})
+        S = st["store"]
+        if a == "check": return await send(200, {"ok": True, "exp": now + 20 * 864 * 10**5})
+        if a == "logoutAll":
+            st["gen"] += 1; VALID_TOKENS.discard("test-token"); [VALID_TOKENS.discard(t) for t in st["tokens"]]; return await send(200, {"ok": True})
+        if a == "get":
+            ms = set(p.get("months") or [])
+            day_month = lambda k: time.strftime("%Y-%m", time.gmtime(int(k) * 86400))
+            return await send(200, {"settings": S["settings"], "trades": {k: v for k, v in S["trades"].items() if v.get("month") in ms},
+                                    "days": {k: v for k, v in S["days"].items() if day_month(k) in ms}, "open": S["open"], "cancelled": S["cancelled"]})
+        if a == "put":
+            st["puts"] += 1; st["bodies"].append(p)
+            for k, f in (p.get("trades") or {}).items():
+                if not f.get("month"): return await send(400, {"error": "A trade needs its month."})
+                S["trades"][k] = _jmerge(S["trades"].get(k), f, now)
+            for k, f in (p.get("days") or {}).items(): S["days"][k] = _jmerge(S["days"].get(k), f, now)
+            if p.get("settings"): S["settings"] = _jmerge(S["settings"], p["settings"], now)
+            for k, f in (p.get("open") or {}).items():
+                if f is None: S["open"].pop(k, None)
+                else: S["open"][k] = _jmerge(S["open"].get(k), f, now)
+            S["cancelled"] += p.get("cancelled") or []
+            return await send(200, {"ok": True})
+        return await send(400, {"error": "Unknown action."})
+    await ctx.route("**/api/journal", handle)
 
 # Central bank reads: real statements and decision lists saved under tests/cb/<bank>/<path on the bank's site> (a path ending in / is <path>index).
 # The app asks /proxy/cbpage?bank=<bank>&p=<path>. CB_SRV["swap"]["<bank>/<path>"] = another saved "<bank>/<path>" or raw text to serve instead;

@@ -728,7 +728,7 @@ section.mrow:has(.xstatcard){grid-template-columns:1fr}.xstatcard .xstat{grid-te
 .ctsteps{margin:0;padding-left:18px;line-height:1.6}
 .cthas summary{cursor:pointer}.cthg{margin-top:6px}.cthl{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:2px 12px;margin-top:2px}
 .ctacts{display:flex;gap:8px}
-.authbtn{white-space:nowrap}body:not(.authoff) .authbtn{color:var(--mute);border-color:transparent;background:none}
+.authbtn{white-space:nowrap}.authcard{display:none;max-width:520px;margin:24px auto;text-align:center}.authcard h2{margin:0 0 6px}.authcard p{margin:0 0 14px}body.authoff .authcard:not(.pg-off){display:block}body.authoff #tradePage,body.authoff .chacctw,body.authoff #chQtBtn,body.authoff #qtBox,body.authoff #tpGo,body.authoff #tpTicket{display:none!important}body:not(.authoff) .authbtn{color:var(--mute);border-color:transparent;background:none}
 .authform{max-width:420px}.authform .chk{flex-direction:row;align-items:center;gap:8px;color:var(--text)}.authform .chk input{width:auto}
 .mstk{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center}.mstk>span{white-space:nowrap}
 input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
@@ -1487,6 +1487,7 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
 
 
 
+  <section class="card authcard" id="authTradeCard" data-page="trade"></section>
   <section class="trpage" id="tradePage" data-page="trade">
     <div class="card trticket">
       <div class="xmh"><h2>Order ticket</h2><div><button class="btn sm" id="trChart" type="button">Chart</button> <button class="btn sm" id="trSet" type="button">Trade settings</button></div></div>
@@ -6043,10 +6044,11 @@ const PAGE_TAB = { screener: null, watch: "watch", day: "day", swing: "swing", a
 const PAGE_INFO = {};
 PAGES.forEach(g => g.items.forEach(([id, label, title]) => PAGE_INFO[id] = { g: g.g, label, title: title || label }));
 const MACRO_PAGES = ["macro", "macroov", "macromomo", "macropair"];
+const AUTH_PAGES = ["trade"];                         // your trading: hidden while this device isn't logged in
 let page = "overview";
 function pageGroupName(g) { return g.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); }
 function renderNav() {
-  $("navList").innerHTML = PAGES.map(g => `<div class="ngrp">${g.g}</div>` + g.items.map(([id, label]) =>
+  $("navList").innerHTML = PAGES.map(g => `<div class="ngrp">${g.g}</div>` + g.items.filter(([id]) => !AUTH_PAGES.includes(id) || authOn()).map(([id, label]) =>
     `<button class="nav ${id === page ? "on" : ""}" data-go="${id}" ${id === page ? 'aria-current="page"' : ""}><span>${label}</span><span class="nb" id="nb-${id}"></span></button>`).join("")).join("");
   navBadges();
 }
@@ -6152,7 +6154,8 @@ window.addEventListener("hashchange", () => { const h = location.hash.slice(1); 
 const MACRO_GROUPS = ["Forex", "Other Forex", "Metals", "Energy", "Commodities", "Indices", "Bonds"];
 const MACRO_TITLE = g => `${g} <span class="meta">${CT.broker || "Broker"}</span>`;
 const macroRow = name => MACRO.rows.find(r => r.name === name);        // a broker market by its name ("S&P 500", "Volatility (VIX)")
-const CT_NEED = "Connect cTrader to see forex, metals and indices";
+const CT_NEED_C = "Connect cTrader to see forex, metals and indices", AUTH_FX = "Log in to see forex, metals and indices";
+const ctNeedMsg = () => authOn() ? CT_NEED_C : AUTH_FX, ctNeedNow = () => !authOn() || !ctConfigured();   // logged out, or no cTrader yet
 function fxSession(ms) {                              // forex: Sunday 5 PM to Friday 5 PM New York time
   const { wd, m } = etClock(ms), tip = "Forex trades around the clock from Sunday 5 PM to Friday 5 PM New York time. Prices freeze over the weekend.";
   if (wd === "Sat" || (wd === "Sun" && m < 1020) || (wd === "Fri" && m >= 1020)) return { label: "Forex market closed", cls: "closed", tip };
@@ -6166,7 +6169,8 @@ function ccyStrength(rows) {                          // 24h change of each curr
 }
 function ctBarHTML() {
   const c = ctCfg();
-  if (!c) return `<span>${CT_NEED}: your broker's prices for forex (28 pairs), metals, oil, the indices, the VIX and bonds, on these boards and the charts. The exchanges carry crypto only.</span><button class="btn primary sm" id="ctOpen">Connect cTrader</button>`;
+  if (!authOn()) return `<span>${AUTH_FX}: your broker's prices come from your cTrader account, which only shows on devices you've logged in on.</span><button class="btn primary sm" data-authlogin>Log in</button>`;
+  if (!c) return `<span>${CT_NEED_C}: your broker's prices for forex (28 pairs), metals, oil, the indices, the VIX and bonds, on these boards and the charts. The exchanges carry crypto only.</span><button class="btn primary sm" id="ctOpen">Connect cTrader</button>`;
   if (CT.state === "connecting" || (MACRO.running && CT.state !== "error")) return `<span class="mute">Connecting to cTrader…</span><button class="btn sm" id="ctOpen">Settings</button>`;
   if (CT.state === "ready" || (CT.state === "closed" && CT.acct)) return `<span><span class="${CT.state === "ready" ? "up" : "mute"}">●</span> cTrader · ${CT.broker} ${CT.live ? "live" : "demo"} account ${CT.acct.traderLogin || CT.acct.ctidTraderAccountId}${CT.state === "ready" ? ` · ${CT.broker} prices for forex, metals, energy, indices and bonds` : " · reconnecting…"}</span><button class="btn sm" id="ctOpen">Settings</button>`;
   return `<span class="dn">cTrader: ${CT.err || "not connected"}.</span><button class="btn sm" id="ctOpen">Settings</button>`;
@@ -6220,7 +6224,7 @@ function macroRowHTML(r, i) {
 }
 function renderMacro() {
   const body = $("macroBody"); if (!body) return;
-  if (!MACRO.rows.length) body.innerHTML = `<div class="empty">${!ctConfigured() ? CT_NEED + "." : MACRO.err ? `Couldn't load your broker's markets (${MACRO.err}). Check the cTrader connection in Settings, then press Refresh.`
+  if (!MACRO.rows.length) body.innerHTML = `<div class="empty">${ctNeedNow() ? ctNeedMsg() + "." : MACRO.err ? `Couldn't load your broker's markets (${MACRO.err}). Check the cTrader connection in Settings, then press Refresh.`
     : MACRO.running ? "Reading forex, metals and the indices from your broker…" : "Open this page or press Refresh to load forex, metals and the indices."}</div>`;
   else {
     const now = Date.now(), groups = MACRO_GROUPS.map(g => [g, MACRO.rows.filter(r => r.group === g)]).filter(([, rs]) => rs.length);
@@ -6585,7 +6589,7 @@ function renderMacroBoards() {
   renderXHours();
   const rows = xRows();
   if (!rows.length) {
-    const msg = !ctConfigured() ? CT_NEED + "." : MACRO.err ? `Couldn't load the data (${MACRO.err}). Press Refresh to try again.` : MACRO.running ? "Reading forex, metals and the indices…" : "Press Refresh to load forex, metals and the indices.";
+    const msg = ctNeedNow() ? ctNeedMsg() + "." : MACRO.err ? `Couldn't load the data (${MACRO.err}). Press Refresh to try again.` : MACRO.running ? "Reading forex, metals and the indices…" : "Press Refresh to load forex, metals and the indices.";
     ["xStat", "xMomo", "ppBody", ...X_CLASSES.map(([k]) => "xMv_" + k)].forEach(id => { if ($(id)) $(id).innerHTML = `<div class="empty">${msg}</div>`; }); if ($("xMomoTabs")) $("xMomoTabs").innerHTML = "";
     $("xFlow").innerHTML = `<h2>Money Flow</h2><div class="empty">${msg}</div>`; if ($("xFocus")) $("xFocus").innerHTML = `<h2>Focus this week</h2><div class="empty">${msg}</div>`; return;
   }
@@ -6686,6 +6690,7 @@ function ctHasHTML() {                             // "What your broker has": ev
     <p class="mute">Missing ones aren't on your broker under a name the app knows, so they're left off the boards and charts.</p></details>`;
 }
 function openCTSettings() {
+  if (!authGate()) return authDialog();                // logged out: log in first
   killChart();
   const c = ctCfg() || {}, esc = v => String(v || "").replace(/"/g, "&quot;");
   $("dlgBody").dataset.sym = "";
@@ -6833,6 +6838,12 @@ async function authCheck() {                             // a read only: a netwo
   try { await authApi("check"); } catch (e) {}
 }
 function authCheckLoop() { authCheck(); setInterval(authCheck, 60 * 60e3); }
+const AUTH_LINE = "Log in to see your accounts, trades and journal.";
+const authGate = () => authOn();                         // callers return early (or show authCardHTML) when this is false
+const authCardHTML = (title = "Your trading is private") => `<h2>${title}</h2><p class="meta">${AUTH_LINE}</p><button class="btn primary" data-authlogin>Log in</button>`;
+document.addEventListener("click", e => { if (e.target.closest("[data-authlogin]")) { e.preventDefault(); authDialog(); } });
+$("authTradeCard").innerHTML = authCardHTML();
+AUTH.hooks.push(() => { renderNav(); if (typeof renderMacro === "function") renderMacro(); if (typeof twMount === "function") twMount(); });
 $("authBtn").onclick = () => authMenu($("authBtn"));
 authApply(); authCheckLoop();
 try { if (sessionStorage.getItem("finder-auth-note")) { sessionStorage.removeItem("finder-auth-note");
@@ -8392,7 +8403,7 @@ function chPickRender(focus) {
     return t.includes(q) || n === q ? 1 : t.some(x => x.startsWith(q)) ? 2 : n.startsWith(q) ? 3 : t.some(x => x.includes(q)) || m.syms.some(x => x.toLowerCase().includes(q)) ? 4 : n.includes(q) ? 5 : m.desc.toLowerCase().includes(q) ? 6 : 0; };
   const list = pkMarkets(chPickCat, chPickSrc).map((m, i) => ({ m, r: rank(m), i })).filter(x => !q || x.r).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.m).slice(0, 150);
   chPickSel = Math.max(0, Math.min(chPickSel, list.length - 1));
-  const fxNote = ["fx", "indices", "metals", "bonds"].includes(chPickCat) && !list.length ? `<div class="meta chpnote">${CT_NEED}: these come from your broker (connect it on the <a href="#macro" data-go2="macro">Forex, Gold &amp; Indices</a> page). The exchanges carry crypto only.</div>` : "";
+  const fxNote = ["fx", "indices", "metals", "bonds"].includes(chPickCat) && !list.length ? `<div class="meta chpnote">${ctNeedMsg()}: these come from your broker (connect it on the <a href="#macro" data-go2="macro">Forex, Gold &amp; Indices</a> page). The exchanges carry crypto only.</div>` : "";
   const px = x => { const qd = chQuote(x), c = qd && qd.chg; return `<span class="v">${chFmt(qd && qd.price)}</span><span class="v ${c >= 0 ? "up" : "dn"}">${c == null ? "" : (c >= 0 ? "+" : "") + c.toFixed(2) + "%"}</span>`; };
   p.innerHTML = head + `<div class="pkq"><span aria-hidden="true">${chIco("M9 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM13.5 13.5l4.5 4.5", 16)}</span><input id="chPickQ" type="search" placeholder="Symbol or name" value="${chPickQ.replace(/"/g, "&quot;")}" autocomplete="off" aria-label="Search markets"></div>
     <div class="pkbar"><div class="chptabs" role="tablist">${CH_CATS.map(([k, l]) => `<button role="tab" data-pc="${k}" class="${k === chPickCat ? "on" : ""}" aria-selected="${k === chPickCat}">${l}</button>`).join("")}</div>
@@ -10659,7 +10670,7 @@ function riskRead(now = Date.now()) {              // { level: 0 calm, 1 elevate
   return { level: items.reduce((a, x) => Math.max(a, x.lvl), 0), items: items.sort((a, b) => b.lvl - a.lvl), sit: sitNow(now, wins), soon: sitSoon(now, wins) };      // sit lines never raise the level
 }
 function riskPositions() {                         // your real open trades (not the Bot Simulator's); R from the stop while it's still on the losing side
-  const out = [];
+  const out = []; if (!authOn()) return out;        // logged out: your positions aren't read
   if (typeof CTT !== "undefined" && CTT.state === "ready") CTT.positions.forEach(p => { const td = p.tradeData || {}, x = CTT.byId[td.symbolId] || {}, buy = +td.tradeSide === 1, q = CTT.spots[td.symbolId] || {}, cur = buy ? q.bid : q.ask, en = +p.price, sl = +p.stopLoss || 0;
     const locked = !!sl && (buy ? sl >= en : sl <= en); out.push({ id: "ct" + p.positionId, sym: x.symbolName || "#" + td.symbolId, buy, locked, noStop: !sl, r: cur && sl && !locked ? (cur - en) / Math.abs(en - sl) * (buy ? 1 : -1) : null, pnl: CTT.pnl[p.positionId] ?? null }); });
   if (typeof mxtOn === "function" && mxtOn()) MXT.positions.forEach(p => out.push({ id: "mx" + p.positionId, sym: String(p.symbol).replace("_", ""), sitSym: "MX:" + p.symbol, buy: +p.positionType === 1, locked: false, noStop: true, r: null, pnl: typeof mxtUpnl === "function" ? mxtUpnl(p) : null }));
@@ -11986,6 +11997,7 @@ async function mxtSign(text, secret) {
   return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 async function mxtReq(method, path, params) {
+  if (!authOn()) throw new Error("Log in to trade.");                       // logged out: no MEXC account calls (keys stay stored)
   const c = mxtCfg(); if (!c) throw new Error("add your MEXC API key in Trade settings");
   const ts = String(Date.now()); let q = "", body, sigStr = "";
   if (method === "GET") { q = Object.keys(params || {}).filter(k => params[k] != null).sort().map(k => `${k}=${params[k]}`).join("&"); sigStr = q; }
@@ -11999,7 +12011,7 @@ async function mxtReq(method, path, params) {
 }
 async function mxtDetail(sym) { const s = mxF(sym); if (MXT.detail[s]) return MXT.detail[s]; const d = await mxGet("/api/v1/contract/detail", { symbol: s }); return MXT.detail[s] = Array.isArray(d) ? (d.find(x => x.symbol === s) || d[0]) : d; }
 async function mxtRefresh() {
-  if (!mxtOn()) return;
+  if (!mxtOn() || !authOn()) return;                      // logged out: no MEXC account calls
   try {
     const [pos, asset] = await Promise.all([mxtReq("GET", "/api/v1/private/position/open_positions", {}), mxtReq("GET", "/api/v1/private/account/asset/USDT", {})]);
     MXT.positions = pos || []; MXT.asset = asset || null; MXT.err = null;
@@ -12654,7 +12666,7 @@ async function twLoadHist(force) {               // closed trades: cTrader deals
 }
 function twMount() {                              // the panel lives under the charts; shown when Settings → Trading → Trade watch is on
   const pg = $("chPage"), body = pg && pg.querySelector(".chbody"); if (!body) return null;
-  let el = $("trWatch"); const on = chCS().trWatch;
+  let el = $("trWatch"); const on = chCS().trWatch && authOn();     // logged out: no Trade watch
   if (!on) { if (el) { el.remove(); window.dispatchEvent(new Event("resize")); } return null; }
   if (el) return el;
   el = document.createElement("div"); el.id = "trWatch"; el.className = "trw"; body.after(el);
@@ -12874,6 +12886,7 @@ async function trBookAction(btn) {
   btn.disabled = false; setTimeout(cttRefresh, 500);
 }
 function trSettings() {
+  if (!authGate()) return authDialog();
   const tc = trCfg(), mc = mxtCfg() || {}, accts = CTT.accounts.length ? CTT.accounts : (CT.accounts || []);
   killChart(); $("dlgBody").dataset.sym = "";
   $("dlgBody").innerHTML = `<div class="dhead"><h3>Trade settings</h3><div class="dacts"><button class="btn" id="dlgClose">Close</button></div></div>
@@ -13306,7 +13319,7 @@ function tbPlusMenu(query) {
     let ms = []; try { ms = pkMarkets("all", "all").filter(m => m.name.toLowerCase().includes(q) || m.key.toLowerCase().includes(q) || m.syms.some(x => x.toLowerCase().replace(/^(ct|mx):/, "").includes(q))).slice(0, 5); } catch (e) {}
     h += ms.map(m => `<button class="tbmi" data-tbsym="${tbEsc(m.syms[0])}">New chart: ${tbEsc(m.name)}${m.desc && m.desc !== m.name ? `<span class="meta">${tbEsc(m.desc)}</span>` : ""}</button>`).join("");
   }
-  h += TB_GROUPS.map(([g, items]) => { const its = items.map(([id, l]) => [id, l || (PAGE_INFO[id] || {}).label]).filter(([id, l]) => PAGE_INFO[id] && hit(l));
+  h += TB_GROUPS.map(([g, items]) => { const its = items.map(([id, l]) => [id, l || (PAGE_INFO[id] || {}).label]).filter(([id, l]) => PAGE_INFO[id] && hit(l) && (!AUTH_PAGES.includes(id) || authOn()));
     return its.length ? `<div class="tbgrp"><div class="tbgh">${g}</div>${its.map(([id, l]) => `<button class="tbmi" data-tbp="${id}">${tbEsc(l)}</button>`).join("")}</div>` : ""; }).join("");
   return h || `<div class="tbempty">Nothing matches “${tbEsc(query)}”.</div>`;
 }
@@ -13477,7 +13490,7 @@ let dkTkEl = null;                                     // the node, kept: a watc
 const dkTk = () => dkTkEl || (dkTkEl = document.querySelector("#tradePage .trticket"));
 function dkTicketWant() { return dkOn() && DK.panel === "ticket" && !document.body.classList.contains("chfocus"); }
 function dkTicketHost(el = $("chWL")) {               // into the panel, on the chart's market (a new market clears a half-typed order, as on the Trade page) → hosted?
-  const t = dkTk(); if (!t || !el || !dkTicketWant()) return false;
+  const t = dkTk(); if (!t || !el || !authOn() || !dkTicketWant()) return false;
   if (!DK.ticketIn) {
     const h = document.createElement("div"); h.id = "dkTkHome"; h.className = "card dktkhome"; h.textContent = "The order ticket is beside your chart.";
     t.before(h); DK.ticketIn = true; el.replaceChildren(t, dkTkLogEl()); trStart();
@@ -13765,7 +13778,7 @@ function dkBarBuild(box) {                             // once: the timeframe bu
    the coin window). The toolbar button shows / hides it and the box's × hides it (CH.qtHide, kept with the chart settings). Placing, confirming and
    sending an order stay Quick trade's own (qtPlace); only "Ask to confirm on: Demo" is switched on once for everyone (finder-qt-cfdemo-v1). */
 function dkQtWant() {
-  if (!dkOn() || RP.on || CH.qtHide) return false;
+  if (!dkOn() || RP.on || CH.qtHide || !authOn()) return false;
   const s = CH.sym; return trVenue(s) === "ct" ? CTT.state === "ready" && !!cttSym(s) : mxtOn();
 }
 function dkQtSync() {                                  // from dkSync and the clock tick: build or remove the box when the answer changes

@@ -1,6 +1,6 @@
 """Mock market data for testing Alt Scanner offline: Binance futures + spot, CoinGecko, alternative.me.
 Every timeframe is aggregated from one hourly path per coin, so 15m/1H/4H/1D candles agree."""
-import json, math, random, time, hashlib, os, threading, http.server, socketserver, re
+import json, math, random, time, hashlib, os, threading, http.server, socketserver, re, asyncio
 from datetime import date
 from urllib.parse import urlparse, parse_qs
 H = 3600_000
@@ -569,7 +569,7 @@ async def route_keeper(ctx, st):
 VALID_TOKENS = {"test-token"}                     # tokens the fake keeper also takes
 def journal_state():
     return {"pass": "correct horse 42", "gen": 0, "tokens": set(), "store": {"settings": {}, "trades": {}, "days": {}, "open": {}, "cancelled": []},
-            "puts": 0, "down": False, "reject": False, "calls": [], "bodies": []}
+            "puts": 0, "down": False, "reject": False, "calls": [], "bodies": [], "get_delay": 0}
 def _jmerge(cur, fields, now):
     rec = dict(cur or {}); ts = dict(rec.get("_t") or {}); inc = fields.get("_t") or {}
     for f, v in fields.items():
@@ -597,6 +597,7 @@ async def route_journal(ctx, st):
         if a == "logoutAll":
             st["gen"] += 1; VALID_TOKENS.discard("test-token"); [VALID_TOKENS.discard(t) for t in st["tokens"]]; return await send(200, {"ok": True})
         if a == "get":
+            if st["get_delay"]: await asyncio.sleep(st["get_delay"])
             ms = set(p.get("months") or [])
             day_month = lambda k: time.strftime("%Y-%m", time.gmtime(int(k) * 86400))
             return await send(200, {"settings": S["settings"], "trades": {k: v for k, v in S["trades"].items() if v.get("month") in ms},

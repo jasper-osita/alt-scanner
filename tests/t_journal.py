@@ -174,7 +174,46 @@ async def part3(b):
     check("STREAK: Mon–Fri done, today Monday → 5; Wednesday missed → 2; today done too → 6; a closed Wednesday is skipped → 4", r == [5, 2, 6, 4], r)
     await ctx.close()
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3}
+QKEY = "() => scTx('scan', 'readonly', st => st.get('jn|queue')).then(v => !!(v && Object.keys(v.trades || {}).length))"
+async def part4(b):
+    print("4) the journal's state, cache and batched saving")
+    ctx, pg, jst, *_ = await open_app(b, hash="overview")
+    E = lambda js: pg.evaluate(js)
+    r = await E("() => jnRules()")
+    check("RULES_DEF: the default rules", r == {"pairRisk": 2, "maxOpen": 2, "sessions": ["Asia", "London"], "sitOut": True}, r)
+    r = await E("() => [jnRem(), jnTradeId('ct', true, 123, 9), jnTradeId('mx', false, 'f', 'p1'), jnMonth(Date.parse('2026-12-31T23:30+08:00')), jnMonth(Date.parse('2026-12-31T16:30Z'))]")
+    check("…reminders default, trade ids, months in PHT", r == [{"before": {"on": False, "at": "07:45"}, "after": {"on": False, "at": "18:30"}}, "ct:live:123:9", "mx:demo:f:p1", "2026-12", "2027-01"], r)
+    p0 = jst["puts"]
+    await E("() => { for (let i = 0; i < 10; i++) jnPut('trades', 'ct:demo:1:77', { why: 'try ' + i, opened: Date.now() - 3600e3 }); }")
+    await asyncio.sleep(6.5)
+    mon = await E("() => jnMonth(Date.now() - 3600e3)")
+    last = jst["bodies"][-1] if jst["bodies"] else {}
+    tr = (last.get("trades") or {}).get("ct:demo:1:77") or {}
+    check("BATCH: ten edits in a second → one save with the last value", jst["puts"] - p0 == 1 and tr.get("why") == "try 9" and tr.get("month") == mon, [jst["puts"] - p0, tr.get("why"), tr.get("month")])
+    jst["down"] = True; p0 = jst["puts"]
+    await E("() => jnPut('trades', 'ct:demo:1:78', { why: 'offline', opened: Date.now() - 1800e3 })")
+    await asyncio.sleep(6.5)
+    q = await E(QKEY)
+    check("QUEUE: offline → nothing arrives, the edit waits in the cache", jst["puts"] == p0 and q is True, [jst["puts"] - p0, q])
+    jst["down"] = False
+    await E("() => window.dispatchEvent(new Event('online'))"); await asyncio.sleep(2)
+    q = await E(QKEY); got = jst["store"]["trades"].get("ct:demo:1:78", {}).get("why")
+    check("…back online → sent once, the queue is cleared", jst["puts"] - p0 == 1 and got == "offline" and q is False, [jst["puts"] - p0, got, q])
+    jst["get_delay"] = 5
+    await pg.reload(); await asyncio.sleep(1.5)
+    r = await E("() => [(JN.trades['ct:demo:1:77'] || {}).why, (JN.trades['ct:demo:1:78'] || {}).why]")
+    check("RELOAD_CACHE: after a reload the journal shows from the cache before the server answers", r == ["try 9", "offline"], r)
+    jst["get_delay"] = 0; await asyncio.sleep(4.5)
+    p0 = jst["puts"]
+    await E("() => { jnPut('days', String(tdKey(Date.now())), { after: { went: 'Waited for the London open' } }); window.dispatchEvent(new Event('pagehide')); }"); await asyncio.sleep(1.5)
+    got = [d for d in jst["store"]["days"].values() if (d.get("after") or {}).get("went") == "Waited for the London open"]
+    check("PAGEHIDE: leaving the page sends what's waiting", jst["puts"] - p0 >= 1 and len(got) == 1, [jst["puts"] - p0, len(got)])
+    await E("() => jnWipe()"); await asyncio.sleep(0.5)
+    r = await E("() => scTx('scan', 'readonly', st => st.getAllKeys()).then(ks => [ks.filter(k => String(k).startsWith('jn|')).length, Object.keys(JN.trades).length])")
+    check("…jnWipe clears the journal and its cache", r == [0, 0], r)
+    await ctx.close()
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

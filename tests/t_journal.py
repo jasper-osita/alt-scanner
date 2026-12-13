@@ -123,7 +123,7 @@ async def part2(b):
     check("MACRO_MSG: the forex boards ask you to log in", "Log in to see forex, metals and indices." in t, t[:120])
     await pg.evaluate("() => goPage('overview')"); ok = await ready(pg, 120)
     await pg.evaluate("() => goPage('calendar')"); await asyncio.sleep(1.5)
-    cal = await pg.evaluate("() => { const el = document.querySelector('[data-page~=calendar]'); return el ? el.innerText.length : 0; }")
+    cal = await pg.evaluate("() => [...document.querySelectorAll('[data-page~=calendar]')].filter(el => el.offsetParent !== null).reduce((n, el) => n + el.innerText.length, 0)")
     check("PUBLIC_OK: crypto boards scan and the calendar renders", ok and await pg.evaluate("() => data.all.length > 0") and cal > 50, [ok, cal])
     r = await pg.evaluate("""() => { const st = CTT.state, ps = CTT.positions; CTT.state = 'ready'; CTT.positions = [{ positionId: 9, tradeData: { symbolId: 1, tradeSide: 1, volume: 100000 }, price: 1.1, stopLoss: 1.09 }];
       let out; try { out = riskPositions(); } finally { CTT.state = st; CTT.positions = ps; } return out; }""")

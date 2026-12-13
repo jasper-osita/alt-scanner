@@ -183,6 +183,37 @@ t("set-up check says nothing secret", async () => {
   expect(res.statusCode === 200 && j.store === BACKEND && j.passphrase === true && j.shared === true && j.writes === true && !/tok-1|sec|ref-1|correct horse/.test(res.body), res.body);
 });
 
-globalThis.__KEEPER_BLOB__ = fakeBlob;
+// the login token from api/journal.js stands in for the passphrase on get and seed (Journal 2)
+const A = require(path.join(here, "..", "api", "_lib", "auth.js"));
+const setGen = g => BACKEND === "redis" ? DB.set("journal/auth/gen.json", { v: JSON.stringify({ gen: g }), exp: 0 }) : BL.set("journal/auth/gen.json", { v: JSON.stringify({ gen: g }), etag: '"e' + (++etagN) + '"' });
+const failKeys = () => BACKEND === "redis" ? [...DB.keys()].filter(k => k.startsWith("ct:fail:")) : [...BL.keys()].filter(k => k.startsWith("keeper/fail/"));
+t("KEEPER_TOKEN_GET", async () => {
+  full(); const m = load(); await call(m, seed()); const r = await call(m, { action: "get", token: A.signToken(PASS, { gen: 0 }) });
+  expect(r.status === 200 && r.body.accessToken === "tok-1", `→ ${r.status} ${r.raw}`);
+});
+t("KEEPER_TOKEN_SEED", async () => {
+  full(); const m = load(); const { pass, ...s } = seed({ accessToken: "tok-2" }); let r = await call(m, { ...s, token: A.signToken(PASS, { gen: 0 }) });
+  expect(r.status === 200 && r.body.ok, `seed → ${r.status} ${r.raw}`);
+  r = await call(m, { action: "get", pass: PASS }); expect(r.body.accessToken === "tok-2", `stored ${r.raw}`);
+});
+t("KEEPER_TOKEN_OLD_GEN", async () => {
+  full(); const m = load(); await call(m, seed()); const tk = A.signToken(PASS, { gen: 0 }); setGen(1);
+  let r = await call(m, { action: "get", token: tk }); expect(r.status === 401 && r.body.error === "Log in again." && !/tok-1/.test(r.raw), `old gen → ${r.status} ${r.raw}`);
+  r = await call(m, { action: "get", token: A.signToken(PASS, { gen: 1 }) }); expect(r.status === 200, `new gen → ${r.status}`);
+  r = await call(m, { action: "get", token: A.signToken("some other passphrase", { gen: 1 }) }); expect(r.status === 401, `other pass → ${r.status}`);
+  r = await call(m, { action: "get", token: A.signToken(PASS, { gen: 1, now: Date.now() - 31 * 864e5 }) }); expect(r.status === 401, `expired → ${r.status}`);
+});
+t("KEEPER_TOKEN_FORGET_REFUSED", async () => {
+  full(); const m = load(); await call(m, seed()); const r = await call(m, { action: "forget", token: A.signToken(PASS, { gen: 0 }) });
+  expect(r.status === 403 || r.status === 401, `forget by token → ${r.status}`);
+  const g = await call(m, { action: "get", pass: PASS }); expect(g.status === 200 && g.body.accessToken === "tok-1", `login gone after refused forget: ${g.raw}`);
+});
+t("KEEPER_TOKEN_NO_COUNT", async () => {
+  full(); const m = load(); await call(m, seed()); const before = failKeys().length, tk = A.signToken(PASS, { gen: 0 });
+  for (let i = 0; i < 12; i++) { const r = await call(m, { action: "get", token: tk }, { ip: "2.2.2.2" }); expect(r.status === 200, `token get ${i} → ${r.status}`); }
+  expect(failKeys().length === before && !failKeys().some(k => k.includes("2.2.2.2")), `counter keys ${failKeys()}`);
+});
+
+globalThis.__KEEPER_BLOB__ = fakeBlob; globalThis.__JOURNAL_BLOB__ = fakeBlob;
 for (const be of ["redis", "blob"]) { BACKEND = be;
   for (const [name, fn] of cases) { reset(); try { await fn(); console.log(`ok ${be}: ${name}`); } catch (e) { console.log(`FAIL ${be}: ${name}: ${e.message}`); } } }

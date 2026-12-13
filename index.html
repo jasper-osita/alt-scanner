@@ -3079,6 +3079,63 @@ function tdStart(key) {                               // the real time of sessio
 const phtHM = ms => { const d = new Date(ms + PHT_MS); let h = d.getUTCHours(); const m = String(d.getUTCMinutes()).padStart(2, "0"), ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return `${h}:${m} ${ap}`; };
 const phtDay = ms => { const d = new Date(ms + PHT_MS); return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()]} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]} ${d.getUTCDate()}`; };
 const phtDayKey = ms => Math.floor((ms + PHT_MS) / 864e5);
+/* ---- journal math (pure; the journal script, the trade gate and the cloud watcher share it) ---- */
+const SESS_NAMES = [["Asia", 8, 12], ["London", 12, 18], ["London lunch", 18, 19.5], ["Pre-NY", 19.5, 21.5], ["NY AM", 21.5, 24], ["NY PM", 0, 4]];   // session-clock hours
+const sessNameAt = ms => { const h = sessH(ms), s = SESS_NAMES.find(([, a, b]) => h >= a && h < b); return s ? s[0] : "Off-hours"; };   // 4–8 = Off-hours
+const jnR = (net, riskMoney) => riskMoney > 0 && isFinite(net) ? net / riskMoney : null;
+function jnExcursion(k, dir, entry, risk, opened, closed) {     // the best and worst price while the trade was open, from candles [t, o, h, l, c]
+  if (!Array.isArray(k) || !k.length || !isFinite(entry)) return null;
+  let iv = Infinity; for (let i = 1; i < k.length; i++) { const d = k[i][0] - k[i - 1][0]; if (d > 0 && d < iv) iv = d; }
+  if (!isFinite(iv)) iv = 60e3;
+  const buy = dir !== "sell", end = closed || Infinity, use = k.filter(c => c[0] <= end && c[0] + iv > opened);
+  if (!use.length) return null;
+  let hi = use[0], lo = use[0];
+  use.forEach(c => { if (c[2] > hi[2]) hi = c; if (c[3] < lo[3]) lo = c; });
+  const [b, w] = buy ? [hi, lo] : [lo, hi], best = buy ? b[2] : b[3], worst = buy ? w[3] : w[2], sg = buy ? 1 : -1, r = risk > 0 ? risk : null;
+  return { best, bestAt: b[0], worst, worstAt: w[0], mfeR: r ? (best - entry) * sg / r : null, maeR: r ? Math.min(0, (worst - entry) * sg / r) : null };
+}
+const jnKept = (R, mfeR) => mfeR > 0 && isFinite(R) ? R / mfeR : null;
+const jnList = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+function jnChecks(rec, rules) {                                 // the six plan checks, in order: [{ k, ok: true | false | null (not known), text }]
+  const r = rec || {}, ru = rules || {}, pr = +ru.pairRisk, mx = +ru.maxOpen, ss = ru.sessions || [];
+  const st = r.setup, sess = r.session, risk = r.pairRiskPct, open = r.openAtEntry, news = r.news;
+  const stopOk = r.stopSrc === "placed" || (r.stopSrc === "seen" && isFinite(r.stopAt) && isFinite(r.opened) && r.stopAt - r.opened <= 60e3);
+  return [
+    st === "unknown" ? { k: "setup", ok: null, text: "Scanner not running: setup unknown" }
+      : st && typeof st === "object" ? { k: "setup", ok: true, text: `A scanner setup: ${st.model || "setup"}${st.grade ? ", " + st.grade + "-grade" : ""}` }
+      : { k: "setup", ok: false, text: "No scanner setup" },
+    !sess ? { k: "session", ok: null, text: "Session not known" }
+      : ss.includes(sess) ? { k: "session", ok: true, text: `Entered in ${sess}` }
+      : { k: "session", ok: false, text: `Entered in ${sess}${ss.length ? ", outside " + jnList(ss) : ""}` },
+    risk == null || !isFinite(risk) ? { k: "risk", ok: null, text: "Risk not known" }
+      : risk <= pr ? { k: "risk", ok: true, text: `Risk ${(+risk).toFixed(1)}%: under your ${pr}% limit` }
+      : { k: "risk", ok: false, text: `Risk ${(+risk).toFixed(1)}%${r.pair ? " on " + r.pair : ""}: over your ${pr}% limit` },
+    open == null || !isFinite(open) ? { k: "open", ok: null, text: "Open trades not known" }
+      : open + 1 <= mx ? { k: "open", ok: true, text: `No more than ${mx} trades open` }
+      : { k: "open", ok: false, text: `${open + 1} trades open at entry` },
+    !r.stopSrc ? { k: "stop", ok: null, text: "No stop known" }
+      : stopOk ? { k: "stop", ok: true, text: "Stop set before the trade" } : { k: "stop", ok: false, text: "Stop added later" },
+    ru.sitOut === false ? { k: "news", ok: true, text: "Sit-out rule is off" }
+      : !news ? { k: "news", ok: null, text: "News windows not known" }
+      : news.state === "sit" ? { k: "news", ok: false, text: `Placed during a sit-out${news.why ? ` (${news.why})` : ""}` }
+      : news.state === "careful" ? { k: "news", ok: false, text: `Placed in a careful window${news.why ? ` (${news.why})` : ""}` }
+      : { k: "news", ok: true, text: "No sit-out or careful window" },
+  ];
+}
+const jnPlanScore = checks => { const known = (checks || []).filter(c => c.ok !== null && c.ok !== undefined), n = known.length;
+  return { score: n ? Math.round(100 * known.filter(c => c.ok).length / n) : null, of: n }; };
+const jnDayKey = (ms, box) => { if (box === "before") { const h = sessH(ms); if (h >= 4 && h < 8) return tdKey(ms + 4 * 3600e3); } return tdKey(ms); };   // a Before written before the open is today's
+const jnWeekend = key => { const d = new Date(key * 864e5).getUTCDay(); return d === 0 || d === 6; };   // a trading-day key's weekday (session clock)
+function jnStreak(daysDone, todayKey, isClosedDay = () => false) {   // days in a row with the After written; weekends and market holidays don't break it
+  const done = k => { const v = daysDone instanceof Set ? daysDone.has(k) : daysDone && daysDone[k]; return !!(v && (v === true || v.after)); };
+  let n = 0, k = done(todayKey) ? todayKey : todayKey - 1;
+  for (let i = 0; i < 3700; i++, k--) {
+    if (jnWeekend(k) || isClosedDay(k)) continue;
+    if (!done(k)) break;
+    n++;
+  }
+  return n;
+}
 const inTxt = ms => { const m = Math.round(Math.abs(ms) / 60e3), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60; return d ? `${d}d ${h}h` : h ? `${h}h ${mm}m` : `${mm}m`; };
 const CB_DECISION = /\b(rate|statement|policy decision)\b/i, CB_NOT_DECISION = /minutes|votes|speaks|speech|testimony|press conference|report|accounts|summary of opinions|hearing/i;   // a decision, not its minutes or a speech
 // Governing Council monetary policy meetings (ecb.europa.eu) and MPC dates (bankofengland.co.uk), read 2026-12-10
@@ -13676,7 +13733,7 @@ const DK_RANGES = ["1D", "5D", "1M", "3M", "6M", "YTD", "1Y", "All"];
 const dk1DHint = () => `Show today's trading day (from ${sessLbl(8)} PHT, the Asia open)`;   // 8 AM on the session clock: 9 AM PHT in New York winter time
 const DK_RANGE_T = { "5D": "Show the last 5 trading days", "1M": "Show the last month", "3M": "Show the last 3 months",
   "6M": "Show the last 6 months", "YTD": "Show the year so far", "1Y": "Show the last year", "All": "Show every candle loaded" };
-const DK_SESS = [["Asia", 8, 12], ["London", 12, 18], ["London lunch", 18, 19.5], ["Pre-NY", 19.5, 21.5], ["NY AM", 21.5, 24], ["NY PM", 0, 4]];   // session-clock hours (CLAUDE.md)
+const DK_SESS = SESS_NAMES;                            // session-clock hours (core)
 const dkTfName = tf => { const n = parseInt(tf, 10), u = { m: "minute", h: "hour", d: "day", w: "week" }[tf.slice(-1)]; return `${n} ${u}${n === 1 ? "" : "s"}`; };
 let dkClockT = 0, dkSessT = 0, dkPanelT = 0, dkRangeN = 0;
 function dkSessText(ms = Date.now()) {                 // "London · 3h 18m left", or "Next: Asia in 2h 30m" between NY PM and Asia; on the session clock, so NY winter time shifts it

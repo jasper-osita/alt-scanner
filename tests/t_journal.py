@@ -132,7 +132,49 @@ async def part2(b):
     ok = await wait(pg, "() => !!document.querySelector('[data-go=trade]')") and await wait(pg, "() => CT.state === 'ready'", 30)
     check("BACK_IN: log in → Trade is back and cTrader connects", ok and len(socks) > 0, [ok, len(socks)]); await ctx.close()
 
-PARTS = {"part1": part1, "part2": part2}
+async def part3(b):
+    print("3) journal math (core, synthetic input)")
+    ctx, pg, *_ = await open_app(b, hash="overview")
+    E = lambda js: pg.evaluate(js)
+    P = "(s => Date.parse(s + '+08:00'))"                         # a PHT wall time → ms
+    r = await E("() => { const p = " + P + "; return ['2026-07-15T08:30', '2026-07-15T18:30', '2026-07-16T03:00'].map(s => sessNameAt(p(s))); }")
+    check("SESS_SUMMER: 8:30 Asia, 6:30 PM London lunch, 3 AM NY PM", r == ["Asia", "London lunch", "NY PM"], r)
+    r = await E("() => { const p = " + P + "; return ['2026-12-11T08:30', '2026-12-11T09:30', '2026-12-11T18:30', '2026-12-12T00:30', '2026-12-12T01:30'].map(s => sessNameAt(p(s))); }")
+    check("WINTER: 8:30 Off-hours, 9:30 Asia, 6:30 PM London, 12:30 AM NY AM, 1:30 AM NY PM", r == ["Off-hours", "Asia", "London", "NY AM", "NY PM"], r)
+    r = await E("() => DK_SESS === SESS_NAMES")
+    check("…the desk uses the same session list", r is True, r)
+    K = "[[0, 4092, 4095, 4089.3, 4094], [9e5, 4094, 4099, 4093, 4098], [18e5, 4098, 4104.6, 4097, 4103], [27e5, 4103, 4103.5, 4099, 4100], [36e5, 4100, 4120, 4080, 4110]]"
+    r = await E("() => jnExcursion(" + K + ", 'buy', 4091.2, 4.8, 1, 27e5 + 60e3)")
+    check("EXC_BUY: best 4104.6 at the third candle, mfeR 2.79, maeR −0.40 (the last candle is after the close)",
+          r and r["best"] == 4104.6 and r["bestAt"] == 18e5 and abs(r["mfeR"] - 2.79) < 0.01 and abs(r["maeR"] + 0.40) < 0.01 and r["worst"] == 4089.3 and r["worstAt"] == 0, r)
+    r = await E("() => jnExcursion(" + K + ", 'sell', 4100, 5, 1, 27e5 + 60e3)")
+    check("EXC_SELL: best is the low, mfeR +2.14, maeR −0.92", r and r["best"] == 4089.3 and abs(r["mfeR"] - 2.14) < 0.01 and abs(r["maeR"] + 0.92) < 0.01, r)
+    r = await E("() => jnExcursion(" + K + ", 'buy', 4091.2, null, 1, 27e5 + 60e3)")
+    check("EXC_NORISK: no stop → no R, the prices are still there", r and r["mfeR"] is None and r["maeR"] is None and r["best"] == 4104.6, r)
+    r = await E("() => [jnR(25, null), jnR(25, 0), jnR(-50, 100), jnKept(1.5, 3), jnKept(1, 0)]")
+    check("jnR / jnKept", r == [None, None, -0.5, 0.5, None], r)
+    RULES = "{ pairRisk: 2, maxOpen: 2, sessions: ['Asia', 'London'], sitOut: true }"
+    GOOD = "{ setup: { model: 'NBB', grade: 'A' }, session: 'London', pairRiskPct: 1, pair: 'EUR/USD', openAtEntry: 0, stopSrc: 'placed', opened: 0, stopAt: 0, news: { state: null } }"
+    r = await E("() => { const c = jnChecks({ ...%s, stopSrc: null }, %s); return [c.map(x => x.k), c[4].ok, c[4].text, jnPlanScore(c)]; }" % (GOOD, RULES))
+    check("NOSTOP: no stop known → check 5 blank, scored out of 5", r[0] == ["setup", "session", "risk", "open", "stop", "news"] and r[1] is None and r[2] == "No stop known" and r[3] == {"score": 100, "of": 5}, r)
+    r = await E("() => jnChecks(%s, %s).map(x => [x.ok, x.text])" % (GOOD, RULES))
+    check("…all good, in words", r == [[True, "A scanner setup: NBB, A-grade"], [True, "Entered in London"], [True, "Risk 1.0%: under your 2% limit"], [True, "No more than 2 trades open"], [True, "Stop set before the trade"], [True, "No sit-out or careful window"]], r)
+    r = await E("""() => jnChecks({ setup: null, session: 'Pre-NY', pairRiskPct: 2.6, pair: 'EUR/USD', openAtEntry: 2, stopSrc: 'seen', opened: 0, stopAt: 5 * 60e3, news: { state: 'sit', why: 'Fed week' } }, %s).map(x => [x.ok, x.text])""" % RULES)
+    check("…all broken, in words", r == [[False, "No scanner setup"], [False, "Entered in Pre-NY, outside Asia and London"], [False, "Risk 2.6% on EUR/USD: over your 2% limit"], [False, "3 trades open at entry"], [False, "Stop added later"], [False, "Placed during a sit-out (Fed week)"]], r)
+    r = await E("() => [jnChecks({ ...%s, stopSrc: 'seen', stopAt: 45e3 }, %s)[4].ok, jnChecks({ ...%s, setup: 'unknown' }, %s)[0].text, jnChecks({ ...%s, news: { state: 'careful' } }, { ...%s, sitOut: false })[5].ok]" % (GOOD, RULES, GOOD, RULES, GOOD, RULES))
+    check("…a stop seen within a minute counts as set; unknown setup; sit-out rule off", r == [True, "Scanner not running: setup unknown", True], r)
+    r = await E("""() => { const ok = t => ({ k: t, ok: true }), no = t => ({ k: t, ok: false }), un = t => ({ k: t, ok: null });
+      return [jnPlanScore([ok(1), ok(2), ok(3), ok(4), ok(5), ok(6)]), jnPlanScore([ok(1), ok(2), ok(3), ok(4), no(5), no(6)]), jnPlanScore([un(1), ok(2), ok(3), ok(4), ok(5), ok(6)]), jnPlanScore([un(1)])]; }""")
+    check("SCORE: 100, 67, 100 of 5, blank", r == [{"score": 100, "of": 6}, {"score": 67, "of": 6}, {"score": 100, "of": 5}, {"score": None, "of": 0}], r)
+    r = await E("() => { const p = " + P + "; return [jnDayKey(p('2026-12-11T08:45'), 'before') === tdKey(p('2026-12-11T10:00')), jnDayKey(p('2026-12-12T03:00'), 'after') === tdKey(p('2026-12-11T12:00')), jnDayKey(p('2026-12-11T08:45'), 'after') === tdKey(p('2026-12-10T12:00'))]; }")
+    check("DAYKEY: a Before at 8:45 AM (winter) is today's; an After at 3 AM is yesterday's", r == [True, True, True], r)
+    r = await E("""() => { const p = """ + P + """, k = s => tdKey(p(s + 'T12:00')), mon = k('2026-12-14'), wk = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'].map(k), no = () => false;
+      const done = ks => Object.fromEntries(ks.map(x => [x, { after: true }]));
+      return [jnStreak(done(wk), mon, no), jnStreak(done(wk.filter((_, i) => i !== 2)), mon, no), jnStreak(done([...wk, mon]), mon, no), jnStreak(done(wk.filter((_, i) => i !== 2)), mon, x => x === wk[2])]; }""")
+    check("STREAK: Mon–Fri done, today Monday → 5; Wednesday missed → 2; today done too → 6; a closed Wednesday is skipped → 4", r == [5, 2, 6, 4], r)
+    await ctx.close()
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

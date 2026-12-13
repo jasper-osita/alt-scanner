@@ -1094,6 +1094,7 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .qtbox.dk .qtven{display:flex;align-items:baseline;gap:4px;position:absolute;top:-8px;left:12px;max-width:calc(100% - 24px);padding:0 6px;border-radius:6px;background:var(--panel);font-size:10px;line-height:15px;color:var(--mute);white-space:nowrap}
 .qtven b{overflow:hidden;text-overflow:ellipsis;color:var(--text);font:600 11px var(--font)}.qtven b.live{color:var(--red)}
 /* one compact line until Sell/Buy is clicked or the gear is open; a pending entry and a warning stay in sight */
+#trWarn,#tpWarn,#qtWarn{white-space:pre-line}
 .qtbox.compact>:not(.qtbar):not(.qtset):not(#qtPend):not(#qtWarn),.qtbox.compact>#qtWarn:empty{display:none}
 #chQtBtn.on{border-color:var(--accent);color:var(--accent)}
 .trlevauto.on{border-color:var(--accent);color:var(--accent)}
@@ -11930,6 +11931,46 @@ function sitGate(sym) {                         // News sit-out: a new order on 
   } catch (e) {}
   return null;
 }
+const rgPct = x => (Math.round(x * 10) / 10).toFixed(1);
+function rgHerePct(sym, venue, o) {             // what this order risks, as % of the balance (null when it can't be known yet)
+  const entry = +o.price, sl = +o.sl; if (!(entry > 0) || !(sl > 0)) return null;
+  let vol = null;
+  if (venue === "mx") vol = +o.contracts || null;
+  else { const x = cttSym(sym), sp = x && CTT.specs[x.symbolId]; if (x && !sp && CTT.state === "ready") cttSpec(x).catch(() => {}); vol = sp ? +o.lots * sp.lotSize : null; }
+  const m = vol > 0 ? jnRiskMoney(sym, venue, entry, sl, vol) : null, bal = jnBalance(venue);
+  return m != null && bal ? m / bal * 100 : null;
+}
+function ruleGate(sym, o) {                     // your journal rules (pair risk, trades open, sessions) and the news sit-out on a new order → null | { rules: [{ k, text }], ask, note, text, sg }; never throws, so it can't block an order
+  const rules = [], add = (k, text, x) => rules.push({ k, text, ...(x || {}) });
+  let R = null; o = o || {};
+  try { R = typeof jnRules === "function" ? jnRules() : null; } catch (e) {}
+  const venue = (() => { try { return o.venue || trVenue(sym); } catch (e) { return "ct"; } })(), k6 = jnKey(sym), name = FX_PAIRS.includes(k6) || FX_MORE.includes(k6) ? k6.slice(0, 3) + "/" + k6.slice(3) : trName(sym);   // forex as EUR/USD
+  if (R && R.pairRisk > 0) try {
+    const k = jnKey(sym), ps = jnPositions().filter(p => p.key === k && p.venue === venue);
+    if (!(+o.sl > 0)) add("pair", "No stop on this order");
+    else if (ps.some(p => !p.stop)) add("pair", `${name} already has a trade with no stop, so its risk is unknown`);
+    else { const here = rgHerePct(sym, venue, o), open = jnPairRisk(sym, venue, null);
+      if (here != null && !open.unknown && +rgPct(here + open.pct) > +R.pairRisk) add("pair", `Over your ${+R.pairRisk}% limit on ${name}: ${rgPct(here)}% here${open.pct > 0 ? ` + ${rgPct(open.pct)}% open = ${rgPct(here + open.pct)}%` : ""}`); }
+  } catch (e) {}
+  if (R && R.maxOpen > 0) try { const n = jnOpenCount(venue === "mx" ? true : !!CTT.live); if (n >= R.maxOpen) add("open", `${n} trade${n === 1 ? "" : "s"} already open (your limit is ${+R.maxOpen})`); } catch (e) {}
+  if (R && Array.isArray(R.sessions) && R.sessions.length) try {
+    const ss = R.sessions, cur = sessNameAt(Date.now());
+    if (!ss.includes(cur)) add("session", `Outside ${ss.length > 1 ? ss.slice(0, -1).join(", ") + " and " + ss.at(-1) : ss[0]} (now: ${cur})`);
+  } catch (e) {}
+  let sg = null; if (!R || R.sitOut !== false) { sg = sitGate(sym); if (sg) add("news", sg.text); }
+  if (!rules.length) return null;
+  const n = rules.length;
+  return { rules, sg, ask: `${o.side === "sell" ? "Sell" : "Buy"} anyway: ${n} rule${n === 1 ? "" : "s"} broken`, note: "Asked once more: " + rules.map(r => r.k).join(", "), text: rules.map(r => r.text).join("\n") };
+}
+const RG = { pend: null };                      // the order that asked once more and waits for its second click: { src: "tr" | "qt" | "tp", sym, g, at, until }
+function rgSweep(force) {                       // an ask that expired (or was cancelled) → kept in the journal as cancelled
+  try { const p = RG.pend; if (!p || (!force && p.until > Date.now())) return; RG.pend = null;
+    if (typeof jnPut === "function") jnPut("cancelled", null, { sym: p.sym, rules: p.g.rules.map(r => r.k), at: p.at, day: tdKey(p.at) }); } catch (e) {}
+}
+function rgArm(src, sym, g, until) { try { rgSweep(true); RG.pend = { src, sym, g, at: Date.now(), until }; setTimeout(() => rgSweep(), Math.max(0, until - Date.now()) + 100); } catch (e) {} }
+const rgNow = (src, sym) => RG.pend && RG.pend.src === src && RG.pend.sym === sym && RG.pend.until > Date.now() ? RG.pend.g : null;   // the ask now up on this order
+function rgTake(src, sym) { const g = rgNow(src, sym); if (g) RG.pend = null; return g; }   // the second click: placed anyway
+function rgLog(g) { if (!g) return; trLog(g.note); if (g.sg) trLog(g.sg.note); }
 
 /* ---- cTrader trading connection (separate from the price feed: it can sit on a demo server while prices come from live) ---- */
 const CTT = { ws: null, state: "off", err: null, seq: 0, pending: new Map(), hb: null, acct: null, accounts: [], live: false, symbols: {}, byId: {}, specs: {}, spots: {}, positions: [], orders: [], pnl: {}, info: null, connecting: null };
@@ -12199,7 +12240,7 @@ function trPreview() {
   $("trRR").innerHTML = [e && sl ? `Stop ${(Math.abs(e - sl) / e * 100).toFixed(2)}% away` : "", rr ? `<b>${rr.toFixed(2)}R</b>` : ""].filter(Boolean).join(" · ");
   const b = $("trGo"), unit = v === "mx" ? "contracts" : "lots";
   b.className = `btn trgo ${TR.side}`; b.disabled = !!err || TR.busy;
-  const sg = TR.armed > Date.now() && TR.sym ? sitGate(TR.sym) : null;   // armed on a sit-out market: the label and the warning say so
+  const sg = TR.armed > Date.now() && TR.sym ? rgNow("tr", TR.sym) : null;   // armed on an order that broke your rules: the label and the warning say so
   b.textContent = sg ? sg.ask : TR.armed > Date.now() ? `Confirm ${TR.side} ${size || ""} ${unit}` : `${TR.side === "buy" ? "Buy" : "Sell"} ${size || ""} ${unit} ${TR.sym ? trName(TR.sym) : ""} ${TR.type === "market" ? "at market" : TR.type === "limit" ? "limit" : "stop"}`;
   $("trWarn").textContent = err || (sg ? sg.text : "");
   const ln = $("trLevNote"); if (ln) { ln.hidden = !TR.sym || v !== "mx"; if (TR.sym && v === "mx") mxtLevUi("trLev", "trLevAuto", "trMargin", "trLevNote", mxtLev(TR.sym, e, sl, size)); }
@@ -12568,7 +12609,7 @@ function qtUpdate() {                            // the numbers in the box: pric
   if (v === "mx" && !QT.tickBusy && Date.now() - ((MXT.tick[mxF(sym)] || {}).at || 0) > 3000) { QT.tickBusy = true; mxtTick(sym).finally(() => { QT.tickBusy = false; }); }
   const Lb = qtLevels(sym, "buy"), Ls = qtLevels(sym, "sell"), L = QT.side === "sell" ? Ls : Lb, unit = v === "ct" ? "Lots" : "Contracts";
   if (!L) { set("qtNote", "Waiting for a live price…"); return; }
-  const F = x => chFmt(x, L.live), name = (lv, sd) => lv.type === "market" ? `${sd} market` : `${sd} ${lv.type}`, size = qtSize(sym, L), armed = qtArmedOn(sym) ? QT.armed.side : null, sgA = armed ? sitGate(sym) : null, again = sgA ? sgA.ask : "Click again to send";   // "Click again to send" only where the next click does
+  const F = x => chFmt(x, L.live), name = (lv, sd) => lv.type === "market" ? `${sd} market` : `${sd} ${lv.type}`, size = qtSize(sym, L), armed = qtArmedOn(sym) ? QT.armed.side : null, sgA = armed ? rgNow("qt", sym) : null, again = sgA ? sgA.ask : "Click again to send";   // "Click again to send" only where the next click does
   set("qtBuyL", armed === "buy" ? again : name(Lb, "Buy")); set("qtBuyP", F(Lb.type === "market" ? Lb.live : Lb.e));
   set("qtSellL", armed === "sell" ? again : name(Ls, "Sell")); set("qtSellP", F(Ls.type === "market" ? Ls.live : Ls.e));
   set("qtSpread", F(Math.max(0, Lb.live - Ls.live)));
@@ -12598,9 +12639,11 @@ async function qtPlace(side) {
   const size = qtSize(sym, L), live = v === "ct" ? CTT.live : true, ask = live ? QT.cfLive : QT.cfDemo;
   if (!(size > 0)) { QT.err = QT.sizeBy === "risk" ? "Size isn't worked out yet: turn on the stop, or wait a second." : "Type a size first."; qtUpdate(); return; }
   if (v === "mx" && L.type === "stop") { qtUpdate(); return; }
-  const sg = sitGate(sym);   // a sit-out or careful window asks too, even with the confirm off
-  if ((ask || sg) && !(qtArmedOn(sym) && QT.armed.side === side)) { QT.armed = { side, sym, acct: qtArmKey(sym), until: Date.now() + 5000 }; if (sg) QT.err = sg.text; qtUpdate(); setTimeout(() => { if (sg && QT.err === sg.text && !qtArmedOn(sym)) QT.err = ""; qtUpdate(); }, 5100); return; }   // an arm counts only on the market and account it was made on
-  QT.armed = null; const o = { side, type: L.type, price: L.e, sl: QT.sl ? L.sl : null, tp: QT.tp ? L.tp : null }, unit = v === "ct" ? "lots" : "contracts";
+  const armedQ = qtArmedOn(sym) && QT.armed.side === side;   // an arm counts only on the market and account it was made on
+  const rg = armedQ ? null : ruleGate(sym, { side, lots: size, contracts: size, price: L.type === "market" ? L.live : L.e, sl: QT.sl ? L.sl : null, venue: v });   // your rules (and a sit-out) ask too, even with the confirm off
+  if ((ask || rg) && !armedQ) { QT.armed = { side, sym, acct: qtArmKey(sym), until: Date.now() + 5000 }; if (rg) { rgArm("qt", sym, rg, QT.armed.until); QT.err = rg.text; } qtUpdate(); setTimeout(() => { if (rg && QT.err === rg.text && !qtArmedOn(sym)) QT.err = ""; qtUpdate(); }, 5100); return; }
+  const sg = rgTake("qt", sym);
+  QT.armed = null; const o = { side, type: L.type, price: L.e, sl: QT.sl ? L.sl : null, tp: QT.tp ? L.tp : null, asked: sg ? sg.rules.map(r => r.k) : null }, unit = v === "ct" ? "lots" : "contracts";
   qtBusy(true);
   try {
     if (v === "ct") { if (CTT.state !== "ready") throw new Error("not connected to cTrader, so nothing was sent"); const x = cttSym(sym); if (!x) throw new Error(`${trName(sym)} isn't on the trading account`);
@@ -12608,7 +12651,7 @@ async function qtPlace(side) {
     else { const r = mxtLev(sym, L.e, o.sl, size), auto = trCfg().levAuto !== false;
       if (auto && !r) throw new Error("still working out the leverage; try again in a second"); if (auto && r.block) throw new Error(r.warn);
       await mxtPlace({ ...o, sym, contracts: size, price: L.type === "market" ? L.live : L.e, lev: auto ? r.lev : +QT.lev || 10, openType: 1 }); }
-    trLog(`Quick trade: ${side} ${size} ${unit} ${trName(sym)} (${L.type})`); if (sg) trLog(sg.note);
+    trLog(`Quick trade: ${side} ${size} ${unit} ${trName(sym)} (${L.type})`); rgLog(sg);
     toast(`${side === "buy" ? "Buy" : "Sell"} ${L.type === "market" ? "at market" : L.type + " order"} sent for ${chEsc(trName(sym))}. It shows on the chart as a line.`);
     const st = QT.lv[sym]; if (st) st.e = null;
     if (v === "ct") cttRefresh().catch(() => {}); else mxtRefresh();
@@ -12810,7 +12853,7 @@ function trPosAcct(d) {                         // for the settings box: where t
   const c = TPS.get(d.id) || {}, v = c.val;
   return v ? `${fmtNum(v.bal)} ${v.bccy} · ${v.src === "manual" ? "typed" : v.src}` : c.err ? `Not synced: ${c.err}` : "Reading your account…";
 }
-function trPosClose() { const el = $("trPosPanel"); if (el) el.remove(); const b = document.querySelector("#chPage .chbody.trdock"); if (b) { b.classList.remove("trdock"); window.dispatchEvent(new Event("resize")); } clearInterval(TR.posTimer); TR.posId = null; chDirty = true; }
+function trPosClose() { if (RG.pend && RG.pend.src === "tp") rgSweep(true); const el = $("trPosPanel"); if (el) el.remove(); const b = document.querySelector("#chPage .chbody.trdock"); if (b) { b.classList.remove("trdock"); window.dispatchEvent(new Event("resize")); } clearInterval(TR.posTimer); TR.posId = null; chDirty = true; }
 async function trFromPos(d) {                   // a Long/Short position on the chart → order lines you can drag + a small order panel; size follows the risk %
   trPosClose();
   const sym = CH.sym, v = trVenue(sym); let side = d.type === "long" ? "buy" : "sell"; const unit = v === "mx" ? "contracts" : "lots";
@@ -12843,7 +12886,7 @@ async function trFromPos(d) {                   // a Long/Short position on the 
   const check = () => { const { e, sl, tp } = lv(), q = parseFloat($("tpSize").value), type = $("tpType").value, ref = type === "market" ? now() : e;
     let w = ""; if (ref && (side === "buy" ? sl >= ref : sl <= ref)) w = `The stop is on the wrong side of the ${type === "market" ? "current price" : "entry"} for a ${side}.`;
     else if (ref && tp && (side === "buy" ? tp <= ref : tp >= ref)) w = `The target is on the wrong side for a ${side}.`;
-    const sa = $("tpGo").dataset.armed === "1" ? sitGate(sym) : null;   // armed on a sit-out market: its reason stays up while the arm lasts
+    const sa = $("tpGo").dataset.armed === "1" ? rgNow("tp", sym) : null;   // armed on an order that broke your rules: the reasons stay up while the arm lasts
     warn(w || (sa ? sa.text : "") || $("tpWarn").dataset.size || ""); $("tpGo").disabled = !(q > 0) || !!w; };
   const sizeIt = async () => { const { e, sl } = lv(), my = ++seq;
     try { const ds = chDS(d), r = await trSizeCalc(sym, e, sl, parseFloat($("tpRisk").value) || 0, ds.am === "manual" ? +ds.acct || 0 : 0); if (my !== seq) return;
@@ -12875,16 +12918,17 @@ async function trFromPos(d) {                   // a Long/Short position on the 
     $("trPrice").value = f(e); $("trSL").value = f(sl); if (tp) $("trTP").value = f(tp); $("trSize").value = size; $("trRisk").value = risk; trPreview(); };
   $("tpGo").onclick = async () => {
     const { e, sl, tp } = lv(), type = $("tpType").value, size = parseFloat($("tpSize").value), ref = type === "market" ? now() : e; check(); if ($("tpGo").disabled) return;
-    const sg = sitGate(sym);   // a sit-out or careful window asks too, even with the confirm off
-    if ((trCfg().confirm || sg) && $("tpGo").dataset.armed !== "1") { $("tpGo").dataset.armed = "1"; $("tpGo").textContent = sg ? sg.ask : `Confirm ${side} ${size} ${unit}`; if (sg) warn(sg.text);
-      setTimeout(() => { if ($("tpGo")) { $("tpGo").dataset.armed = ""; $("tpGo").textContent = "Place order"; if (sg && $("tpWarn").textContent === sg.text) check(); } }, 5000); return; }
+    const armedT = $("tpGo").dataset.armed === "1", rg = armedT ? null : ruleGate(sym, { side, lots: size, contracts: size, price: ref, sl, venue: v });   // your rules (and a sit-out) ask too, even with the confirm off
+    if ((trCfg().confirm || rg) && !armedT) { $("tpGo").dataset.armed = "1"; $("tpGo").textContent = rg ? rg.ask : `Confirm ${side} ${size} ${unit}`; if (rg) { rgArm("tp", sym, rg, Date.now() + 5000); warn(rg.text); }
+      setTimeout(() => { if ($("tpGo")) { $("tpGo").dataset.armed = ""; $("tpGo").textContent = "Place order"; if (rg && $("tpWarn").textContent === rg.text) check(); } }, 5000); return; }
+    const sg = rgTake("tp", sym), asked = sg ? sg.rules.map(r => r.k) : null;
     $("tpGo").disabled = true; warn("");
     try {
-      if (v === "ct") { if (CTT.live && !trCfg().live) throw new Error("this is a live account but live trading is off"); await cttPlace({ x: cttSym(sym), side, type, lots: size, price: e, sl, tp }); }
+      if (v === "ct") { if (CTT.live && !trCfg().live) throw new Error("this is a live account but live trading is off"); await cttPlace({ x: cttSym(sym), side, type, lots: size, price: e, sl, tp, asked }); }
       else { const r = mxtLev(sym, type === "market" ? ref : e, sl, size), auto = trCfg().levAuto !== false;
         if (auto && !r) throw new Error("still working out the leverage; try again in a second"); if (auto && r.block) throw new Error(r.warn);
-        await mxtPlace({ sym, side, type, contracts: size, price: type === "market" ? ref : e, sl, tp, lev: auto ? r.lev : +$("tpLev").value || 10, openType: auto ? 1 : +$("tpMargin").value || 1 }); }
-      trLog(`Chart order: ${side} ${size} ${unit} ${trName(sym)} (${type})`); if (sg) trLog(sg.note); trPosClose(); toast(`${side === "buy" ? "Buy" : "Sell"} order sent for ${chEsc(trName(sym))}. It shows on the chart as a line, and under Trade → Positions &amp; orders.`);
+        await mxtPlace({ sym, side, type, contracts: size, price: type === "market" ? ref : e, sl, tp, asked, lev: auto ? r.lev : +$("tpLev").value || 10, openType: auto ? 1 : +$("tpMargin").value || 1 }); }
+      trLog(`Chart order: ${side} ${size} ${unit} ${trName(sym)} (${type})`); rgLog(sg); trPosClose(); toast(`${side === "buy" ? "Buy" : "Sell"} order sent for ${chEsc(trName(sym))}. It shows on the chart as a line, and under Trade → Positions &amp; orders.`);
     } catch (x) { warn("Order not sent: " + x.message); $("tpGo").disabled = false; $("tpGo").dataset.armed = ""; $("tpGo").textContent = "Place order"; }
   };
   try {
@@ -12912,17 +12956,19 @@ async function trSubmit() {
     catch (e) { trLog(`Order not sent: not connected (${e.message})`, true); }
     TR.busy = false; trPreview(); return;
   }
-  const tc = trCfg(), sg = sitGate(TR.sym);
-  if ((tc.confirm || sg) && !(TR.armed > Date.now())) { TR.armed = Date.now() + 5000; trPreview(); setTimeout(trPreview, 5100); return; }
+  const tc = trCfg(), armed = TR.armed > Date.now(), size0 = trNum("trSize");
+  const rg = armed ? null : ruleGate(TR.sym, { side: TR.side, lots: size0, contracts: size0, price: TR.type === "market" ? trEntry() : trNum("trPrice"), sl: trNum("trSL") });   // your rules (and a sit-out) ask too, even with the confirm off
+  if ((tc.confirm || rg) && !armed) { TR.armed = Date.now() + 5000; if (rg) rgArm("tr", TR.sym, rg, TR.armed); trPreview(); setTimeout(trPreview, 5100); return; }
+  const sg = rgTake("tr", TR.sym);
   TR.armed = 0; TR.busy = true; trPreview();
-  const s = TR.sym, size = trNum("trSize"), o = { side: TR.side, type: TR.type, price: trNum("trPrice"), sl: trNum("trSL"), tp: trNum("trTP") };
+  const s = TR.sym, size = trNum("trSize"), o = { side: TR.side, type: TR.type, price: trNum("trPrice"), sl: trNum("trSL"), tp: trNum("trTP"), asked: sg ? sg.rules.map(r => r.k) : null };
   try {
     if (trVenue(s) === "ct") { if (CTT.state !== "ready") throw new Error("not connected to cTrader, so nothing was sent"); const x = cttSym(s); if (!x) throw new Error(`${trName(s)} isn't on this trading account`);
       if (CTT.live && !tc.live) throw new Error("this is a live account but live trading is off"); await cttPlace({ ...o, x, lots: size }); }
     else { const e = o.type === "market" ? trEntry() : o.price, r = mxtLev(s, e, o.sl, size), auto = tc.levAuto !== false;
       if (auto && !r) throw new Error("still working out the leverage; try again in a second"); if (auto && r.block) throw new Error(r.warn);
       await mxtPlace({ ...o, sym: s, contracts: size, price: e, lev: auto ? r.lev : +$("trLev").value || 10, openType: auto ? 1 : +$("trMargin").value || 1 }); }
-    if (sg) trLog(sg.note);
+    rgLog(sg);
   } catch (e) { trLog(`Order not sent: ${e.message}`, true); $("trWarn").textContent = e.message; }
   TR.busy = false; trPreview();
 }
@@ -14275,7 +14321,7 @@ const JW = { placed: [], looked: false, syncing: false, syncedAt: 0, ran: [], ra
 const jnKey = s => String(s || "").toUpperCase().replace(/^(CT|MX):/, "").replace(/[^A-Z0-9]/g, "");
 function jnPlaced(sym, o) {                               // an order sent from here: its stop was set at the order (for the next new position on sym)
   try { const now = Date.now(); JW.placed = JW.placed.filter(p => now - p.at < 120e3);
-    JW.placed.push({ key: jnKey(sym), side: o && o.side, sl: o && o.sl ? +o.sl : null, at: now, asked: !!(o && o.asked) }); } catch (e) {}
+    JW.placed.push({ key: jnKey(sym), side: o && o.side, sl: o && o.sl ? +o.sl : null, at: now, asked: o && Array.isArray(o.asked) && o.asked.length ? o.asked.slice() : null }); } catch (e) {}
 }
 function jnPositions() {                                   // every real open trade, one shape for both venues
   const out = [], now = Date.now();
@@ -14366,7 +14412,7 @@ function jnSeeOpen() {                                     // new positions → 
         jnPut("open", p.id, { sym: scanSym, name: p.name, venue: p.venue, live: p.live, acct: p.acct, dir: p.dir, opened: p.opened, entry: p.entry, volume: p.volume,
           stop: p.stop, stopSrc: p.stop ? (pl && !first ? "placed" : "seen") : null, stopAt: p.stop ? (pl ? pl.at : now) : null, balance: bal, riskMoney: risk, riskPct,
           pairRiskPct: riskPct == null || others.unknown ? null : riskPct + others.pct, session: sessNameAt(p.opened), openAtEntry: Math.max(0, jnOpenCount(p.live) - 1),
-          setup: jnSetupAt(scanSym, p.opened), aots: row ? !!row.aots : null, news: jnNewsAt(scanSym, p.opened), focus: jnFocusOf(p.key), askedOnce: !!(pl && pl.asked) });
+          setup: jnSetupAt(scanSym, p.opened), aots: row ? !!row.aots : null, news: jnNewsAt(scanSym, p.opened), focus: jnFocusOf(p.key), askedOnce: pl && pl.asked ? { rules: pl.asked, placed: true } : false });
       } else if (p.stop && !cur.stop) {                 // a stop added after the open
         const risk = jnRiskMoney(p.sym, p.venue, cur.entry, p.stop, cur.volume), bal = cur.balance || jnBalance(p.venue);
         jnPut("open", p.id, { stop: p.stop, stopAt: now, stopSrc: "seen", riskMoney: risk, riskPct: risk != null && bal ? risk / bal * 100 : null });

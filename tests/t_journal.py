@@ -319,9 +319,11 @@ async def part6(b):
     check("CANCEL: an ask left to expire sends nothing and is kept as cancelled, with the rules",
           N06() == n and len(r[0]) == 1 and c.get("sym") == "CT:EURUSD" and sorted(c.get("rules") or []) == ["open", "pair", "session"] and c.get("day") == day and not r[1].startswith("Buy anyway"), r)
     # QUICK: the chart's Sell/Buy
-    await E("() => { goPage('charts'); CH.layout = '1'; chApplyLayout(); chSetSym('CT:EURUSD'); }")
+    await E("() => goPage('charts')"); await asyncio.sleep(1)       # the chart tab opens on its own market first
+    await E("() => { CH.layout = '1'; chApplyLayout(); chSetSym('CT:EURUSD'); }")
     await wait(pg, "() => chVis().length && chVis()[0].sym === 'CT:EURUSD' && chVis()[0].t.length > 50", 40)
-    await E("() => { if (!document.getElementById('qtBox')) document.getElementById('chQtBtn').click(); }"); await wait(pg, "() => !!document.getElementById('qtBox')", 10)
+    if not await wait(pg, "() => !!document.getElementById('qtBox')", 5):      # a chart tab keeps Sell/Buy on by itself; elsewhere the toolbar button opens it
+        await E("() => document.getElementById('chQtBtn').click()"); await wait(pg, "() => !!document.getElementById('qtBox')", 10)
     await wait(pg, "() => (CTT.spots[cttSym(CH.sym).symbolId] || {}).bid > 0", 20); await asyncio.sleep(0.8)
     await E("() => { QT.cfDemo = false; QT.cfLive = false; QT.armed = null; QT.err = ''; }"); n = N06()
     await E("() => qtPlace('buy')"); await asyncio.sleep(0.6)

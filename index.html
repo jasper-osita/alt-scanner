@@ -14118,6 +14118,142 @@ function fcWeekLine(now = Date.now()) {                // Trading day, This week
 }
 function fcLineBind(el) { el.querySelectorAll("[data-fcs]").forEach(b => b.onclick = () => openChart(b.dataset.fcs)); el.querySelectorAll("[data-fcweek]").forEach(b => b.onclick = fcOpenCard); }
 </script>
+<script id="journal">/* ===================== Journal: your trades and days, kept on your journal server (api/journal.js) and cached here ===================== */
+const JN_RULES_DEF = { pairRisk: 2, maxOpen: 2, sessions: ["Asia", "London"], sitOut: true };
+const JN_REM_DEF = { before: { on: false, at: "07:45" }, after: { on: false, at: "18:30" } };
+const jnQEmpty = () => ({ trades: {}, days: {}, settings: null, open: {}, cancelled: [] });
+const JN = { settings: {}, trades: {}, days: {}, open: {}, cancelled: [], loaded: new Set(), q: jnQEmpty(), qAt: 0, err: "", flushT: null, retryT: null, cacheT: null, dirtyM: new Set(), flushing: null };
+const jnClone = o => JSON.parse(JSON.stringify(o == null ? null : o));
+const jnRules = () => ({ ...JN_RULES_DEF, ...(JN.settings.rules || {}) });
+const jnRem = () => { const r = JN.settings.reminders || {}; return { before: { ...JN_REM_DEF.before, ...(r.before || {}) }, after: { ...JN_REM_DEF.after, ...(r.after || {}) } }; };
+const jnTradeId = (venue, live, acct, positionId) => `${venue}:${live ? "live" : "demo"}:${acct}:${positionId}`;
+const jnMonth = ms => new Date(ms + PHT_MS).toISOString().slice(0, 7);
+const jnDayMonth = key => new Date(+key * 864e5).toISOString().slice(0, 7);         // a trading-day key's month (session clock)
+function jnMerge(cur, inc) {                              // field by field: the newer edit (its _t) wins, as on the server
+  const out = { ...(cur || {}) }, ts = { ...((cur && cur._t) || {}) }, it = (inc && inc._t) || {};
+  for (const [f, v] of Object.entries(inc || {})) { if (f === "_t") continue; const t = it[f] || 0; if (!(ts[f] > t)) { out[f] = v; if (t) ts[f] = t; } }
+  out._t = ts; return out;
+}
+function jnQAdd(q, part) {                                // fold one batch into another (later edits win field by field)
+  for (const k of ["trades", "days", "open"]) for (const [id, f] of Object.entries(part[k] || {})) q[k][id] = f === null ? null : q[k][id] ? jnMerge(q[k][id], f) : f;
+  if (part.settings) q.settings = q.settings ? jnMerge(q.settings, part.settings) : part.settings;
+  if (part.cancelled && part.cancelled.length) q.cancelled.push(...part.cancelled);
+  return q;
+}
+const jnQSize = q => Object.keys(q.trades).length + Object.keys(q.days).length + Object.keys(q.open).length + q.cancelled.length + (q.settings ? 1 : 0);
+/* ---- cache (finder-cache "scan" store): jn|<month> = { trades, days }, jn|base = { settings, open, cancelled }, jn|queue = what's not sent yet ---- */
+const jnIdb = (mode, fn) => typeof scTx === "function" ? scTx("scan", mode, fn) : Promise.reject(new Error("no cache"));
+async function jnIdbGet(keys) {                           // several keys in one read → their values (undefined when missing)
+  const d = await scDb();
+  return new Promise((ok, no) => { const tx = d.transaction("scan", "readonly"), st = tx.objectStore("scan"), rs = keys.map(k => st.get(k));
+    tx.oncomplete = () => ok(rs.map(r => r.result)); tx.onerror = tx.onabort = () => no(tx.error); });
+}
+const jnUniq = a => { const seen = new Set(); return a.filter(x => { const k = JSON.stringify(x); return seen.has(k) ? false : (seen.add(k), true); }); };
+function jnCacheMonth(m) {
+  const trades = {}, days = {};
+  for (const [id, t] of Object.entries(JN.trades)) if (t.month === m) trades[id] = t;
+  for (const [k, d] of Object.entries(JN.days)) if (jnDayMonth(k) === m) days[k] = d;
+  return { trades, days };
+}
+function jnCacheSave() {                                  // a moment after edits: the touched months, the rest, and the queue
+  clearTimeout(JN.cacheT);
+  JN.cacheT = setTimeout(() => {
+    const ms = [...JN.dirtyM]; JN.dirtyM.clear();
+    jnIdb("readwrite", st => { ms.forEach(m => st.put(jnCacheMonth(m), "jn|" + m)); st.put({ settings: JN.settings, open: JN.open, cancelled: JN.cancelled }, "jn|base");
+      if (jnQSize(JN.q)) st.put(JN.q, "jn|queue"); else st.delete("jn|queue"); }).catch(() => {});
+  }, 300);
+}
+function jnTake(src, fromServer) {                        // fold loaded data into JN without losing edits still waiting to be sent
+  for (const [id, t] of Object.entries(src.trades || {})) JN.trades[id] = jnMerge(JN.trades[id], t);
+  for (const [k, d] of Object.entries(src.days || {})) JN.days[k] = jnMerge(JN.days[k], d);
+  if (src.settings) JN.settings = jnMerge(JN.settings, src.settings);
+  if (src.open) {                                         // the server's list is the truth for what's open; edits still waiting go on top
+    const put = (k, v) => { if (v === null) delete JN.open[k]; else JN.open[k] = jnMerge(JN.open[k], v); };
+    if (fromServer) JN.open = {};
+    Object.entries(src.open).forEach(([k, v]) => put(k, v));
+    if (fromServer) Object.entries(JN.q.open).forEach(([k, v]) => put(k, v));
+  }
+  if (Array.isArray(src.cancelled)) JN.cancelled = jnUniq(fromServer ? [...src.cancelled, ...JN.q.cancelled] : [...src.cancelled, ...JN.cancelled]);
+}
+async function jnLoad(months = []) {                      // this month and the ones asked for: the cache first, then the server, saved back
+  if (!authOn()) return;
+  const want = [...new Set([jnMonth(Date.now()), ...months])].filter(m => /^\d{4}-\d{2}$/.test(m));
+  const fresh = want.filter(m => !JN.loaded.has(m));
+  try {
+    const [base, queue, ...ms] = await jnIdbGet(["jn|base", "jn|queue", ...fresh.map(m => "jn|" + m)]);
+    if (base) jnTake(base, false);
+    ms.forEach(r => r && jnTake(r, false));
+    if (queue && !JN.qAt) { jnQAdd(JN.q, queue); JN.qAt = Date.now(); jnTake(JN.q, false); }
+  } catch (e) {}
+  fresh.forEach(m => JN.loaded.add(m)); jnChanged();
+  if (jnQSize(JN.q)) jnFlush();
+  try {
+    const j = await authApi("get", { months: want });
+    jnTake(j, true); JN.err = "";
+    want.forEach(m => JN.dirtyM.add(m)); jnCacheSave(); jnChanged();
+  } catch (e) { JN.err = e.status ? e.message : "Couldn't reach your journal: showing what this device saved."; jnChanged(); }
+}
+function jnChanged() { try { window.dispatchEvent(new Event("jn-change")); } catch (e) {} }    // the journal pages redraw on this
+function jnPut(kind, id, fields) {                        // change the journal now; saved in one batch 5 s after the last edit
+  try {
+    if (!authOn()) return;
+    const now = Date.now();
+    if (kind === "cancelled") { const c = { ...fields, at: fields.at || now }; JN.cancelled.push(c); JN.q.cancelled.push(c); }
+    else if (kind === "open" && fields === null) { delete JN.open[id]; JN.q.open[id] = null; }
+    else {
+      const f = { ...fields, _t: Object.fromEntries(Object.keys(fields).filter(k => k !== "_t").map(k => [k, now])) };
+      if (kind === "settings") { JN.settings = jnMerge(JN.settings, f); JN.q.settings = JN.q.settings ? jnMerge(JN.q.settings, f) : f; }
+      else if (kind === "trades" || kind === "days" || kind === "open") {
+        const cur = JN[kind][id];
+        if (kind === "trades" && !(cur && cur.month) && !f.month) { f.month = jnMonth(fields.opened || fields.closed || now); f._t.month = now; }
+        JN[kind][id] = jnMerge(cur, f);
+        const q = JN.q[kind][id]; JN.q[kind][id] = q ? jnMerge(q, f) : f;
+        if (kind === "trades") { JN.q.trades[id].month = JN.trades[id].month; JN.dirtyM.add(JN.trades[id].month); }
+        if (kind === "days") JN.dirtyM.add(jnDayMonth(id));
+      } else return;
+    }
+    JN.qAt = JN.qAt || now;
+    clearTimeout(JN.flushT); JN.flushT = setTimeout(jnFlush, 5000);
+    jnCacheSave(); jnChanged();
+  } catch (e) {}
+}
+async function jnFlush() {                                // one put with everything waiting; offline → kept and retried
+  clearTimeout(JN.flushT); JN.flushT = null;
+  if (JN.flushing) return JN.flushing;
+  if (!authOn() || !jnQSize(JN.q)) return;
+  const batch = JN.q; JN.q = jnQEmpty();
+  JN.flushing = (async () => {
+    try {
+      await authApi("put", batch);
+      JN.qAt = jnQSize(JN.q) ? Date.now() : 0; JN.err = ""; clearTimeout(JN.retryT); JN.retryT = null;
+    } catch (e) {
+      if (e.status === 401) return;                       // logged out (authApi did it)
+      if (e.status >= 400 && e.status < 500) { JN.err = e.message; return; }       // the server refused this batch: it won't take it later either
+      JN.q = jnQAdd(batch, JN.q);                         // keep it, newer edits on top
+      JN.err = "Not saved yet: you're offline. It saves when you're back.";
+      clearTimeout(JN.retryT); JN.retryT = setTimeout(jnFlush, 60e3);
+    } finally { JN.flushing = null; jnCacheSave(); jnChanged(); }
+  })();
+  return JN.flushing;
+}
+function jnBeacon() {                                     // leaving the page: hand over what's waiting (the cache keeps it too until a save succeeds)
+  try {
+    if (!authOn() || !jnQSize(JN.q)) return;
+    const a = authGet(), body = JSON.stringify({ action: "put", token: a.token, ...JN.q });
+    const ok = navigator.sendBeacon && navigator.sendBeacon(jnApiUrl(), new Blob([body], { type: "text/plain" }));
+    if (!ok) fetch(jnApiUrl(), { method: "POST", headers: { "Content-Type": "text/plain" }, body, keepalive: true }).catch(() => {});
+  } catch (e) {}
+}
+function jnWipe() {                                       // Log out: forget the journal on this device
+  clearTimeout(JN.flushT); clearTimeout(JN.retryT); clearTimeout(JN.cacheT);
+  Object.assign(JN, { settings: {}, trades: {}, days: {}, open: {}, cancelled: [], loaded: new Set(), q: jnQEmpty(), qAt: 0, err: "", flushT: null, retryT: null, cacheT: null, dirtyM: new Set() });
+  try { jnIdb("readwrite", st => st.delete(IDBKeyRange.bound("jn|", "jn|￿"))).catch(() => {}); } catch (e) {}
+}
+window.addEventListener("online", () => { if (jnQSize(JN.q)) jnFlush(); });
+window.addEventListener("pagehide", jnBeacon);
+AUTH.hooks.push(on => { if (on && !JN.loaded.size) jnLoad(); });
+if (authOn()) jnLoad();
+</script>
 
 
 <script>

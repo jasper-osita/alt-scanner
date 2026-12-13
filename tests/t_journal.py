@@ -361,7 +361,98 @@ async def part6(b):
     check("THROWS_SAFE: with the pair check throwing, a clean order still sends", N06() == n + 1, N06() - n)
     await ctx.close()
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6}
+# ---- part 7: reading the habits (pure core functions on a synthetic set whose answers are counted here) ----
+from datetime import date as _date
+K0 = (_date(2027, 1, 4) - _date(1970, 1, 1)).days          # a Monday in New York winter time: session clock = UTC + 7 h
+AT = lambda k, h: k * 86400000 + (h - 7) * 3600000          # session-clock hour h (8…28) of trading day k, as real ms
+RULES7 = {"pairRisk": 2, "maxOpen": 2, "sessions": ["Asia", "London"], "sitOut": True}
+def set7():
+    G = []
+    def add(n, Rs, **kw):
+        for i in range(n): G.append({"R": Rs[i], **kw})
+    NBB_A, NBB_B, VT_A = {"model": "NBB", "grade": "A"}, {"model": "NBB", "grade": "B"}, {"model": "V-Trade", "grade": "A"}
+    ok = dict(pairRiskPct=1, riskPct=1, openAtEntry=0, stopSrc="placed", news={"state": None})
+    add(10, [2, -1, 1.5, -1, 2, 1, -1, 2, 0.5, 1], g="plan", setup=NBB_A, session="Asia", **ok)
+    add(6, [-1] * 6, g="risk", setup=NBB_B, session="London", **{**ok, "pairRiskPct": 3, "riskPct": 3})
+    add(5, [-1, -1, 0.5, -1, 0.5], g="open", setup=VT_A, session="London", **{**ok, "openAtEntry": 2})
+    add(5, [-1, -1, -1, 1, -1], g="sess", setup=NBB_A, session="NY AM", mistakes=["Chased the entry"], **ok)
+    add(5, [-1, -1, -1, -1, 1], g="gamble", setup=None, session="Asia", **ok)
+    add(4, [1, 1, 1, 1], g="unknown", setup="unknown", session="London", **ok)
+    add(2, [None, None], g="nostop", setup=NBB_A, session="Asia", news={"state": None})
+    for i, t in enumerate(G):
+        k, h = K0 + i // 3, [9, 13, 17][i % 3]
+        t.update(id="t%d" % i, sym="CT:EURUSD", name="EUR/USD", live=True, dir="buy", opened=AT(k, h), closed=AT(k, h + 1), riskMoney=100,
+                 net=t["R"] * 100 if t["R"] is not None else (-50 if i % 2 else 30))
+        if t["g"] == "plan": t.update(mfeR=3, kept=t["R"] / 3)
+    for t in [t for t in G if t["g"] == "risk"][:4]: t["askedOnce"] = {"rules": ["pair"], "placed": True}
+    days = {}
+    for j in range(15):
+        k = K0 + j; d = {}
+        if j < 5: d["feel"] = ["Tired"]
+        elif j < 10: d["feel"] = ["Rested"]
+        if j < 7: d.update(plan="Wait for the NBB on 15m", beforeAt=AT(k - 1, 20))
+        if j < 6: d["did"] = "Yes" if j < 4 else "No"
+        d["afterAt"] = AT(k, 20)
+        days[str(k)] = d
+    return G, days
+def score7(t):                                               # the six checks, counted by hand: 100 when none is broken
+    c = [None if t["setup"] == "unknown" else isinstance(t["setup"], dict), t["session"] in RULES7["sessions"],
+         None if t.get("pairRiskPct") is None else t["pairRiskPct"] <= 2, None if t.get("openAtEntry") is None else t["openAtEntry"] + 1 <= 2,
+         None if not t.get("stopSrc") else True, True]
+    known = [x for x in c if x is not None]; return round(100 * sum(known) / len(known))
+sg = lambda x: ("+" if x >= 0 else "") + "%.1f" % x
+async def part7(b):
+    print("7) reading the habits")
+    G, days = set7()
+    ctx = await b.new_context(); pg = await ctx.new_page(); pg.on("pageerror", lambda e: ERRS.append(str(e)))
+    await setup(ctx); await pg.goto("http://localhost:8765/#overview"); await asyncio.sleep(1.5)
+    run = lambda js, *a: pg.evaluate("([G, D, R]) => { " + js + " }", [G, days, RULES7])
+    r = await run("return [tdKey(G[0].opened), sessNameAt(G[0].opened), tdKey(D[%d].beforeAt) < %d];" % (K0, K0))
+    check("set up: the synthetic days land on the session clock", r == [K0, "Asia", True], r)
+    Rs = [t["R"] for t in G if t["R"] is not None]
+    st = await run("return jnStats(G, R);")
+    check("STATS: net R, win rate and R per trade as built", abs(st["netR"] - sum(Rs)) < 1e-9 and st["n"] == len(G)
+          and abs(st["winRate"] - sum(1 for t in G if t["net"] > 0) / len(G)) < 1e-9 and abs(st["perTradeR"] - sum(Rs) / len(Rs)) < 1e-9, {k: st[k] for k in ["n", "nR", "netR", "winRate", "perTradeR"]})
+    check("NOSTOP_AVG: trades with no R stay out of R averages; their money counts", st["nR"] == len(G) - 2 and abs(st["net"] - sum(t["net"] for t in G)) < 1e-9, [st["nR"], st["net"]])
+    plan100 = sum(t["R"] for t in G if t["R"] is not None and score7(t) == 100)
+    check("CURVE_PLAN: the plan-only curve ends at the R of the plan-100 trades", abs(st["curvePlan"][-1][1] - plan100) < 1e-9 and abs(st["curveAll"][-1][1] - sum(Rs)) < 1e-9, [st["curvePlan"][-1], plan100])
+    H = await run("return jnHabits(G, D, R, [{ at: 1, rules: ['pair'] }, { at: 2, rules: ['open'] }], %d);" % AT(K0 + 14, 22))
+    hb = {h["k"]: h for h in H}
+    check("RISK: 6 trades at 3% losing 1R each cost 2R against the same trades sized at 2%", hb["risk"]["n"] == 6 and abs(hb["risk"]["costR"] - (-2)) < 1e-9, hb["risk"])
+    check("MIN5: a habit with 4 trades says not enough yet", hb["click"]["n"] == 4 and hb["click"]["line"] == "Not enough trades yet", hb["click"])
+    check("GAMBLE_UNKNOWN: setup unknown isn't gambling; no setup is", hb["gamble"]["n"] == 5, hb["gamble"])
+    ex = [t for t in G if t.get("mfeR", 0) >= 2 and t["R"] is not None and t["R"] < 1]
+    keep = round(100 * sum(t["kept"] for t in G if "kept" in t) / 10)
+    check("EXIT: the share of the best move kept, and the R given back against a 1R floor", abs(hb["exit"]["costR"] - sum(t["R"] - 1 for t in ex)) < 1e-9 and hb["exit"]["line"] == "You keep %d%% of the best move on average" % keep, hb["exit"])
+    check("JOURNAL: notes and the review streak", hb["journal"]["line"] == "Notes on 0%% of trades · review streak %d days" % sum(1 for j in range(15) if (_date(2027, 1, 4).weekday() + j) % 7 < 5) and H[-1]["k"] == "journal", hb["journal"])
+    cs = [h.get("costR") for h in H if h["k"] != "journal" and h.get("costR") is not None]
+    check("SORT: the most costly habit first, journaling last", cs == sorted(cs) and len(cs) >= 4, [(h["k"], h.get("costR")) for h in H])
+    sp = await run("return jnSplits(G, 'session', D);")
+    check("SPLIT_SESS: the session split counts", {s["label"]: s["n"] for s in sp} == {"Asia": 17, "London": 15, "NY AM": 5}, sp)
+    sp = await run("return jnSplits(G, 'setup', D).map(s => [s.label, s.n]);")
+    check("SPLIT_SETUP: model and grade, no setup, unknown", dict(map(tuple, sp)) == {"NBB A-grade": 17, "NBB B-grade": 6, "V-Trade A-grade": 5, "No setup": 5, "Unknown": 4}, sp)
+    wk = await run("return jnWorking(G, R);")
+    allAvg, pl = sum(Rs) / len(Rs), [t["R"] for t in G if t["R"] is not None and score7(t) == 100]
+    check("WORKING: splits above the overall average, and plan-only against all", 1 <= len(wk) <= 5 and wk[-1]["line"] == "Plan-only trades: %sR against %sR for all" % (sg(sum(pl) / len(pl)), sg(allAvg)), wk)
+    # the note reads, counted by hand
+    dayR = lambda k: sum(t["R"] for t in G if t["R"] is not None and AT(k, 8) <= t["opened"] < AT(k + 1, 8))
+    broke = lambda k: any(score7(t) < 100 for t in G if AT(k, 8) <= t["opened"] < AT(k + 1, 8))
+    bad, good = [K0 + j for j in range(5)], [K0 + j for j in range(5, 10)]
+    mood = "On days you ticked Tired, Rushed or Stressed you made %sR a day on average, and broke a rule on %d of %d of them. On Rested or Calm days: %sR." % (
+        sg(sum(dayR(k) for k in bad) / 5), sum(1 for k in bad if broke(k)), 5, sg(sum(dayR(k) for k in good) / 5))
+    nr = await run("return jnNoteReads(D, G, R);")
+    check("NOTE_READS: the mood sentence with the built numbers", mood in nr, [mood, nr])
+    check("NOTE_READS: one thing, and the most common mistake", "You did your one thing on 4 of 6 days." in nr and "\"Chased the entry\" is your most common mistake (5 trades, -3.0R)." in nr, nr)
+    plan_d = lambda has: [k for k in range(K0, K0 + 13) if (k - K0 < 7) == has]
+    avgsc = lambda ks: round(sum(sum(score7(t) for t in G if AT(k, 8) <= t["opened"] < AT(k + 1, 8)) / max(1, sum(1 for t in G if AT(k, 8) <= t["opened"] < AT(k + 1, 8))) for k in ks) / len(ks))
+    pls = "Days with a plan written before Asia scored %d on plan, against %d on days without one." % (avgsc(plan_d(True)), avgsc(plan_d(False)))
+    check("NOTE_READS: plan written before Asia against without", pls in nr, [pls, nr])
+    days[str(K0 + 4)].pop("feel")
+    nr = await run("return jnNoteReads(D, G, R);")
+    check("NOTE_READS: under 5 days on a side → no mood sentence", not any(s.startswith("On days you ticked") for s in nr) and len(nr) <= 4, nr)
+    await ctx.close()
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

@@ -424,7 +424,7 @@ async def part7(b):
     ex = [t for t in G if t.get("mfeR", 0) >= 2 and t["R"] is not None and t["R"] < 1]
     keep = round(100 * sum(t["kept"] for t in G if "kept" in t) / 10)
     check("EXIT: the share of the best move kept, and the R given back against a 1R floor", abs(hb["exit"]["costR"] - sum(t["R"] - 1 for t in ex)) < 1e-9 and hb["exit"]["line"] == "You keep %d%% of the best move on average" % keep, hb["exit"])
-    check("JOURNAL: notes and the review streak", hb["journal"]["line"] == "Notes on 0%% of trades · review streak %d days" % sum(1 for j in range(15) if (_date(2027, 1, 4).weekday() + j) % 7 < 5) and H[-1]["k"] == "journal", hb["journal"])
+    check("JOURNAL: notes and the review streak", hb["journal"]["line"] == "Notes on %d%% of trades · review streak %d days" % (round(100 * sum(1 for t in G if t.get("mistakes")) / len(G)), sum(1 for j in range(15) if (_date(2027, 1, 4).weekday() + j) % 7 < 5)) and H[-1]["k"] == "journal", hb["journal"])
     cs = [h.get("costR") for h in H if h["k"] != "journal" and h.get("costR") is not None]
     check("SORT: the most costly habit first, journaling last", cs == sorted(cs) and len(cs) >= 4, [(h["k"], h.get("costR")) for h in H])
     sp = await run("return jnSplits(G, 'session', D);")

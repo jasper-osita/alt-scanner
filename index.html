@@ -3137,6 +3137,112 @@ function jnStreak(daysDone, todayKey, isClosedDay = () => false) {   // days in 
   }
   return n;
 }
+/* ---- reading the habits (journal): pure, so the pages and tests share them ---- */
+const JN_RULES_DEF = { pairRisk: 2, maxOpen: 2, sessions: ["Asia", "London"], sitOut: true };   // your rules until you change them
+const JN_DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const jnRok = t => !!t && t.R != null && isFinite(t.R);                  // a trade with an R (a known stop)
+const jnWin = t => t.net != null && isFinite(t.net) ? t.net > 0 : jnRok(t) && t.R > 0;
+const jnSum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
+const jnAvg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+const jnSg = x => x == null || !isFinite(x) ? "—" : (x >= 0 ? "+" : "") + x.toFixed(1);   // +0.4 / -1.2
+const jnMk = s => String(s || "").toUpperCase().replace(/^(CT|MX):/, "").replace(/[^A-Z0-9]/g, "");
+const jnTKey = t => tdKey(t.opened || t.closed);                          // the trading day a trade belongs to (session clock)
+const jnScore = (t, rules) => jnPlanScore(jnChecks(t, rules)).score;
+const jnAt = t => t.closed || t.opened || 0;
+function jnFilter(trades, o = {}) {                                     // trades closed in [from, to), live or demo (or both), oldest first
+  return (trades || []).filter(t => { const at = jnAt(t); return (o.from == null || at >= o.from) && (o.to == null || at < o.to) && (o.live == null || !!t.live === !!o.live); })
+    .sort((a, b) => jnAt(a) - jnAt(b));
+}
+function jnStats(trades, rules = JN_RULES_DEF) {                        // the tiles and the curves; R averages only over trades with an R, money over all
+  const T = [...(trades || [])].sort((a, b) => jnAt(a) - jnAt(b)), rs = T.filter(jnRok), netR = jnSum(rs, t => t.R);
+  const curve = a => { let c = 0; return a.map(t => [jnAt(t), c += t.R]); };
+  const known = T.map(t => jnScore(t, rules)).filter(x => x != null), pr = T.map(t => t.pairRiskPct).filter(x => x != null && isFinite(x));
+  return { n: T.length, nR: rs.length, netR, net: jnSum(T, t => t.net), winRate: T.length ? T.filter(jnWin).length / T.length : null,
+    avgWinR: jnAvg(rs.filter(t => t.R > 0).map(t => t.R)), avgLossR: jnAvg(rs.filter(t => t.R < 0).map(t => t.R)), perTradeR: rs.length ? netR / rs.length : null,
+    plan: known.length ? Math.round(jnAvg(known)) : null, maxPairRisk: pr.length ? Math.max(...pr) : null,
+    curveAll: curve(rs), curvePlan: curve(rs.filter(t => jnScore(t, rules) === 100)) };
+}
+function jnHabits(trades, days, rules = JN_RULES_DEF, cancelled = [], now = Date.now()) {   // What's costing you: [{ k, title, n, costR, cost, line, ids }], the most costly first, journaling last
+  const T = trades || [], D = days || {}, ru = { ...JN_RULES_DEF, ...(rules || {}) }, lim = +ru.pairRisk, mx = +ru.maxOpen, ss = ru.sessions || [], out = [];
+  const money = a => a.filter(t => t.net != null && isFinite(t.net));
+  const vs = (g, base) => {                                             // these trades against the others' average, in R and money
+    const gr = g.filter(jnRok), bR = jnAvg(base.filter(jnRok).map(t => t.R)) || 0, gm = money(g), bM = jnAvg(money(base).map(t => t.net)) || 0;
+    return { costR: jnSum(gr, t => t.R) - gr.length * bR, cost: jnSum(gm, t => t.net) - gm.length * bM, avg: jnAvg(gr.map(t => t.R)), bavg: bR };
+  };
+  const row = (k, title, g, f) => out.push(g.length < 5 ? { k, title, n: g.length, line: "Not enough trades yet", ids: g.map(t => t.id) } : { k, title, n: g.length, ids: g.map(t => t.id), ...f(g) });
+  const others = g => T.filter(t => !g.includes(t)), many = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  row("risk", "Over your risk limit on a pair", lim > 0 ? T.filter(t => t.pairRiskPct != null && t.pairRiskPct > lim) : [], g => {
+    const gr = g.filter(jnRok), gm = money(g), sR = jnSum(gr, t => t.R), atR = jnSum(gr, t => t.R * lim / t.pairRiskPct);
+    return { costR: sR - atR, cost: jnSum(gm, t => t.net) - jnSum(gm, t => t.net * lim / t.pairRiskPct), line: `${many(g.length, "trade")} over ${lim}% · ${jnSg(sR)}R; at ${lim}% they'd have made ${jnSg(atR)}R` }; });
+  row("open", "Too many trades open", mx > 0 ? T.filter(t => t.openAtEntry != null && t.openAtEntry + 1 > mx) : [], g => {
+    const v = vs(g, others(g)); return { costR: v.costR, cost: v.cost, line: `${jnSg(v.avg)}R a trade against ${jnSg(v.bavg)}R for the rest` }; });
+  row("exit", "Getting out", T.filter(t => t.kept != null && isFinite(t.kept)), g => {
+    const back = T.filter(t => t.mfeR >= 2 && jnRok(t) && t.R < 1);
+    return { costR: jnSum(back, t => t.R - 1), cost: jnSum(back.filter(t => t.riskMoney > 0), t => (t.R - 1) * t.riskMoney), ids: back.map(t => t.id),
+      line: `You keep ${Math.round(100 * jnAvg(g.map(t => t.kept)))}% of the best move on average` }; });
+  const lossClose = T.filter(t => t.closed && (t.net != null && isFinite(t.net) ? t.net < 0 : jnRok(t) && t.R < 0)).map(t => t.closed);
+  const offList = t => { const d = D[jnTKey(t)]; return !!(d && Array.isArray(d.markets) && d.markets.length && !d.markets.map(jnMk).includes(jnMk(t.sym))); };
+  const gamble = T.filter(t => t.setup === null || offList(t) || lossClose.some(c => c <= t.opened && t.opened - c <= 30 * 60e3));
+  row("gamble", "Trading without a setup", gamble, g => {
+    const v = vs(g, T.filter(t => t.setup && typeof t.setup === "object" && !g.includes(t))); return { costR: v.costR, cost: v.cost, line: `${jnSg(v.avg)}R a trade against ${jnSg(v.bavg)}R on setup trades` }; });
+  row("session", "Outside your sessions", ss.length ? T.filter(t => t.session && !ss.includes(t.session)) : [], g => {
+    const v = vs(g, T.filter(t => ss.includes(t.session))); return { costR: v.costR, cost: v.cost, line: `${jnSg(v.avg)}R a trade against ${jnSg(v.bavg)}R in ${jnList(ss)}` }; });
+  row("click", "Placed after your rules asked", T.filter(t => t.askedOnce && t.askedOnce.placed), g => {
+    const v = vs(g, others(g)), c = (cancelled || []).length;
+    return { costR: v.costR, cost: v.cost, line: `${jnSg(jnSum(g.filter(jnRok), t => t.R))}R on these · You cancelled ${many(c, "time")}` }; });
+  const noted = t => !!(t.why || t.next || t.notes || (t.mistakes || []).length || (t.moods || []).length || t.stars);
+  const done = {}; Object.entries(D).forEach(([k, d]) => { if (d && d.afterAt) done[k] = true; });
+  row("journal", "Journaling", T, g => ({ costR: 0, cost: 0, line: `Notes on ${Math.round(100 * g.filter(noted).length / g.length)}% of trades · review streak ${many(jnStreak(done, tdKey(now)), "day")}` }));
+  const rank = h => h.k === "journal" ? 2 : h.costR != null ? 0 : 1;
+  return out.sort((a, b) => rank(a) - rank(b) || (a.costR || 0) - (b.costR || 0));
+}
+const JN_ORD = { session: [...SESS_NAMES.map(x => x[0]), "Off-hours", "Unknown"], dow: [...JN_DOW.slice(1), "Sunday"], riskBand: ["Under 1%", "1–2%", "Over 2%", "Unknown"], openBand: ["1", "2", "3+", "Unknown"] };
+function jnSplits(trades, by, days = {}) {                              // Break it down: [{ label, n, winRate, avgR, totR }]
+  const lab = t => {
+    if (by === "session") return [t.session || "Unknown"];
+    if (by === "setup") return [t.setup && typeof t.setup === "object" ? `${t.setup.model || "Setup"}${t.setup.grade ? " " + t.setup.grade + "-grade" : ""}` : t.setup === null ? "No setup" : "Unknown"];
+    if (by === "market") return [t.name || t.sym || "Unknown"];
+    if (by === "dow") return [JN_DOW[new Date(jnTKey(t) * 864e5).getUTCDay()]];
+    if (by === "riskBand") return [t.riskPct == null || !isFinite(t.riskPct) ? "Unknown" : t.riskPct < 1 ? "Under 1%" : t.riskPct <= 2 ? "1–2%" : "Over 2%"];
+    if (by === "openBand") return [t.openAtEntry == null || !isFinite(t.openAtEntry) ? "Unknown" : t.openAtEntry + 1 >= 3 ? "3+" : String(t.openAtEntry + 1)];
+    if (by === "mood") return [...new Set([...(t.moods || []), ...(((days || {})[jnTKey(t)] || {}).feel || [])])];
+    return [];
+  };
+  const G = new Map(); for (const t of trades || []) for (const l of lab(t)) { if (!G.has(l)) G.set(l, []); G.get(l).push(t); }
+  const ord = JN_ORD[by];
+  return [...G].map(([label, a]) => { const rs = a.filter(jnRok), tot = jnSum(rs, t => t.R); return { label, n: a.length, winRate: a.filter(jnWin).length / a.length, avgR: rs.length ? tot / rs.length : null, totR: tot }; })
+    .sort((x, y) => ord ? ord.indexOf(x.label) - ord.indexOf(y.label) : y.n - x.n);
+}
+function jnWorking(trades, rules = JN_RULES_DEF) {                      // What's working: up to 4 splits above the overall average, and plan-only against all
+  const T = trades || [], rs = T.filter(jnRok), all = rs.length ? jnSum(rs, t => t.R) / rs.length : null, out = [];
+  if (all == null) return out;
+  const title = { riskBand: l => `Risk ${l}`, openBand: l => `${l} open at entry` }, c = [];
+  for (const by of ["session", "setup", "market", "dow", "riskBand", "openBand"]) for (const x of jnSplits(T, by)) if (x.n >= 5 && x.avgR != null && x.avgR > all && x.label !== "Unknown") c.push({ ...x, title: (title[by] || (l => l))(x.label) });
+  c.sort((a, b) => b.avgR - a.avgR).slice(0, 4).forEach(x => out.push({ title: x.title, line: `${jnSg(x.avgR)}R average on ${x.n} trades` }));
+  const pl = rs.filter(t => jnScore(t, rules) === 100);
+  if (pl.length >= 5) out.push({ title: "Your plan", line: `Plan-only trades: ${jnSg(jnSum(pl, t => t.R) / pl.length)}R against ${jnSg(all)}R for all` });
+  return out;
+}
+function jnNoteReads(days, trades, rules = JN_RULES_DEF) {             // What your notes are telling you: up to 4 sentences, each with at least 5 days on each side
+  const D = days || {}, T = trades || [], byDay = {}, out = [];
+  for (const t of T) (byDay[jnTKey(t)] = byDay[jnTKey(t)] || []).push(t);
+  const keys = Object.keys(D).map(Number).filter(isFinite).sort((a, b) => a - b), dd = k => D[k] || {};
+  const dayR = k => jnSum((byDay[k] || []).filter(jnRok), t => t.R), score = t => jnScore(t, rules);
+  const broke = k => (byDay[k] || []).some(t => { const x = score(t); return x != null && x < 100; });
+  const ticked = (k, w) => (dd(k).feel || []).some(f => w.includes(f));
+  const bad = keys.filter(k => ticked(k, ["Tired", "Rushed", "Stressed"])), good = keys.filter(k => !bad.includes(k) && ticked(k, ["Rested", "Calm"]));
+  if (bad.length >= 5 && good.length >= 5) out.push(`On days you ticked Tired, Rushed or Stressed you made ${jnSg(jnAvg(bad.map(dayR)))}R a day on average, and broke a rule on ${bad.filter(broke).length} of ${bad.length} of them. On Rested or Calm days: ${jnSg(jnAvg(good.map(dayR)))}R.`);
+  const dsc = k => jnAvg((byDay[k] || []).map(score).filter(x => x != null));
+  const early = k => { const d = dd(k); return !!(d.plan && String(d.plan).trim() && d.beforeAt != null && isFinite(d.beforeAt) && tdKey(d.beforeAt) < k); };   // written before that day's Asia open
+  const tk = keys.filter(k => dsc(k) != null), p1 = tk.filter(early), p0 = tk.filter(k => !early(k));
+  if (p1.length >= 5 && p0.length >= 5) out.push(`Days with a plan written before Asia scored ${Math.round(jnAvg(p1.map(dsc)))} on plan, against ${Math.round(jnAvg(p0.map(dsc)))} on days without one.`);
+  const did = keys.filter(k => dd(k).did);
+  if (did.length >= 5) out.push(`You did your one thing on ${did.filter(k => dd(k).did === "Yes").length} of ${did.length} days.`);
+  const tags = {}; T.forEach(t => (t.mistakes || []).forEach(m => (tags[m] = tags[m] || []).push(t)));
+  const top = Object.entries(tags).sort((a, b) => b[1].length - a[1].length)[0];
+  if (top && top[1].length >= 5) out.push(`"${top[0]}" is your most common mistake (${top[1].length} trades, ${jnSg(jnSum(top[1].filter(jnRok), t => t.R))}R).`);
+  return out.slice(0, 4);
+}
 const inTxt = ms => { const m = Math.round(Math.abs(ms) / 60e3), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60; return d ? `${d}d ${h}h` : h ? `${h}h ${mm}m` : `${mm}m`; };
 const CB_DECISION = /\b(rate|statement|policy decision)\b/i, CB_NOT_DECISION = /minutes|votes|speaks|speech|testimony|press conference|report|accounts|summary of opinions|hearing/i;   // a decision, not its minutes or a speech
 // Governing Council monetary policy meetings (ecb.europa.eu) and MPC dates (bankofengland.co.uk), read 2026-12-10
@@ -14186,7 +14292,6 @@ function fcWeekLine(now = Date.now()) {                // Trading day, This week
 function fcLineBind(el) { el.querySelectorAll("[data-fcs]").forEach(b => b.onclick = () => openChart(b.dataset.fcs)); el.querySelectorAll("[data-fcweek]").forEach(b => b.onclick = fcOpenCard); }
 </script>
 <script id="journal">/* ===================== Journal: your trades and days, kept on your journal server (api/journal.js) and cached here ===================== */
-const JN_RULES_DEF = { pairRisk: 2, maxOpen: 2, sessions: ["Asia", "London"], sitOut: true };
 const JN_REM_DEF = { before: { on: false, at: "07:45" }, after: { on: false, at: "18:30" } };
 const jnQEmpty = () => ({ trades: {}, days: {}, settings: null, open: {}, cancelled: [] });
 const JN = { settings: {}, trades: {}, days: {}, open: {}, cancelled: [], loaded: new Set(), q: jnQEmpty(), qAt: 0, err: "", flushT: null, retryT: null, cacheT: null, dirtyM: new Set(), flushing: null };

@@ -13,7 +13,8 @@ def check(name, ok, info=""):
 async def open_app(ctx, opts=OPTS, ct=True):
     pg = await ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     reqs = []; pg.on("request", lambda r: reqs.append(r.url))
-    await pg.route_web_socket("wss://fstream.binance.com/stream", lambda ws: None)
+    def bin_ws(ws): ws.on_message(lambda m: reqs.append("ws:" + str(m)))      # what the page subscribes to on the exchange's live stream
+    await pg.route_web_socket("wss://fstream.binance.com/stream", bin_ws)
     await pg.route_web_socket("wss://contract.mexc.com/edge", mx_ws_handler)
     await pg.route_web_socket(re.compile(r"wss://(live|demo)\.ctraderapi\.com:5036.*"), ct_handler(opts))
     await pg.goto("http://localhost:8765/")
@@ -126,6 +127,7 @@ async def part2(b):
 
 SEED3 = """() => { localStorage.setItem('finder-chart-wl', JSON.stringify(['BTCUSDT', 'XAUUSDT', 'MX:NAS100_USDT', 'MX:KOSPI_USDT']));
   localStorage.setItem('finder-drawings', JSON.stringify({ XAUUSDT: [{ id: 'd1', type: 'hline', pts: [{ t: Date.now() - 864e5, p: 4000 }], s: {} }] }));
+  localStorage.setItem('altscan-watch', JSON.stringify({ coins: { XAUUSDT: { note: '', added: 1, setupAlert: true, seen: [] } }, alerts: [{ id: 'p1', sym: 'MX:XAU_USDT', price: 1, dir: 'above', created: 1, fired: false }] }));
   localStorage.setItem('finder-chart-alerts', JSON.stringify([{ id: 'a1', sym: 'QQQUSDT', tf: '1h', L: { k: 'price' }, op: 'cross', R: { k: 'val', v: 1 }, trig: 'once', on: true, n: 0, fired: 0, created: 1 }])); }"""
 MIG = """() => ({ wl: CHW, draw: Object.keys(CHD).filter(k => CHD[k].length), d: (CHD['CT:XAUUSD'] || []).map(d => d.id), a: CHA.map(a => a.sym),
   tabs: TB.list.filter(t => t.kind === 'chart').map(t => t.ch.sym), bell: NC.filter(n => /^Moved to your broker/.test(n.title)).map(n => n.title) })"""
@@ -138,17 +140,25 @@ async def part3(b):
     await pg.reload(); await ready(pg); reqs.clear()
     await q("() => tbActivate(TB.list.find(t => t.kind === 'chart' && t.ch.sym === 'XAUUSDT').id)"); await asyncio.sleep(3)
     msg = await q("() => CHP.filter(P => P.chart && !P.msg.hidden).map(P => P.msg.textContent).join(' | ')")
-    bad = [u for u in reqs if "binance" in u and "XAUUSDT" in u]
+    bad = [u for u in reqs if ("binance" in u and "XAUUSDT" in u) or (u.startswith("ws:") and "xauusdt" in u.lower())]
     check("OLD_TAB_NO_CT", "Connect cTrader to see this market" in msg and not bad and not errs, [msg[:160], bad[:2], errs[:2]])
     await q("() => localStorage.setItem('finder-ctrader', JSON.stringify({ clientId: 'cid', clientSecret: 'sec', accessToken: 'tok' }))")
     await pg.reload(); await ready(pg)
     ok = await wait(pg, "() => CT.state === 'ready' && !!localStorage.getItem('finder-ct-only')", 90)
     m = await q(MIG)
     check("MIGRATE", ok and m["wl"] == ["BTCUSDT", "CT:XAUUSD", "CT:NAS100"] and m["draw"] == ["CT:XAUUSD"] and m["d"] == ["d1"] and m["a"] == ["CT:NAS100"] and m["tabs"] == ["BTCUSDT", "CT:XAUUSD"], m)
-    check("MIGRATE_BELL", m["bell"] == ["Moved to your broker: 4 · no match: KOSPI"], m["bell"])
+    check("MIGRATE_BELL", m["bell"] == ["Moved to your broker: 6 · no match: KOSPI"], m["bell"])
+    await wait(pg, "() => !!MACRO.by['CT:XAUUSD']", 120)
+    w = await q("() => checkPrices().then(() => ({ coins: Object.keys(WL.coins), a: WL.alerts.map(a => a.sym), fired: !!WL.alerts[0].fired, saved: JSON.parse(localStorage.getItem('altscan-watch')).alerts[0].sym }))")
+    check("WATCH_MIGRATES", w["coins"] == ["CT:XAUUSD"] and w["a"] == ["CT:XAUUSD"] and w["saved"] == "CT:XAUUSD" and w["fired"], w)
     await pg.reload(); await ready(pg); await wait(pg, "() => CT.state === 'ready'", 90); await asyncio.sleep(2)
     m2 = await q(MIG)
     check("MIGRATE_ONCE", len(m2["bell"]) == 1 and m2["wl"] == m["wl"], m2["bell"])
+    t4 = await q("""async () => { const calls = [], keep = window.mxtReq; window.mxtReq = async (...a) => { calls.push(a); return {}; };   // a stub: nothing leaves the page
+      let err = ''; try { await mxtPlace({ sym: 'XAUUSDT', side: 'buy', type: 'market', contracts: 1, price: 4000 }); } catch (e) { err = e.message; }
+      window.mxtReq = keep;
+      return { v: [trVenue('XAUUSDT'), trVenue('MX:XAU_USDT'), trVenue('BTCUSDT')], typed: trResolveSym('XAU'), err, calls: calls.length }; }""")
+    check("TICKET_CRYPTO_ONLY", t4["v"] == ["ct", "ct", "mx"] and t4["typed"] == "CT:XAUUSD" and "broker" in t4["err"] and t4["calls"] == 0, t4)
     await q("() => SYNC_PARTS.draw.set({ ...CHD, 'MX:XAU_USDT': [{ id: 'd2', type: 'hline', pts: [{ t: Date.now() - 864e5, p: 4010 }], s: {} }] })")
     s3 = await q("() => ({ keys: Object.keys(CHD).filter(k => CHD[k].length), d: (CHD['CT:XAUUSD'] || []).map(d => d.id), saved: Object.keys(JSON.parse(localStorage.getItem('finder-drawings'))) })")
     check("SYNC_IN_MIGRATES", "MX:XAU_USDT" not in s3["keys"] and "MX:XAU_USDT" not in s3["saved"] and "d2" in s3["d"], s3)

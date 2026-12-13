@@ -46,5 +46,5 @@ T("NAME_MAP", () => {
 const LIST = [{ name: "Gold", x: { symbolName: "XAUUSD" } }, { name: "Nasdaq 100", x: { symbolName: "NAS100" } }, { name: "EUR/USD", x: { symbolName: "EURUSD" } }];
 T("MAP_OK", () => check("MAP_OK", F.ctOnlyMap("XAUUSDT", LIST) === "CT:XAUUSD" && F.ctOnlyMap("MX:NAS100_USDT", LIST) === "CT:NAS100" && F.ctOnlyMap("MX:EUR_USDT", LIST) === "CT:EURUSD"));
 T("MAP_MISSING", () => check("MAP_MISSING", F.ctOnlyMap("MX:KOSPI_USDT", LIST) === null && F.ctOnlyMap("SMHUSDT", LIST) === null && F.ctOnlyMap("MX:AAPLSTOCK_USDT", LIST) === null));
-T("MAP_CRYPTO", () => check("MAP_CRYPTO", F.ctOnlyMap("ETHUSDT", LIST) === undefined && F.ctOnlyMap("CT:XAUUSD", LIST) === undefined && F.ctOnlyMap("BTC_USDT", LIST) === undefined));
+T("MAP_CRYPTO", () => check("MAP_CRYPTO", F.ctOnlyMap("ETHUSDT", LIST) === undefined && F.ctOnlyMap("CT:XAUUSD", LIST) === undefined && F.ctOnlyMap("BTC_USDT", LIST) === undefined && F.ctOnlyMap("DIAUSDT", LIST) === undefined));   // DIA is a crypto coin, not the Dow ETF
 if (bad) process.exitCode = 1;

@@ -515,7 +515,86 @@ async def part8(b):
     check("PHONE: no sideways scroll on a phone", r[2] == "journal" and r[0] <= r[1], r)
     await ctx.close()
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8}
+# ---- part 9: one trade ----
+KL9 = """(() => { window.__kl = []; window.ctKlines = async (sym, iv, limit, keep, toMs) => {      // fake candles on any timeframe, logged
+  window.__kl.push([sym, iv, limit]); const ms = CT_MS[iv], end = Math.floor((toMs || Date.now()) / ms) * ms, K = { t: [], o: [], h: [], l: [], c: [], qv: [] };
+  for (let i = limit - 1; i >= 0; i--) { const t = end - i * ms, p = 1.08 + 0.002 * Math.sin(t / (ms * 7)), q = p + 0.0002 * Math.cos(t / ms);
+    K.t.push(t); K.o.push(p); K.c.push(q); K.h.push(Math.max(p, q) + 0.0003); K.l.push(Math.min(p, q) - 0.0003); K.qv.push(0); }
+  return K; }; })()"""
+def store9(jst, now_ms):
+    o = now_ms - 2 * 86400000
+    base = {"sym": "CT:EURUSD", "name": "EUR/USD", "venue": "ct", "live": True, "acct": "900777", "dir": "buy", "entry": 1.08, "exit": 1.0815, "volume": 1000000,
+            "session": "London", "setup": {"model": "NBB", "grade": "A"}, "pairRiskPct": 1, "openAtEntry": 0, "news": None, "aots": True}
+    T = {
+      "ct:L:900777:9001": {**base, "opened": o, "closed": o + 3 * 3600000, "stop": 1.079, "stopSrc": "placed", "riskMoney": 100, "net": 150, "R": 1.5,
+                           "best": 1.0825, "bestAt": o + 2 * 3600000, "worst": 1.0795, "worstAt": o + 1800000, "mfeR": 2.5, "maeR": -0.5, "kept": 0.6},
+      "ct:L:900777:9002": {**base, "opened": o + 5 * 3600000, "closed": o + 7 * 3600000, "stop": None, "stopSrc": None, "riskMoney": None, "net": 15, "R": None},   # 10,000 units × 0.0015
+      "ct:L:900777:9003": {**base, "opened": o + 9 * 3600000, "closed": o + 11 * 3600000, "stop": 1.079, "stopSrc": "placed", "riskMoney": 100, "net": 100, "R": 1.0,
+                           "best": 1.0815, "bestAt": o + 10 * 3600000, "worst": 1.0798, "worstAt": o + 9.5 * 3600000, "mfeR": 1.5, "maeR": -0.2, "kept": 0.67, "stopMoved": True},
+    }
+    for k, t in T.items():
+        t["month"] = time.strftime("%Y-%m", time.gmtime((t["closed"] + 8 * 3600000) / 1000)); jst["store"]["trades"][k] = t
+    return T
+async def part9(b):
+    print("9) one trade")
+    jst = journal_state(); T = store9(jst, int(time.time() * 1000)); A, B, C = list(T)
+    ctx, pg, *_ = await open_app(b, jst=jst, hash="overview")
+    E = lambda js: pg.evaluate(js)
+    await E("() => { try { localStorage.removeItem('finder-jn-trade'); } catch (e) {} }"); await E("() => " + KL9)
+    await wait(pg, "() => JN.loaded.size > 0", 15)
+    await pg.evaluate("id => jnOpenTrade(id)", A)
+    ok = await wait(pg, "() => !!document.querySelector('#jnMain svg path.jntl')", 20)
+    r = await E("() => [document.getElementById('jnPage').innerText, location.hash]")
+    check("OPEN: the trade page shows the market, its R and the plan score", ok and "EUR/USD" in r[0] and "+1.5R" in r[0] and "Plan" in r[0] and r[1] == "#journal/" + A.replace(":", "%3A"), [ok, r[0][:160], r[1]])
+    r = await E("""() => { const s = document.querySelector('#jnMain svg'), p = s.querySelector('path.jntl'), m = p.getAttribute('d').match(/M([\\d.]+),([\\d.]+)L([\\d.]+),([\\d.]+)/), t = JN.trades[JNV.view];
+      const Y = v => +s.dataset.top + (+s.dataset.bot - +s.dataset.top) * (+s.dataset.hi - v) / (+s.dataset.hi - +s.dataset.lo), dot = s.querySelector('circle.jnin');
+      return { dash: p.getAttribute('stroke-dasharray'), y1: +m[2], y2: +m[4], w1: Y(t.entry), w2: Y(t.exit), x1: +m[1], cx: +dot.getAttribute('cx') }; }""")
+    check("LINE: a dashed line from the entry to the exit, at their prices", bool(r["dash"]) and abs(r["y1"] - r["w1"]) <= 2 and abs(r["y2"] - r["w2"]) <= 2 and abs(r["x1"] - r["cx"]) <= 2, r)
+    r1 = await E("() => [document.getElementById('jnRan').getAttribute('aria-pressed'), !!document.querySelector('#jnMain path.jnbest')]")
+    await E("() => document.getElementById('jnRan').click()"); await asyncio.sleep(0.3)
+    r2 = await E("() => [document.getElementById('jnRan').getAttribute('aria-pressed'), !!document.querySelector('#jnMain path.jnbest')]")
+    await pg.evaluate("id => jnOpenTrade(id)", C); await wait(pg, "() => !!document.querySelector('#jnMain svg path.jntl')", 10)
+    r3 = await E("() => [document.getElementById('jnRan').getAttribute('aria-pressed'), !!document.querySelector('#jnMain path.jnbest')]")
+    check("RAN_DEFAULT: How far it ran is on when a trade opens; a click hides it", r1 == ["true", True] and r2 == ["false", False] and r3 == ["true", True], [r1, r2, r3])
+    t = await E("() => document.getElementById('jnPage').innerText")
+    check("PARTIAL_LINE: best +1.5R → no partial-close sentence", "partial close" not in t.lower(), t[t.find("How you got out"):][:200])
+    await pg.evaluate("id => jnOpenTrade(id)", A); await wait(pg, "() => !!document.querySelector('#jnMain svg path.jntl')", 10)
+    t = await E("() => document.getElementById('jnPage').innerText")
+    check("…best +2.5R → the partial-close sentence", "partial close" in t.lower(), t[t.find("How you got out"):][:200])
+    await E("() => { window.__kl = []; JNC.clear(); document.querySelector('[data-jntf=\"1H\"]').click(); }")       # the 1H mini had the candles: ask afresh
+    ok = await wait(pg, "() => window.__kl.some(x => x[1] === '1h')", 10)
+    r = await E("() => [JSON.parse(localStorage.getItem('finder-jn-trade') || '{}').tf, document.querySelector('[data-jntf=\"1H\"]').getAttribute('aria-pressed')]")
+    r2 = await E("() => [...document.querySelectorAll('.jnmini .jnminit')].map(x => x.textContent)")
+    check("MINIS: three small charts, 1H, 4H and Daily by default", r2 == ["1H", "4H", "Daily"], r2)
+    await E("() => document.querySelector('[data-jnmini=\"1\"][data-tf=\"5m\"]').click()"); await asyncio.sleep(0.3)
+    r3 = await E("() => [JSON.parse(localStorage.getItem('finder-jn-trade') || '{}').minis, [...document.querySelectorAll('.jnmini .jnminit')].map(x => x.textContent), [...document.querySelectorAll('.jnmini .jntfread')].length]")
+    check("…changing the middle one to 5m is saved, each with its one-line read", r3[0] == ["1H", "5m", "Daily"] and r3[1] == ["1H", "5m", "Daily"] and r3[2] == 3, r3)
+    await pg.reload(); await asyncio.sleep(1.5); await wait(pg, "() => !!document.querySelector('[data-jntf]')", 15)
+    r4 = await E("() => [page, JNV.view, document.querySelector('[data-jntf=\"1H\"]').getAttribute('aria-pressed')]")
+    check("TF: 1H asks for 1H candles and stays 1H after a reload (the link reopens the trade)", ok and r == ["1H", "true"] and r4 == ["journal", A, "true"], [ok, r, r4])
+    await E("() => " + KL9)
+    await E("() => { const i = document.getElementById('jnWhy'); i.value = 'Clean NBB retest at London'; i.dispatchEvent(new Event('change', { bubbles: true })); }")
+    await E("() => document.querySelector('[data-jnmis=\"Chased the entry\"]').click()")
+    await E("() => jnFlush()"); await asyncio.sleep(1)
+    st = jst["store"]["trades"][A]
+    check("NOTES: Why you took it and a mistake are saved to the journal", st.get("why") == "Clean NBB retest at London" and st.get("mistakes") == ["Chased the entry"], {k: st.get(k) for k in ("why", "mistakes")})
+    await pg.evaluate("id => jnOpenTrade(id)", C); await asyncio.sleep(0.5)
+    r = await E("() => { const b = document.querySelector('[data-jnmis=\"Moved my stop\"]'); return [b.classList.contains('hint'), b.classList.contains('on')]; }")
+    check("…Moved my stop is pointed out (not ticked) when the stop moved", r == [True, False], r)
+    await pg.evaluate("id => jnOpenTrade(id)", B); await asyncio.sleep(0.5)
+    t = await E("() => document.getElementById('jnPage').innerText")
+    has = "What was your stop?" in t
+    await E("() => { const i = document.getElementById('jnStop'); i.value = '1.079'; i.dispatchEvent(new Event('change', { bubbles: true })); }"); await asyncio.sleep(0.5)
+    r = await pg.evaluate("id => { const t = JN.trades[id]; return [t.stop, t.stopSrc, t.R, jnScore(t, jnRules()), document.querySelector('#jnPage .jnhead').innerText]; }", B)
+    check("TYPED_STOP: no stop → 'What was your stop?'; typing one gives the trade its R and plan score", has and r[0] == 1.079 and r[1] == "typed" and r[2] is not None and abs(r[2] - 1.5) < 0.01 and r[3] is not None and "+1.5R" in r[4], [has, r])
+    await E("() => { window.__tw = null; twShow = (r, tab) => { window.__tw = [r, tab]; }; }")
+    await pg.evaluate("id => jnOpenTrade(id)", A); await asyncio.sleep(0.3)
+    await E("() => document.getElementById('jnOnChart').click()"); await asyncio.sleep(0.5)
+    r = await E("() => [window.__tw, page]")
+    check("OPEN_CHART: Open on the chart marks the trade there", r[0] is not None and r[0][1] == "hist" and r[0][0]["entry"] == 1.08 and r[0][0]["sym"] == "EURUSD" and r[1] == "charts", r)
+    await ctx.close()
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

@@ -1111,6 +1111,18 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .jntbl tr[data-jt]{cursor:pointer}.jntbl tr[data-jt]:hover{background:var(--hover)}.jnflag{font-size:11px;color:var(--amber)}
 .jnrules{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;font-size:13px}.jnrules input[type=number]{width:64px}.jnrules label{display:flex;gap:6px;align-items:center}
 @media (max-width:760px){.jntiles{grid-template-columns:repeat(2,minmax(0,1fr))}.jngrid{grid-template-columns:minmax(0,1fr)}.jncard .calbtns{margin-left:0}.jntile .jnval{font-size:17px}}
+.jnhead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline}.jnhead h2{margin:0}.jnhead .jnnav{margin-left:auto;display:flex;gap:6px}
+.jnchip{display:inline-block;padding:2px 8px;border-radius:10px;background:var(--pill);font-size:12px;color:var(--strong)}
+.jnbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.jnbar .calviews{display:inline-flex}
+.jnsvg svg{width:100%;display:block;background:var(--panel);border-radius:8px}.jnsvg text{font-size:11px;fill:var(--mute)}.jnsvg text.lbl{fill:var(--strong)}
+.jnminis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.jnmini{min-width:0}.jnmini .calviews button{padding:2px 6px;font-size:11px}
+.jnminit{font-weight:650;color:var(--strong);margin-right:6px}.jntfread{font-size:12px;color:var(--mute);margin-top:4px}
+.jnkv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:13px}.jnkv>span:nth-child(odd){color:var(--mute)}
+.jnchecks{list-style:none;padding:0;margin:0;font-size:13px}.jnchecks li{padding:3px 0}.jnchecks b{display:inline-block;width:18px}
+.jnnotes label{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 3px}.jnnotes input[type=text],.jnnotes textarea{width:100%;box-sizing:border-box}
+.jnpills{display:flex;flex-wrap:wrap;gap:6px}.jnpills button{border:1px solid var(--line);background:none;color:var(--text);border-radius:14px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+.jnpills button.on{background:var(--accent);border-color:var(--accent);color:#fff}.jnpills button.hint{border-color:var(--amber);color:var(--amber)}.jnpills button.hint.on{color:#fff}
+@media (max-width:760px){.jnminis{grid-template-columns:minmax(0,1fr)}.jnhead .jnnav{margin-left:0}}
 .qtbox.compact>:not(.qtbar):not(.qtset):not(#qtPend):not(#qtWarn),.qtbox.compact>#qtWarn:empty{display:none}
 #chQtBtn.on{border-color:var(--accent);color:var(--accent)}
 .trlevauto.on{border-color:var(--accent);color:var(--accent)}
@@ -14672,7 +14684,8 @@ function renderJournal() {
   const el = $("jnPage"); if (!el) return;
   if (!authOn()) { el.innerHTML = ""; return; }
   jnHashNow();
-  if (JNV.view) { const f = JN_SUB[JNV.view === "day" ? "day" : "trade"]; if (f) { try { f(el); return; } catch (e) {} }
+  if (JNV.view) { const a = document.activeElement; if (a && el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.dataset.jnkeep !== "0") return;   // don't redraw under what you're typing
+    const f = JN_SUB[JNV.view === "day" ? "day" : "trade"]; if (f) { try { f(el); return; } catch (e) {} }
     el.innerHTML = `<div class="momohead"><button class="btn sm" data-jnback>‹ Journal</button></div><div class="empty">Loading…</div>`; jnBind(el); return; }
   const need = jnRangeMonths(JNV.range).filter(m => !JN.loaded.has(m) && !JNA.asked.has(m));
   if (need.length) { need.forEach(m => JNA.asked.add(m)); jnLoad(need); }
@@ -14716,6 +14729,153 @@ function jnBind(el) {
   el.querySelectorAll("[data-jnauth]").forEach(b => b.onclick = () => authMenu(b));
   const rl = el.querySelector("#jnRules"); if (rl) rl.addEventListener("change", () => { jnSaveRules(); renderJournal(); });
 }
+/* ---- one trade (#journal/<trade id>): the chart drawer, other timeframes, how you got out, what was logged, your notes ---- */
+const JN_TF = { "5m": "5m", "15m": "15m", "1H": "1h", "4H": "4h", "Daily": "1d" }, JNT_KEY = "finder-jn-trade";
+const JNT = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem(JNT_KEY) || "{}") || {}; } catch (e) {}
+  const ok = x => Object.prototype.hasOwnProperty.call(JN_TF, x);
+  return { tf: ok(v.tf) ? v.tf : "15m", minis: Array.isArray(v.minis) && v.minis.length === 3 && v.minis.every(ok) ? v.minis : ["1H", "4H", "Daily"], ran: true, cur: null }; })();
+function jntSave() { try { localStorage.setItem(JNT_KEY, JSON.stringify({ tf: JNT.tf, minis: JNT.minis })); } catch (e) {} }
+const JN_MISTAKES = ["Closed too early", "Moved my stop", "Chased the entry", "Too big", "Revenge trade"], JN_MOODS = ["Calm", "Confident", "Nervous", "Bored", "Frustrated"];
+const JNC = new Map();                                    // candles per trade and timeframe, for this session: key → { p, k, err }
+function jnIvMs(tf) { const iv = JN_TF[tf] || tf; return (typeof MX_IVMS !== "undefined" && MX_IVMS[iv]) || CT_MS[iv] || 900e3; }
+function jnCandles(trade, tf) {                           // → [[t, o, h, l, c]]: 130 candles before the entry (the 20/50/100 need them), the trade, 15 after the exit
+  const key = trade.id + "|" + tf, hit = JNC.get(key); if (hit) return hit.p;
+  const iv = JN_TF[tf] || tf, ms = jnIvMs(tf), from = trade.opened - 130 * ms, to = Math.min(Date.now(), (trade.closed || Date.now()) + 16 * ms);
+  const n = Math.min(1500, Math.ceil((to - from) / ms) + 2), o = {};
+  o.p = (async () => {
+    if (trade.venue === "mx") return (await mxKlinesF(String(trade.sym).replace(/^MX:/, ""), iv, from, to)).map(r => r.slice(0, 5));
+    const k = await ctKlines(String(trade.sym).startsWith("CT:") ? trade.sym : "CT:" + trade.sym, iv, n, true, to);
+    return k.t.map((x, i) => [x, k.o[i], k.h[i], k.l[i], k.c[i]]);
+  })().then(k => (o.k = k), e => { o.err = e && e.message || "no candles"; JNC.delete(key); throw e; });
+  JNC.set(key, o); return o.p;
+}
+const jnSma = (c, i, n) => { if (i + 1 < n) return null; let s = 0; for (let j = i - n + 1; j <= i; j++) s += c[j]; return s / n; };
+function jnEntryIdx(k, at) { let i = 0; for (let j = 0; j < k.length; j++) if (k[j][0] <= at) i = j; return i; }
+function jnVisible(k, trade) { const a = jnEntryIdx(k, trade.opened), b = jnEntryIdx(k, trade.closed || trade.opened); return k.slice(Math.max(0, a - 40), Math.min(k.length, b + 16)); }
+function jnTfRead(k, trade) {                             // one sentence: the 20/50/100 at the entry, and where in this view you came in
+  try {
+    if (!k || !k.length) return "";
+    const c = k.map(x => x[4]), i = jnEntryIdx(k, trade.opened), px = trade.entry || c[i], m = [20, 50, 100].map(n => jnSma(c, i, n));
+    const ma = m.some(v => v == null) ? "Not enough candles for the 20/50/100"
+      : px > m[0] && m[0] > m[1] && m[1] > m[2] ? "Price above the 20/50/100, stacked: AOTS"
+      : px < m[0] && m[0] < m[1] && m[1] < m[2] ? "Price below the 20/50/100, stacked: AOTS" : "Moving averages mixed";
+    const v = jnVisible(k, trade), hi = Math.max(...v.map(x => x[2])), lo = Math.min(...v.map(x => x[3])), at = hi > lo ? (px - lo) / (hi - lo) : .5;
+    return `${ma}. ${at >= .8 ? "Entered near the high of this view" : at <= .2 ? "Entered near the low of this view" : "Entered mid-range in this view"}.`;
+  } catch (e) { return ""; }
+}
+const jnPx = p => typeof fmtPrice === "function" ? fmtPrice(p) : String(p);
+function jnChart(el, o) {                                 // a read-only SVG of the trade: candles, in-trade shading, stop, entry → exit; with ran, how far it went each way
+  if (!el) return;
+  const t = o.trade, small = !!o.small, all = o.k || [];
+  if (!all.length) { el.innerHTML = `<div class="empty">No candles for this timeframe.</div>`; return; }
+  const k = jnVisible(all, t), n = k.length, W = small ? 320 : 820, H = small ? 160 : 320, L = 4, R = small ? 4 : 70, T = 10, B = small ? 8 : 20;
+  const ms = jnIvMs(o.tf || "15m"), cw = (W - L - R) / n, ran = !!o.ran && t.best != null && t.worst != null;
+  const ps = [...k.flatMap(x => [x[2], x[3]]), t.entry, t.exit, t.stop, ...(ran ? [t.best, t.worst] : [])].filter(v => v > 0 && isFinite(v));
+  let hi = Math.max(...ps), lo = Math.min(...ps); const pad = (hi - lo) * .04 || hi * .001; hi += pad; lo -= pad;
+  const Y = v => T + (H - T - B) * (hi - v) / (hi - lo);
+  const X = at => { let i = 0; for (let j = 0; j < n; j++) if (k[j][0] <= at) i = j; const f = Math.max(0, Math.min(1, (at - k[i][0]) / ms)); return L + (i + f) * cw; };
+  const f1 = v => v.toFixed(1), x0 = X(t.opened), x1 = t.closed ? X(t.closed) : W - R, win = (t.R != null ? t.R : t.net) >= 0;
+  let g = `<rect x="${f1(x0)}" y="${T}" width="${f1(Math.max(1, x1 - x0))}" height="${H - T - B}" fill="var(--blue)" opacity=".08"/>`;
+  k.forEach((c, i) => { const x = L + (i + .5) * cw, up = c[4] >= c[1], col = up ? "var(--green)" : "var(--red)", yo = Y(c[1]), yc = Y(c[4]);
+    g += `<line x1="${f1(x)}" x2="${f1(x)}" y1="${f1(Y(c[2]))}" y2="${f1(Y(c[3]))}" stroke="${col}" stroke-width="1"/><rect x="${f1(x - cw * .35)}" y="${f1(Math.min(yo, yc))}" width="${f1(Math.max(1, cw * .7))}" height="${f1(Math.max(1, Math.abs(yc - yo)))}" fill="${col}"/>`; });
+  if (t.stop > 0) g += `<line class="jnstop" x1="${f1(x0)}" x2="${f1(x1)}" y1="${f1(Y(t.stop))}" y2="${f1(Y(t.stop))}" stroke="var(--red)" stroke-width="1.5"/>${small ? "" : `<text x="${f1(x1 + 4)}" y="${f1(Y(t.stop) + 4)}">Stop ${jnPx(t.stop)}</text>`}`;
+  if (ran) {
+    const yE = Y(t.entry), lv = (v, c) => `<line x1="${L}" x2="${W - R}" y1="${f1(Y(v))}" y2="${f1(Y(v))}" stroke="${c}" stroke-dasharray="2 3" opacity=".6"/>`;
+    g += lv(t.entry, "var(--blue)") + lv(t.best, "#d4a72c") + lv(t.worst, "var(--red)");
+    g += `<path class="jnbest" d="M${f1(X(t.bestAt))},${f1(yE)}L${f1(X(t.bestAt))},${f1(Y(t.best))}" stroke="#d4a72c" stroke-width="2.5"/>`;
+    g += `<path class="jnworst" d="M${f1(X(t.worstAt))},${f1(yE)}L${f1(X(t.worstAt))},${f1(Y(t.worst))}" stroke="var(--red)" stroke-width="2.5"/>`;
+    if (!small) g += `<text class="lbl" x="${f1(Math.min(X(t.bestAt) + 6, W - R - 200))}" y="${f1(Y(t.best) - 6)}">Ran up to ${jnPx(t.best)}${t.mfeR != null ? " · " + jnSg(t.mfeR) + "R" : ""} · ${phtHM(t.bestAt)}</text>`
+      + `<text class="lbl" x="${f1(Math.min(X(t.worstAt) + 6, W - R - 220))}" y="${f1(Y(t.worst) + 14)}">Went against you to ${jnPx(t.worst)}${t.maeR != null ? " · " + jnSg(t.maeR) + "R" : ""} · ${phtHM(t.worstAt)}</text>`;
+  }
+  if (t.entry > 0 && t.exit > 0 && t.closed) g += `<path class="jntl" d="M${f1(x0)},${f1(Y(t.entry))}L${f1(x1)},${f1(Y(t.exit))}" stroke="var(--strong)" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/>`;
+  if (t.entry > 0) g += `<circle class="jnin" cx="${f1(x0)}" cy="${f1(Y(t.entry))}" r="${small ? 3 : 4.5}" fill="var(--blue)"/>${small ? "" : `<text class="lbl" x="${f1(Math.max(L, x0 - 90))}" y="${f1(Y(t.entry) - 8)}">Entry ${jnPx(t.entry)}</text>`}`;
+  if (t.exit > 0 && t.closed) g += `<circle class="jnout" cx="${f1(x1)}" cy="${f1(Y(t.exit))}" r="${small ? 3 : 4.5}" fill="${win ? "var(--green)" : "var(--red)"}"/>${small ? "" : `<text class="lbl" x="${f1(x1 + 6)}" y="${f1(Y(t.exit) - 8)}">Exit ${jnPx(t.exit)}</text>`}`;
+  if (!small) [hi - pad, (hi + lo) / 2, lo + pad].forEach(v => { g += `<text x="${W - R + 6}" y="${f1(Y(v) + 4)}">${jnPx(v)}</text>`; });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${jnEsc((t.name || t.sym) + " trade chart")}" data-hi="${hi}" data-lo="${lo}" data-top="${T}" data-bot="${H - B}">${g}</svg>`;
+}
+function jnDrawChart(el, trade, tf, opts, after) {        // from the cache at once, else when the candles arrive
+  const hit = JNC.get(trade.id + "|" + tf);
+  if (hit && hit.k) { jnChart(el, { k: hit.k, trade, tf, ...opts }); after && after(hit.k); return; }
+  el.innerHTML = `<div class="empty">Loading candles…</div>`;
+  jnCandles(trade, tf).then(k => { if (el.isConnected) { jnChart(el, { k, trade, tf, ...opts }); after && after(k); } },
+    e => { if (el.isConnected) el.innerHTML = `<div class="empty">Couldn't load the candles: ${jnEsc(e && e.message || "try again later")}.</div>`; });
+}
+function jnHeld(t) { if (!t.opened || !t.closed) return "—"; const m = Math.round((t.closed - t.opened) / 60e3), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+  return d ? `${d} d ${h} h` : h ? `${h} h ${m % 60} min` : `${m} min`; }
+function jnSetupText(st) { return st === "unknown" ? "Scanner not running" : st && typeof st === "object" ? `${st.model || "Setup"}${st.grade ? ", " + st.grade + "-grade" : ""}` : "None"; }
+function jnGotOut(t) {                                     // How you got out: best, worst, kept, and the sentence
+  const kept = jnAvg(Object.values(JN.trades).filter(x => x && x.closed && x.kept != null && isFinite(x.kept)).map(x => x.kept));
+  if (t.best == null) return `<div class="empty">${t.ranFail ? "Couldn't load the candles for this trade." : "Working out how far it ran…"}</div>`;
+  const pc = x => x == null || !isFinite(x) ? "—" : Math.round(x * 100) + "%";
+  let say = t.kept != null ? `You kept ${pc(t.kept)} of the best move.` : "With no stop, the R of the move isn't known.";
+  if (t.mfeR >= 2 && t.R != null) say += ` A partial close of half at +2R would have made ${jnSg(1 + t.R / 2)}R instead of ${jnSg(t.R)}R.`;
+  return `<div class="jntiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    ${jnTileHTML("BEST IT GOT", t.mfeR != null ? jnSg(t.mfeR) + "R" : jnPx(t.best), `${jnPx(t.best)} · ${phtHM(t.bestAt)}`, "up")}
+    ${jnTileHTML("WORST IT GOT", t.maeR != null ? jnSg(t.maeR) + "R" : jnPx(t.worst), `${jnPx(t.worst)} · ${phtHM(t.worstAt)}`, "dn")}
+    ${jnTileHTML("YOU KEPT", pc(t.kept), kept != null ? `your average is ${pc(kept)}` : "")}</div><p class="meta">${jnEsc(say)}</p>`;
+}
+function renderJnTrade(id, el = $("jnPage")) {
+  if (!el) return;
+  const t0 = JN.trades[id];
+  if (!t0) { if (!JNA.asked.has("all")) { JNA.asked.add("all"); jnLoad(jnRangeMonths("all")); }
+    el.innerHTML = `<div class="momohead"><button class="btn sm" data-jnback>‹ Journal</button></div><div class="empty">Looking for this trade in your journal…</div>`; jnBind(el); return; }
+  const t = { ...t0, id };
+  if (JNT.cur !== id) { JNT.cur = id; JNT.ran = true; }
+  const R = jnRules(), sc = jnPlanScore(jnChecks(t, R)), ord = Object.entries(JN.trades).filter(([, x]) => x && x.closed).sort((a, b) => a[1].closed - b[1].closed).map(([k]) => k), at = ord.indexOf(id);
+  const prev = at > 0 ? ord[at - 1] : null, next = at >= 0 && at < ord.length - 1 ? ord[at + 1] : null;
+  const venue = t.venue === "mx" ? "MEXC futures" : `cTrader ${t.live ? "live" : "demo"}${t.acct ? " · " + t.acct : ""}`;
+  const res = t.R != null && isFinite(t.R) ? `<b class="${jnCls(t.R)}">${jnSg(t.R)}R</b> <span class="meta">${jnMoney(t.net)}</span>` : `<b class="${jnCls(t.net)}">${jnMoney(t.net)}</b> <span class="meta">no stop: R not known</span>`;
+  const seg = (attr, cur, extra = "") => `<span class="calviews" role="group">${Object.keys(JN_TF).map(l => `<button data-${attr}="${l}" ${extra} class="${l === cur ? "on" : ""}" aria-pressed="${l === cur}">${l}</button>`).join("")}</span>`;
+  const news = t.news && t.news.state ? `${t.news.state === "sit" ? "Sit-out" : "Careful"}${t.news.label ? ": " + t.news.label : ""}` : t.news === undefined ? "Not known" : "Clear";
+  const kv = [["Setup", jnSetupText(t.setup)], ["Session", t.session || "Not known"], ["Risk", t.riskPct != null ? `${(+t.riskPct).toFixed(2)}% of the account${t.pairRiskPct != null ? ` · ${(+t.pairRiskPct).toFixed(2)}% on the pair` : ""}` : "Not known"],
+    ["Size", t.volume ? (t.venue === "mx" ? `${t.volume} contracts` : `${(t.volume / 100).toLocaleString("en-US")} units`) : "—"],
+    ["Trades open at entry", t.openAtEntry != null ? (t.openAtEntry ? `${t.openAtEntry} other${t.openAtEntry === 1 ? "" : "s"}` : "None other") : "Not known"],
+    ["Moving averages", t.aots === true ? "Beyond the 20/50/100, stacked (AOTS)" : t.aots === false ? "Not stacked" : "Not known"], ["News", news], ["Held", jnHeld(t)]];
+  const mis = t.mistakes || [], moods = t.moods || [];
+  el.innerHTML = `<div class="jnhead"><button class="btn sm" data-jnback>‹ Journal</button><h2>${jnEsc(t.name || t.sym)}</h2>
+      <b class="${t.dir === "buy" ? "up" : "dn"}">${t.dir === "buy" ? "Buy" : "Sell"}</b> ${res} <span class="jnchip">Plan ${sc.score == null ? "—" : sc.score}</span>
+      <span class="meta">${t.opened ? phtDay(t.opened) + " · " + phtHM(t.opened) : ""}${t.closed ? " → " + phtHM(t.closed) : ""} PHT · ${jnEsc(venue)}</span>
+      <span class="jnnav"><button class="btn sm" data-jnto="${jnEsc(prev || "")}" ${prev ? "" : "disabled"}>‹ Previous</button><button class="btn sm" data-jnto="${jnEsc(next || "")}" ${next ? "" : "disabled"}>Next ›</button></span></div>
+    <div class="jnbar">${seg("jntf", JNT.tf)}<button class="btn sm" id="jnRan" aria-pressed="${JNT.ran}">${JNT.ran ? "✓ " : ""}How far it ran</button><button class="btn sm" id="jnOnChart">Open on the chart</button></div>
+    <div class="jnsvg" id="jnMain"></div><p class="jntfread" id="jnMainRead"></p>
+    <h3 style="margin-top:14px">Other timeframes</h3>
+    <div class="jnminis">${JNT.minis.map((m, i) => `<div class="jnmini"><div class="jnbar"><span class="jnminit">${m}</span>${seg("jnmini", m, "").replace(/data-jnmini="([^"]+)"/g, `data-jnmini="${i}" data-tf="$1"`)}</div><div class="jnsvg" id="jnMini${i}"></div><div class="jntfread"></div></div>`).join("")}</div>
+    <div class="jngrid"><div><h3>How you got out</h3>${jnGotOut(t)}</div><div><h3>Logged for you</h3><div class="jnkv">${kv.map(([a, b]) => `<span>${a}</span><span>${jnEsc(b)}</span>`).join("")}</div></div></div>
+    <div class="jngrid"><div><h3>Plan check</h3><ul class="jnchecks">${jnChecks(t, R).map(c => `<li><b class="${c.ok === true ? "up" : c.ok === false ? "dn" : ""}">${c.ok === true ? "✓" : c.ok === false ? "✕" : "–"}</b>${jnEsc(c.text)}</li>`).join("")}</ul>
+        <p class="meta">${sc.score == null ? "No score yet" : `Score ${sc.score}${sc.of < 6 ? ` · score from ${sc.of} checks` : ""}`}</p></div>
+      <div class="jnnotes"><h3>Your notes on this trade</h3>
+        ${!(t.stop > 0) ? `<label for="jnStop">What was your stop?</label><input type="text" inputmode="decimal" id="jnStop" data-jnkeep="0" placeholder="The price you'd have been out at"><div class="meta" id="jnStopMsg"></div>` : ""}
+        <label for="jnWhy">Why you took it</label><input type="text" id="jnWhy" value="${jnEsc(t.why || "")}" maxlength="300">
+        <label for="jnNext">Next time, I'll</label><input type="text" id="jnNext" value="${jnEsc(t.next || "")}" maxlength="300">
+        <label>Mistakes</label><div class="jnpills">${JN_MISTAKES.map(m => `<button data-jnmis="${m}" class="${mis.includes(m) ? "on" : ""} ${m === "Moved my stop" && t.stopMoved ? "hint" : ""}" aria-pressed="${mis.includes(m)}" ${m === "Moved my stop" && t.stopMoved ? 'title="Your stop moved further away while this trade was open"' : ""}>${m}</button>`).join("")}</div>
+        <label>How you felt</label><div class="jnpills">${JN_MOODS.map(m => `<button data-jnmood="${m}" class="${moods.includes(m) ? "on" : ""}" aria-pressed="${moods.includes(m)}">${m}</button>`).join("")}</div>
+        <label>Your rating</label><div class="jnpills">${[1, 2, 3, 4, 5].map(n => `<button data-jnstar="${n}" class="${t.stars >= n ? "on" : ""}" aria-label="${n} of 5">★</button>`).join("")}</div>
+        <label for="jnNotes">Anything else (optional)</label><textarea id="jnNotes" rows="3" maxlength="2000">${jnEsc(t.notes || "")}</textarea></div></div>`;
+  jnBind(el);
+  jnDrawChart($("jnMain"), t, JNT.tf, { ran: JNT.ran }, k => { const r = $("jnMainRead"); if (r) r.textContent = jnTfRead(k, t); });
+  JNT.minis.forEach((m, i) => { const box = $("jnMini" + i); jnDrawChart(box, t, m, { small: true }, k => { const r = box && box.nextElementSibling; if (r) r.textContent = jnTfRead(k, t) || "—"; }); });
+  const put = f => jnPut("trades", id, f), tog = (a, v) => a.includes(v) ? a.filter(x => x !== v) : [...a, v];
+  el.querySelectorAll("[data-jntf]").forEach(b => b.onclick = () => { JNT.tf = b.dataset.jntf; jntSave(); renderJnTrade(id, el); });
+  el.querySelectorAll("[data-jnmini]").forEach(b => b.onclick = () => { JNT.minis[+b.dataset.jnmini] = b.dataset.tf; jntSave(); renderJnTrade(id, el); });
+  el.querySelectorAll("[data-jnto]").forEach(b => b.onclick = () => { if (b.dataset.jnto) jnOpenTrade(b.dataset.jnto); });
+  $("jnRan").onclick = () => { JNT.ran = !JNT.ran; renderJnTrade(id, el); };
+  $("jnOnChart").onclick = () => { try { goPage("charts"); twShow({ venue: t.venue === "mx" ? "MEXC" : "cTrader", sym: String(t.sym).replace(/^(CT|MX):/, ""), dir: t.dir === "buy" ? "Buy" : "Sell",
+    entry: t.entry, close: t.exit, opened: t.opened, closed: t.closed, net: t.net }, "hist"); } catch (e) {} };
+  ["why", "next", "notes"].forEach(f => { const i = $("jn" + f[0].toUpperCase() + f.slice(1)); if (i) i.addEventListener("change", () => put({ [f]: i.value.trim() })); });
+  el.querySelectorAll("[data-jnmis]").forEach(b => b.onclick = () => put({ mistakes: tog(JN.trades[id].mistakes || [], b.dataset.jnmis) }));
+  el.querySelectorAll("[data-jnmood]").forEach(b => b.onclick = () => put({ moods: tog(JN.trades[id].moods || [], b.dataset.jnmood) }));
+  el.querySelectorAll("[data-jnstar]").forEach(b => b.onclick = () => { const n = +b.dataset.jnstar; put({ stars: JN.trades[id].stars === n ? null : n }); });
+  const si = $("jnStop"); if (si) si.addEventListener("change", () => {
+    const v = parseFloat(String(si.value).replace(/,/g, "")), msg = $("jnStopMsg");
+    if (!(v > 0) || !(t.entry > 0) || (t.dir === "buy" ? v >= t.entry : v <= t.entry)) { if (msg) msg.textContent = `A ${t.dir === "buy" ? "buy" : "sell"}'s stop sits ${t.dir === "buy" ? "below" : "above"} the entry (${jnPx(t.entry)}).`; return; }
+    const risk = jnRiskMoney(String(t.sym).replace(/^(CT|MX):/, ""), t.venue, t.entry, v, t.volume), bal = t.balance || jnBalance(t.venue);
+    const pxR = t.exit > 0 ? (t.exit - t.entry) * (t.dir === "buy" ? 1 : -1) / Math.abs(t.entry - v) : null, mR = jnR(t.net, risk);
+    put({ stop: v, stopSrc: "typed", riskMoney: risk, R: mR != null ? mR : pxR, riskPct: risk != null && bal ? risk / bal * 100 : null });
+    JNC.forEach((o, kk) => { if (kk.startsWith(id + "|")) JNC.delete(kk); });
+    if (!JW.ran.includes(id)) JW.ran.push(id); jnRanPump(); renderJnTrade(id, el);
+  });
+}
+JN_SUB.trade = el => renderJnTrade(JNV.view, el);
 $("authJournalCard").innerHTML = authCardHTML("Your journal is private");
 window.addEventListener("jn-change", () => { if (page === "journal") renderJournal(); });
 if (window.__jnBoot) { JNV.view = window.__jnBoot === "day" ? "day" : window.__jnBoot; delete window.__jnBoot; if (page === "journal") renderJournal(); }

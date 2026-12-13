@@ -855,6 +855,7 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
   .topbar{flex-wrap:nowrap;gap:8px;position:sticky;top:0;z-index:40;background:var(--bg);margin:-10px -12px 0;padding:8px 12px;border-bottom:1px solid var(--line)}
   .mbrand{display:grid;flex:none}.mbrand svg{width:30px;height:30px}
   .crumb,.navtog,.actions .tog,#copyBtn,#jsonBtn,#fToggle{display:none!important}
+  body:not(.authoff) .authbtn{display:none}            /* logged in: Log out sits in the ⋯ menu on phones */
   .actions{gap:6px;flex-wrap:nowrap}
   .mmore{display:grid;place-items:center;width:40px;padding:0}
   .actions .btn,.livebadge,.bell{min-height:40px}
@@ -6843,7 +6844,8 @@ const authGate = () => authOn();                         // callers return early
 const authCardHTML = (title = "Your trading is private") => `<h2>${title}</h2><p class="meta">${AUTH_LINE}</p><button class="btn primary" data-authlogin>Log in</button>`;
 document.addEventListener("click", e => { if (e.target.closest("[data-authlogin]")) { e.preventDefault(); authDialog(); } });
 $("authTradeCard").innerHTML = authCardHTML();
-AUTH.hooks.push(() => { renderNav(); if (typeof renderMacro === "function") renderMacro(); if (typeof twMount === "function") twMount(); });
+{ let was = authOn(); AUTH.hooks.push(on => { if (on === was) return; was = on;       // only when you log in (logging out reloads the page)
+  renderNav(); if (typeof renderMacro === "function") renderMacro(); if (typeof twMount === "function") twMount(); }); }
 $("authBtn").onclick = () => authMenu($("authBtn"));
 authApply(); authCheckLoop();
 try { if (sessionStorage.getItem("finder-auth-note")) { sessionStorage.removeItem("finder-auth-note");

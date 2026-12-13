@@ -728,7 +728,7 @@ section.mrow:has(.xstatcard){grid-template-columns:1fr}.xstatcard .xstat{grid-te
 .ctsteps{margin:0;padding-left:18px;line-height:1.6}
 .cthas summary{cursor:pointer}.cthg{margin-top:6px}.cthl{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:2px 12px;margin-top:2px}
 .ctacts{display:flex;gap:8px}
-.authbtn{white-space:nowrap}.authcard{display:none;max-width:520px;margin:24px auto;text-align:center}.authcard h2{margin:0 0 6px}.authcard p{margin:0 0 14px}body.authoff .authcard:not(.pg-off){display:block}body.authoff #tradePage,body.authoff .chacctw,body.authoff #chQtBtn,body.authoff #qtBox,body.authoff #tpGo,body.authoff #tpTicket{display:none!important}body:not(.authoff) .authbtn{color:var(--mute);border-color:transparent;background:none}
+.authbtn{white-space:nowrap}.authcard{display:none;max-width:520px;margin:24px auto;text-align:center}.authcard h2{margin:0 0 6px}.authcard p{margin:0 0 14px}body.authoff .authcard:not(.pg-off){display:block}body.authoff #jnPage,body.authoff #tradePage,body.authoff .chacctw,body.authoff #chQtBtn,body.authoff #qtBox,body.authoff #tpGo,body.authoff #tpTicket{display:none!important}body:not(.authoff) .authbtn{color:var(--mute);border-color:transparent;background:none}
 .authform{max-width:420px}.authform .chk{flex-direction:row;align-items:center;gap:8px;color:var(--text)}.authform .chk input{width:auto}
 .mstk{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center}.mstk>span{white-space:nowrap}
 input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
@@ -1095,6 +1095,22 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .qtven b{overflow:hidden;text-overflow:ellipsis;color:var(--text);font:600 11px var(--font)}.qtven b.live{color:var(--red)}
 /* one compact line until Sell/Buy is clicked or the gear is open; a pending entry and a warning stay in sight */
 #trWarn,#tpWarn,#qtWarn{white-space:pre-line}
+.jncard .momohead{gap:10px}.jncard .calbtns{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.jntiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:12px 0}
+.jntile .jnlbl{font-size:10.5px;letter-spacing:.06em;color:var(--mute)}.jntile .jnval{font-size:20px;font-weight:650;color:var(--strong);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jntile .jnsub{font-size:11.5px;color:var(--mute)}
+.jngrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;margin:12px 0}
+.jngrid>div{min-width:0}.jncard h3{font-size:13px;margin:0 0 8px;color:var(--strong)}
+.jncurve svg{width:100%;height:170px;display:block}.jnleg{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:4px}.jnleg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.jncal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;font-size:11px}.jncal>span{text-align:center;color:var(--mute)}
+.jncal>div{border:1px solid var(--line);border-radius:6px;padding:3px 4px;min-height:34px;min-width:0}.jncal>div.we{opacity:.45}.jncal>div.tdy{border-color:var(--accent)}.jncal>div b{display:block;font-size:11px}
+.jncalfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;flex-wrap:wrap}
+.jnhrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;color:var(--text);font:inherit;padding:8px 2px;cursor:pointer}
+.jnhrow:hover{background:var(--hover)}.jnhrow .meta{grid-column:1;margin:0}.jnhrow>b:last-child{grid-row:1/3;grid-column:2;align-self:center}
+.jnonly{display:flex;gap:8px;align-items:center;font-size:12.5px;margin:6px 0}
+.jntbl{width:100%;font-size:13px;border-collapse:collapse}.jntbl th,.jntbl td{padding:6px 8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}.jntbl th:first-child,.jntbl td:first-child,.jntbl td.l{text-align:left}
+.jntbl tr[data-jt]{cursor:pointer}.jntbl tr[data-jt]:hover{background:var(--hover)}.jnflag{font-size:11px;color:var(--amber)}
+.jnrules{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;font-size:13px}.jnrules input[type=number]{width:64px}.jnrules label{display:flex;gap:6px;align-items:center}
+@media (max-width:760px){.jntiles{grid-template-columns:repeat(2,minmax(0,1fr))}.jngrid{grid-template-columns:minmax(0,1fr)}.jncard .calbtns{margin-left:0}.jntile .jnval{font-size:17px}}
 .qtbox.compact>:not(.qtbar):not(.qtset):not(#qtPend):not(#qtWarn),.qtbox.compact>#qtWarn:empty{display:none}
 #chQtBtn.on{border-color:var(--accent);color:var(--accent)}
 .trlevauto.on{border-color:var(--accent);color:var(--accent)}
@@ -1410,6 +1426,9 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
     <div id="riskBar" class="riskbar calm" aria-live="polite"></div>
     <div id="tdBody"><div class="empty">Loading…</div></div>
   </section>
+
+  <section class="card authcard" id="authJournalCard" data-page="journal"></section>
+  <section class="card jncard" id="jnPage" data-page="journal"></section>
 
   <section class="card calcard" data-page="calendar">
     <div class="momohead"><h2>Economic Calendar</h2><div class="xmtabs caltabs" id="calTabs" role="tablist"><button role="tab" data-ct="ff">Forex Factory</button><button role="tab" data-ct="idx">What moves the Nasdaq</button></div>
@@ -6203,13 +6222,13 @@ const PAGES = [
   { g: "FIND", items: [["momentum", "Momentum Board"], ["day", "Day Trade"], ["swing", "Swing"], ["aots", "Trend Starting"], ["guide", "Model Guide"]] },
   { g: "FOREX · METALS · INDICES", items: [["macroov", "Overview", "Forex, Metals & Indices Overview"], ["macromomo", "Momentum Board", "Forex, Metals & Indices Momentum"], ["macropair", "Pair Picker", "Pair Picker: Which Correlated Market to Trade"], ["macro", "All Instruments", "Forex, Gold & Indices"]] },
   { g: "SCREENER", items: [["screener", "All Coins"], ["filters", "Filters & Templates"]] },
-  { g: "MY TRADING", items: [["trade", "Trade"], ["watch", "Watchlist & Alerts"]] },
+  { g: "MY TRADING", items: [["trade", "Trade"], ["journal", "Journal"], ["watch", "Watchlist & Alerts"]] },
 ];
 const PAGE_TAB = { screener: null, watch: "watch", day: "day", swing: "swing", aots: "aots", momentum: "momentum" };
 const PAGE_INFO = {};
 PAGES.forEach(g => g.items.forEach(([id, label, title]) => PAGE_INFO[id] = { g: g.g, label, title: title || label }));
 const MACRO_PAGES = ["macro", "macroov", "macromomo", "macropair"];
-const AUTH_PAGES = ["trade"];                         // your trading: hidden while this device isn't logged in
+const AUTH_PAGES = ["trade", "journal"];                         // your trading: hidden while this device isn't logged in
 let page = "overview";
 function pageGroupName(g) { return g.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); }
 function renderNav() {
@@ -6222,7 +6241,8 @@ function pgShow(id, keepTab) {                        // show one page's section
   if (!PAGE_INFO[id]) id = "overview";
   const changed = id !== page; page = id;
   try { localStorage.setItem("finder-page", id); } catch (e) {}
-  if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+  const hsub = id === "journal" && typeof JNV !== "undefined" && JNV.view ? "/" + encodeURIComponent(JNV.view) : "";   // the journal's trade or day
+  if (location.hash !== "#" + id + hsub) history.replaceState(null, "", "#" + id + hsub);
   document.querySelectorAll("[data-page]").forEach(el => el.classList.toggle("pg-off", !el.dataset.page.split(" ").includes(id)));
   const info = PAGE_INFO[id];
   $("pageTitle").textContent = info.title; mTabSync(id);
@@ -6238,6 +6258,7 @@ function pgShow(id, keepTab) {                        // show one page's section
   if (id === "tday") { if (typeof tdShown === "function") tdShown(); if (typeof riskRender === "function") riskRender(); }      // the event-risk banner sits on top of Trading day
   if (id === "fund" && typeof fundShown === "function") fundShown();
   if (id === "trade" && typeof trShown === "function") trShown();
+  if (id === "journal" && typeof renderJournal === "function") renderJournal();
   if (id === "overview" && typeof renderCCharts === "function") setTimeout(() => renderCCharts(), 0);
   if (id === "macroov" && typeof renderXCharts === "function") setTimeout(() => renderXCharts(xRows()), 0);
   if (typeof chPageShown === "function") chPageShown(id === "charts");
@@ -6313,7 +6334,9 @@ function navCollapse(on) {
 }
 $("navTog").onclick = () => navCollapse(!document.body.classList.contains("navcol"));
 try { if (localStorage.getItem("finder-navcol") === "1") navCollapse(true); } catch (e) {}
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (h && h !== page) goPage(h); });
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1);
+  if (/^journal\//.test(h) && typeof jnRoute === "function") { jnRoute(decodeURIComponent(h.slice(8))); return; }   // a link to one trade or the daily journal
+  if (h && h !== page) goPage(h); });
 
 /* ===================== Gold, Oil & Indices page ===================== */
 const MACRO_GROUPS = ["Forex", "Other Forex", "Metals", "Energy", "Commodities", "Indices", "Bonds"];
@@ -7009,7 +7032,7 @@ const authCardHTML = (title = "Your trading is private") => `<h2>${title}</h2><p
 document.addEventListener("click", e => { if (e.target.closest("[data-authlogin]")) { e.preventDefault(); authDialog(); } });
 $("authTradeCard").innerHTML = authCardHTML();
 { let was = authOn(); AUTH.hooks.push(on => { if (on === was) return; was = on;       // only when you log in (logging out reloads the page)
-  renderNav(); if (typeof renderMacro === "function") renderMacro(); if (typeof twMount === "function") twMount(); }); }
+  renderNav(); if (typeof tbHomeRender === "function") tbHomeRender(); if (typeof renderMacro === "function") renderMacro(); if (typeof twMount === "function") twMount(); }); }
 $("authBtn").onclick = () => authMenu($("authBtn"));
 authApply(); authCheckLoop();
 try { if (sessionStorage.getItem("finder-auth-note")) { sessionStorage.removeItem("finder-auth-note");
@@ -12995,9 +13018,9 @@ async function trFromPos(d) {                   // a Long/Short position on the 
     const sa = $("tpGo").dataset.armed === "1" ? rgNow("tp", sym) : null;   // armed on an order that broke your rules: the reasons stay up while the arm lasts
     warn(w || (sa ? sa.text : "") || $("tpWarn").dataset.size || ""); $("tpGo").disabled = !(q > 0) || !!w; };
   const sizeIt = async () => { const { e, sl } = lv(), my = ++seq;
-    try { const ds = chDS(d), r = await trSizeCalc(sym, e, sl, parseFloat($("tpRisk").value) || 0, ds.am === "manual" ? +ds.acct || 0 : 0); if (my !== seq) return;
+    try { const ds = chDS(d), r = await trSizeCalc(sym, e, sl, parseFloat($("tpRisk").value) || 0, ds.am === "manual" ? +ds.acct || 0 : 0); if (my !== seq || !$("tpWarn")) return;   // the box may have closed meanwhile
       if (!manual) $("tpSize").value = r.qty; $("tpNote").textContent = r.note; $("tpWarn").dataset.size = r.below ? "That size is below the market's minimum." : ""; }
-    catch (x) { $("tpWarn").dataset.size = x.message; } check(); };
+    catch (x) { if (!$("tpWarn")) return; $("tpWarn").dataset.size = x.message; } check(); };
   const sync = () => {                           // follow the lines as you drag them
     const { e, sl, tp } = lv(), ds = chDS(d), key = [e, sl, tp, ds.am, ds.acct, ds.risk, ds.rr].join("|"); if (key === lastKey) return; lastKey = key;
     const sd = d.type === "long" ? "buy" : "sell"; if (sd !== side) { side = sd; $("tpHead").textContent = `${side === "buy" ? "Buy" : "Sell"} ${trName(sym)}`; $("tpGo").className = `btn trgo ${side}`; $("tpGo").dataset.armed = ""; $("tpGo").textContent = "Place order"; delete $("tpType").dataset.user; }
@@ -13189,7 +13212,7 @@ if (page === "charts" && !chBuilt) chPageShown(true);
 <script id="tabs">/* ===================== Tabs across the top, like a browser: a pinned Home tab, chart tabs that share the one chart, page tabs =====================
    TB.list = the open tabs in order (Home is the implicit id "home", never in the list). A chart tab keeps its own market, timeframes, layout and view;
    indicators, chart style and drawings stay shared (drawings per market). Saved per device in finder-tabs; Sync carries the list (SYNC_PARTS.tabs). */
-const TB_KEY = "finder-tabs", TB_MAX_CHARTS = 12, HOME_PAGES = ["overview", "macroov", "tday", "calendar", "fund"];
+const TB_KEY = "finder-tabs", TB_MAX_CHARTS = 12, HOME_PAGES = ["overview", "macroov", "tday", "calendar", "fund", "journal"];
 const TB_DEF = { tfs: ["4h", "1h", "15m", "5m"], layout: "4g" };
 const TB = { list: [], active: "home", home: "overview", last: null, touched: false, mem: new Map(), memTry: new Map(), scroll: new Map() };
 let tbN = 0;
@@ -13464,19 +13487,20 @@ function tbBell(sym) {
 { const _ncAddTb = ncAdd; ncAdd = function (n, push) { const it = _ncAddTb(n, push); try { tbBell((it && it.sym) || (n && n.sym)); } catch (e) {} return it; }; }
 
 /* ---- the Home tab: Overview, Trading day, Calendar and Fundamentals behind a left menu ---- */
-const TB_HOME_NAV = [["overview", "Overview", 1], ["overview", "Crypto"], ["macroov", "Forex, metals & indices"], ["tday", "Trading day", 1], ["tday", "Today", 0, "today"], ["tday", "This week", 0, "week"], ["calendar", "Calendar", 1], ["fund", "Fundamentals", 1]];
+const TB_HOME_NAV = [["overview", "Overview", 1], ["overview", "Crypto"], ["macroov", "Forex, metals & indices"], ["tday", "Trading day", 1], ["tday", "Today", 0, "today"], ["tday", "This week", 0, "week"], ["calendar", "Calendar", 1], ["fund", "Fundamentals", 1], ["journal", "Journal", 1]];
 let tbHomeLast = "";
 function tbHomeRender() {
   const el = $("homeNav"); if (!el) return;
   const cur = TB.home, view = typeof TD_VIEW !== "undefined" ? TD_VIEW : "today";
   const isCur = ([hp, , head, tdv]) => hp === cur && (tdv ? tdv === view : !head || !TB_HOME_NAV.some(x => x[0] === hp && !x[2]));     // the most specific item is marked
-  const html = TB_HOME_NAV.map(x => { const [hp, l, head, tdv] = x;
+  const html = TB_HOME_NAV.filter(x => !AUTH_PAGES.includes(x[0]) || authOn()).map(x => { const [hp, l, head, tdv] = x;
     return `<button class="${head ? "hh" : "hs"}" data-hp="${hp}"${tdv ? ` data-tdv="${tdv}"` : ""}${isCur(x) ? ' aria-current="page"' : ""}>${l}</button>`; }).join("");
   if (html !== tbHomeLast) { tbHomeLast = html; el.innerHTML = html; }
 }
 $("homeNav").addEventListener("click", e => {
   const b = e.target.closest("[data-hp]"); if (!b) return; TB.touched = true;
   if (b.dataset.tdv && typeof TD_VIEW !== "undefined") { TD_VIEW = b.dataset.tdv; TD_DAY = null; try { localStorage.setItem("finder-td-view", TD_VIEW); } catch (x) {} }
+  if (b.dataset.hp === "journal" && typeof JNV !== "undefined") JNV.view = "";        // Journal in the menu: the page itself, not the trade or day you had open
   TB.home = b.dataset.hp; tbActivate("home");
   if (b.dataset.tdv && typeof tdRender === "function") tdRender();
 });
@@ -13541,7 +13565,7 @@ function tbStatPaint() {                               // the last scan beside S
 }
 
 /* ---- the + menu: a new chart, or any page in its own tab ---- */
-const TB_GROUPS = [["Home pages", [["overview", "Overview: crypto"], ["macroov", "Overview: forex, metals & indices"], ["tday"], ["calendar", "Calendar"], ["fund"]]],
+const TB_GROUPS = [["Home pages", [["overview", "Overview: crypto"], ["macroov", "Overview: forex, metals & indices"], ["tday"], ["calendar", "Calendar"], ["fund"], ["journal"]]],
   ["Boards", [["momentum"], ["day"], ["swing"], ["aots"]]], ["Forex · metals · indices", [["macromomo", "Momentum Board"], ["macropair"], ["macro"]]],
   ["Screener", [["screener"], ["filters"]]], ["My trading", [["trade"], ["watch"]]], ["More", [["playbook"], ["guide"]]]];
 function tbPlusMenu(query) {
@@ -13621,7 +13645,8 @@ document.addEventListener("click", e => { const m = $("tbMenu"); if (m && !m.con
 /* ---- open on the last tab (a link or a refresh keeps the page it names) ---- */
 (function tbBoot() {
   TB.ready = true;
-  const h = location.hash.slice(1), cur = tbFind(TB.active);
+  const h0 = location.hash.slice(1), h = h0.split("/")[0], cur = tbFind(TB.active);
+  if (h0 !== h) window.__jnBoot = decodeURIComponent(h0.slice(h.length + 1));         // #journal/<trade> or #journal/day: the journal script opens it
   if (h && PAGE_INFO[h] && !TB.loadApplied && !(h === "charts" && cur && cur.kind === "chart")) goPage(h);     // after a pulled list, the old address could reopen a closed tab
   else tbActivate(TB.active);
   mirrorSide();
@@ -14575,6 +14600,126 @@ function jnRanPump() {                                     // at most 2 at a tim
 setInterval(() => { if (document.visibilityState === "visible" || jnPositions().length) jnSeeOpen(); }, 15e3);
 setInterval(() => { if (authOn() && (jnPositions().length || Object.keys(JN.open).length)) jnSyncClosed(); }, 60e3);
 setTimeout(() => { if (authOn()) jnSyncClosed(); }, 20e3);       // on start, once the trading connections had time to open
+/* ---- the Journal page (journal); #journal/<trade id> one trade, #journal/day the daily journal ---- */
+const JNV_KEY = "finder-jn-view", JN_RANGES = [["week", "Week"], ["month", "Month"], ["3m", "3 months"], ["all", "All"]];
+const JN_SPLITS = [["session", "Session"], ["setup", "Setup"], ["market", "Market"], ["dow", "Day"], ["riskBand", "Risk"], ["openBand", "Open trades"], ["mood", "How you felt"]];
+const JNV = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem(JNV_KEY) || "{}") || {}; } catch (e) {}
+  return { range: JN_RANGES.some(r => r[0] === v.range) ? v.range : "month", live: v.live !== false, split: JN_SPLITS.some(x => x[0] === v.split) ? v.split : "session", only: null, view: "", day: null }; })();
+function jnSaveView() { try { localStorage.setItem(JNV_KEY, JSON.stringify({ range: JNV.range, live: JNV.live, split: JNV.split })); } catch (e) {} }
+const jnEsc = v => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const JN_SUB = {};                                        // the trade page (trade) and the daily journal (day) draw themselves in here
+function jnRangeMonths(range, now = Date.now()) {         // the months a range needs loaded (a week can start in last month)
+  const [y, m] = jnDayMonth(tdKey(now)).split("-").map(Number), n = range === "all" ? 24 : range === "3m" ? 3 : 2;
+  return Array.from({ length: n }, (_, i) => { const d = new Date(Date.UTC(y, m - 1 - i, 1)); return d.toISOString().slice(0, 7); });
+}
+function jnInRange(t, range, now = Date.now()) {
+  const k = jnTKey(t), kn = tdKey(now);
+  if (range === "all") return true;
+  if (range === "week") { const wd = (new Date(kn * 864e5).getUTCDay() + 6) % 7; return k >= kn - wd && k <= kn; }   // since this week's Monday (session clock)
+  const ms = range === "month" ? [jnDayMonth(kn)] : jnRangeMonths("3m", now); return ms.includes(jnDayMonth(k));
+}
+function jnView() { return jnFilter(Object.values(JN.trades).filter(t => t && t.closed && jnInRange(t, JNV.range)), { live: JNV.live }); }   // the trades the page shows, oldest first
+function jnHashNow() { const h = "#journal" + (JNV.view ? "/" + encodeURIComponent(JNV.view) : ""); if (page === "journal" && location.hash !== h) history.replaceState(null, "", h); }
+function jnRoute(sub) { if (sub === "day") jnOpenDay(); else if (sub) jnOpenTrade(sub); else { JNV.view = ""; goPage("journal"); renderJournal(); } }
+function jnOpenTrade(id) { JNV.view = String(id); if (page !== "journal") goPage("journal"); renderJournal(); window.scrollTo(0, 0); }
+function jnOpenDay(key) { JNV.view = "day"; JNV.day = key != null ? +key : null; if (page !== "journal") goPage("journal"); renderJournal(); window.scrollTo(0, 0); }
+function jnTileHTML(l, v, sub, cls) { return `<div class="tile jntile"><div class="jnlbl">${l}</div><div class="jnval ${cls || ""}">${v}</div><div class="jnsub">${sub || "&nbsp;"}</div></div>`; }
+const jnR1 = x => x == null || !isFinite(x) ? "—" : jnSg(x) + "R", jnCls = x => x > 0 ? "up" : x < 0 ? "dn" : "";
+const jnMoney = x => x == null || !isFinite(x) ? "" : (x >= 0 ? "+" : "−") + Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });   // in the account's currency
+function jnCurveHTML(s) {
+  const A = s.curveAll, P = s.curvePlan; if (A.length < 2) return `<div class="empty">The curve starts after your second trade with a known stop.</div>`;
+  const t0 = A[0][0], t1 = A.at(-1)[0] || t0 + 1, ys = [0, ...A.map(p => p[1]), ...P.map(p => p[1])], lo = Math.min(...ys), hi = Math.max(...ys), W = 600, H = 160;
+  const X = t => 6 + (W - 12) * (t1 > t0 ? (t - t0) / (t1 - t0) : 1), Y = v => 8 + (H - 16) * (hi > lo ? (hi - v) / (hi - lo) : .5);
+  const path = a => a.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Equity curve in R"><line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)" stroke-dasharray="4 4"/>
+    <path d="${path(A)}" fill="none" stroke="var(--blue)" stroke-width="2" vector-effect="non-scaling-stroke"/>${P.length > 1 ? `<path d="${path(P)}" fill="none" stroke="var(--green)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ""}</svg>
+    <div class="jnleg"><span><i style="background:var(--blue)"></i>All trades ${jnR1(A.at(-1)[1])}</span><span><i style="background:var(--green)"></i>Only trades that followed your plan ${P.length ? jnR1(P.at(-1)[1]) : "—"}</span></div>`;
+}
+function jnCalHTML() {                                    // this trading month, Monday first: each day's R, weekends greyed, the review streak
+  const kn = tdKey(Date.now()), mon = jnDayMonth(kn), keys = [];
+  let k = kn; while (jnDayMonth(k - 1) === mon) k--;
+  for (let d = k; jnDayMonth(d) === mon; d++) keys.push(d);
+  const R = {}; Object.values(JN.trades).forEach(t => { if (t && t.closed && !!t.live === !!JNV.live && jnRok(t)) { const d = jnTKey(t); R[d] = (R[d] || 0) + t.R; } });
+  const pad = (new Date(keys[0] * 864e5).getUTCDay() + 6) % 7, done = {}; Object.entries(JN.days).forEach(([d, v]) => { if (v && v.afterAt) done[d] = true; });
+  const streak = jnStreak(done, kn), nm = new Date(keys[0] * 864e5).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  return `<h3>${nm}</h3><div class="jncal">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => `<span>${d}</span>`).join("")}${"<span></span>".repeat(pad)}
+    ${keys.map(d => `<div class="${jnWeekend(d) ? "we" : ""} ${d === kn ? "tdy" : ""}" title="${new Date(d * 864e5).toISOString().slice(0, 10)}">${new Date(d * 864e5).getUTCDate()}${R[d] != null ? `<b class="${jnCls(R[d])}">${jnSg(R[d])}</b>` : ""}</div>`).join("")}</div>
+    <div class="jncalfoot"><span>Daily review: <b>${streak}-day streak</b></span><button class="btn sm" data-jnday>Review today</button></div>`;
+}
+function jnRulesHTML() {
+  const R = jnRules();
+  return `<h3>Your rules</h3><div class="jnrules" id="jnRules">
+    <label>Risk per pair <input type="number" id="jnRulePair" min="0.1" max="20" step="0.1" value="${+R.pairRisk}"> %</label>
+    <label>Trades open at once <input type="number" id="jnRuleOpen" min="1" max="20" step="1" value="${+R.maxOpen}"></label>
+    <span>Sessions: ${SESS_NAMES.map(([n]) => `<label><input type="checkbox" data-jnsess="${jnEsc(n)}" ${(R.sessions || []).includes(n) ? "checked" : ""}> ${jnEsc(n)}</label>`).join(" ")}</span>
+    <label><input type="checkbox" id="jnRuleSit" ${R.sitOut !== false ? "checked" : ""}> News sit-out</label></div>
+    <p class="meta">Orders that break one of these ask once more before they're sent. Closing a trade is never asked.</p>`;
+}
+function jnSaveRules() {
+  const pr = parseFloat($("jnRulePair").value), mo = parseInt($("jnRuleOpen").value, 10), ss = [...document.querySelectorAll("[data-jnsess]")].filter(c => c.checked).map(c => c.dataset.jnsess);
+  const R = jnRules(), rules = { pairRisk: pr > 0 ? pr : R.pairRisk, maxOpen: mo > 0 ? mo : R.maxOpen, sessions: ss, sitOut: $("jnRuleSit").checked };
+  jnPut("settings", "s", { rules }); jnChanged();
+}
+function jnTradeRow(t, R) {
+  const sc = jnScore(t, R), d = new Date(jnAt(t) + PHT_MS), fl = [];
+  if (!jnRok(t)) fl.push("No stop"); if (t.stopMoved) fl.push("Stop moved"); if (t.askedOnce && t.askedOnce.placed) fl.push("Asked once more"); if (t.setup === null) fl.push("No setup");
+  return `<tr data-jt="${jnEsc(t.id)}"><td>${d.toISOString().slice(5, 10).replace("-", "/")} ${d.toISOString().slice(11, 16)}</td><td class="l"><b>${jnEsc(t.name || t.sym)}</b></td>
+    <td class="l ${t.dir === "buy" ? "up" : "dn"}">${t.dir === "buy" ? "Buy" : "Sell"}</td><td class="${jnCls(t.R)}">${jnRok(t) ? jnSg(t.R) + "R" : `<span class="mute">${jnMoney(t.net)}</span>`}</td>
+    <td>${sc == null ? "—" : sc}</td><td class="l"><span class="jnflag">${fl.join(" · ")}</span></td></tr>`;
+}
+const JNA = { asked: new Set() };
+function renderJournal() {
+  const el = $("jnPage"); if (!el) return;
+  if (!authOn()) { el.innerHTML = ""; return; }
+  jnHashNow();
+  if (JNV.view) { const f = JN_SUB[JNV.view === "day" ? "day" : "trade"]; if (f) { try { f(el); return; } catch (e) {} }
+    el.innerHTML = `<div class="momohead"><button class="btn sm" data-jnback>‹ Journal</button></div><div class="empty">Loading…</div>`; jnBind(el); return; }
+  const need = jnRangeMonths(JNV.range).filter(m => !JN.loaded.has(m) && !JNA.asked.has(m));
+  if (need.length) { need.forEach(m => JNA.asked.add(m)); jnLoad(need); }
+  if (document.activeElement && el.contains(document.activeElement) && document.activeElement.closest("#jnRules")) return;   // don't redraw under a rule you're typing
+  const all = jnView(), R = jnRules(), s = jnStats(all, R), a = authGet(), left = a ? Math.max(1, Math.ceil((a.exp - Date.now()) / 864e5)) : 0;
+  const only = JNV.only, list = only ? all.filter(t => only.ids.includes(t.id)) : all;
+  const H = jnHabits(all, JN.days, R, JN.cancelled), W = jnWorking(all, R), sp = jnSplits(all, JNV.split, JN.days);
+  const seg = (attr, items, cur) => `<span class="calviews" role="group">${items.map(([k, l]) => `<button data-${attr}="${k}" class="${String(k) === String(cur) ? "on" : ""}" aria-pressed="${String(k) === String(cur)}">${l}</button>`).join("")}</span>`;
+  el.innerHTML = `<div class="momohead"><h2>Journal</h2><span class="meta">${jnEsc(JN.err)}</span>
+      <span class="calbtns">${seg("jnrange", JN_RANGES, JNV.range)}${seg("jnlive", [["1", "Live"], ["0", "Demo"]], JNV.live ? "1" : "0")}
+      <button class="btn sm" data-jnauth>Logged in · ${left} day${left === 1 ? "" : "s"} left</button></span></div>
+    <div class="jntiles">
+      ${jnTileHTML("NET RESULT", jnR1(s.netR), jnMoney(s.net), jnCls(s.netR))}
+      ${jnTileHTML("WIN RATE", s.winRate == null ? "—" : Math.round(s.winRate * 100) + "%", `${s.n} trade${s.n === 1 ? "" : "s"}`)}
+      ${jnTileHTML("AVERAGE WIN / LOSS", `${jnR1(s.avgWinR)} / ${jnR1(s.avgLossR)}`, "")}
+      ${jnTileHTML("PER TRADE", jnR1(s.perTradeR), s.n > s.nR ? `${s.n - s.nR} with no stop left out` : "", jnCls(s.perTradeR))}
+      ${jnTileHTML("PLAN SCORE", s.plan == null ? "—" : s.plan, "average of the six checks")}
+      ${jnTileHTML("BIGGEST RISK ON ONE PAIR", s.maxPairRisk == null ? "—" : s.maxPairRisk.toFixed(1) + "%", `your limit ${+R.pairRisk}%`, s.maxPairRisk > R.pairRisk ? "dn" : "")}
+    </div>
+    <div class="jngrid"><div class="jncurve"><h3>Equity curve in R</h3>${jnCurveHTML(s)}</div><div>${jnCalHTML()}</div></div>
+    <div class="jngrid"><div id="jnCosting"><h3>What's costing you</h3>${all.length ? H.map(h => `<button class="jnhrow" data-jnh="${h.k}"><b class="jnhtitle">${jnEsc(h.title)}</b><span class="meta">${jnEsc(h.n < 5 && h.k !== "journal" ? `${h.n} trade${h.n === 1 ? "" : "s"} · ${h.line}` : h.line)}</span><b class="${jnCls(h.costR)}">${h.costR != null && h.k !== "journal" ? jnR1(h.costR) : ""}</b></button>`).join("") : `<div class="empty">Shows once you have trades in this range.</div>`}</div>
+      <div><h3>What's working</h3>${W.length ? W.map(w => `<div class="jnhrow" style="cursor:default"><b>${jnEsc(w.title)}</b><span class="meta">${jnEsc(w.line)}</span></div>`).join("") : `<div class="empty">Needs at least 5 trades in a group doing better than your average.</div>`}</div></div>
+    <h3>Break it down</h3><div class="pills" style="margin-top:0">${seg("jnsplit", JN_SPLITS, JNV.split)}</div>
+    <div class="tablewrap"><table class="jntbl" id="jnSplit"><thead><tr><th>${jnEsc((JN_SPLITS.find(x => x[0] === JNV.split) || [])[1])}</th><th>Trades</th><th>Win rate</th><th>Average R</th><th>Total R</th></tr></thead>
+      <tbody>${sp.map(x => `<tr><td>${jnEsc(x.label)}</td><td>${x.n}</td><td>${Math.round(x.winRate * 100)}%</td><td class="${jnCls(x.avgR)}">${jnR1(x.avgR)}</td><td class="${jnCls(x.totR)}">${jnR1(x.totR)}</td></tr>`).join("")}</tbody></table></div>
+    <h3 style="margin-top:14px">Trades</h3>${only ? `<div class="jnonly">Showing ${list.length} trade${list.length === 1 ? "" : "s"}: <b>${jnEsc(only.title)}</b> <button class="btn sm" data-jnall>Show all</button></div>` : ""}
+    ${list.length ? `<div class="tablewrap"><table class="jntbl" id="jnTrades"><thead><tr><th>Date (PHT)</th><th class="l">Market</th><th class="l">Side</th><th>R</th><th>Plan</th><th class="l">Flags</th></tr></thead>
+      <tbody>${list.slice().reverse().map(t => jnTradeRow(t, R)).join("")}</tbody></table></div>` : `<table id="jnTrades"></table><div class="empty">No trades yet in this range.</div>`}
+    <div style="margin-top:14px">${jnRulesHTML()}</div>`;
+  jnBind(el);
+}
+function jnBind(el) {
+  el.querySelectorAll("[data-jnrange]").forEach(b => b.onclick = () => { JNV.range = b.dataset.jnrange; JNV.only = null; jnSaveView(); renderJournal(); });
+  el.querySelectorAll("[data-jnlive]").forEach(b => b.onclick = () => { JNV.live = b.dataset.jnlive === "1"; JNV.only = null; jnSaveView(); renderJournal(); });
+  el.querySelectorAll("[data-jnsplit]").forEach(b => b.onclick = () => { JNV.split = b.dataset.jnsplit; jnSaveView(); renderJournal(); });
+  el.querySelectorAll("[data-jnh]").forEach(b => b.onclick = () => { const h = jnHabits(jnView(), JN.days, jnRules(), JN.cancelled).find(x => x.k === b.dataset.jnh); if (!h || !h.ids || !h.ids.length) return; JNV.only = { title: h.title, ids: h.ids }; renderJournal(); const t = $("jnTrades"); if (t) t.scrollIntoView({ block: "nearest" }); });
+  el.querySelectorAll("[data-jnall]").forEach(b => b.onclick = () => { JNV.only = null; renderJournal(); });
+  el.querySelectorAll("tr[data-jt]").forEach(r => r.onclick = () => jnOpenTrade(r.dataset.jt));
+  el.querySelectorAll("[data-jnday]").forEach(b => b.onclick = () => jnOpenDay());
+  el.querySelectorAll("[data-jnback]").forEach(b => b.onclick = () => { JNV.view = ""; renderJournal(); });
+  el.querySelectorAll("[data-jnauth]").forEach(b => b.onclick = () => authMenu(b));
+  const rl = el.querySelector("#jnRules"); if (rl) rl.addEventListener("change", () => { jnSaveRules(); renderJournal(); });
+}
+$("authJournalCard").innerHTML = authCardHTML("Your journal is private");
+window.addEventListener("jn-change", () => { if (page === "journal") renderJournal(); });
+if (window.__jnBoot) { JNV.view = window.__jnBoot === "day" ? "day" : window.__jnBoot; delete window.__jnBoot; if (page === "journal") renderJournal(); }
+else if (page === "journal") renderJournal();
 window.addEventListener("online", () => { if (jnQSize(JN.q)) jnFlush(); });
 window.addEventListener("pagehide", jnBeacon);
 AUTH.hooks.push(on => { if (on && !JN.loaded.size) jnLoad(); });

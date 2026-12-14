@@ -395,8 +395,7 @@ def set7():
         d["afterAt"] = AT(k, 20)
         days[str(k)] = d
     return G, days
-def score7(t):                                               # the six checks, counted by hand: 100 when none is broken; None with no known stop (spec: the score stays blank)
-    if not t.get("stopSrc") or "setup" not in t: return None
+def score7(t):                                               # the six checks, counted by hand: 100 when none is broken
     c = [None if t["setup"] == "unknown" else isinstance(t["setup"], dict), t["session"] in RULES7["sessions"],
          None if t.get("pairRiskPct") is None else t["pairRiskPct"] <= 2, None if t.get("openAtEntry") is None else t["openAtEntry"] + 1 <= 2,
          None if not t.get("stopSrc") else True, True]
@@ -437,16 +436,15 @@ async def part7(b):
     check("WORKING: splits above the overall average, and plan-only against all", 1 <= len(wk) <= 5 and wk[-1]["line"] == "Plan-only trades: %sR against %sR for all" % (sg(sum(pl) / len(pl)), sg(allAvg)), wk)
     # the note reads, counted by hand
     dayR = lambda k: sum(t["R"] for t in G if t["R"] is not None and AT(k, 8) <= t["opened"] < AT(k + 1, 8))
-    broke = lambda k: any(score7(t) is not None and score7(t) < 100 for t in G if AT(k, 8) <= t["opened"] < AT(k + 1, 8))
+    broke = lambda k: any(score7(t) < 100 for t in G if AT(k, 8) <= t["opened"] < AT(k + 1, 8))
     bad, good = [K0 + j for j in range(5)], [K0 + j for j in range(5, 10)]
     mood = "On days you ticked Tired, Rushed or Stressed you made %sR a day on average, and broke a rule on %d of %d of them. On Rested or Calm days: %sR." % (
         sg(sum(dayR(k) for k in bad) / 5), sum(1 for k in bad if broke(k)), 5, sg(sum(dayR(k) for k in good) / 5))
     nr = await run("return jnNoteReads(D, G, R);")
     check("NOTE_READS: the mood sentence with the built numbers", mood in nr, [mood, nr])
     check("NOTE_READS: one thing, and the most common mistake", "You did your one thing on 4 of 6 days." in nr and "\"Chased the entry\" is your most common mistake (5 trades, -3.0R)." in nr, nr)
-    sc_d = lambda k: [score7(t) for t in G if AT(k, 8) <= t["opened"] < AT(k + 1, 8) and score7(t) is not None]
-    plan_d = lambda has: [k for k in range(K0, K0 + 13) if (k - K0 < 7) == has and sc_d(k)]      # days with a scored trade
-    avgsc = lambda ks: round(sum(sum(sc_d(k)) / len(sc_d(k)) for k in ks) / len(ks))
+    plan_d = lambda has: [k for k in range(K0, K0 + 13) if (k - K0 < 7) == has]
+    avgsc = lambda ks: round(sum(sum(score7(t) for t in G if AT(k, 8) <= t["opened"] < AT(k + 1, 8)) / max(1, sum(1 for t in G if AT(k, 8) <= t["opened"] < AT(k + 1, 8))) for k in ks) / len(ks))
     pls = "Days with a plan written before Asia scored %d on plan, against %d on days without one." % (avgsc(plan_d(True)), avgsc(plan_d(False)))
     check("NOTE_READS: plan written before Asia against without", pls in nr, [pls, nr])
     days[str(K0 + 4)].pop("feel")
@@ -698,7 +696,7 @@ async def part11(b):
       return [jnChecks(hist, R)[0].ok, jnScore(hist, R), jnScore({ ...seen, stop: null, stopSrc: null }, R), jnScore({ ...hist, stop: 1.07, stopSrc: 'typed' }, R),
         jnChecks({ ...seen, stopSrc: 'seen', stopAt: null }, R)[4].ok, jnChecks({ ...seen, stopSrc: 'typed' }, R)[4].ok,
         jnChecks({ ...seen, stopSrc: 'seen', stopAt: o + 30e3 }, R)[4].ok, jnChecks({ ...seen, stopSrc: 'seen', stopAt: o + 5 * 60e3 }, R)[4].ok, jnScore({ ...seen, stopSrc: 'placed' }, R)]; }""")
-    check("I3 HIST_BLANK: a trade never seen open has setup unknown and no plan score; no known stop, no score", r[:4] == [None, None, None, None], r)
+    check("I3 HIST_BLANK: a trade never seen open has setup unknown and no plan score, even with a typed stop; seen open with no stop is scored from 5", r[:4] == [None, None, 100, None], r)
     check("I4 STOP_CHECK: a stop first seen late or typed in is unknown; seen within a minute passes; added later fails", r[4:] == [None, None, True, False, 100], r)
     # I4: the watcher's first look and a late look leave the stop's timing unknown; a quick look knows it
     r = await E("""() => { const R = { ...JN_RULES_DEF };

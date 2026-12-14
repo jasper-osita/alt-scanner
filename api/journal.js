@@ -1,6 +1,6 @@
 // Vercel function: the login for your trading and the journal store. POST JSON only.
 // login {pass} → {token, exp} (a signed 30-day session; see api/_lib/auth.js). Every other action carries {token}:
-// check, logoutAll (ends every session: raises gen), get {months} → {settings, trades, days, open, cancelled},
+// check (→ a fresh token too when fewer than 7 days are left), logoutAll (ends every session: raises gen), get {months} → {settings, trades, days, open, cancelled},
 // put {trades?, days?, settings?, open?, cancelled?} (one batched write path). Records merge field by field: each keeps
 // _t {field: ms}, and an incoming field wins when its time is the same or newer, so two devices editing different fields of
 // the same trade both keep their edit. Files live under journal/ in the keeper's store: settings.json, open.json
@@ -63,7 +63,10 @@ module.exports = async (req, res) => {
     }
     const tk = readToken(pass, p.token);                                // a token never touches the attempt counters
     if (!tk || tk.gen !== (await getGen(S))) return send(401, { error: "Log in again." });
-    if (p.action === "check") return send(200, { ok: true, exp: tk.exp });
+    if (p.action === "check") {                                         // fewer than 7 days left: a fresh 30-day token (a signature, no store write)
+      if (tk.exp - Date.now() < 7 * 864e5) { const token = signToken(pass, { gen: tk.gen }); return send(200, { ok: true, token, exp: readToken(pass, token).exp }); }
+      return send(200, { ok: true, exp: tk.exp });
+    }
     if (p.action === "logoutAll") {
       const g = await S.change("auth/gen.json", v => ({ gen: (obj(v) ? +v.gen || 0 : 0) + 1 }));
       if (!g) throw fail(503, "busy");

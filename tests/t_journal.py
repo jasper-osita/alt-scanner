@@ -395,7 +395,8 @@ def set7():
         d["afterAt"] = AT(k, 20)
         days[str(k)] = d
     return G, days
-def score7(t):                                               # the six checks, counted by hand: 100 when none is broken
+def score7(t):                                               # the six checks, counted by hand: 100 when none is broken; None with no known stop (spec: the score stays blank)
+    if not t.get("stopSrc") or "setup" not in t: return None
     c = [None if t["setup"] == "unknown" else isinstance(t["setup"], dict), t["session"] in RULES7["sessions"],
          None if t.get("pairRiskPct") is None else t["pairRiskPct"] <= 2, None if t.get("openAtEntry") is None else t["openAtEntry"] + 1 <= 2,
          None if not t.get("stopSrc") else True, True]
@@ -436,15 +437,16 @@ async def part7(b):
     check("WORKING: splits above the overall average, and plan-only against all", 1 <= len(wk) <= 5 and wk[-1]["line"] == "Plan-only trades: %sR against %sR for all" % (sg(sum(pl) / len(pl)), sg(allAvg)), wk)
     # the note reads, counted by hand
     dayR = lambda k: sum(t["R"] for t in G if t["R"] is not None and AT(k, 8) <= t["opened"] < AT(k + 1, 8))
-    broke = lambda k: any(score7(t) < 100 for t in G if AT(k, 8) <= t["opened"] < AT(k + 1, 8))
+    broke = lambda k: any(score7(t) is not None and score7(t) < 100 for t in G if AT(k, 8) <= t["opened"] < AT(k + 1, 8))
     bad, good = [K0 + j for j in range(5)], [K0 + j for j in range(5, 10)]
     mood = "On days you ticked Tired, Rushed or Stressed you made %sR a day on average, and broke a rule on %d of %d of them. On Rested or Calm days: %sR." % (
         sg(sum(dayR(k) for k in bad) / 5), sum(1 for k in bad if broke(k)), 5, sg(sum(dayR(k) for k in good) / 5))
     nr = await run("return jnNoteReads(D, G, R);")
     check("NOTE_READS: the mood sentence with the built numbers", mood in nr, [mood, nr])
     check("NOTE_READS: one thing, and the most common mistake", "You did your one thing on 4 of 6 days." in nr and "\"Chased the entry\" is your most common mistake (5 trades, -3.0R)." in nr, nr)
-    plan_d = lambda has: [k for k in range(K0, K0 + 13) if (k - K0 < 7) == has]
-    avgsc = lambda ks: round(sum(sum(score7(t) for t in G if AT(k, 8) <= t["opened"] < AT(k + 1, 8)) / max(1, sum(1 for t in G if AT(k, 8) <= t["opened"] < AT(k + 1, 8))) for k in ks) / len(ks))
+    sc_d = lambda k: [score7(t) for t in G if AT(k, 8) <= t["opened"] < AT(k + 1, 8) and score7(t) is not None]
+    plan_d = lambda has: [k for k in range(K0, K0 + 13) if (k - K0 < 7) == has and sc_d(k)]      # days with a scored trade
+    avgsc = lambda ks: round(sum(sum(sc_d(k)) / len(sc_d(k)) for k in ks) / len(ks))
     pls = "Days with a plan written before Asia scored %d on plan, against %d on days without one." % (avgsc(plan_d(True)), avgsc(plan_d(False)))
     check("NOTE_READS: plan written before Asia against without", pls in nr, [pls, nr])
     days[str(K0 + 4)].pop("feel")
@@ -454,7 +456,8 @@ async def part7(b):
 
 # ---- part 8: the Journal page ----
 def store8(jst, now_ms):
-    """The Task 9 set moved so its last trades close today: 3 a day over the last 13 trading days; the last 4 trades are demo."""
+    """The Task 9 set moved so its last trades close today: 3 a day over the last 13 trading days; the first 4 trades are demo
+    (not the last: on a Monday this week holds only today's trade, and Week must still show a live one)."""
     G, days = set7()
     k_now = (now_ms + 7 * 3600000 - 8 * 3600000) // 86400000          # roughly today's trading day (exact enough: trades sit mid-day)
     shift = (k_now - 12) - K0
@@ -462,7 +465,7 @@ def store8(jst, now_ms):
         t["opened"] += shift * 86400000; t["closed"] += shift * 86400000
         if t["closed"] > now_ms - 60000: t["opened"] -= 86400000; t["closed"] -= 86400000     # nothing in the future
         t["month"] = time.strftime("%Y-%m", time.gmtime((t["closed"] + 8 * 3600000) / 1000))
-        if i >= len(G) - 4: t["live"] = False
+        if i < 4: t["live"] = False
         jst["store"]["trades"][t["id"]] = {k: v for k, v in t.items() if k != "g"}
     return G
 JV = "(() => { const v = jnView(); return v.length; })()"
@@ -660,7 +663,101 @@ async def part10(b):
           and n == ["Fill in Before you trade", "About 2 minutes.", "journal-day"], [r0, n1, n2, n3, n])
     await ctx.close()
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9, "part10": part10}
+# ---- part 11: the final review's fixes (I1–I7) ----
+P11 = "ct:demo:77:"
+DG = lambda d, k, f: (d.get(k) or {}).get(f) if isinstance(d.get(k), dict) else None
+def pos11(pid, opened_ago_ms, stop=1.07):
+    return "{ id: '%s%s', venue: 'ct', live: false, acct: '77', sym: 'EURUSD', key: 'EURUSD', name: 'EUR/USD', dir: 'buy', opened: Date.now() - %d, entry: 1.08, volume: 100000, stop: %s }" % (P11, pid, opened_ago_ms, stop)
+async def flush11(pg):
+    await pg.evaluate("() => jnFlush()"); await asyncio.sleep(0.3)
+async def part11(b):
+    print("11) the final review's fixes")
+    now = int(time.time() * 1000)
+    import calendar; g = time.gmtime((now + 8 * 3600000) / 1000)
+    m_start = calendar.timegm((g.tm_year, g.tm_mon, 1, 0, 0, 0)) * 1000 - 8 * 3600000      # this month's first day, 00:00 PHT
+    closed_prev = m_start - 30 * 60000; prev_m = time.strftime("%Y-%m", time.gmtime((closed_prev + 8 * 3600000) / 1000))
+    jst = journal_state()
+    S = jst["store"]
+    S["trades"]["ct:demo:77:7101"] = {"month": prev_m, "sym": "CT:EURUSD", "name": "EUR/USD", "venue": "ct", "live": False, "dir": "buy", "opened": closed_prev - 3600000, "closed": closed_prev,
+                                       "entry": 1.08, "exit": 1.0836, "net": 90, "stop": 1.078, "stopSrc": "placed", "riskMoney": 50, "R": 1.8, "_t": {"R": closed_prev, "stop": closed_prev, "stopSrc": closed_prev, "net": closed_prev}}
+    S["settings"] = {"syncedTo": closed_prev + 3600000, "synced:ct:demo:77": closed_prev + 3600000, "_t": {"syncedTo": 1, "synced:ct:demo:77": 1}}     # the old shared mark and the per-source one
+    S["open"]["ct:live:999:5"] = {"sym": "CT:GBPUSD", "venue": "ct", "live": True, "acct": "999", "opened": now - 3600000, "_t": {"sym": 1}}     # another account's trade
+    ctx, pg, jst, *_ = await open_app(b, jst=jst, hash="overview")
+    E = pg.evaluate
+    ok = await wait(pg, "() => JN.loaded.size > 0 && 'ct:live:999:5' in JN.open", 20)
+    await E("""() => { window.__stub = { jnPositions, jnSetupAt, jnCalcRan, twDeals, twDealRows, twMxHist, jnSyncClosed, chName };
+      jnCalcRan = async () => {}; jnSetupAt = () => 'unknown'; window.sitWins = () => []; }""")
+    # I7: ruleGate never throws
+    r = await E("""() => { chName = () => { throw new Error('journal script broke'); }; let out;
+      try { out = ['ok', ruleGate('CT:XAUUSD', { side: 'buy', sl: 1, venue: 'ct' })]; } catch (e) { out = ['threw', String(e)]; } chName = __stub.chName; return out; }""")
+    check("I7 RULEGATE_SAFE: ruleGate returns instead of throwing when a helper throws", ok and r[0] == "ok" and r[1] is None, r)
+    # I3, I4: the plan checks (pure)
+    r = await E("""() => { const R = { ...JN_RULES_DEF }, o = Date.now() - 864e5;
+      const hist = { opened: o, closed: o + 36e5, session: 'London', net: 25 };                         // opened and closed while the app was shut
+      const seen = { ...hist, setup: { model: 'NBB', grade: 'A' }, openAtEntry: 0, pairRiskPct: 1, news: { state: null }, stop: 1.07 };
+      return [jnChecks(hist, R)[0].ok, jnScore(hist, R), jnScore({ ...seen, stop: null, stopSrc: null }, R), jnScore({ ...hist, stop: 1.07, stopSrc: 'typed' }, R),
+        jnChecks({ ...seen, stopSrc: 'seen', stopAt: null }, R)[4].ok, jnChecks({ ...seen, stopSrc: 'typed' }, R)[4].ok,
+        jnChecks({ ...seen, stopSrc: 'seen', stopAt: o + 30e3 }, R)[4].ok, jnChecks({ ...seen, stopSrc: 'seen', stopAt: o + 5 * 60e3 }, R)[4].ok, jnScore({ ...seen, stopSrc: 'placed' }, R)]; }""")
+    check("I3 HIST_BLANK: a trade never seen open has setup unknown and no plan score; no known stop, no score", r[:4] == [None, None, None, None], r)
+    check("I4 STOP_CHECK: a stop first seen late or typed in is unknown; seen within a minute passes; added later fails", r[4:] == [None, None, True, False, 100], r)
+    # I4: the watcher's first look and a late look leave the stop's timing unknown; a quick look knows it
+    r = await E("""() => { const R = { ...JN_RULES_DEF };
+      jnPositions = () => [%s]; JW.looked = false; jnSeeOpen();
+      jnPositions = () => [%s, %s, %s]; jnSeeOpen();
+      return ['8001', '8002', '8003'].map(p => { const o = JN.open['%s' + p] || {}; return [o.stopSrc, jnChecks(o, R)[4].ok]; }); }""" % (pos11(8001, 2 * 3600000), pos11(8001, 2 * 3600000), pos11(8002, 3 * 60000), pos11(8003, 10000), P11))
+    check("I4 FIRST_LOOK: first look and a 3-minute-late look → unknown; a look 10 s after the open → set from the start", r == [["seen", None], ["seen", None], ["seen", True]], r)
+    # I1: another device recorded more about the same trade; this one knows less and must not overwrite it
+    T0 = now - 20000
+    S["open"][P11 + "7001"] = {"sym": "CT:EURUSD", "venue": "ct", "live": False, "acct": "77", "dir": "buy", "opened": T0, "entry": 1.08, "volume": 100000, "stop": 1.07,
+        "stopSrc": "placed", "stopAt": T0 - 2000, "setup": {"model": "NBB", "grade": "A"}, "askedOnce": {"rules": ["session"], "placed": True}, "riskMoney": 10,
+        "_t": {k: T0 for k in ["sym", "venue", "live", "acct", "dir", "opened", "entry", "volume", "stop", "stopSrc", "stopAt", "setup", "askedOnce", "riskMoney"]}}
+    await E("() => { jnPositions = () => [%s]; JW.looked = true; jnSeeOpen(); }" % pos11(7001, 20000).replace("Date.now() - 20000", str(T0)))
+    await flush11(pg); o = S["open"].get(P11 + "7001", {})
+    check("I1 OPEN_KEEP: a device that knows less doesn't overwrite placed, askedOnce or the setup", o.get("stopSrc") == "placed" and DG(o, "askedOnce", "placed") is True and DG(o, "setup", "model") == "NBB", {k: o.get(k) for k in ["stopSrc", "askedOnce", "setup", "stopAt"]})
+    S["trades"][P11 + "7001"] = {"month": time.strftime("%Y-%m", time.gmtime((now + 8 * 3600000) / 1000)), "sym": "CT:EURUSD", "opened": T0, "closed": now - 5000, "net": 150, "R": 15, "riskMoney": 10,
+        "stopSrc": "placed", "setup": {"model": "NBB", "grade": "A"}, "askedOnce": {"rules": ["session"], "placed": True}, "_t": {k: T0 for k in ["sym", "opened", "R", "riskMoney", "stopSrc", "setup", "askedOnce"]} | {"closed": now - 5000, "net": now - 5000}}
+    await E("""() => { CTT.state = 'ready'; CTT.acct = { ctidTraderAccountId: 77 }; CTT.live = false; jnPositions = () => []; twDeals = async () => [];
+      twDealRows = async () => [{ pid: '7001', sym: 'EURUSD', dir: 'Buy', opened: %d, closed: Date.now() - 5000, entry: 1.08, close: 1.0815, net: 150, vol: 100000 }]; }""" % T0)
+    await E("() => jnSyncClosed(90, true)"); await flush11(pg); t = S["trades"].get(P11 + "7001", {})
+    check("I1 CLOSE_KEEP: closing on the device that knew less keeps the other's setup, stop source and R", DG(t, "setup", "model") == "NBB" and t.get("stopSrc") == "placed" and abs((t.get("R") or 0) - 15) < 1e-6, {k: t.get(k) for k in ["setup", "stopSrc", "R", "askedOnce"]})
+    n = jst["calls"].count("get")
+    await E("() => { JN.getAt = 0; document.dispatchEvent(new Event('visibilitychange')); }"); await asyncio.sleep(0.8)
+    check("I1 REFRESH: coming back to the page re-reads the journal", jst["calls"].count("get") == n + 1, jst["calls"].count("get") - n)
+    # I2: last month's trade in the sync tail keeps its stop and R
+    await E("() => { twDealRows = async () => [{ pid: '7101', sym: 'EURUSD', dir: 'Buy', opened: %d, closed: %d, entry: 1.08, close: 1.0836, net: 90, vol: 100000 }]; }" % (closed_prev - 3600000, closed_prev))
+    await E("() => jnSyncClosed(90, true)"); await flush11(pg); t = S["trades"].get(P11 + "7101", {})
+    check("I2 MONTH_TAIL: a trade from last month in the sync tail keeps its stop and R", t.get("R") == 1.8 and t.get("stop") == 1.078 and t.get("stopSrc") == "placed", {k: t.get(k) for k in ["R", "stop", "stopSrc"]})
+    # I5: one sync mark per source; open ids from another account don't force a resync
+    await E("""() => { localStorage.setItem(MXT_KEY, JSON.stringify({ key: 'mx-fake-key', secret: 'mx-fake-secret' })); twDealRows = async () => [];
+      twMxHist = async () => [{ positionId: 'm1', symbol: 'BTC_USDT', positionType: 1, createTime: Date.now() - 4 * 36e5, updateTime: Date.now() - 3 * 36e5, openAvgPrice: 60000, realised: 12, closeVol: 1 }];
+      jnPut('settings', null, { syncedTo: Date.now(), 'synced:ct:demo:77': Date.now() }); }""")
+    await E("() => jnSyncClosed()"); r = await E("() => !!(JN.trades['mx:live:futures:m1'] || {}).closed")
+    check("I5 PER_SOURCE: a MEXC trade before the cTrader mark still comes in", r, r)
+    r = await E("""async () => { localStorage.removeItem(MXT_KEY); let n = 0, force = null; Object.keys(JN.open).filter(id => id.startsWith('ct:demo:77:')).forEach(id => delete JN.open[id]);
+      if (!('ct:live:999:5' in JN.open)) return 'other account missing'; jnSyncClosed = async () => { n++; };
+      jnPositions = () => []; jnSeeOpen(); jnSyncClosed = __stub.jnSyncClosed; twDeals = async (f, fo) => { force = fo; return []; }; await jnSyncClosed(); return [n, force]; }""")
+    check("I5 OTHER_ACCT: an open trade on another account doesn't force a resync", r == [0, False], r)
+    await E("() => { CTT.state = 'off'; CTT.acct = null; Object.assign(window, __stub); }")
+    await ctx.close()
+    # I6: the login renews itself, warns 3 days before it ends, and ends on time
+    jst = journal_state(); jst["renew"] = True
+    ctx, pg, jst, *_ = await open_app(b, jst=jst, storage={"finder-auth": json.dumps({"token": "test-token", "exp": now + 5 * 864 * 10**5})}, hash="overview")
+    ok = await wait(pg, "() => (JSON.parse(localStorage.getItem('finder-auth')) || {}).token !== 'test-token'", 10)
+    a = await pg.evaluate("() => JSON.parse(localStorage.getItem('finder-auth'))")
+    check("I6 RENEW: 5 days left → the check's fresh token is kept", ok and a["token"].startswith("tok-j-0-") and a["exp"] > now + 29 * 864 * 10**5, a)
+    await ctx.close()
+    jst = journal_state(); jst["down"] = True
+    ctx, pg, jst, *_ = await open_app(b, jst=jst, storage={"finder-auth": json.dumps({"token": "test-token", "exp": now + 2 * 864 * 10**5})}, hash="overview")
+    ok = await wait(pg, "() => NC.some(n => /login on this device ends/i.test(n.title))", 10)
+    r = await pg.evaluate("() => NC.filter(n => /login on this device ends/i.test(n.title)).map(n => [n.kind, n.title])")
+    check("I6 WARN: under 3 days left (offline) → one bell warning", ok and len(r) == 1 and r[0][0] == "System", r)
+    await pg.evaluate("() => { localStorage.setItem('finder-auth', JSON.stringify({ token: 'test-token', exp: Date.now() + 2000 })); authApply(); }")
+    await asyncio.sleep(3)
+    r = await pg.evaluate("() => [document.body.classList.contains('authoff'), authOn()]")
+    check("I6 EXPIRES: when the login ends, trading hides without a reload", r == [True, False], r)
+    await ctx.close()
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9, "part10": part10, "part11": part11}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

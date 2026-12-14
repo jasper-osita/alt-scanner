@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.13.2335">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.14.1534">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -3137,12 +3137,14 @@ function jnExcursion(k, dir, entry, risk, opened, closed) {     // the best and 
 }
 const jnKept = (R, mfeR) => mfeR > 0 && isFinite(R) ? R / mfeR : null;
 const jnList = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
-function jnChecks(rec, rules) {                                 // the six plan checks, in order: [{ k, ok: true | false | null (not known), text }]
+function jnChecks(rec, rules) {                                 // the six plan checks, in order: [{ k, ok: true | false | null (not known), text }]; .blank = no score
   const r = rec || {}, ru = rules || {}, pr = +ru.pairRisk, mx = +ru.maxOpen, ss = ru.sessions || [];
   const st = r.setup, sess = r.session, risk = r.pairRiskPct, open = r.openAtEntry, news = r.news;
-  const stopOk = r.stopSrc === "placed" || (r.stopSrc === "seen" && isFinite(r.stopAt) && isFinite(r.opened) && r.stopAt - r.opened <= 60e3);
-  return [
-    st === "unknown" ? { k: "setup", ok: null, text: "Scanner not running: setup unknown" }
+  const stopWhen = r.stopSrc === "placed" || (r.stopSrc === "seen" && r.stopAt != null && isFinite(r.stopAt));   // typed in, or first seen late: when it was set isn't known
+  const stopOk = r.stopSrc === "placed" || (stopWhen && isFinite(r.opened) && r.stopAt - r.opened <= 60e3);
+  const out = [
+    st === undefined ? { k: "setup", ok: null, text: "Not seen open: setup unknown" }
+      : st === "unknown" ? { k: "setup", ok: null, text: "Scanner not running: setup unknown" }
       : st && typeof st === "object" ? { k: "setup", ok: true, text: `A scanner setup: ${st.model || "setup"}${st.grade ? ", " + st.grade + "-grade" : ""}` }
       : { k: "setup", ok: false, text: "No scanner setup" },
     !sess ? { k: "session", ok: null, text: "Session not known" }
@@ -3155,6 +3157,7 @@ function jnChecks(rec, rules) {                                 // the six plan 
       : open + 1 <= mx ? { k: "open", ok: true, text: `No more than ${mx} trades open` }
       : { k: "open", ok: false, text: `${open + 1} trades open at entry` },
     !r.stopSrc ? { k: "stop", ok: null, text: "No stop known" }
+      : !stopWhen ? { k: "stop", ok: null, text: r.stopSrc === "typed" ? "Stop typed in: when it was set isn't known" : "Stop already there when The Finder first saw the trade" }
       : stopOk ? { k: "stop", ok: true, text: "Stop set before the trade" } : { k: "stop", ok: false, text: "Stop added later" },
     ru.sitOut === false ? { k: "news", ok: true, text: "Sit-out rule is off" }
       : !news ? { k: "news", ok: null, text: "News windows not known" }
@@ -3162,8 +3165,10 @@ function jnChecks(rec, rules) {                                 // the six plan 
       : news.state === "careful" ? { k: "news", ok: false, text: `Placed in a careful window${news.why ? ` (${news.why})` : ""}` }
       : { k: "news", ok: true, text: "No sit-out or careful window" },
   ];
+  out.blank = st === undefined || !r.stopSrc;              // never seen open, or no known stop: no plan score (spec: unknown stop)
+  return out;
 }
-const jnPlanScore = checks => { const known = (checks || []).filter(c => c.ok !== null && c.ok !== undefined), n = known.length;
+const jnPlanScore = checks => { if (checks && checks.blank) return { score: null, of: 0 }; const known = (checks || []).filter(c => c.ok !== null && c.ok !== undefined), n = known.length;
   return { score: n ? Math.round(100 * known.filter(c => c.ok).length / n) : null, of: n }; };
 const jnDayKey = (ms, box) => { if (box === "before") { const h = sessH(ms); if (h >= 4 && h < 8) return tdKey(ms + 4 * 3600e3); } return tdKey(ms); };   // a Before written before the open is today's
 const jnWeekend = key => { const d = new Date(key * 864e5).getUTCDay(); return d === 0 || d === 6; };   // a trading-day key's weekday (session clock)
@@ -5136,7 +5141,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.13.2335";
+const APP_VERSION = "2026.12.14.1534";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -7009,8 +7014,25 @@ async function authLogout({ all = false, server = false } = {}) {
   try { if (server) sessionStorage.setItem("finder-auth-note", "1"); } catch (e) {}
   location.reload();
 }
+function authKeep(token, exp) {                          // a renewed token goes where the old one was ("keep logged in" or this tab only)
+  const v = JSON.stringify({ token, exp });
+  for (const S of [localStorage, sessionStorage]) try { if (S.getItem(AUTH_KEY)) { S.setItem(AUTH_KEY, v); break; } } catch (e) {}
+  authApply();
+}
+function authWarn(exp) {                                 // once per login: it ends in under 3 days and couldn't renew yet
+  try { if (localStorage.getItem("finder-auth-warn") === String(exp) || !authOn()) return; localStorage.setItem("finder-auth-warn", String(exp)); } catch (e) {}
+  const d = Math.max(1, Math.ceil((exp - Date.now()) / 864e5));
+  ncAdd({ kind: "System", icon: "🔒", tone: "warn", sym: null, title: `Your login on this device ends in ${d} day${d === 1 ? "" : "s"}`, detail: "Open The Finder while you're online and it renews itself. If it ends, log in again to see your trading." });
+}
+function authTimers() {                                  // the warning 3 days before the login ends, and hiding trading when it ends
+  clearTimeout(AUTH.warnT); clearTimeout(AUTH.endT);
+  const a = authGet(); if (!a || !(+a.exp > Date.now())) return;
+  const left = a.exp - Date.now(), warnIn = Math.max(5e3, left - 3 * 864e5), big = 2 ** 31 - 1;    // at least 5 s: the check on start may renew it first
+  if (warnIn < big) AUTH.warnT = setTimeout(() => authWarn(a.exp), warnIn);
+  if (left < big) AUTH.endT = setTimeout(authApply, left + 500);
+}
 function authApply() {
-  const on = authOn(); document.body.classList.toggle("authoff", !on);
+  const on = authOn(); document.body.classList.toggle("authoff", !on); authTimers();
   const b = $("authBtn"), a = authGet();
   if (b) { const d = on ? Math.max(1, Math.ceil((a.exp - Date.now()) / 864e5)) : 0; b.textContent = on ? `Logged in · ${d} day${d === 1 ? "" : "s"} left` : "Log in"; }
   AUTH.hooks.forEach(f => { try { f(on); } catch (e) {} });
@@ -7043,9 +7065,10 @@ function authMenu(anchor) {
     authLogout({ all: k === "all" }).catch(e => ncAdd({ kind: "System", icon: "⚠️", tone: "warn", sym: null, title: "Couldn't log out all devices: " + e.message, detail: "Check your connection and try again." }));
   } });
 }
-async function authCheck() {                             // a read only: a network error leaves the device as it is; 401 logs out (in authApi)
+async function authCheck() {                             // a network error leaves the device as it is; 401 logs out (in authApi); a fresh token is kept
   if (!authGet()) return;
-  try { await authApi("check"); } catch (e) {}
+  try { const j = await authApi("check"); if (j && j.token && +j.exp > Date.now()) authKeep(j.token, +j.exp); } catch (e) {}   // under 7 days left: a fresh token
+  authApply();                                           // the button's days left, and the timers
 }
 function authCheckLoop() { authCheck(); setInterval(authCheck, 60 * 60e3); }
 const AUTH_LINE = "Log in to see your accounts, trades and journal.";
@@ -12092,6 +12115,9 @@ function rgHerePct(sym, venue, o) {             // what this order risks, as % o
   return m != null && bal ? m / bal * 100 : null;
 }
 function ruleGate(sym, o) {                     // your journal rules (pair risk, trades open, sessions) and the news sit-out on a new order → null | { rules: [{ k, text }], ask, note, text, sg }; never throws, so it can't block an order
+  try { return ruleGateRead(sym, o); } catch (e) { return null; }   // a broken check (or a journal script that didn't load) asks nothing
+}
+function ruleGateRead(sym, o) {
   const rules = [], add = (k, text, x) => rules.push({ k, text, ...(x || {}) });
   let R = null; o = o || {};
   try { R = typeof jnRules === "function" ? jnRules() : null; } catch (e) {}
@@ -14408,7 +14434,7 @@ async function jnLoad(months = []) {                      // this month and the 
   if (jnQSize(JN.q)) jnFlush();
   try {
     const j = await authApi("get", { months: want });
-    jnTake(j, true); JN.err = "";
+    jnTake(j, true); JN.err = ""; JN.getAt = Date.now();
     want.forEach(m => JN.dirtyM.add(m)); jnCacheSave(); jnChanged();
   } catch (e) { JN.err = e.status ? e.message : "Couldn't reach your journal: showing what this device saved."; jnChanged(); }
 }
@@ -14420,7 +14446,7 @@ function jnPut(kind, id, fields) {                        // change the journal 
     if (kind === "cancelled") { const c = { ...fields, at: fields.at || now }; JN.cancelled.push(c); JN.q.cancelled.push(c); }
     else if (kind === "open" && fields === null) { delete JN.open[id]; JN.q.open[id] = null; }
     else {
-      const f = { ...fields, _t: Object.fromEntries(Object.keys(fields).filter(k => k !== "_t").map(k => [k, now])) };
+      const given = fields._t || {}, f = { ...fields, _t: Object.fromEntries(Object.keys(fields).filter(k => k !== "_t").map(k => [k, +given[k] || now])) };   // a caller may stamp a field with when it was true
       if (kind === "settings") { JN.settings = jnMerge(JN.settings, f); JN.q.settings = JN.q.settings ? jnMerge(JN.q.settings, f) : f; }
       else if (kind === "trades" || kind === "days" || kind === "open") {
         const cur = JN[kind][id];
@@ -14549,6 +14575,10 @@ function jnNewsAt(sym, at) {
   try { const f = sitFor({ sym, name: trName(sym) }, at, sitWins(at)); return { state: f.state === "sit" || f.state === "careful" ? f.state : null, label: f.win ? f.win.label : "", why: f.win ? f.win.label || f.win.title || "" : "" }; }
   catch (e) { return null; }
 }
+function jnReadable(id) {                                  // can this device see whether this open trade is still open? (its account, or MEXC with keys)
+  try { if (String(id).startsWith("mx:")) return mxtOn();
+    return typeof CTT !== "undefined" && CTT.state === "ready" && !!CTT.acct && String(id).startsWith(`ct:${CTT.live ? "live" : "demo"}:${CTT.acct.ctidTraderAccountId}:`); } catch (e) { return false; }
+}
 function jnSeeOpen() {                                     // new positions → an open record; a stop that appears or widens → noted once
   try {
     if (!authOn() || !JN.loaded.size) return;
@@ -14560,44 +14590,63 @@ function jnSeeOpen() {                                     // new positions → 
         if (JN.trades[p.id] && JN.trades[p.id].closed) continue;
         const pi = JW.placed.findIndex(x => x.key === p.key && (!x.side || x.side === p.dir)), pl = pi >= 0 ? JW.placed.splice(pi, 1)[0] : null;
         const scanSym = p.venue === "ct" ? "CT:" + p.sym : p.sym, bal = jnBalance(p.venue), risk = jnRiskMoney(p.sym, p.venue, p.entry, p.stop, p.volume);
-        const riskPct = risk != null && bal ? risk / bal * 100 : null, others = jnPairRisk(p.sym, p.venue, p.id), row = jnRowOf(p.key);
-        jnPut("open", p.id, { sym: scanSym, name: p.name, venue: p.venue, live: p.live, acct: p.acct, dir: p.dir, opened: p.opened, entry: p.entry, volume: p.volume,
-          stop: p.stop, stopSrc: p.stop ? (pl && !first ? "placed" : "seen") : null, stopAt: p.stop ? (pl ? pl.at : now) : null, balance: bal, riskMoney: risk, riskPct,
-          pairRiskPct: riskPct == null || others.unknown ? null : riskPct + others.pct, session: sessNameAt(p.opened), openAtEntry: Math.max(0, jnOpenCount(p.live) - 1),
-          setup: jnSetupAt(scanSym, p.opened), aots: row ? !!row.aots : null, news: jnNewsAt(scanSym, p.opened), focus: jnFocusOf(p.key), askedOnce: pl && pl.asked ? { rules: pl.asked, placed: true } : false });
+        const riskPct = risk != null && bal ? risk / bal * 100 : null, others = jnPairRisk(p.sym, p.venue, p.id), row = jnRowOf(p.key), setup = jnSetupAt(scanSym, p.opened);
+        // Each field is stamped with when it was true (the open), not when this device looked: a device that knows less (no order
+        // placed here, no scan, a late look) stamps its guesses just before the open, so another device's record of the same trade wins.
+        const T0 = +p.opened || now, placed = !!(pl && !first), quick = placed || (!first && now - p.opened <= 60e3), f = {}, t = {};
+        const put = (k, v, at) => { if (v === null || v === undefined) return; f[k] = v; t[k] = at; };
+        [["sym", scanSym], ["name", p.name], ["venue", p.venue], ["live", p.live], ["acct", p.acct], ["dir", p.dir], ["opened", p.opened], ["entry", p.entry], ["volume", p.volume],
+         ["session", sessNameAt(p.opened)]].forEach(([k, v]) => put(k, v, T0));
+        if (p.stop) { put("stop", p.stop, T0); const at = placed ? T0 : quick ? T0 - 1 : T0 - 2;
+          put("stopSrc", placed ? "placed" : "seen", at); if (quick) put("stopAt", placed ? pl.at : now, at); }   // a late look: when the stop was set isn't known
+        const late = quick ? T0 : T0 - 1;                  // counts taken at the look, not at the open
+        put("balance", bal, late); put("riskMoney", risk, late); put("riskPct", riskPct, late);
+        put("pairRiskPct", riskPct == null || others.unknown ? null : riskPct + others.pct, late); put("openAtEntry", Math.max(0, jnOpenCount(p.live) - 1), late);
+        f.setup = setup; t.setup = setup === "unknown" ? T0 - 1 : T0;     // null = the scanner ran and had no setup: a real answer
+        put("aots", row ? !!row.aots : null, T0); put("news", jnNewsAt(scanSym, p.opened), T0); put("focus", jnFocusOf(p.key), T0);
+        if (pl && pl.asked) put("askedOnce", { rules: pl.asked, placed: true }, T0);
+        jnPut("open", p.id, { ...f, _t: t });
       } else if (p.stop && !cur.stop) {                 // a stop added after the open
         const risk = jnRiskMoney(p.sym, p.venue, cur.entry, p.stop, cur.volume), bal = cur.balance || jnBalance(p.venue);
         jnPut("open", p.id, { stop: p.stop, stopAt: now, stopSrc: "seen", riskMoney: risk, riskPct: risk != null && bal ? risk / bal * 100 : null });
       } else if (p.stop && cur.stop && !cur.stopMoved && (p.dir === "buy" ? p.stop < cur.stop : p.stop > cur.stop)) jnPut("open", p.id, { stopMoved: true });
     }
-    const gone = Object.keys(JN.open).some(id => !ps.some(p => p.id === id) && (id.startsWith("ct:") ? CTT.state === "ready" : mxtOn()));
+    const gone = Object.keys(JN.open).some(id => jnReadable(id) && !ps.some(p => p.id === id));   // only trades this device can read
     if (gone) jnSyncClosed(90, true);
   } catch (e) {}
 }
-async function jnSyncClosed(days = 90, force = false) {   // closed trades since the last sync → the journal; best/worst queued
+const jnSrcKey = v => v === "mx" ? "mx" : `ct:${CTT.live ? "live" : "demo"}:${CTT.acct.ctidTraderAccountId}`;   // one sync mark per source: settings["synced:<key>"]
+async function jnSyncClosed(days = 90, force = false) {   // closed trades since each source's last sync → the journal; best/worst queued
   if (JW.syncing) return; JW.syncing = true;
   try {
     if (!authOn() || !JN.loaded.size) return;
-    const now = Date.now(), last = +JN.settings.syncedTo || 0, since = last ? Math.max(now - days * 864e5, last - 2 * 3600e3) : now - days * 864e5;
-    const missing = Object.keys(JN.open).some(id => !jnPositions().some(p => p.id === id));
-    const rows = [];
-    if (typeof CTT !== "undefined" && CTT.state === "ready" && CTT.acct) (await twDealRows(await twDeals(since, force || missing))).forEach(r => rows.push({ ...r, v: "ct", id: jnTradeId("ct", CTT.live, CTT.acct.ctidTraderAccountId, r.pid) }));
-    if (mxtOn()) twMxRows(await twMxHist(force || missing), since).forEach(r => rows.push({ ...r, v: "mx", id: jnTradeId("mx", true, "futures", r.pid) }));
-    let found = 0;
+    const now = Date.now(), since = k => { const last = +JN.settings["synced:" + k] || 0; return last ? Math.max(now - days * 864e5, last - 2 * 3600e3) : now - days * 864e5; };
+    const open = jnPositions(), missing = v => Object.keys(JN.open).some(id => id.startsWith(v + ":") && jnReadable(id) && !open.some(p => p.id === id));
+    const rows = [], read = {};
+    if (typeof CTT !== "undefined" && CTT.state === "ready" && CTT.acct) { const k = jnSrcKey("ct"); read[k] = 0;
+      (await twDealRows(await twDeals(since(k), force || missing("ct")))).forEach(r => rows.push({ ...r, v: "ct", src: k, id: jnTradeId("ct", CTT.live, CTT.acct.ctidTraderAccountId, r.pid) })); }
+    if (mxtOn()) { read.mx = 0; twMxRows(await twMxHist(force || missing("mx")), since("mx")).forEach(r => rows.push({ ...r, v: "mx", src: "mx", id: jnTradeId("mx", true, "futures", r.pid) })); }
+    const need = [...new Set(rows.filter(r => r.closed).map(r => jnMonth(r.closed)))].filter(m => !JN.loaded.has(m));
+    if (need.length) await jnLoad(need);                // a trade filed under a month not loaded yet (last month's tail): see it before deciding it's new
     for (const r of rows) {
       if (!r.closed || (JN.trades[r.id] && JN.trades[r.id].closed)) continue;
-      const o = { ...(JN.open[r.id] || {}) }; delete o._t;
+      const src = JN.open[r.id] || {}, ts = src._t || {}, o = { ...src }; delete o._t;
       const dir = /^(buy|long)$/i.test(r.dir) ? "buy" : "sell", ccy = r.v === "mx" ? "USDT" : (CTT.info || {}).ccy || "USD";
       const opened = r.opened && (!o.opened || r.opened < o.opened) ? r.opened : o.opened || r.opened || null;
-      const rec = { sym: r.v === "ct" ? "CT:" + r.sym : r.sym, name: r.v === "ct" ? trName("CT:" + r.sym) : r.sym, venue: r.v, live: r.v === "mx" ? true : !!CTT.live, dir, entry: r.entry || r.entryN || null,
-        volume: r.vol || r.qtyN || null, stop: null, stopSrc: null, ...o, opened, session: o.session || (opened ? sessNameAt(opened) : null), closed: r.closed, exit: r.close || null, net: r.net, ccy };
-      rec.R = jnR(r.net, o.riskMoney);
-      jnPut("trades", r.id, { ...rec, month: jnMonth(r.closed) });
+      const f = {}, t = {}, put = (k, v, at) => { if (v === null || v === undefined) return; f[k] = v; t[k] = at; };   // nothing unknown is sent: another device may know it
+      [["sym", r.v === "ct" ? "CT:" + r.sym : r.sym], ["name", r.v === "ct" ? trName("CT:" + r.sym) : r.sym], ["venue", r.v], ["live", r.v === "mx" ? true : !!CTT.live], ["dir", dir],
+       ["entry", r.entry || r.entryN || null], ["volume", r.vol || r.qtyN || null]].forEach(([k, v]) => put(k, v, now));
+      Object.entries(o).forEach(([k, v]) => put(k, v, +ts[k] || now));            // the open record keeps the stamps it was seen with
+      put("opened", opened, opened === o.opened ? +ts.opened || now : now); put("session", o.session || (opened ? sessNameAt(opened) : null), o.session ? +ts.session || now : now);
+      put("closed", r.closed, now); put("exit", r.close || null, now); put("net", r.net, now); put("ccy", ccy, now);
+      put("R", jnR(r.net, o.riskMoney), +ts.riskMoney || now); put("month", jnMonth(r.closed), now);
+      jnPut("trades", r.id, { ...f, _t: t });
       if (JN.open[r.id]) jnPut("open", r.id, null);
-      if (!JW.ran.includes(r.id)) JW.ran.push(r.id); found++;
+      if (!JW.ran.includes(r.id)) JW.ran.push(r.id); read[r.src]++;
     }
     Object.entries(JN.trades).forEach(([id, t]) => { if (t.closed && t.best == null && !t.ranFail && !JW.ran.includes(id)) JW.ran.push(id); });   // retries
-    if (found) jnPut("settings", null, { syncedTo: now });
+    const marks = Object.fromEntries(Object.entries(read).filter(([, n]) => n).map(([k]) => ["synced:" + k, now]));
+    if (Object.keys(marks).length) jnPut("settings", null, marks);
     JW.syncedAt = now; jnRanPump();
   } catch (e) {} finally { JW.syncing = false; }
 }
@@ -14620,6 +14669,9 @@ function jnRanPump() {                                     // at most 2 at a tim
   }
 }
 setInterval(() => { if (document.visibilityState === "visible" || jnPositions().length) jnSeeOpen(); }, 15e3);
+const jnReread = gap => { if (authOn() && JN.loaded.size && Date.now() - (JN.getAt || 0) > gap) jnLoad(); };   // what other devices wrote since (open trades, this month)
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") jnReread(5 * 60e3); });
+setInterval(() => jnReread(55 * 60e3), 60 * 60e3);
 setInterval(() => { if (authOn() && (jnPositions().length || Object.keys(JN.open).length)) jnSyncClosed(); }, 60e3);
 setTimeout(() => { if (authOn()) jnSyncClosed(); }, 20e3);       // on start, once the trading connections had time to open
 /* ---- the Journal page (journal); #journal/<trade id> one trade, #journal/day the daily journal ---- */

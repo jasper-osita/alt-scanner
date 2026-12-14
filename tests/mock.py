@@ -598,7 +598,11 @@ async def route_journal(ctx, st):
         ok = not st["reject"] and ((tk == "test-token" and st["gen"] == 0) or (tk in st["tokens"] and tk.startswith("tok-j-%d-" % st["gen"])))
         if not ok: return await send(401, {"error": "Log in again."})
         S = st["store"]
-        if a == "check": return await send(200, {"ok": True, "exp": now + 20 * 864 * 10**5})
+        if a == "check":
+            if st.get("renew"):                       # like the server with fewer than 7 days left: a fresh 30-day token
+                tok = "tok-j-%d-%d" % (st["gen"], len(st["tokens"]) + 1); st["tokens"].add(tok); VALID_TOKENS.add(tok)
+                return await send(200, {"ok": True, "token": tok, "exp": now + 30 * 864 * 10**5})
+            return await send(200, {"ok": True, "exp": now + 20 * 864 * 10**5})
         if a == "logoutAll":
             st["gen"] += 1; VALID_TOKENS.discard("test-token"); [VALID_TOKENS.discard(t) for t in st["tokens"]]; return await send(200, {"ok": True})
         if a == "get":

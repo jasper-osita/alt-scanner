@@ -97,6 +97,13 @@ t("LOGOUT_ALL", async () => {
   const tk2 = await login(m); r = await call(m, { action: "check", token: tk2 }); expect(r.status === 200, `new login → ${r.status}`);
   expect(require(authPath).readToken(PASS, tk2).gen === 1, "gen not 1");
 });
+t("TOKEN_RENEW", async () => {                          // check hands back a fresh 30-day token once fewer than 7 days are left
+  full(); const m = load(), A = require(authPath);
+  const near = A.signToken(PASS, { gen: 0, now: Date.now() - 24 * 864e5 }), far = A.signToken(PASS, { gen: 0, now: Date.now() - 10 * 864e5 });
+  let r = await call(m, { action: "check", token: near }); const tk = r.body.token && A.readToken(PASS, r.body.token);
+  expect(r.status === 200 && tk && Math.abs(tk.exp - (Date.now() + 30 * 864e5)) < 60e3 && r.body.exp === tk.exp && tk.gen === 0, `6 days left → ${r.status} ${r.raw}`);
+  r = await call(m, { action: "check", token: far }); expect(r.status === 200 && !r.body.token && r.body.exp === A.readToken(PASS, far).exp, `20 days left → ${r.raw}`);
+});
 t("PUT_GET", async () => {
   full(); const m = load(); const tk = await login(m);
   let r = await call(m, { action: "put", token: tk, trades: { "ct:live:1:9": { month: "2026-12", sym: "CT:EURUSD", net: 12.5 } }, days: { "20800": { plan: "Wait for London" } }, settings: { rules: { pairRisk: 2 } } });

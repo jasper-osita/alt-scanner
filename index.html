@@ -691,6 +691,7 @@ h1,h2,h3,.nav,.ngrp,.brand,.crumb,.btn,.tab,.qchip,.gchip,.pill,.livebadge,.regi
 .gdinl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}.gdf input,.gdf select{min-width:0;max-width:100%;box-sizing:border-box}.gdinl>input[data-gdf]:not([style]){flex:1 1 90px}
 .gdu{color:var(--mute);font-weight:400}.gdconf{font-weight:400;letter-spacing:0;color:var(--amber);margin-left:6px;display:inline-flex;gap:4px;align-items:center}
 #gdPanel input:not([type=checkbox]):not([type=radio]),#gdPanel select{border:1px solid var(--pill-b);border-radius:8px;background:var(--pill);color:var(--text);padding:6px 8px;font:inherit;font-size:13px}
+.gdmacdl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:6px 0;font-size:13px}.gdmacdl dt{color:var(--mute)}.gdmacdl dd{margin:0}
 .gdchecks{display:flex;flex-direction:column;gap:4px}.gdchecks .tog,.gdf .tog{white-space:normal}
 .gdturn{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
 .gdother{list-style:none;margin:0;padding:0}.gdother li{padding:6px 0;border-bottom:1px solid var(--line)}.gdother li>div:first-child{display:flex;gap:8px;justify-content:space-between;align-items:baseline}
@@ -14149,7 +14150,7 @@ function gdLogHTML(c) {
 function gdMacHTML() {
   const last = Math.max(GD.beatAt || 0, ...Object.values(GD.read).map(r => r.at || 0));
   return `<h3>Always-on guard</h3><p><b>${GD.on ? "Guard on in The Finder" : "The Finder's guard is off"}</b> <span class="meta">${GD.on ? (last ? "· last check " + phtHM(last) : "· starting") : "· log in to cTrader with trading allowed"}</span></p>
-    <div id="gdMacCard" class="meta">The guard on your Mac keeps watching with The Finder closed.</div>`;
+    <div id="gdMacCard">${gdMacCard()}</div>`;
 }
 function gdListHTML() {
   const l = gdList();
@@ -14210,6 +14211,7 @@ setInterval(gdPanelTick, 1000);
     const d = t.dataset, c = gdCh(GDV.sel);
     if (d.gd === "master") { gdSaveRules("_all", { on: !gdMasterOn() }); gdLog("", gdMasterOn() ? "Challenge guard turned on" : "Challenge guard paused for every challenge"); return gdRender(); }
     if (d.gd === "new") return gdNew();
+    if (d.gd === "macsetup") return gdMacSetup();
     if (d.gd === "nxcancel") { GDV.nx = null; return gdPaint(true); }
     if (d.gdon) { const x = gdCh(d.gdon); if (!x || !x.confirmed) return; gdSaveRules(x.id, { on: !x.on }); gdLog(x.id, `Guard ${x.on ? "paused" : "turned on"} for ${gdName(x)}`); return gdRender(); }
     if (d.gdsel) { GDV.sel = d.gdsel; GDV.nx = null; return gdRender(); }
@@ -14248,6 +14250,62 @@ setInterval(gdPanelTick, 1000);
   });
 })();
 
+/* ---- the Mac guard (guard.py): its beat and log lines from the store, its card, turning it on from The Finder opened on the Mac ---- */
+GD.mac = { status: null, msg: "", busy: false, renewBad: false, rev: null, revAt: 0 };
+const GD_SEEN_KEY = "finder-guard-seen";
+const gdSeen = () => { try { return JSON.parse(localStorage.getItem(GD_SEEN_KEY) || "null") || {}; } catch (e) { return {}; } };
+const gdSeenSet = f => { try { localStorage.setItem(GD_SEEN_KEY, JSON.stringify({ ...gdSeen(), ...f })); } catch (e) {} };
+const gdOnMac = () => location.port === "8787";
+const gdAgo = ms => { const s = Math.max(0, Math.round(ms / 1000)), m = Math.round(s / 60); return s < 60 ? `${s} second${s === 1 ? "" : "s"} ago` : s < 3600 ? `${m} minute${m === 1 ? "" : "s"} ago` : "at " + phtHM(Date.now() - ms); };
+function gdMacState(now = Date.now()) {                     // running · quiet (no beat for 3 minutes) · login · starting · off
+  const b = (GD.beats || {}).mac, st = GD.mac.status;
+  if ((st && st.needsLogin) || (b && b.needsLogin && now - b.at < 180e3)) return "login";
+  if (!b || !b.at) return st && st.on ? "starting" : "off";
+  return now - b.at < 180e3 ? "running" : "quiet";
+}
+function gdMacCard(now = Date.now()) {
+  const s = gdMacState(now), b = (GD.beats || {}).mac || {}, M = GD.mac, setup = label => `<button type="button" class="btn sm" data-gd="macsetup"${M.busy ? " disabled" : ""}>${label}</button>`;
+  let h;
+  if (s === "running") h = `<p class="gdst ok">Running on your Mac</p><dl class="gdmacdl"><dt>Last check</dt><dd>${gdAgo(now - b.at)}</dd><dt>cTrader login</dt><dd>OK · renews by itself</dd>
+    <dt>Rules</dt><dd>Up to date${M.revAt ? ` (changed ${phtHM(M.revAt)})` : ""}</dd></dl>`;
+  else if (s === "quiet") h = `<p class="gdst bad">Mac guard quiet since ${phtHM(b.at)}</p><p class="meta">Check the Mac is awake and online, with The Finder's app running. Until it's back, only The Finder (while open) watches.</p>`;
+  else if (s === "login") h = `<p class="gdst bad">Mac guard needs you to log in again on the Mac</p>` + (gdOnMac() ? setup("Turn it on again with this login") : `<p class="meta">Open The Finder on your Mac at localhost:8787, log in there, and turn it on again.</p>`);
+  else if (s === "starting") h = `<p class="meta">Turned on. It shows as running after its first check (within a minute).</p>`;
+  else h = `<p class="meta">The guard on your Mac keeps watching with The Finder closed.</p>` + (gdOnMac() ? setup("Turn on always-on guard") : `<p class="meta">Open The Finder on your Mac at localhost:8787 to turn it on.</p>`);
+  return h + (M.renewBad ? `<p class="gdst bad">The Mac guard couldn't renew its login. Log in again on the Mac.</p>` : "") + (M.msg ? `<p class="meta">${gdE(M.msg)}</p>` : "")
+    + `<p class="meta">Your Mac needs to stay on and online: set it to never sleep while plugged in.</p>`;
+}
+async function gdMacSetup() {                                // The Finder opened on the Mac: hand the guard there the site and this session (it checks it with the site)
+  const a = authGet(), M = GD.mac; if (!a || !a.token) { M.msg = "Log in to The Finder first."; return gdPaint(true); }
+  M.busy = true; M.msg = ""; gdPaint(true);
+  try {
+    const r = await fetch("/guard/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ site: jnBase(), token: a.token }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) { M.status = { on: true, needsLogin: false }; M.renewBad = false; M.msg = ""; } else M.msg = j.error || `The Mac answered ${r.status}.`;
+  } catch (e) { M.msg = "Couldn't reach the guard on this Mac. Is The Finder's app running?"; }
+  M.busy = false; gdPaint(true);
+}
+async function gdMacWatch(now = Date.now()) {                // every 30 s: the Mac's beat (quiet → one bell item), its new log lines → the bell
+  if (!authOn()) return;
+  try { const j = await authApi("guardGet"); GD.beats = j.beats || {}; if (+j.rev !== GD.mac.rev) { if (GD.mac.rev != null) GD.mac.revAt = now; GD.mac.rev = +j.rev; } } catch (e) { return; }
+  if (gdOnMac()) fetch("/guard/status").then(r => (r.ok ? r.json() : null)).then(s => { if (s) GD.mac.status = s; }).catch(() => {});
+  const seen = gdSeen(), b = GD.beats.mac, act = gdList().filter(gdActive);
+  const known = !GD.on || now - GD.startAt > 60e3 || act.every(c => GD.acct[+c.acctId] && GD.acct[+c.acctId].posAt);   // the open trades are read (or can't be): the tone is right
+  if (b && b.at && now - b.at >= 180e3 && seen.quiet !== b.at && gdList().some(gdOnOff) && known) {
+    gdSeenSet({ quiet: b.at });
+    const open = act.some(c => GD.acct[+c.acctId] && GD.acct[+c.acctId].pos.length);
+    const it = gdAlert(null, `Mac guard quiet since ${phtHM(b.at)}`, open ? "A guarded account has open trades. Only The Finder is watching it now." : "Only The Finder (while open) watches your challenges until it's back.", "💤", open ? "down" : "warn");
+    if (open && it && !it.muted && !ncPref("Challenge").sound && typeof beep === "function") beep();
+  }
+  try {
+    const from = +seen.log || now - 6 * 3600e3, l = ((await authApi("guardLog", { since: from })).log || []).filter(x => x.by === "mac" && +x.at > from);
+    if (l.length) gdSeenSet({ log: Math.max(...l.map(x => +x.at)) });
+    l.forEach(x => { const c = gdCh(x.id); gdAlert(c, "Mac guard: " + x.text, c ? gdName(c) : "", "🖥️"); });
+    if (l.some(x => /couldn't renew its login/i.test(x.text))) GD.mac.renewBad = true;
+  } catch (e) {}
+  gdPaint();
+}
+setTimeout(gdMacWatch, 3000); setInterval(() => gdMacWatch(), 30e3);
 setTimeout(gdStart, 2000); GD.revT = setInterval(gdMinute, 60e3);
 </script>
 

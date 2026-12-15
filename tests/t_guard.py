@@ -401,6 +401,8 @@ async def part4(b):
             if r.url.endswith("/guard/status"): return await route.fulfill(status=200, content_type="application/json", body=json.dumps({"on": bool(posts), "needsLogin": False, "watching": {}, "lastBeat": None}))
             return await route.fulfill(status=204, body="")
         await ctx.route("**/guard/*", guard_route)
+        # the site address points at this test server: the fake journal answers same-origin (the real site sends CORS headers)
+        await ctx.add_init_script("try { localStorage.setItem('finder-keeper', JSON.stringify({ pass: '', url: 'http://localhost:8787' })); } catch (e) {}")
     ctx, pg, jst = await open_app(b, R, port=8787, init=init)
     ok = await wait(pg, "() => !!document.querySelector('[data-gd=macsetup]')", 30)
     if ok: await pg.click("[data-gd=macsetup]"); await asyncio.sleep(1.5)

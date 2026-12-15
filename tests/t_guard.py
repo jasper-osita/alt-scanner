@@ -351,7 +351,64 @@ async def part3(b):
     check("PHONE: at 390×844 the panel is one column with no sideways scroll", ok and r == [1, True, True], r)
     await ctx.close()
 
-PARTS = {"part1": part1, "part2a": part2a, "part2b": part2b, "part2c": part2c, "part2d": part2d, "part3": part3}
+MAC_TXT = "() => (document.getElementById('gdMac') || {}).innerText || ''"
+MACBELL = "(t => NC.filter(n => n.kind === 'Challenge' && n.title.includes(t)))"
+async def part4(b):
+    print("4) The Mac guard's status in The Finder")
+    reset_ct(); T = NOW(); R = {"c1": chal("c1", 4242)}
+    # MAC_RUNNING
+    ctx, pg, jst = await open_app(b, R, beats={"mac": {"at": T - 10000, "ver": "mac-1"}})
+    ok = await wait(pg, MAC_TXT + "().includes('Running on your Mac')", 30); txt = await pg.evaluate(MAC_TXT)
+    check("MAC_RUNNING: a 10-second-old Mac beat → Running on your Mac, last check, login OK, never-sleep line",
+          ok and "seconds ago" in txt and "renews by itself" in txt and "never sleep while plugged in" in txt, txt[:300])
+    # MAC_LOG_TO_BELL: two new Mac lines → two bell items, not again after a reload
+    jst["guard"]["log"] = [{"at": T - 5000, "id": "c1", "text": "Closed EURUSD (target)", "by": "mac"}, {"at": T - 4000, "id": "c1", "text": "target reached at $108,100.00: closing everything", "by": "mac"},
+                           {"at": T - 3000, "id": "c1", "text": "Finder line", "by": "finder"}]
+    await pg.evaluate("() => gdMacWatch()"); await asyncio.sleep(1)
+    n1 = await pg.evaluate("() => " + MACBELL + "('Mac guard: ').length")
+    await pg.reload(); await asyncio.sleep(2); await pg.evaluate("() => gdMacWatch()"); await asyncio.sleep(1)
+    n2 = await pg.evaluate("() => " + MACBELL + "('Mac guard: ').length")
+    check("MAC_LOG_TO_BELL: two Mac log lines → two bell items, not repeated after a reload", n1 == 2 and n2 == 2, [n1, n2])
+    # MAC_QUIET: the beat is 4 minutes old → the card says quiet, one bell item (warn: no open trades)
+    jst["guard"]["beats"] = {"mac": {"at": T - 240000}}
+    await pg.evaluate("() => gdMacWatch()"); await asyncio.sleep(1); await pg.evaluate("() => gdMacWatch()"); await asyncio.sleep(1)
+    await wait(pg, MAC_TXT + "().includes('quiet since')", 10); txt = await pg.evaluate(MAC_TXT)
+    q = await pg.evaluate("() => " + MACBELL + "('Mac guard quiet since').map(n => n.tone)")
+    check("MAC_QUIET: a 4-minute-old beat → the card shows 'Mac guard quiet since' and one bell item", "Mac guard quiet since" in txt and q == ["warn"], [txt[:160], q])
+    # MAC_NEEDS_LOGIN
+    jst["guard"]["beats"] = {"mac": {"at": NOW() - 5000, "needsLogin": True}}
+    await pg.evaluate("() => gdMacWatch()")
+    ok = await wait(pg, MAC_TXT + "().includes('needs you to log in again')", 10)
+    check("MAC_NEEDS_LOGIN: a beat carrying needsLogin → the card asks to log in again on the Mac", ok, (await pg.evaluate(MAC_TXT))[:200])
+    # on the test's own port there's no setup button
+    jst["guard"]["beats"] = {}; await pg.evaluate("() => gdMacWatch()"); await asyncio.sleep(1)
+    absent = await pg.evaluate("() => !document.querySelector('[data-gd=macsetup]') && (" + MAC_TXT + ")().includes('localhost:8787')")
+    await ctx.close()
+    # MAC_QUIET_OPEN_TRADES: the same with an open position → tone down
+    reset_ct(); CT_TRADE["pos"].append(POS(101))
+    ctx, pg, jst = await open_app(b, R, beats={"mac": {"at": T - 240000}})
+    await wait(pg, "() => GD.acct[4242] && GD.acct[4242].pos.length === 1", 30)
+    await pg.evaluate("() => gdMacWatch()"); await asyncio.sleep(1)
+    q = await pg.evaluate("() => " + MACBELL + "('Mac guard quiet since').map(n => n.tone)")
+    check("MAC_QUIET_OPEN_TRADES: quiet with an open trade on a guarded account → tone down", q == ["down"], q)
+    await ctx.close()
+    # SETUP_BUTTON: served on 8787, the button POSTs /guard/setup with the session token
+    serve(8787); posts = []
+    async def init(ctx):
+        async def guard_route(route):
+            r = route.request
+            if r.url.endswith("/guard/setup"): posts.append(json.loads(r.post_data or "{}")); return await route.fulfill(status=200, content_type="application/json", body='{"ok":true}')
+            if r.url.endswith("/guard/status"): return await route.fulfill(status=200, content_type="application/json", body=json.dumps({"on": bool(posts), "needsLogin": False, "watching": {}, "lastBeat": None}))
+            return await route.fulfill(status=204, body="")
+        await ctx.route("**/guard/*", guard_route)
+    ctx, pg, jst = await open_app(b, R, port=8787, init=init)
+    ok = await wait(pg, "() => !!document.querySelector('[data-gd=macsetup]')", 30)
+    if ok: await pg.click("[data-gd=macsetup]"); await asyncio.sleep(1.5)
+    check("SETUP_BUTTON: on port 8787 'Turn on always-on guard' POSTs /guard/setup with the token; absent on other ports",
+          ok and absent and len(posts) == 1 and posts[0].get("token") == "test-token" and str(posts[0].get("site", "")).startswith("http"), [ok, absent, posts])
+    await ctx.close()
+
+PARTS = {"part1": part1, "part2a": part2a, "part2b": part2b, "part2c": part2c, "part2d": part2d, "part3": part3, "part4": part4}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

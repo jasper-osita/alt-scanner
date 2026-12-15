@@ -51,7 +51,7 @@ async def part3(pg, q):
     print("3) the Home tab")
     await q("() => tbActivate('home')")
     rail = await q("() => [...document.querySelectorAll('#homeNav a, #homeNav button')].map(e => e.textContent.trim())")
-    check("Home rail", rail == ["Overview", "Crypto", "Forex, metals & indices", "Trading day", "Today", "This week", "Calendar", "Fundamentals"], rail)
+    check("Home rail", rail == ["Overview", "Crypto", "Forex, metals & indices", "Trading day", "Today", "This week", "Calendar", "Fundamentals", "Journal"], rail)        # Journal shows when logged in (the mocks are)
     await pg.click('#homeNav [data-hp="tday"][data-tdv="week"]')
     check("This week opens Trading day on its week view", await q("() => page === 'tday' && TD_VIEW === 'week' && TB.home === 'tday'"))
     await q("() => goPage('charts')"); await q("() => tbActivate('home')")

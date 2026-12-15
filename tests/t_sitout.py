@@ -236,7 +236,7 @@ async def part7(pg, q, wait):
     r = await j(FILL7); check("ticket filled and valid", r == [True, False], r)
     n = N06(); await pg.click("#trGo"); await asyncio.sleep(0.8)
     r = await q("() => [document.getElementById('trGo').textContent, document.getElementById('trWarn').textContent]")
-    check("TICKET: first click sends nothing, the label asks, the warning says why", N06() == n and r[0] == "Sit out: place anyway?" and "Fed week until " in r[1], [N06() - n, r])
+    check("TICKET: first click sends nothing, the label asks, the warning says why", N06() == n and r[0] == "Buy anyway: 1 rule broken" and "Fed week until " in r[1], [N06() - n, r])
     await pg.click("#trGo"); await wait("() => CTT.positions.length > 0", 10); await asyncio.sleep(0.8)
     r = await q("() => document.getElementById('trLog').innerText")
     check("TICKET: second click sends one order and the log says so", N06() == n + 1 and "Placed during a sit-out (Fed week)" in r, [N06() - n, r[:200]])
@@ -245,7 +245,7 @@ async def part7(pg, q, wait):
     await j(FILL7); n = N06(); await pg.click("#trGo"); await asyncio.sleep(0.3)
     await q("() => { TR.armed = Date.now() - 1; }"); await pg.click("#trGo"); await asyncio.sleep(0.8)
     r = await q("() => [document.getElementById('trGo').textContent, TR.armed > Date.now()]")
-    check("EXPIRE: a stale arm arms again instead of sending", N06() == n and r == ["Sit out: place anyway?", True], [N06() - n, r])
+    check("EXPIRE: a stale arm arms again instead of sending", N06() == n and r == ["Buy anyway: 1 rule broken", True], [N06() - n, r])
     await q("() => { TR.armed = 0; trPreview(); }")
     # QUICK
     await ja("goPage('charts'); CH.layout = '1'; chApplyLayout(); chSetSym('CT:XAUUSD'); return 1;")
@@ -264,7 +264,7 @@ async def part7(pg, q, wait):
     await q("() => trFromPos(CHD[CH.sym][0])"); await wait("() => document.getElementById('tpSize') && +document.getElementById('tpSize').value > 0", 15)
     n = N06(); await q("() => document.getElementById('tpGo').click()"); await asyncio.sleep(0.4)
     r = await q("() => [document.getElementById('tpGo').textContent, document.getElementById('tpWarn').textContent]")
-    check("TOOL: first click sends nothing, the label asks, the warning says why", N06() == n and r[0] == "Sit out: place anyway?" and "Fed week until " in r[1], [N06() - n, r])
+    check("TOOL: first click sends nothing, the label asks, the warning says why", N06() == n and r[0] == "Buy anyway: 1 rule broken" and "Fed week until " in r[1], [N06() - n, r])
     await q("() => document.getElementById('tpGo').click()"); await asyncio.sleep(1.5)
     check("TOOL: second click sends one order", N06() == n + 1, N06() - n)
     # CLEAR

@@ -17,6 +17,10 @@ async def wait(pg, js, secs=20):
         if await pg.evaluate(js): return True
         await asyncio.sleep(0.25)
     return False
+async def pass_in(pg, v):
+    """Logged in (the mocks seed a login), the dialog has no passphrase box: the login token is used instead."""
+    if await pg.query_selector("#kpPass"): await pg.fill("#kpPass", v); return True
+    return False
 async def main():
     serve(); st = keeper_state()
     async with async_playwright() as pw:
@@ -25,7 +29,7 @@ async def main():
         await wait(A, "() => CT.state === 'ready'")
         await A.evaluate("() => openCTSettings()"); await asyncio.sleep(0.3)
         print("   Mac-style address box:", await A.evaluate("() => document.getElementById('kpUrl').value"))
-        await A.fill("#kpUrl", "http://localhost:8765"); await A.fill("#kpPass", "correct horse 42"); await A.click("#kpShare"); await asyncio.sleep(1)
+        await A.fill("#kpUrl", "http://localhost:8765"); await pass_in(A, "correct horse 42"); await A.click("#kpShare"); await asyncio.sleep(1)
         print("1) A shared:", "seeds", st["seeds"], "| login refresh kept by keeper:", (st["login"] or {}).get("refreshToken"),
               "| A cfg:", await A.evaluate("() => { const c = ctCfg(); return 'keeper ' + c.keeper + ' refresh ' + JSON.stringify(c.refreshToken) + ' state ' + CT.state; }"),
               "| msg:", await A.evaluate("() => document.getElementById('ctMsg').innerText.slice(0, 120)"))
@@ -33,9 +37,13 @@ async def main():
         await A.evaluate("() => $('dlg').close()")
         B, eb = await device(b, st, {})
         await B.evaluate("() => openCTSettings()"); await asyncio.sleep(0.3)
-        await B.fill("#kpUrl", "http://localhost:8765/"); await B.fill("#kpPass", "wrong passphrase!"); await B.click("#kpJoin"); await asyncio.sleep(0.6)
-        print("6) wrong passphrase:", await B.evaluate("() => document.getElementById('ctMsg').innerText"), "| saved:", await B.evaluate("() => localStorage.getItem('finder-keeper')"))
-        await B.fill("#kpPass", "correct horse 42"); await B.click("#kpJoin")
+        await B.fill("#kpUrl", "http://localhost:8765/")
+        if await pass_in(B, "wrong passphrase!"):
+            await B.click("#kpJoin"); await asyncio.sleep(0.6)
+            print("6) wrong passphrase:", await B.evaluate("() => document.getElementById('ctMsg').innerText"), "| saved:", await B.evaluate("() => localStorage.getItem('finder-keeper')"))
+            await pass_in(B, "correct horse 42")
+        else: print("6) logged in: no passphrase box, joins with the login token")
+        await B.click("#kpJoin")
         ok = await wait(B, "() => CT.state === 'ready'")
         print("2) B joined:", ok, "| token", await B.evaluate("() => ctCfg().accessToken"), "| keeper", await B.evaluate("() => ctCfg().keeper"), "| refresh", await B.evaluate("() => JSON.stringify(ctCfg().refreshToken)"))
         print("3) renewals sent to cTrader by devices:", CT_LOG.count(2173))
@@ -96,7 +104,7 @@ async def main():
         g1 = st["gets"]; await asyncio.sleep(3)
         check("changed passphrase is forgotten", await C.evaluate("() => KP().pass === ''"), await C.evaluate("() => CT.err"))
         check("…and not retried", st["gets"] == g1 and g1 - g0 <= 1, {"gets after": g1 - g0, "later": st["gets"] - g1})
-        check("…with a clear message", await C.evaluate("() => /passphrase changed/i.test(CT.err || '')"), await C.evaluate("() => CT.err"))
+        check("…and a logged-in device carries on with its login token", await wait(C, "() => CT.state === 'ready' && !CT.err && KP().pass === ''"), await C.evaluate("() => JSON.stringify([CT.state, CT.err, KP().pass])"))
         st["pass"] = "correct horse 42"
         # 10) an address that answers 200 with something else must not wipe the login
         await C.evaluate("() => kpSave({ pass: 'correct horse 42', url: 'http://localhost:8765' })"); st["junk"] = True
@@ -107,7 +115,7 @@ async def main():
         # 11) keeper error text is shown as text, never run
         st["err403"] = "<img src=x onerror=window.__x=1>Nope"
         await C.evaluate("() => { kpSave(null); const c = ctCfg(); c.keeper = false; ctSaveCfg(c); openCTSettings(); }"); await asyncio.sleep(0.2)
-        await C.fill("#kpUrl", "http://localhost:8765"); await C.fill("#kpPass", "wrong passphrase!"); await C.click("#kpJoin"); await asyncio.sleep(0.8)
+        await C.fill("#kpUrl", "http://localhost:8765"); await pass_in(C, "wrong passphrase!"); await C.click("#kpJoin"); await asyncio.sleep(0.8)
         check("keeper error is escaped", await C.evaluate("() => window.__x === undefined && document.getElementById('ctMsg').innerText.includes('<img')"), await C.evaluate("() => document.getElementById('ctMsg').innerText"))
         st["err403"] = None
         # 13) Disconnect and forget also forgets the passphrase

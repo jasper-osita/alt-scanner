@@ -5,6 +5,7 @@
 // get (borrow it; renews when under 3 days are left or when a device says cTrader rejected it), forget.
 // GET ?check=1 says whether it is set up, without anything secret.
 const crypto = require("crypto");
+const { readToken } = require("./_lib/auth.js"), { storeFor: journalStore } = require("./_lib/store.js");   // the login token from api/journal.js
 const RENEW_MS = 3 * 864e5, LOCK_S = 45, TRIES = 10, ALL_TRIES = 100, BAD_COOLDOWN = 120e3, HOUR = 3600e3, LOCAL = ["http://localhost:8787", "http://127.0.0.1:8787"];
 const FETCH_MS = () => +process.env.KEEPER_FETCH_MS || 10000;          // cTrader's token service gets 10 s; the lock outlives it
 const digest = s => crypto.createHash("sha256").update(String(s)).digest();
@@ -135,11 +136,18 @@ module.exports = async (req, res) => {
   let ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || (req.socket && req.socket.remoteAddress) || "?";
   if (ip.includes(":") && !ip.includes(".")) ip = ip.split(":").slice(0, 4).join(":") + "::/64";      // IPv6: one bucket per /64, not per address
   try {
-    // every attempt is counted first (atomically, expiring after an hour) and given back when the passphrase is right
-    const n = await S.count(ip), all = await S.count("*");
-    if (n > TRIES || all > ALL_TRIES) return send(429, { error: "Too many wrong passphrases. Try again in an hour." });
-    if (!samePass(p.pass || "", pass)) return send(403, { error: "That passphrase didn't work." });
-    await S.uncount(ip); await S.uncount("*");
+    if (p.token && !p.pass) {                                 // a logged-in device shows its session token instead (get and seed only)
+      if (p.action === "forget") return send(403, { error: "Forgetting the shared login needs the passphrase." });
+      const tk = readToken(pass, p.token), J = journalStore("journal/");
+      const g = J ? (await J.read("auth/gen.json")).v : null, gen = g && typeof g === "object" ? +g.gen || 0 : 0;
+      if (!tk || tk.gen !== gen) return send(401, { error: "Log in again." });
+    } else {
+      // every attempt is counted first (atomically, expiring after an hour) and given back when the passphrase is right
+      const n = await S.count(ip), all = await S.count("*");
+      if (n > TRIES || all > ALL_TRIES) return send(429, { error: "Too many wrong passphrases. Try again in an hour." });
+      if (!samePass(p.pass || "", pass)) return send(403, { error: "That passphrase didn't work." });
+      await S.uncount(ip); await S.uncount("*");
+    }
     if (p.action === "seed") {
       const str = k => typeof p[k] === "string" && p[k].length > 0 && p[k].length <= 4096;
       if (!["clientId", "clientSecret", "accessToken", "refreshToken"].every(str)) return send(400, { error: "Sign in to cTrader on this device first, then share it." });

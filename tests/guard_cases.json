@@ -1,0 +1,3880 @@
+[
+{
+"name": "MAX_STATIC",
+"fn": "guardFloors",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{
+"dayStart": {
+"balance": 100000,
+"equity": 100000
+}
+},
+{
+"bal": 100000,
+"eq": 100000,
+"fresh": true
+}
+],
+"want": {
+"max": 92000,
+"daily": 96000,
+"dailyAmt": 4000
+}
+},
+{
+"name": "MAX_TRAIL_EOD",
+"fn": "guardFloors",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 3,
+"amount": 3000,
+"pctOf": "start",
+"basis": "balance",
+"reset": "00:00",
+"tz": "Europe/Prague"
+},
+"max": {
+"amount": 10000,
+"type": "trailEod",
+"lockAtStart": false
+},
+"minDays": 0
+},
+{
+"dayStart": {
+"balance": 104000,
+"equity": 104000
+},
+"peak": {
+"eodBal": 104000
+}
+},
+{
+"bal": 104500,
+"eq": 104500,
+"fresh": true
+}
+],
+"want": {
+"max": 94000,
+"daily": 101000
+}
+},
+{
+"name": "MAX_TRAIL_EOD_START",
+"fn": "guardFloors",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 3,
+"amount": 3000,
+"pctOf": "start",
+"basis": "balance",
+"reset": "00:00",
+"tz": "Europe/Prague"
+},
+"max": {
+"amount": 10000,
+"type": "trailEod",
+"lockAtStart": false
+},
+"minDays": 0
+},
+{
+"dayStart": {
+"balance": 99000,
+"equity": 99000
+},
+"peak": {
+"eodBal": 99000
+}
+},
+{
+"bal": 99000,
+"eq": 99000,
+"fresh": true
+}
+],
+"want": {
+"max": 90000
+}
+},
+{
+"name": "MAX_TRAIL_BAL_LOCK",
+"fn": "guardFloors",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "higher",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 6000,
+"type": "trailBalance",
+"lockAtStart": true
+},
+"minDays": 1
+},
+{
+"dayStart": {
+"balance": 103000,
+"equity": 103000
+},
+"peak": {
+"bal": 103000
+}
+},
+{
+"bal": 103000,
+"eq": 103000,
+"fresh": true
+}
+],
+"want": {
+"max": 97000
+}
+},
+{
+"name": "MAX_TRAIL_BAL_LOCK_2",
+"fn": "guardFloors",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "higher",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 6000,
+"type": "trailBalance",
+"lockAtStart": true
+},
+"minDays": 1
+},
+{
+"dayStart": {
+"balance": 108000,
+"equity": 108000
+},
+"peak": {
+"bal": 108000
+}
+},
+{
+"bal": 108000,
+"eq": 108000,
+"fresh": true
+}
+],
+"want": {
+"max": 100000
+}
+},
+{
+"name": "MAX_TRAIL_LIVE",
+"fn": "guardFloors",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 5000,
+"type": "trailLive",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{
+"dayStart": {
+"balance": 103000,
+"equity": 103000
+},
+"peak": {
+"eq": 103500
+}
+},
+{
+"bal": 103000,
+"eq": 103000,
+"fresh": true
+}
+],
+"want": {
+"max": 98500
+}
+},
+{
+"name": "DAILY_BAL",
+"fn": "guardFloors",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{
+"dayStart": {
+"balance": 101000,
+"equity": 100500
+}
+},
+{
+"bal": 101000,
+"eq": 101000,
+"fresh": true
+}
+],
+"want": {
+"dailyAmt": 4040,
+"daily": 96960
+}
+},
+{
+"name": "DAILY_EQ",
+"fn": "guardFloors",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 5,
+"amount": 5000,
+"pctOf": "start",
+"basis": "equity",
+"reset": "00:00",
+"tz": "Europe/Prague"
+},
+"max": {
+"amount": 10000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 4
+},
+{
+"dayStart": {
+"balance": 101000,
+"equity": 100500
+}
+},
+{
+"bal": 101000,
+"eq": 101000,
+"fresh": true
+}
+],
+"want": {
+"dailyAmt": 5000,
+"daily": 95500
+}
+},
+{
+"name": "DAILY_HIGHER",
+"fn": "guardFloors",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "higher",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 6000,
+"type": "trailBalance",
+"lockAtStart": true
+},
+"minDays": 1
+},
+{
+"dayStart": {
+"balance": 101000,
+"equity": 102000
+}
+},
+{
+"bal": 101000,
+"eq": 101000,
+"fresh": true
+}
+],
+"want": {
+"dailyAmt": 4080,
+"daily": 97920
+}
+},
+{
+"name": "DAILY_PCT_DAYSTART",
+"fn": "guardFloors",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{
+"dayStart": {
+"balance": 104000,
+"equity": 104000
+}
+},
+{
+"bal": 104000,
+"eq": 104000,
+"fresh": true
+}
+],
+"want": {
+"dailyAmt": 4160,
+"daily": 99840
+}
+},
+{
+"name": "DAILY_PCT_START",
+"fn": "guardFloors",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 5,
+"amount": 5000,
+"pctOf": "start",
+"basis": "balance",
+"reset": "00:00",
+"tz": "Europe/Prague"
+},
+"max": {
+"amount": 10000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 4
+},
+{
+"dayStart": {
+"balance": 104000,
+"equity": 104000
+}
+},
+{
+"bal": 104000,
+"eq": 104000,
+"fresh": true
+}
+],
+"want": {
+"dailyAmt": 5000,
+"daily": 99000
+}
+},
+{
+"name": "DAY_PRAGUE",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 5,
+"amount": 5000,
+"pctOf": "start",
+"basis": "balance",
+"reset": "00:00",
+"tz": "Europe/Prague"
+},
+"max": {
+"amount": 10000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 4
+},
+1774738740000
+],
+"want": "2026-03-28"
+},
+{
+"name": "DAY_PRAGUE",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 5,
+"amount": 5000,
+"pctOf": "start",
+"basis": "balance",
+"reset": "00:00",
+"tz": "Europe/Prague"
+},
+"max": {
+"amount": 10000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 4
+},
+1774740600000
+],
+"want": "2026-03-29"
+},
+{
+"name": "DAY_PRAGUE",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 5,
+"amount": 5000,
+"pctOf": "start",
+"basis": "balance",
+"reset": "00:00",
+"tz": "Europe/Prague"
+},
+"max": {
+"amount": 10000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 4
+},
+1792881000000
+],
+"want": "2026-10-25"
+},
+{
+"name": "DAY_PRAGUE",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 5,
+"amount": 5000,
+"pctOf": "start",
+"basis": "balance",
+"reset": "00:00",
+"tz": "Europe/Prague"
+},
+"max": {
+"amount": 10000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 4
+},
+1792967400000
+],
+"want": "2026-10-25"
+},
+{
+"name": "DAY_PRAGUE",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 5,
+"amount": 5000,
+"pctOf": "start",
+"basis": "balance",
+"reset": "00:00",
+"tz": "Europe/Prague"
+},
+"max": {
+"amount": 10000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 4
+},
+1792971000000
+],
+"want": "2026-10-26"
+},
+{
+"name": "DAY_DST",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+1772920740000
+],
+"want": "2026-03-07"
+},
+{
+"name": "DAY_DST",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+1772920800000
+],
+"want": "2026-03-08"
+},
+{
+"name": "DAY_DST",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+1773003540000
+],
+"want": "2026-03-08"
+},
+{
+"name": "DAY_DST",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+1773003600000
+],
+"want": "2026-03-09"
+},
+{
+"name": "DAY_DST",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+1773088200000
+],
+"want": "2026-03-09"
+},
+{
+"name": "DAY_DST",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+1793480340000
+],
+"want": "2026-10-31"
+},
+{
+"name": "DAY_DST",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+1793480400000
+],
+"want": "2026-11-01"
+},
+{
+"name": "DAY_DST",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+1793568600000
+],
+"want": "2026-11-01"
+},
+{
+"name": "DAY_DST",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+1793570400000
+],
+"want": "2026-11-02"
+},
+{
+"name": "DAY_DST",
+"fn": "guardDayKey",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+1793655000000
+],
+"want": "2026-11-02"
+},
+{
+"name": "DAY_END_DST",
+"fn": "guardDayEnd",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+1772971200000
+],
+"want": 1773003600000
+},
+{
+"name": "DAY_END_DST_2",
+"fn": "guardDayEnd",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+1793534400000
+],
+"want": 1793570400000
+},
+{
+"name": "DAY_END_PRAGUE",
+"fn": "guardDayEnd",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 5,
+"amount": 5000,
+"pctOf": "start",
+"basis": "balance",
+"reset": "00:00",
+"tz": "Europe/Prague"
+},
+"max": {
+"amount": 10000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 4
+},
+1797328800000
+],
+"want": 1797375600000
+},
+{
+"name": "DAYSTART_SEEN",
+"fn": "guardDayStart",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"bal": 101000,
+"eq": 100800,
+"fresh": true
+},
+[],
+1797285630000
+],
+"want": {
+"key": "2026-12-15",
+"at": 1797285600000,
+"balance": 101000,
+"equity": 100800,
+"approx": false
+}
+},
+{
+"name": "DAYSTART_LATE",
+"fn": "guardDayStart",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"bal": 101000,
+"eq": 100900,
+"fresh": true
+},
+[
+{
+"positionId": 1,
+"openAt": 1797285601000,
+"closeAt": 1797289200000,
+"net": 300,
+"gross": 310
+},
+{
+"positionId": 2,
+"openAt": 1797285602000,
+"closeAt": 1797292800000,
+"net": 200,
+"gross": 205
+},
+{
+"positionId": 3,
+"openAt": 1797278400000,
+"closeAt": 1797282000000,
+"net": 999,
+"gross": 999
+}
+],
+1797296400000
+],
+"want": {
+"key": "2026-12-15",
+"at": 1797285600000,
+"balance": 100500,
+"equity": 100500,
+"approx": true
+}
+},
+{
+"name": "PEAK_EOD",
+"fn": "guardPeak",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 3,
+"amount": 3000,
+"pctOf": "start",
+"basis": "balance",
+"reset": "00:00",
+"tz": "Europe/Prague"
+},
+"max": {
+"amount": 10000,
+"type": "trailEod",
+"lockAtStart": false
+},
+"minDays": 0
+},
+{
+"dayStart": {
+"key": "2026-12-15",
+"balance": 101000,
+"equity": 101000
+},
+"peak": {
+"eodBal": 100500,
+"bal": 101500,
+"eq": 101800
+}
+},
+{
+"bal": 102000,
+"eq": 101900,
+"fresh": true
+},
+1797285600000
+],
+"want": {
+"eodBal": 101000,
+"bal": 102000,
+"eq": 101900
+}
+},
+{
+"name": "PEAK_EOD_2",
+"fn": "guardPeak",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 3,
+"amount": 3000,
+"pctOf": "start",
+"basis": "balance",
+"reset": "00:00",
+"tz": "Europe/Prague"
+},
+"max": {
+"amount": 10000,
+"type": "trailEod",
+"lockAtStart": false
+},
+"minDays": 0
+},
+{
+"dayStart": {
+"key": "2026-12-15",
+"balance": 101000,
+"equity": 101000
+},
+"peak": {
+"eodBal": 102500,
+"bal": 103000,
+"eq": 103000
+}
+},
+{
+"bal": 102000,
+"eq": 101900,
+"fresh": true
+},
+1797285600000
+],
+"want": {
+"eodBal": 102500,
+"bal": 103000,
+"eq": 103000
+}
+},
+{
+"name": "PEAK_START",
+"fn": "guardPeak",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 10000,
+"daily": {
+"pct": 3,
+"amount": 3000,
+"pctOf": "start",
+"basis": "balance",
+"reset": "00:00",
+"tz": "Europe/Prague"
+},
+"max": {
+"amount": 10000,
+"type": "trailEod",
+"lockAtStart": false
+},
+"minDays": 0
+},
+{},
+{
+"bal": 99000,
+"eq": 99000,
+"fresh": true
+},
+1797285600000
+],
+"want": {
+"eodBal": 100000,
+"bal": 100000,
+"eq": 100000
+}
+},
+{
+"name": "DAYS_COUNT",
+"fn": "guardDays",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+[
+{
+"positionId": 1,
+"openAt": 1797296400000,
+"closeAt": 1797300000000,
+"net": 100,
+"gross": 100
+},
+{
+"positionId": 2,
+"openAt": 1797368400000,
+"closeAt": 1797375600000,
+"net": 50,
+"gross": 50
+},
+{
+"positionId": 3,
+"openAt": 1797462000000,
+"closeAt": 1797463800000,
+"net": -30,
+"gross": -30
+},
+{
+"positionId": 4,
+"openAt": 1797465600000,
+"closeAt": 1797469200000,
+"net": 600,
+"gross": 600
+}
+],
+1797728400000
+],
+"want": {
+"done": 2,
+"need": 1,
+"profitDays": 1,
+"lastAt": 1797469200000,
+"idleDays": 3
+}
+},
+{
+"name": "IDLE_DAYS",
+"fn": "guardDays",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+[],
+1798329605000
+],
+"want": {
+"done": 0,
+"need": 3,
+"lastAt": null,
+"idleDays": 26
+}
+},
+{
+"name": "STALE_PARTIAL",
+"fn": "guardRead",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{
+"dayStart": {
+"balance": 100000,
+"equity": 100000
+}
+},
+{
+"bal": null,
+"eq": 50000,
+"fresh": true
+},
+1797328800000
+],
+"want": {
+"fresh": false
+}
+},
+{
+"name": "READ_DIST",
+"fn": "guardRead",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{
+"dayStart": {
+"balance": 100000,
+"equity": 100000
+}
+},
+{
+"bal": 100000,
+"eq": 101000,
+"fresh": true
+},
+1797328800000
+],
+"want": {
+"eq": 101000,
+"bal": 100000,
+"targetAt": 108020,
+"fresh": true,
+"dist": {
+"target": 7020,
+"daily": 5000,
+"max": 9000
+},
+"pct": {
+"daily": 0,
+"max": 0
+},
+"floors": {
+"daily": 96000,
+"max": 92000
+}
+}
+},
+{
+"name": "READ_PCT",
+"fn": "guardRead",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{
+"dayStart": {
+"balance": 100000,
+"equity": 100000
+}
+},
+{
+"bal": 100000,
+"eq": 96800,
+"fresh": true
+},
+1797328800000
+],
+"want": {
+"pct": {
+"daily": 80,
+"max": 40
+},
+"dist": {
+"daily": 800,
+"max": 4800
+}
+}
+},
+{
+"name": "FUNDED_NO_TARGET",
+"fn": "guardRead",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [
+{
+"kind": "bestDay",
+"value": 40,
+"enforce": "block"
+},
+{
+"kind": "newsBan",
+"value": {
+"mins": 5,
+"closeBanned": true
+},
+"enforce": "block"
+},
+{
+"kind": "maxRiskPerMarket",
+"value": 2,
+"enforce": "close"
+}
+],
+"startedAt": 1796083200000,
+"target": null,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 0
+},
+{
+"dayStart": {
+"balance": 120000,
+"equity": 120000
+}
+},
+{
+"bal": 120000,
+"eq": 120000,
+"fresh": true
+},
+1797328800000
+],
+"want": {
+"targetAt": null,
+"dist": {
+"target": null
+}
+}
+},
+{
+"name": "TARGET_FIRST_READ",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"eq": 108020,
+"bal": 100000,
+"fresh": true,
+"targetAt": 108020,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 0,
+"max": 0
+}
+},
+{
+"warned": {}
+},
+1797328800000
+],
+"want": {
+"act": "target"
+}
+},
+{
+"name": "TARGET_CUSHION_ZERO",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 0,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"eq": 108000,
+"bal": 100000,
+"fresh": true,
+"targetAt": 108000,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 0,
+"max": 0
+}
+},
+{
+"warned": {}
+},
+1797328800000
+],
+"want": {
+"act": "target"
+}
+},
+{
+"name": "TARGET_JUST_BELOW",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"eq": 108019.99,
+"bal": 100000,
+"fresh": true,
+"targetAt": 108020,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 0,
+"max": 0
+}
+},
+{
+"warned": {}
+},
+1797328800000
+],
+"want": {
+"act": null
+}
+},
+{
+"name": "LOSS_FIRST_READ",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"eq": 96040,
+"bal": 100000,
+"fresh": true,
+"targetAt": 108020,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 99,
+"max": 0
+}
+},
+{
+"warned": {}
+},
+1797328800000
+],
+"want": {
+"act": null,
+"mem": {
+"lossAt": 1797328800000,
+"lossWhich": "daily"
+}
+}
+},
+{
+"name": "LOSS_TWO_READS",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"eq": 96040,
+"bal": 100000,
+"fresh": true,
+"targetAt": 108020,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 99,
+"max": 0
+}
+},
+{
+"warned": {
+"2026-12-15:daily": 1
+},
+"lossAt": 1797328799700,
+"lossWhich": "daily"
+},
+1797328800000
+],
+"want": {
+"act": "daily"
+}
+},
+{
+"name": "LOSS_GAP_TOO_LONG",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"eq": 96040,
+"bal": 100000,
+"fresh": true,
+"targetAt": 108020,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 99,
+"max": 0
+}
+},
+{
+"warned": {
+"2026-12-15:daily": 1
+},
+"lossAt": 1797328798800,
+"lossWhich": "daily"
+},
+1797328800000
+],
+"want": {
+"act": null,
+"mem": {
+"lossAt": 1797328800000
+}
+}
+},
+{
+"name": "LOSS_MAX_FIRST",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"eq": 91000,
+"bal": 100000,
+"fresh": true,
+"targetAt": 108020,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 100,
+"max": 100
+}
+},
+{
+"warned": {},
+"lossAt": 1797328799500,
+"lossWhich": "max"
+},
+1797328800000
+],
+"want": {
+"act": "max"
+}
+},
+{
+"name": "STALE_IGNORED",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"eq": 50000,
+"bal": 100000,
+"fresh": false,
+"targetAt": 108020,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 0,
+"max": 0
+}
+},
+{
+"warned": {},
+"lossAt": 1797328799700,
+"lossWhich": "daily"
+},
+1797328800000
+],
+"want": {
+"act": null,
+"mem": {
+"lossAt": 1797328799700,
+"lossWhich": "daily"
+}
+}
+},
+{
+"name": "BUFFER_LOSS",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"eq": 96050,
+"bal": 100000,
+"fresh": true,
+"targetAt": 108020,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 99,
+"max": 0
+}
+},
+{
+"warned": {
+"2026-12-15:daily": 1
+},
+"lossAt": 1797328799800,
+"lossWhich": "daily"
+},
+1797328800000
+],
+"want": {
+"act": "daily"
+}
+},
+{
+"name": "BUFFER_LOSS_2",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"eq": 96051,
+"bal": 100000,
+"fresh": true,
+"targetAt": 108020,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 99,
+"max": 0
+}
+},
+{
+"warned": {
+"2026-12-15:daily": 1
+},
+"lossAt": 1797328799800,
+"lossWhich": "daily"
+},
+1797328800000
+],
+"want": {
+"act": null
+}
+},
+{
+"name": "FUNDED_NO_TARGET_JUDGE",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [
+{
+"kind": "bestDay",
+"value": 40,
+"enforce": "block"
+},
+{
+"kind": "newsBan",
+"value": {
+"mins": 5,
+"closeBanned": true
+},
+"enforce": "block"
+},
+{
+"kind": "maxRiskPerMarket",
+"value": 2,
+"enforce": "close"
+}
+],
+"startedAt": 1796083200000,
+"target": null,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 0
+},
+{},
+{
+"eq": 150000,
+"bal": 100000,
+"fresh": true,
+"targetAt": null,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 0,
+"max": 0
+}
+},
+{
+"warned": {}
+},
+1797328800000
+],
+"want": {
+"act": null
+}
+},
+{
+"name": "WARN_ONCE",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"eq": 96800,
+"bal": 100000,
+"fresh": true,
+"targetAt": 108020,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 80,
+"max": 40
+}
+},
+{
+"warned": {}
+},
+1797328800000
+],
+"want": {
+"act": "warn",
+"which": "daily",
+"mem": {
+"warned": {
+"2026-12-15:daily": 1
+}
+}
+}
+},
+{
+"name": "WARN_ONCE_2",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"eq": 96800,
+"bal": 100000,
+"fresh": true,
+"targetAt": 108020,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 80,
+"max": 40
+}
+},
+{
+"warned": {
+"2026-12-15:daily": 1
+}
+},
+1797328800000
+],
+"want": {
+"act": null
+}
+},
+{
+"name": "BLOCKED_NO_ACT",
+"fn": "guardJudge",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{
+"blocked": {
+"why": "daily",
+"until": 1797372000000
+}
+},
+{
+"eq": 108500,
+"bal": 100000,
+"fresh": true,
+"targetAt": 108020,
+"floors": {
+"daily": 96000,
+"max": 92000,
+"dailyAmt": 4000
+},
+"pct": {
+"daily": 0,
+"max": 0
+}
+},
+{
+"warned": {}
+},
+1797328800000
+],
+"want": {
+"act": null
+}
+},
+{
+"name": "LIVE_PNL_BUY",
+"fn": "guardLivePnl",
+"args": [
+{
+"side": 1,
+"units": 100000,
+"entry": 1.1
+},
+{
+"gross": 100,
+"net": 93,
+"px": 1.101
+},
+{
+"bid": 1.102,
+"ask": 1.1021
+}
+],
+"want": 193
+},
+{
+"name": "LIVE_PNL_BUY_RATE",
+"fn": "guardLivePnl",
+"args": [
+{
+"side": 1,
+"units": 100000,
+"entry": 1.1
+},
+{
+"gross": 90,
+"net": 83,
+"px": 1.101
+},
+{
+"bid": 1.102,
+"ask": 1.1021
+}
+],
+"want": 173
+},
+{
+"name": "LIVE_PNL_SELL",
+"fn": "guardLivePnl",
+"args": [
+{
+"side": 2,
+"units": 100000,
+"entry": 1.1
+},
+{
+"gross": 50,
+"net": 45,
+"px": 1.0995
+},
+{
+"bid": 1.0989,
+"ask": 1.099
+}
+],
+"want": 95
+},
+{
+"name": "LIVE_PNL_NO_RATE",
+"fn": "guardLivePnl",
+"args": [
+{
+"side": 1,
+"units": 100000,
+"entry": 1.1
+},
+{
+"gross": 0,
+"net": -7,
+"px": 1.1
+},
+{
+"bid": 1.102,
+"ask": 1.1021
+}
+],
+"want": null
+},
+{
+"name": "BEST_DAY_CAP",
+"fn": "guardBestDay",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [
+{
+"kind": "bestDay",
+"value": 40,
+"enforce": "block"
+},
+{
+"kind": "newsBan",
+"value": {
+"mins": 5,
+"closeBanned": true
+},
+"enforce": "block"
+},
+{
+"kind": "maxRiskPerMarket",
+"value": 2,
+"enforce": "close"
+}
+],
+"startedAt": 1796083200000,
+"target": null,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 0
+},
+[
+{
+"positionId": 1,
+"openAt": 1796853600000,
+"closeAt": 1796940000000,
+"net": 4000,
+"gross": 4000
+},
+{
+"positionId": 2,
+"openAt": 1797026400000,
+"closeAt": 1797112800000,
+"net": 2000,
+"gross": 2000
+},
+{
+"positionId": 3,
+"openAt": 1797289200000,
+"closeAt": 1797292800000,
+"net": 700,
+"gross": 700
+}
+],
+1000,
+1797328800000
+],
+"want": {
+"cap": 4000,
+"used": 1000,
+"hit": false
+}
+},
+{
+"name": "BEST_DAY_CAP_HIT",
+"fn": "guardBestDay",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [
+{
+"kind": "bestDay",
+"value": 40,
+"enforce": "block"
+},
+{
+"kind": "newsBan",
+"value": {
+"mins": 5,
+"closeBanned": true
+},
+"enforce": "block"
+},
+{
+"kind": "maxRiskPerMarket",
+"value": 2,
+"enforce": "close"
+}
+],
+"startedAt": 1796083200000,
+"target": null,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 0
+},
+[
+{
+"positionId": 1,
+"openAt": 1796853600000,
+"closeAt": 1796940000000,
+"net": 4000,
+"gross": 4000
+},
+{
+"positionId": 2,
+"openAt": 1797026400000,
+"closeAt": 1797112800000,
+"net": 2000,
+"gross": 2000
+},
+{
+"positionId": 3,
+"openAt": 1797289200000,
+"closeAt": 1797292800000,
+"net": 700,
+"gross": 700
+}
+],
+4000,
+1797328800000
+],
+"want": {
+"cap": 4000,
+"hit": true
+}
+},
+{
+"name": "BEST_DAY_BIWEEKLY_OFF",
+"fn": "guardBestDay",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [
+{
+"kind": "newsBan",
+"value": {
+"mins": 5,
+"closeBanned": true
+},
+"enforce": "block"
+},
+{
+"kind": "maxRiskPerMarket",
+"value": 2,
+"enforce": "close"
+}
+],
+"startedAt": 1796083200000,
+"target": null,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 0
+},
+[
+{
+"positionId": 1,
+"openAt": 1796853600000,
+"closeAt": 1796940000000,
+"net": 4000,
+"gross": 4000
+},
+{
+"positionId": 2,
+"openAt": 1797026400000,
+"closeAt": 1797112800000,
+"net": 2000,
+"gross": 2000
+},
+{
+"positionId": 3,
+"openAt": 1797289200000,
+"closeAt": 1797292800000,
+"net": 700,
+"gross": 700
+}
+],
+4000,
+1797328800000
+],
+"want": {
+"cap": null
+}
+},
+{
+"name": "EARLY_SIZE",
+"fn": "guardEarly",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{
+"blocked": {
+"why": "target",
+"until": "nextPhase",
+"early": {
+"from": "2026-12-15"
+}
+}
+},
+{
+"bal": 108500,
+"eq": 108500,
+"fresh": true
+},
+[
+{
+"positionId": 1,
+"sym": "EURUSD",
+"side": 1,
+"lots": 0.02,
+"openAt": 1797328790000
+}
+],
+1797328800000
+],
+"want": [
+{
+"positionId": 1,
+"why": "size"
+}
+]
+},
+{
+"name": "EARLY_HELD",
+"fn": "guardEarly",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{
+"blocked": {
+"why": "target",
+"until": "nextPhase",
+"early": {
+"from": "2026-12-15"
+}
+}
+},
+{
+"bal": 108500,
+"eq": 108500,
+"fresh": true
+},
+[
+{
+"positionId": 1,
+"sym": "EURUSD",
+"side": 1,
+"lots": 0.01,
+"openAt": 1797328499000
+},
+{
+"positionId": 2,
+"sym": "EURUSD",
+"side": 1,
+"lots": 0.01,
+"openAt": 1797328700000
+}
+],
+1797328800000
+],
+"want": [
+{
+"positionId": 1,
+"why": "held"
+}
+]
+},
+{
+"name": "EARLY_DAYEND",
+"fn": "guardEarly",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{
+"blocked": {
+"why": "target",
+"until": "nextPhase",
+"early": {
+"from": "2026-12-15"
+}
+}
+},
+{
+"bal": 108500,
+"eq": 108500,
+"fresh": true
+},
+[
+{
+"positionId": 1,
+"sym": "EURUSD",
+"side": 1,
+"lots": 0.01,
+"openAt": 1797371880000
+}
+],
+1797371910000
+],
+"want": [
+{
+"positionId": 1,
+"why": "dayEnd"
+}
+]
+},
+{
+"name": "EARLY_FELLBACK",
+"fn": "guardEarly",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{
+"blocked": {
+"why": "target",
+"until": "nextPhase",
+"early": {
+"from": "2026-12-15"
+}
+}
+},
+{
+"bal": 108500,
+"eq": 108000,
+"fresh": true
+},
+[
+{
+"positionId": 1,
+"sym": "EURUSD",
+"side": 1,
+"lots": 0.01,
+"openAt": 1797328790000
+},
+{
+"positionId": 2,
+"sym": "EURUSD",
+"side": 1,
+"lots": 0.01,
+"openAt": 1797328780000
+}
+],
+1797328800000
+],
+"want": [
+{
+"positionId": 1,
+"why": "fellBack"
+},
+{
+"positionId": 2,
+"why": "fellBack"
+}
+]
+},
+{
+"name": "EARLY_OFF",
+"fn": "guardEarly",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+{},
+{
+"bal": 108500,
+"eq": 108500,
+"fresh": true
+},
+[
+{
+"positionId": 1,
+"sym": "EURUSD",
+"side": 1,
+"lots": 0.5,
+"openAt": 1797327900000
+}
+],
+1797328800000
+],
+"want": []
+},
+{
+"name": "RISK_CHAIN",
+"fn": "guardRiskChain",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [
+{
+"kind": "bestDay",
+"value": 40,
+"enforce": "block"
+},
+{
+"kind": "newsBan",
+"value": {
+"mins": 5,
+"closeBanned": true
+},
+"enforce": "block"
+},
+{
+"kind": "maxRiskPerMarket",
+"value": 2,
+"enforce": "close"
+}
+],
+"startedAt": 1796083200000,
+"target": null,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 0
+},
+[
+{
+"positionId": 1,
+"sym": "EURUSD",
+"side": 2,
+"lots": 1,
+"openAt": 1797325200000
+},
+{
+"positionId": 2,
+"sym": "EURUSD",
+"side": 2,
+"lots": 1,
+"openAt": 1797325680000
+},
+{
+"positionId": 3,
+"sym": "EURUSD",
+"side": 2,
+"lots": 1,
+"openAt": 1797326400000
+},
+{
+"positionId": 4,
+"sym": "GBPUSD",
+"side": 2,
+"lots": 1,
+"openAt": 1797325200000
+}
+],
+{
+"1": -1000,
+"2": -950,
+"3": -500,
+"4": 300
+}
+],
+"want": [
+{
+"sym": "EURUSD",
+"side": 2,
+"loss": 1950,
+"limit": 2000,
+"close": [
+1,
+2
+]
+},
+{
+"sym": "EURUSD",
+"side": 2,
+"loss": 500,
+"limit": 2000,
+"close": []
+}
+]
+},
+{
+"name": "RISK_CHAIN_OFF",
+"fn": "guardRiskChain",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+[
+{
+"positionId": 1,
+"sym": "EURUSD",
+"side": 2,
+"lots": 1,
+"openAt": 1797325200000
+}
+],
+{
+"1": -5000
+}
+],
+"want": []
+},
+{
+"name": "SHORT_SHARE",
+"fn": "guardShort",
+"args": [
+[
+{
+"positionId": 1,
+"openAt": 1797328800000,
+"closeAt": 1797328860000,
+"net": 2000,
+"gross": 2000
+},
+{
+"positionId": 1,
+"openAt": 1797328800000,
+"closeAt": 1797329100000,
+"net": 1000,
+"gross": 1000
+},
+{
+"positionId": 1,
+"openAt": 1797328800000,
+"closeAt": 1797328890000,
+"net": -500,
+"gross": -500
+}
+],
+8000
+],
+"want": {
+"avgSec": 150,
+"shortProfit": 2000,
+"shortShare": 25,
+"warn": false
+}
+},
+{
+"name": "SHORT_SHARE_WARN",
+"fn": "guardShort",
+"args": [
+[
+{
+"positionId": 1,
+"openAt": 1797328800000,
+"closeAt": 1797328860000,
+"net": 3500,
+"gross": 3500
+},
+{
+"positionId": 1,
+"openAt": 1797328800000,
+"closeAt": 1797329100000,
+"net": 1000,
+"gross": 1000
+},
+{
+"positionId": 1,
+"openAt": 1797328800000,
+"closeAt": 1797329100000,
+"net": 200,
+"gross": 200
+}
+],
+8000
+],
+"want": {
+"shortProfit": 3500,
+"shortShare": 43.75,
+"warn": true
+}
+},
+{
+"name": "NEWS_HOLD_TARGET",
+"fn": "guardNewsHold",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [
+{
+"kind": "bestDay",
+"value": 40,
+"enforce": "block"
+},
+{
+"kind": "newsBan",
+"value": {
+"mins": 5,
+"closeBanned": true
+},
+"enforce": "block"
+},
+{
+"kind": "maxRiskPerMarket",
+"value": 2,
+"enforce": "close"
+}
+],
+"startedAt": 1796083200000,
+"target": null,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 0
+},
+1797328800000,
+"EURUSD",
+"target",
+[
+{
+"from": 1797328740000,
+"to": 1797329040000,
+"ccys": [
+"USD"
+]
+}
+]
+],
+"want": true
+},
+{
+"name": "NEWS_NO_HOLD_LOSS",
+"fn": "guardNewsHold",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [
+{
+"kind": "bestDay",
+"value": 40,
+"enforce": "block"
+},
+{
+"kind": "newsBan",
+"value": {
+"mins": 5,
+"closeBanned": true
+},
+"enforce": "block"
+},
+{
+"kind": "maxRiskPerMarket",
+"value": 2,
+"enforce": "close"
+}
+],
+"startedAt": 1796083200000,
+"target": null,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 0
+},
+1797328800000,
+"EURUSD",
+"daily",
+[
+{
+"from": 1797328740000,
+"to": 1797329040000,
+"ccys": [
+"USD"
+]
+}
+]
+],
+"want": false
+},
+{
+"name": "NEWS_OTHER_MARKET",
+"fn": "guardNewsHold",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [
+{
+"kind": "bestDay",
+"value": 40,
+"enforce": "block"
+},
+{
+"kind": "newsBan",
+"value": {
+"mins": 5,
+"closeBanned": true
+},
+"enforce": "block"
+},
+{
+"kind": "maxRiskPerMarket",
+"value": 2,
+"enforce": "close"
+}
+],
+"startedAt": 1796083200000,
+"target": null,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 0
+},
+1797328800000,
+"EURJPY",
+"target",
+[
+{
+"from": 1797328740000,
+"to": 1797329040000,
+"ccys": [
+"USD"
+]
+}
+]
+],
+"want": false
+},
+{
+"name": "NEWS_HOLD_GOLD",
+"fn": "guardNewsHold",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [
+{
+"kind": "bestDay",
+"value": 40,
+"enforce": "block"
+},
+{
+"kind": "newsBan",
+"value": {
+"mins": 5,
+"closeBanned": true
+},
+"enforce": "block"
+},
+{
+"kind": "maxRiskPerMarket",
+"value": 2,
+"enforce": "close"
+}
+],
+"startedAt": 1796083200000,
+"target": null,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 0
+},
+1797328800000,
+"XAUUSD",
+"friday",
+[
+{
+"from": 1797328740000,
+"to": 1797329040000,
+"ccys": [
+"USD"
+]
+}
+]
+],
+"want": true
+},
+{
+"name": "NEWS_NO_BAN",
+"fn": "guardNewsHold",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [],
+"startedAt": 1796083200000,
+"target": 8000,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 3
+},
+1797328800000,
+"EURUSD",
+"target",
+[
+{
+"from": 1797328740000,
+"to": 1797329040000,
+"ccys": [
+"USD"
+]
+}
+]
+],
+"want": false
+},
+{
+"name": "NEWS_AFTER",
+"fn": "guardNewsHold",
+"args": [
+{
+"start": 100000,
+"targetCushion": 20,
+"lossBuffer": 50,
+"warnAt": 80,
+"early": {
+"lots": 0.01,
+"holdSec": 300
+},
+"extras": [
+{
+"kind": "bestDay",
+"value": 40,
+"enforce": "block"
+},
+{
+"kind": "newsBan",
+"value": {
+"mins": 5,
+"closeBanned": true
+},
+"enforce": "block"
+},
+{
+"kind": "maxRiskPerMarket",
+"value": 2,
+"enforce": "close"
+}
+],
+"startedAt": 1796083200000,
+"target": null,
+"daily": {
+"pct": 4,
+"amount": null,
+"pctOf": "dayStart",
+"basis": "balance",
+"reset": "17:00",
+"tz": "America/New_York"
+},
+"max": {
+"amount": 8000,
+"type": "static",
+"lockAtStart": false
+},
+"minDays": 0
+},
+1797329100000,
+"EURUSD",
+"target",
+[
+{
+"from": 1797328740000,
+"to": 1797329040000,
+"ccys": [
+"USD"
+]
+}
+]
+],
+"want": false
+}
+]

@@ -72,6 +72,55 @@ module.exports = async (req, res) => {
       if (!g) throw fail(503, "busy");
       return send(200, { ok: true });
     }
+    if (p.action === "renew") {                                          // the Mac guard, once a day: a token past half its life → a fresh one
+      if (Date.now() - tk.iat > (tk.exp - tk.iat) / 2) { const token = signToken(pass, { gen: tk.gen }); return send(200, { token, exp: readToken(pass, token).exp }); }
+      return send(200, { token: p.token, exp: tk.exp });
+    }
+    /* ---- the challenge guard: rules (guard.json + a rev counter), state (guard-state.json), beats and the log (Redis only) ---- */
+    if (p.action === "guardRev") { const r = (await S.read("guard-rev.json")).v; return send(200, { rev: obj(r) ? +r.rev || 0 : 0 }); }
+    if (p.action === "guardGet") {
+      const [g, st, rv, bt] = await Promise.all(["guard.json", "guard-state.json", "guard-rev.json", "guard-beat.json"].map(f => S.read(f)));
+      return send(200, { rules: obj(g.v) ? strip(g.v) : {}, state: obj(st.v) ? strip(st.v) : {}, rev: obj(rv.v) ? +rv.v.rev || 0 : 0, beats: obj(bt.v) ? strip(bt.v) : {} });
+    }
+    if (p.action === "guardPut") {
+      if (!obj(p.rules)) return send(400, { error: "Send the rules to change." });
+      const now = Date.now(), done = await S.change("guard.json", v => mergeMap(strip(v), p.rules, now));
+      if (done === null) throw fail(503, "busy");
+      const rv = await S.change("guard-rev.json", v => ({ rev: (obj(v) ? +v.rev || 0 : 0) + 1 }));
+      if (rv === null) throw fail(503, "busy");
+      return send(200, { ok: true, rev: rv.rev });
+    }
+    if (p.action === "guardState") {
+      if (!obj(p.state)) return send(400, { error: "Send the state to change." });
+      const now = Date.now(), done = await S.change("guard-state.json", v => {
+        const cur = obj(v) ? strip(v) : {}, items = {};
+        for (const [id, f] of Object.entries(p.state)) {
+          if (!obj(f)) continue;
+          if (Array.isArray(f.hits)) {                                   // hits: one per id, whoever wrote it first
+            const seen = new Map(((obj(cur[id]) && Array.isArray(cur[id].hits)) ? cur[id].hits : []).filter(obj).map(h => [h.id, h]));
+            f.hits.filter(h => obj(h) && h.id && !seen.has(h.id)).forEach(h => seen.set(h.id, h));
+            items[id] = { ...f, hits: [...seen.values()].slice(-100) };
+          } else items[id] = f;
+        }
+        return mergeMap(cur, items, now);
+      });
+      if (done === null) throw fail(503, "busy");
+      return send(200, { ok: true });
+    }
+    if (p.action === "guardBeat") {
+      if (S.kind !== "redis") return send(503, { error: "The always-on guard needs Upstash Redis." });   // a write every 30 s: too many for Blob
+      const who = p.who === "mac" ? "mac" : p.who === "finder" ? "finder" : null; if (!who) return send(400, { error: "Who is beating?" });
+      const beat = { at: Math.min(+p.at || Date.now(), Date.now() + 60e3) }; if (p.ver) beat.ver = String(p.ver).slice(0, 40); if (p.needsLogin) beat.needsLogin = true;
+      const jobs = [S.change("guard-beat.json", v => ({ ...(obj(v) ? strip(v) : {}), [who]: beat }))];
+      const lines = (Array.isArray(p.log) ? p.log : []).filter(obj).slice(-200).map(l => ({ at: +l.at || Date.now(), id: String(l.id || "").slice(0, 80), text: String(l.text || "").slice(0, 300), by: who }));
+      if (lines.length) jobs.push(S.change("guard-log.json", v => ({ log: [...(obj(v) && Array.isArray(v.log) ? v.log : []), ...lines].slice(-200) })));
+      if ((await Promise.all(jobs)).some(x => x === null)) throw fail(503, "busy");
+      return send(200, { ok: true });
+    }
+    if (p.action === "guardLog") {
+      const v = (await S.read("guard-log.json")).v, since = +p.since || 0;
+      return send(200, { log: (obj(v) && Array.isArray(v.log) ? v.log : []).filter(l => +l.at > since) });
+    }
     if (p.action === "get") {
       const months = (Array.isArray(p.months) ? p.months : []).filter(m => MONTH.test(m)).slice(0, 36);
       const [st, op, ...files] = await Promise.all([S.read("settings.json"), S.read("open.json"),
@@ -98,7 +147,7 @@ module.exports = async (req, res) => {
       if (obj(p.open) || cancelled.length) jobs.push(S.change("open.json", v => {
         const o = obj(v) ? v : {};
         return { open: obj(p.open) ? mergeMap(o.open, p.open, now) : (obj(o.open) ? o.open : {}),
-          cancelled: [...(Array.isArray(o.cancelled) ? o.cancelled : []), ...cancelled].slice(-MAX_CANCELLED) };
+          cancelled: [...new Map([...(Array.isArray(o.cancelled) ? o.cancelled : []), ...cancelled].map(c => [`${c.at}|${c.sym}`, c])).values()].slice(-MAX_CANCELLED) };   // one per ask: a retried put or the leave-page beacon sends it again
       }));
       const done = await Promise.all(jobs);
       if (done.some(x => x === null)) throw fail(503, "busy");

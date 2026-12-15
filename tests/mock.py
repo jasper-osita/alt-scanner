@@ -538,7 +538,7 @@ async def setup_fund(ctx):
 
 # ---------------- fake shared-login keeper (/api/ct-keeper) ----------------
 def keeper_state():
-    return {"pass": "correct horse 42", "login": None, "gets": 0, "seeds": 0, "bads": [], "serve_stale": False, "fail503": False, "junk": False, "err403": None, "token_reqs": 0}
+    return {"pass": "correct horse 42", "login": None, "gets": 0, "seeds": 0, "bads": [], "serve_stale": False, "fail503": False, "junk": False, "err403": None, "token_reqs": 0, "proxy401": False}
 async def route_keeper(ctx, st):
     async def handle(route):
         r = route.request
@@ -547,6 +547,7 @@ async def route_keeper(ctx, st):
         p = json.loads(r.post_data or "{}"); send = lambda code, obj: route.fulfill(status=code, content_type="application/json", body=json.dumps(obj))
         if st["fail503"]: return await send(503, {"error": "The shared login isn't set up yet: add the Upstash Redis store to this Vercel project and set FINDER_PASS."})
         if st["junk"]: return await route.fulfill(status=200, content_type="text/html", body="<html>not the keeper</html>")
+        if st["proxy401"]: return await send(401, {"error": "Unauthorized"})       # a 401 from something in between (a proxy, the host's own protection), not the keeper
         tok = p.get("token") if not p.get("pass") else None          # a logged-in device shows its login token instead (api/journal.js)
         if tok:
             st["token_reqs"] += 1
@@ -574,7 +575,7 @@ def journal_state(rules_off=False):
     # rules_off: the journal's trading rules (pair risk, trades open, sessions) don't ask before orders, so a suite's order clicks don't depend on the hour it runs
     st = {"rules": {"pairRisk": 0, "maxOpen": 0, "sessions": [], "sitOut": True}, "_t": {"rules": 1}} if rules_off else {}
     return {"pass": "correct horse 42", "gen": 0, "tokens": set(), "store": {"settings": st, "trades": {}, "days": {}, "open": {}, "cancelled": []},
-            "puts": 0, "down": False, "reject": False, "calls": [], "bodies": [], "get_delay": 0}
+            "puts": 0, "down": False, "reject": False, "calls": [], "bodies": [], "get_delay": 0, "put_delay": 0, "proxy401": False}
 def _jmerge(cur, fields, now):
     rec = dict(cur or {}); ts = dict(rec.get("_t") or {}); inc = fields.get("_t") or {}
     for f, v in fields.items():
@@ -590,6 +591,7 @@ async def route_journal(ctx, st):
         if r.method != "POST": return await route.fulfill(status=405, body="")
         p = json.loads(r.post_data or "{}"); a = p.get("action"); st["calls"].append(a); now = int(time.time() * 1000)
         send = lambda code, obj: route.fulfill(status=code, content_type="application/json", body=json.dumps(obj))
+        if st["proxy401"] and a != "login": return await send(401, {"error": "Unauthorized"})   # not the journal's own answer
         if a == "login":
             if p.get("pass") != st["pass"]: return await send(403, {"error": "That passphrase didn't work."})
             tok = "tok-j-%d-%d" % (st["gen"], len(st["tokens"]) + 1); st["tokens"].add(tok); VALID_TOKENS.add(tok)
@@ -612,6 +614,7 @@ async def route_journal(ctx, st):
             return await send(200, {"settings": S["settings"], "trades": {k: v for k, v in S["trades"].items() if v.get("month") in ms},
                                     "days": {k: v for k, v in S["days"].items() if day_month(k) in ms}, "open": S["open"], "cancelled": S["cancelled"]})
         if a == "put":
+            if st["put_delay"]: await asyncio.sleep(st["put_delay"])
             st["puts"] += 1; st["bodies"].append(p)
             for k, f in (p.get("trades") or {}).items():
                 if not f.get("month"): return await send(400, {"error": "A trade needs its month."})

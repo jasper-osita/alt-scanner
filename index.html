@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.14.1607">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.15.1134">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -2615,7 +2615,7 @@ async function ctKeeper(action, extra = {}, k = KP()) {
   catch (e) { throw new Error(`Couldn't reach the shared login${k.url ? " on " + k.url : ""}.`); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    if (r.status === 401 && a && typeof authLogout === "function") authLogout({ server: true });   // the server ended this login
+    if (r.status === 401 && a && j.error === "Log in again." && typeof authLogout === "function") authLogout({ server: true });   // the server ended this login (its own answer, not a 401 from something in between)
     throw Object.assign(new Error(j.error || `The shared login answered ${r.status}.`), { status: r.status });
   }
   return j;
@@ -3770,6 +3770,181 @@ function cbVerdict(p, diff, forecast) {               // the surprise counts mos
   w = Math.max(-2, Math.min(2, w)); sc += w; if (said.length) why.push("Wording: " + [...new Set(said)].slice(0, 3).join(", "));
   const known = forecast != null && isFinite(forecast);                // without a forecast the app can't say the decision was expected
   return { score: sc, label: sc >= 2 ? "Hawkish" : sc <= -2 ? "Dovish" : known ? "As expected" : "No clear lean", why };
+}
+/* ===================== challenge guard: firm presets and the rule math (DOM-free; the Mac guard's guard_rules.py ports it, tests/guard_cases.json pins both) ===================== */
+// A phase: target % (null = no target: funded), daily {pct, pctOf: "dayStart" | "start", basis: "balance" | "equity" | "higher"},
+// max {pct, type: "static" | "trailEod" | "trailBalance" | "trailLive", lockAtStart}, minDays. Extras: {kind, value, enforce, when?: {phase?, payout?, startMin?, startMax?}}.
+const gdPh = (phase, target, daily, max, minDays) => ({ phase, target, daily, max, minDays });
+const gdD = (pct, pctOf, basis) => ({ pct, pctOf, basis }), gdM = (pct, type = "static", lockAtStart = false) => ({ pct, type, lockAtStart });
+const GD_ALPHA_ALL = [{ kind: "shortTrades", value: 50, enforce: "warn" }, { kind: "inactiveDays", value: 30, enforce: "remind" }];
+const GD_ALPHA_FUNDED = [
+  { kind: "maxRiskPerMarket", value: 2, enforce: "close", when: { phase: "funded", startMin: 50000, startMax: 200000 } },
+  { kind: "maxRiskPerMarket", value: 3, enforce: "close", when: { phase: "funded", startMin: 5000, startMax: 25000 } },
+  { kind: "newsBan", value: { mins: 5, closeBanned: true }, enforce: "block", when: { phase: "funded" } },
+  { kind: "maxLots", value: 40, enforce: "block", when: { phase: "funded", startMin: 100000, startMax: 100000 } },
+  { kind: "bestDay", value: 40, enforce: "block", when: { phase: "funded", payout: "onDemand" } }];
+const gdAlphaPro = (id, label, t1, t2, dPct, basis, mPct) => ({ id, label, extras: [...GD_ALPHA_ALL, ...GD_ALPHA_FUNDED, { kind: "weekendFlat", value: true, enforce: "close", when: { phase: "funded" } }],
+  phases: [gdPh(1, t1, gdD(dPct, "dayStart", basis), gdM(mPct), 3), gdPh(2, t2, gdD(dPct, "dayStart", basis), gdM(mPct), 3), gdPh("funded", null, gdD(dPct, "dayStart", basis), gdM(mPct), 0)] });
+const gdAlphaOne = (id, label, t, dPct, dFunded, mPct) => ({ id, label, extras: [...GD_ALPHA_ALL, ...GD_ALPHA_FUNDED],
+  phases: [gdPh(1, t, gdD(dPct, "dayStart", "higher"), gdM(mPct, "trailBalance", true), 1), gdPh("funded", null, gdD(dFunded, "dayStart", "higher"), gdM(mPct, "trailBalance", true), 0)] });
+const gd2 = (id, label, t1, t2, d, m, days, extras = []) => ({ id, label, extras, phases: [gdPh(1, t1, d, m, days), gdPh(2, t2, d, m, days), gdPh("funded", null, d, m, 0)] });
+const gd1 = (id, label, t1, d, m, days, extras = []) => ({ id, label, extras, phases: [gdPh(1, t1, d, m, days), gdPh("funded", null, d, m, 0)] });
+const GUARD_PRESETS = [
+  { id: "alpha", firm: "Alpha Capital", checked: "12 Dec 2026", src: "https://help.alphacapitalgroup.uk/", reset: "17:00", tz: "America/New_York", programs: [
+    gdAlphaPro("pro8", "Alpha Pro 8%", 8, 5, 4, "balance", 8), gdAlphaPro("pro10", "Alpha Pro 10%", 10, 5, 5, "balance", 10), gdAlphaPro("pro6", "Alpha Pro 6%", 6, 6, 3, "higher", 6),
+    gdAlphaOne("one6", "Alpha One 6%", 6, 3, 4, 4), gdAlphaOne("one10", "Alpha One 10%", 10, 4, 4, 6), gdAlphaOne("one12", "Alpha One 12%", 12, 5, 5, 8)] },
+  { id: "ftmo", firm: "FTMO", checked: "15 Dec 2026", src: "https://ftmo.com/en/trading-objectives/", reset: "00:00", tz: "Europe/Prague", programs: [
+    gd2("2step", "2-Step", 10, 5, gdD(5, "start", "balance"), gdM(10), 4),
+    gd1("1step", "1-Step", 10, gdD(3, "start", "balance"), gdM(10, "trailEod"), 0, [{ kind: "bestDay", value: 50, enforce: "warn" }])] },
+  { id: "fundednext", firm: "FundedNext", checked: "15 Dec 2026", src: "https://help.fundednext.com/en/articles/17255124-stellar-2-step-challenge", reset: "17:00", tz: "America/New_York", programs: [
+    gd2("stellar2", "Stellar 2-Step", 8, 5, gdD(5, "start", "balance"), gdM(10), 5),
+    gd1("stellar1", "Stellar 1-Step", 10, gdD(3, "start", "balance"), gdM(6), 2)] },
+  { id: "fundingpips", firm: "Funding Pips", checked: null, src: "https://fundingpips.com/", reset: "17:00", tz: "America/New_York", programs: [
+    gd2("2step", "2-Step", 8, 5, gdD(5, "dayStart", "higher"), gdM(10), 3),
+    gd1("1step", "1-Step", 10, gdD(3, "dayStart", "higher"), gdM(6), 3)] },
+  { id: "the5ers", firm: "The5ers", checked: "15 Dec 2026", src: "https://the5ers.com/high-stakes/", reset: "17:00", tz: "America/New_York", programs: [
+    gd2("hs", "High Stakes", 10, 5, gdD(5, "dayStart", "higher"), gdM(10), 0, [{ kind: "minProfitDays", value: 3, enforce: "remind" },
+      { kind: "newsBan", value: { mins: 2, closeBanned: true }, enforce: "block" }, { kind: "inactiveDays", value: 30, enforce: "remind" }])] },
+  { id: "blank", firm: "Blank", checked: null, src: "", reset: "17:00", tz: "America/New_York", programs: [gd2("custom", "Your own rules", 10, 5, gdD(5, "start", "balance"), gdM(10), 0)] }];
+function guardExtrasFor(prog, phase, { start = 0, payout = "onDemand" } = {}) {   // the program's extras that apply to this phase, size and payout
+  return ((prog && prog.extras) || []).filter(x => { const w = x.when || {};
+    return (w.phase == null || String(w.phase) === String(phase)) && (w.payout == null || w.payout === payout) && (w.startMin == null || start >= w.startMin) && (w.startMax == null || start <= w.startMax); })
+    .map(x => ({ kind: x.kind, value: x.value && typeof x.value === "object" ? { ...x.value } : x.value, enforce: x.enforce }));
+}
+const gdMoney = (pct, start) => Math.round(pct * start) / 100;
+function guardFromPreset(firmId, programId, phase, { start, payout = "onDemand", acctId = null, acctLogin = "", venue = "ct", live = false, now = Date.now() } = {}) {
+  const f = GUARD_PRESETS.find(x => x.id === firmId) || GUARD_PRESETS[GUARD_PRESETS.length - 1], p = f.programs.find(x => x.id === programId) || f.programs[0];
+  const ph = p.phases.find(x => String(x.phase) === String(phase)) || p.phases[0], s = +start || 0, extras = guardExtrasFor(p, ph.phase, { start: s, payout });
+  const k = s >= 1000 ? Math.round(s / 1000) + "k" : String(s), funded = ph.phase === "funded";
+  return { id: null, name: `${f.firm} ${k} · ${p.label}${funded ? " · Funded" : ` · Phase ${ph.phase}`}`, venue, acctId, acctLogin, live: !!live, on: false, confirmed: false,
+    firm: f.id, program: p.id, phase: ph.phase, payout: funded ? payout : null, presetChecked: f.checked, start: s, unit: "%",
+    target: ph.target == null ? null : gdMoney(ph.target, s),
+    daily: { pct: ph.daily.pct, amount: ph.daily.pctOf === "start" ? gdMoney(ph.daily.pct, s) : null, pctOf: ph.daily.pctOf, basis: ph.daily.basis, reset: f.reset, tz: f.tz },
+    max: { amount: gdMoney(ph.max.pct, s), type: ph.max.type, lockAtStart: !!ph.max.lockAtStart }, minDays: ph.minDays,
+    targetCushion: gdMoney(0.02, s), lossBuffer: gdMoney(0.05, s), friClose: { on: extras.some(x => x.kind === "weekendFlat"), at: "04:50" },
+    onHit: { cancelPending: true, block: true, bell: true }, early: { lots: 0.01, holdSec: 300 }, warnAt: 80, extras, startedAt: now };
+}
+/* ---- the rule math (pure; every function has a twin in guard_rules.py, checked on tests/guard_cases.json) ---- */
+const GD_DAY = 864e5, gdIso = t => new Date(t).toISOString().slice(0, 10), gdNum = v => typeof v === "number" && isFinite(v);
+const gdFmt = {};
+function gdParts(ms, tz) {                               // the wall clock in tz: {y, mo, d, h, mi, s}
+  const f = gdFmt[tz] || (gdFmt[tz] = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+  const o = {}; f.formatToParts(new Date(ms)).forEach(p => { o[p.type] = +p.value; });
+  return { y: o.year, mo: o.month, d: o.day, h: o.hour % 24, mi: o.minute, s: o.second };
+}
+const gdOff = (ms, tz) => { const p = gdParts(ms, tz); return Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi, p.s) - Math.floor(ms / 1000) * 1000; };
+function gdWall(y, mo, d, h, mi, tz) {                   // a wall-clock time in tz → ms (DST-correct)
+  const g = Date.UTC(y, mo - 1, d, h, mi), o1 = gdOff(g, tz), t = g - o1, o2 = gdOff(t, tz);
+  return o2 === o1 ? t : g - o2;
+}
+const gdReset = ch => { const [h, m] = String((ch.daily && ch.daily.reset) || "17:00").split(":").map(Number); return { h: h || 0, m: m || 0, tz: (ch.daily && ch.daily.tz) || "America/New_York" }; };
+function guardDayKey(ch, now) {                           // the firm's day: a reset in the afternoon or evening names the day it runs into (17:00 New York = the broker's midnight)
+  const r = gdReset(ch), p = gdParts(now, r.tz), after = p.h * 60 + p.mi >= r.h * 60 + r.m, d = Date.UTC(p.y, p.mo - 1, p.d);
+  return gdIso(r.h >= 12 ? (after ? d + GD_DAY : d) : (after ? d : d - GD_DAY));
+}
+function gdDayStartAt(ch, now) {                          // the last reset at or before now
+  const r = gdReset(ch), p = gdParts(now, r.tz); let t = gdWall(p.y, p.mo, p.d, r.h, r.m, r.tz);
+  if (t > now) { const y = new Date(Date.UTC(p.y, p.mo - 1, p.d) - GD_DAY); t = gdWall(y.getUTCFullYear(), y.getUTCMonth() + 1, y.getUTCDate(), r.h, r.m, r.tz); }
+  return t;
+}
+function guardDayEnd(ch, now) {                           // the next reset after now
+  const r = gdReset(ch), p = gdParts(now, r.tz); let t = gdWall(p.y, p.mo, p.d, r.h, r.m, r.tz);
+  if (t <= now) { const y = new Date(Date.UTC(p.y, p.mo - 1, p.d) + GD_DAY); t = gdWall(y.getUTCFullYear(), y.getUTCMonth() + 1, y.getUTCDate(), r.h, r.m, r.tz); }
+  return t;
+}
+function guardFloors(ch, st, acct) {                       // {daily, max, dailyAmt}: the lines equity must stay above
+  const s = +ch.start || 0, D = ch.daily || {}, M = ch.max || {}, ds = (st && st.dayStart) || {}, pk = (st && st.peak) || {};
+  const b = gdNum(ds.balance) ? ds.balance : s, e = gdNum(ds.equity) ? ds.equity : b, base = D.basis === "equity" ? e : D.basis === "higher" ? Math.max(b, e) : b;
+  const dailyAmt = gdNum(D.amount) ? D.amount : (+D.pct || 0) / 100 * (D.pctOf === "dayStart" ? base : s);
+  const top = M.type === "trailEod" ? Math.max(s, +pk.eodBal || 0) : M.type === "trailBalance" ? Math.max(s, +pk.bal || 0) : M.type === "trailLive" ? Math.max(s, +pk.eq || 0) : s;
+  let max = top - (+M.amount || 0); if (M.lockAtStart) max = Math.min(max, s);
+  return { daily: base - dailyAmt, max, dailyAmt };
+}
+function guardDayStart(ch, st, acct, deals, now) {         // the first read of a new firm day: what the day started with
+  const at = gdDayStartAt(ch, now), since = (deals || []).filter(x => +x.closeAt >= at).reduce((a, x) => a + (+x.net || 0), 0);
+  const balance = acct.bal - since, seen = now - at <= 60e3;
+  return { key: guardDayKey(ch, now), at, balance, equity: seen ? acct.eq : balance, approx: !seen };
+}
+function guardPeak(ch, st, acct, now) {                    // the highs the trailing limits follow; eodBal moves only when a new day starts
+  const s = +ch.start || 0, p = (st && st.peak) || {}, ds = st && st.dayStart;
+  return { eodBal: Math.max(s, +p.eodBal || 0, ds && gdNum(ds.balance) ? ds.balance : 0), bal: Math.max(s, +p.bal || 0, gdNum(acct.bal) ? acct.bal : 0), eq: Math.max(s, +p.eq || 0, gdNum(acct.eq) ? acct.eq : 0) };
+}
+const gdClamp = v => Math.max(0, Math.min(100, v));
+function guardRead(ch, st, acct, now) {                    // where the account stands against each line
+  const f = guardFloors(ch, st, acct), eq = acct.eq, s = +ch.start || 0, M = ch.max || {};
+  const targetAt = ch.target == null ? null : s + ch.target + (+ch.targetCushion || 0);
+  const fresh = !!acct.fresh && gdNum(acct.bal) && gdNum(acct.eq);
+  return { eq, bal: acct.bal, floors: f, targetAt, fresh,
+    dist: { target: targetAt == null ? null : targetAt - eq, daily: eq - f.daily, max: eq - f.max },
+    pct: { target: ch.target ? gdClamp((eq - s) / ch.target * 100) : null, daily: f.dailyAmt > 0 ? gdClamp((f.daily + f.dailyAmt - eq) / f.dailyAmt * 100) : 0,
+      max: +M.amount > 0 ? gdClamp((f.max + +M.amount - eq) / +M.amount * 100) : 0 } };
+}
+function guardJudge(ch, st, read, mem, now) {              // what to do with this read: the target on the first fresh read, a loss on two in a row ≤ 1 s apart
+  const m = { warned: {}, ...(mem || {}) };
+  if (!read || !read.fresh) return { act: null, mem: m };
+  if (st && st.blocked) return { act: null, mem: m };      // blocked: only the early-target checks run (guardEarly)
+  if (read.targetAt != null && read.eq >= read.targetAt) return { act: "target", mem: { ...m, lossAt: null, lossWhich: null } };
+  const buf = +ch.lossBuffer || 0, which = read.eq <= read.floors.max + buf ? "max" : read.eq <= read.floors.daily + buf ? "daily" : null;
+  if (which) {
+    if (m.lossAt != null && m.lossWhich === which && now - m.lossAt <= 1000) return { act: which, mem: { ...m, lossAt: null, lossWhich: null } };
+    return { act: null, mem: { ...m, lossAt: now, lossWhich: which } };
+  }
+  const key = guardDayKey(ch, now), warned = Object.fromEntries(Object.entries(m.warned || {}).filter(([k]) => k.startsWith(key + ":")));
+  for (const w of ["max", "daily"]) if (read.pct && read.pct[w] >= (+ch.warnAt || 80) && !warned[key + ":" + w])
+    return { act: "warn", which: w, mem: { ...m, lossAt: null, lossWhich: null, warned: { ...warned, [key + ":" + w]: 1 } } };
+  return { act: null, mem: { ...m, lossAt: null, lossWhich: null, warned } };
+}
+function guardLivePnl(pos, snap, tick) {                   // the broker's last P&L moved by the tick: k = account money per price unit, fees kept
+  if (!pos || !snap || !tick) return null;
+  const s = +pos.side === 1 ? 1 : -1, close = s > 0 ? +tick.bid : +tick.ask, mv = (+snap.px - +pos.entry) * +pos.units * s;
+  if (Math.abs(+snap.px - +pos.entry) < 1e-9 || !mv || !gdNum(close)) return null;
+  const k = +snap.gross / mv;
+  return k * (close - +pos.entry) * +pos.units * s + (+snap.net - +snap.gross);
+}
+const gdExtra = (ch, kind) => ((ch && ch.extras) || []).find(x => x.kind === kind) || null;
+function guardBestDay(ch, deals, todayPnl, now) {          // today's profit cap so no day is over p of the total: p/(1−p) × the profit before today
+  const x = gdExtra(ch, "bestDay"); if (!x) return { cap: null };
+  const p = (+x.value || 0) / 100, at = gdDayStartAt(ch, now), before = (deals || []).filter(d => +d.closeAt < at).reduce((a, d) => a + (+d.net || 0), 0);
+  if (!(before > 0) || !(p > 0 && p < 1)) return { cap: null, used: todayPnl };
+  const cap = Math.round(p / (1 - p) * before * 100) / 100; return { cap, used: todayPnl, hit: todayPnl >= cap };   // to the cent
+}
+function guardDays(ch, deals, now) {                       // trading days (a trade opened and closed the same firm day), profitable days, days since the last trade
+  const done = new Set(), net = {}; let lastAt = null;
+  (deals || []).forEach(d => { const ko = guardDayKey(ch, +d.openAt), kc = guardDayKey(ch, +d.closeAt); if (ko === kc) done.add(kc); net[kc] = (net[kc] || 0) + (+d.net || 0); if (lastAt == null || +d.closeAt > lastAt) lastAt = +d.closeAt; });
+  const s = +ch.start || 0, profitDays = Object.values(net).filter(v => v >= 0.005 * s && v > 0).length;
+  return { done: done.size, need: Math.max(0, (+ch.minDays || 0) - done.size), profitDays, lastAt, idleDays: Math.floor((now - (lastAt == null ? +ch.startedAt || now : lastAt)) / GD_DAY) };
+}
+function guardEarly(ch, st, acct, positions, now) {        // early-target mode: what must close (too big, held 5 min, the day ending, equity back at the target line)
+  const e = st && st.blocked && st.blocked.early; if (!e || guardDayKey(ch, now) < e.from) return [];
+  const ps = positions || [];
+  if (ch.target != null && gdNum(acct && acct.eq) && acct.eq <= ch.start + ch.target) return ps.map(p => ({ positionId: p.positionId, why: "fellBack" }));
+  const E = ch.early || { lots: 0.01, holdSec: 300 }, left = guardDayEnd(ch, now) - now, out = [];
+  ps.forEach(p => { const why = +p.lots > E.lots + 1e-9 ? "size" : now - p.openAt >= E.holdSec * 1000 ? "held" : left < 120e3 ? "dayEnd" : null; if (why) out.push({ positionId: p.positionId, why }); });
+  return out;
+}
+function guardRiskChain(ch, positions, pnlById) {          // max risk per market: losing trades on one market and side, each opened within 10 min of the last, added up
+  const x = gdExtra(ch, "maxRiskPerMarket"); if (!x) return [];
+  const s = +ch.start || 0, limit = (+x.value || 0) / 100 * s, at = limit - 0.001 * s, by = {}, out = [];
+  (positions || []).forEach(p => { const v = +(pnlById || {})[String(p.positionId)]; if (v < 0) (by[p.sym + "|" + p.side] = by[p.sym + "|" + p.side] || []).push({ ...p, v }); });
+  Object.values(by).forEach(g => { g.sort((a, b) => a.openAt - b.openAt); let cur = null;
+    g.forEach(p => { if (!cur || p.openAt - cur.last > 600e3) { cur = { sym: p.sym, side: p.side, ids: [], loss: 0, last: p.openAt }; out.push(cur); } cur.ids.push(p.positionId); cur.loss -= p.v; cur.last = p.openAt; }); });
+  return out.map(c => ({ sym: c.sym, side: c.side, loss: c.loss, limit, close: c.loss >= at ? c.ids : [] }));
+}
+function guardShort(deals, target) {                       // the 2-minute rule: average length, and profit from trades of 2 minutes or less as a share of the target
+  const ds = deals || [], secs = ds.map(d => (d.closeAt - d.openAt) / 1000), avgSec = ds.length ? secs.reduce((a, b) => a + b, 0) / ds.length : null;
+  const shortProfit = ds.filter((d, i) => secs[i] <= 120 && +d.net > 0).reduce((a, d) => a + +d.net, 0), shortShare = target > 0 ? shortProfit / target * 100 : 0;
+  return { avgSec, shortProfit, shortShare, warn: shortShare >= 40 || (avgSec != null && avgSec <= 120) };
+}
+const GD_IDX_CCY = { US30: "USD", US500: "USD", NAS100: "USD", US2000: "USD", USTEC: "USD", SPX500: "USD", GER40: "EUR", DE40: "EUR", EU50: "EUR", FRA40: "EUR", UK100: "GBP", JP225: "JPY", AUS200: "AUD", HK50: "HKD" };
+function gdSymCcys(sym) {                                  // the currencies a market answers to (forex: both legs; metals and US indices: the dollar)
+  const k = String(sym || "").toUpperCase().replace(/^(CT|MX):/, "").replace(/[^A-Z0-9]/g, "");
+  if (GD_IDX_CCY[k]) return [GD_IDX_CCY[k]];
+  if (/^[A-Z]{6}$/.test(k)) return /^X(AU|AG|PT|PD)/.test(k) ? ["USD", k.slice(3)].filter((v, i, a) => a.indexOf(v) === i) : [k.slice(0, 3), k.slice(3)];
+  return ["USD"];
+}
+function guardNewsHold(ch, now, sym, why, windows) {       // a firm that bans closing around news: hold the guard's own soft closes; loss limits never wait
+  const x = gdExtra(ch, "newsBan"); if (!x || !x.value || !x.value.closeBanned || !["target", "friday", "early"].includes(why)) return false;
+  const cs = gdSymCcys(sym); return (windows || []).some(w => now >= w.from && now < w.to && (w.ccys || []).some(c => cs.includes(c)));
 }
 </script>
 <script>/* ===================== UI ===================== */
@@ -5141,7 +5316,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.14.1607";
+const APP_VERSION = "2026.12.15.1134";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -6362,7 +6537,7 @@ function navCollapse(on) {
 $("navTog").onclick = () => navCollapse(!document.body.classList.contains("navcol"));
 try { if (localStorage.getItem("finder-navcol") === "1") navCollapse(true); } catch (e) {}
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1);
-  if (/^journal\//.test(h) && typeof jnRoute === "function") { jnRoute(decodeURIComponent(h.slice(8))); return; }   // a link to one trade or the daily journal
+  if (/^journal\//.test(h) && typeof jnRoute === "function") { let id = h.slice(8); try { id = decodeURIComponent(id); } catch (e) {} jnRoute(id); return; }   // a link to one trade or the daily journal
   if (h && h !== page) goPage(h); });
 
 /* ===================== Gold, Oil & Indices page ===================== */
@@ -6984,7 +7159,7 @@ async function authApi(action, body = {}) {
   const r = await fetch(jnApiUrl(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...body, ...(a ? { token: a.token } : {}) }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    if (r.status === 401 && action !== "login") authLogout({ server: true });
+    if (r.status === 401 && action !== "login" && j.error === "Log in again.") authLogout({ server: true });   // only the journal's own answer: a 401 from a proxy or the host's protection isn't a logout
     throw Object.assign(new Error(j.error || `Your journal answered ${r.status}.`), { status: r.status });
   }
   return j;
@@ -13694,7 +13869,7 @@ document.addEventListener("click", e => { const m = $("tbMenu"); if (m && !m.con
 (function tbBoot() {
   TB.ready = true;
   const h0 = location.hash.slice(1), h = h0.split("/")[0], cur = tbFind(TB.active);
-  if (h0 !== h) window.__jnBoot = decodeURIComponent(h0.slice(h.length + 1));         // #journal/<trade> or #journal/day: the journal script opens it
+  if (h0 !== h) { let id = h0.slice(h.length + 1); try { id = decodeURIComponent(id); } catch (e) {} window.__jnBoot = id; }         // #journal/<trade> or #journal/day: the journal script opens it
   if (h && PAGE_INFO[h] && !TB.loadApplied && !(h === "charts" && cur && cur.kind === "chart")) goPage(h);     // after a pulled list, the old address could reopen a closed tab
   else tbActivate(TB.active);
   mirrorSide();
@@ -14477,7 +14652,10 @@ async function jnFlush() {                                // one put with everyt
       JN.q = jnQAdd(batch, JN.q);                         // keep it, newer edits on top
       JN.err = "Not saved yet: you're offline. It saves when you're back.";
       clearTimeout(JN.retryT); JN.retryT = setTimeout(jnFlush, 60e3);
-    } finally { JN.flushing = null; jnCacheSave(); jnChanged(); }
+    } finally {
+      JN.flushing = null; jnCacheSave(); jnChanged();
+      if (authOn() && jnQSize(JN.q) && !JN.retryT && !JN.flushT) JN.flushT = setTimeout(jnFlush, 5000);   // edits made while this save was on its way
+    }
   })();
   return JN.flushing;
 }
@@ -14495,11 +14673,12 @@ function jnWipe() {                                       // Log out: forget the
   try { jnIdb("readwrite", st => st.delete(IDBKeyRange.bound("jn|", "jn|￿"))).catch(() => {}); } catch (e) {}
 }
 /* ---- seeing trades: what opens (every 15 s), what closed (deals and MEXC history), and how far each ran ---- */
-const JW = { placed: [], looked: false, syncing: false, syncedAt: 0, ran: [], ranBusy: 0, seenAt: {} };
+const JW = { placed: [], looked: false, syncing: false, syncedAt: 0, ran: [], ranBusy: 0, seenAt: {}, ranTries: {} };
 const jnKey = s => String(s || "").toUpperCase().replace(/^(CT|MX):/, "").replace(/[^A-Z0-9]/g, "");
+const jnPlacedLive = now => p => now - p.at < (p.pend ? 864e5 : 120e3);   // a market order fills at once; a limit or stop order can wait a day
 function jnPlaced(sym, o) {                               // an order sent from here: its stop was set at the order (for the next new position on sym)
-  try { const now = Date.now(); JW.placed = JW.placed.filter(p => now - p.at < 120e3);
-    JW.placed.push({ key: jnKey(sym), side: o && o.side, sl: o && o.sl ? +o.sl : null, at: now, asked: o && Array.isArray(o.asked) && o.asked.length ? o.asked.slice() : null }); } catch (e) {}
+  try { const now = Date.now(); JW.placed = JW.placed.filter(jnPlacedLive(now));
+    JW.placed.push({ key: jnKey(sym), side: o && o.side, sl: o && o.sl ? +o.sl : null, at: now, pend: !!(o && o.type && o.type !== "market"), asked: o && Array.isArray(o.asked) && o.asked.length ? o.asked.slice() : null }); } catch (e) {}
 }
 function jnPositions() {                                   // every real open trade, one shape for both venues
   const out = [], now = Date.now();
@@ -14583,7 +14762,7 @@ function jnSeeOpen() {                                     // new positions → 
   try {
     if (!authOn() || !JN.loaded.size) return;
     const now = Date.now(), ps = jnPositions(), first = !JW.looked; JW.looked = true;
-    JW.placed = JW.placed.filter(p => now - p.at < 120e3);
+    JW.placed = JW.placed.filter(jnPlacedLive(now));
     for (const p of ps) {
       const cur = JN.open[p.id];
       if (!cur) {
@@ -14662,10 +14841,15 @@ async function jnCalcRan(id) {                             // how far the trade 
   if (!x) return;
   jnPut("trades", id, { ...x, kept: jnKept(t.R, x.mfeR) });
 }
-function jnRanPump() {                                     // at most 2 at a time; a failure waits for the next sync
+function jnRanPump() {                                     // at most 2 at a time; a failure waits for the next sync, 3 failures → ranFail
   while (JW.ranBusy < 2 && JW.ran.length) {
     const id = JW.ran.shift(); JW.ranBusy++;
-    jnCalcRan(id).catch(() => {}).finally(() => { JW.ranBusy--; jnRanPump(); });
+    jnCalcRan(id).catch(() => {}).finally(() => {
+      JW.ranBusy--;
+      const t = JN.trades[id];
+      if (t && t.best == null && (JW.ranTries[id] = (JW.ranTries[id] || 0) + 1) >= 3) jnPut("trades", id, { ranFail: true });   // 3 tries without candles: say so, stop trying
+      jnRanPump();
+    });
   }
 }
 setInterval(() => { if (document.visibilityState === "visible" || jnPositions().length) jnSeeOpen(); }, 15e3);
@@ -14709,7 +14893,7 @@ function jnCurveHTML(s) {
     <path d="${path(A)}" fill="none" stroke="var(--blue)" stroke-width="2" vector-effect="non-scaling-stroke"/>${P.length > 1 ? `<path d="${path(P)}" fill="none" stroke="var(--green)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ""}</svg>
     <div class="jnleg"><span><i style="background:var(--blue)"></i>All trades ${jnR1(A.at(-1)[1])}</span><span><i style="background:var(--green)"></i>Only trades that followed your plan ${P.length ? jnR1(P.at(-1)[1]) : "—"}</span></div>`;
 }
-function jnCalHTML() {                                    // this trading month, Monday first: each day's R, weekends greyed, the review streak
+function jnCalHTML() {                                    // this trading month, Monday first: each day's R, weekends and US/UK market holidays greyed, the review streak
   const kn = tdKey(Date.now()), mon = jnDayMonth(kn), keys = [];
   let k = kn; while (jnDayMonth(k - 1) === mon) k--;
   for (let d = k; jnDayMonth(d) === mon; d++) keys.push(d);
@@ -14717,7 +14901,7 @@ function jnCalHTML() {                                    // this trading month,
   const pad = (new Date(keys[0] * 864e5).getUTCDay() + 6) % 7, done = {}; Object.entries(JN.days).forEach(([d, v]) => { if (v && v.afterAt) done[d] = true; });
   const streak = jnDayStreak(), nm = new Date(keys[0] * 864e5).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   return `<h3>${nm}</h3><div class="jncal">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => `<span>${d}</span>`).join("")}${"<span></span>".repeat(pad)}
-    ${keys.map(d => `<div class="${jnWeekend(d) ? "we" : ""} ${d === kn ? "tdy" : ""}" title="${new Date(d * 864e5).toISOString().slice(0, 10)}">${new Date(d * 864e5).getUTCDate()}${R[d] != null ? `<b class="${jnCls(R[d])}">${jnSg(R[d])}</b>` : ""}</div>`).join("")}</div>
+    ${keys.map(d => `<div class="${jnWeekend(d) || jnClosedDay(d) ? "we" : ""} ${d === kn ? "tdy" : ""}" title="${new Date(d * 864e5).toISOString().slice(0, 10)}">${new Date(d * 864e5).getUTCDate()}${R[d] != null ? `<b class="${jnCls(R[d])}">${jnSg(R[d])}</b>` : ""}</div>`).join("")}</div>
     <div class="jncalfoot"><span>Daily review: <b>${streak}-day streak</b></span><button class="btn sm" data-jnday>Review today</button></div>`;
 }
 function jnRulesHTML() {

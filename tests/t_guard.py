@@ -24,19 +24,21 @@ def reset_ct(bal4242=10000000):
     CT_TRADE.update({"pos": [], "ord": [], "deals": [], "balance": bal4242, "pnl": {}, "fail": {}, "hold2121": False, "follow": False, "fee": 0}); CT_TRADE["log"].clear()
     CT_ACCTS.clear(); CT_2102.clear(); CT_SOCKS.clear(); CT_WS_ACCTS.clear(); CT_PX.clear()
 
-async def open_app(b, rules, hash="trade", opts=None, state=None, log=None):
+async def open_app(b, rules, hash="trade", opts=None, state=None, log=None, beats=None, port=8765, init=None):
     ctx = await b.new_context(viewport={"width": 1400, "height": 900})
     await setup(ctx)
     jst = journal_state(rules_off=True); jst["guard"]["rules"] = rules
     if state: jst["guard"]["state"] = state
     if log: jst["guard"]["log"] = log
+    if beats: jst["guard"]["beats"] = beats
     await route_journal(ctx, jst); kst = keeper_state(); await route_keeper(ctx, kst)
     await ctx.add_init_script("(s => { try { if (localStorage.getItem('__t_seeded')) return; Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, v)); localStorage.setItem('__t_seeded', '1'); } catch (e) {} })(%s);"
                               % json.dumps({"finder-ctrader": CT_CFG}))
+    if init: await init(ctx)
     pg = await ctx.new_page(); pg.on("pageerror", lambda e: ERRS.append(str(e)))
     await pg.route_web_socket(re.compile(r"wss://(live|demo)\.ctraderapi\.com:5036.*"), ct_handler(opts or OPTS))
     await pg.route_web_socket("wss://fstream.binance.com/stream", lambda ws: None)
-    await pg.goto("http://localhost:8765/#" + hash); await asyncio.sleep(1.5)
+    await pg.goto("http://localhost:%d/#%s" % (port, hash)); await asyncio.sleep(1.5)
     await pg.evaluate("() => { window.__sitReal = window.__sitReal || window.sitWins; window.sitWins = () => []; }")    # the real calendar must not decide a test
     return ctx, pg, jst
 
@@ -253,7 +255,103 @@ async def part2d(b):
 
 # ---------------- part 3: the panel ----------------
 PANEL_TXT = "() => (document.getElementById('gdPanel') || {}).innerText || ''"
-PARTS = {"part1": part1, "part2a": part2a, "part2b": part2b, "part2c": part2c, "part2d": part2d}
+async def part3(b):
+    print("3) The Challenge guard panel on the Trade page")
+    reset_ct(); ct_acct(5555, balance=10000000)
+    T = NOW()
+    rules = {"c1": chal("c1", 4242), "c2": chal("c2", 5555, name="Second"),
+             "c3": chal("c3", 7777, name="Third", phase=1), "c4": chal("c4", 7778, name="Fourth")}
+    state = {"c3": {"blocked": {"why": "target", "until": "nextPhase", "at": T - 3600000}, "hits": [{"id": "c3:target:2026-12-14", "at": T - 3600000, "why": "target", "eq": 108100, "by": "finder"}]},
+             "c4": {"blocked": {"why": "max", "until": "manual", "at": T - 3600000}, "hits": [{"id": "c4:max:2026-12-14", "at": T - 3600000, "why": "max", "eq": 91900, "by": "mac"}]}}
+    ctx, pg, jst = await open_app(b, rules, state=state, log=[{"at": T - 3600000, "id": "c3", "text": "Target reached at $108,100.00: closing everything", "by": "finder"}])
+    E = pg.evaluate; G = jst["guard"]
+    # PANEL
+    ok = await wait(pg, "() => (" + PANEL_TXT + ")().includes('YOUR CHALLENGES') && (" + PANEL_TXT + ")().includes('Second')", 30)
+    txt = await E(PANEL_TXT)
+    await pg.locator("#gdPanel").scroll_into_view_if_needed(); await pg.wait_for_timeout(300); await pg.locator("#gdPanel").screenshot(path="guard_panel.png")
+    check("PANEL: the Trade page shows the panel, its header and the seeded challenges", ok and "Challenge guard" in txt and "Test c1" in txt and "Second" in txt and "Other rules on this challenge" in txt and "What it did" in txt, txt[:300])
+    # TOGGLES: the master switch pauses every challenge; each challenge has its own switch
+    await pg.click("[data-gd=master]"); await asyncio.sleep(1.6)
+    r = await E("() => [gdMasterOn(), gdStatus('c1'), document.querySelector('[data-gd=master]').getAttribute('aria-checked')]")
+    put_all = any("_all" in x and x["_all"].get("on") is False for x in G.get("puts", []))
+    await pg.click("[data-gd=master]"); await asyncio.sleep(0.3)
+    await pg.click("[data-gdon=c2]"); await asyncio.sleep(1.6)
+    r2 = await E("() => [gdMasterOn(), GD.rules.c2.on, gdStatus('c2'), document.querySelector('[data-gdon=c2]').getAttribute('aria-checked')]")
+    check("TOGGLES: the master switch pauses all and is saved; a challenge's own switch turns it off", r == [False, "paused", "false"] and put_all and r2 == [True, False, "paused", "false"]
+          and (G["rules"].get("c2") or {}).get("on") is False, [r, put_all, r2])
+    await pg.click("[data-gdon=c2]")
+    # PRESET_FILL: a new challenge from Alpha Capital, Pro 8%, Phase 1, start 100,000
+    await pg.click("[data-gd=new]"); await wait(pg, "() => GDV.sel && !['c1','c2','c3','c4'].includes(GDV.sel)", 5)
+    nid = await E("() => GDV.sel")
+    for sel in ["[data-gdfirm=alpha]", "[data-gdprog=pro8]", "[data-gdph='1']"]:
+        await pg.click(sel); await asyncio.sleep(0.2)
+    await pg.fill("#gdF_start", "100000"); await pg.press("#gdF_start", "Tab"); await asyncio.sleep(0.3)
+    await pg.click("[data-gdunit='$']"); await asyncio.sleep(0.2); v_usd = await pg.input_value("#gdF_target")
+    await pg.click("[data-gdunit='%']"); await asyncio.sleep(0.2); v_pct = await pg.input_value("#gdF_target")
+    basis = await E("() => { const s = document.getElementById('gdF_basis'); return s.options[s.selectedIndex].text; }")
+    check("PRESET_FILL: Alpha Pro 8% phase 1 on 100,000 → target 8,000 ($) and 8 (%); daily from the start-of-day balance", v_usd == "8,000" and v_pct == "8" and basis == "start-of-day balance", [v_usd, v_pct, basis])
+    # FUNDED_PAYOUT
+    await pg.click("[data-gdph=funded]"); await asyncio.sleep(0.3)
+    has_pay = await E("() => !!document.querySelector('[data-gdpay]')")
+    await pg.click("[data-gdpay=onDemand]"); await asyncio.sleep(0.3); od = await E(PANEL_TXT)
+    await pg.click("[data-gdpay=biWeekly]"); await asyncio.sleep(0.3); bw = await E(PANEL_TXT)
+    check("FUNDED_PAYOUT: funded shows PAYOUTS; on-demand lists the best day 40%, bi-weekly doesn't", has_pay and "PAYOUTS" in od and "Best day" in od and "40%" in od and "Best day" not in bw, [has_pay, "Best day" in od, "Best day" in bw])
+    # CONFIRM_REQUIRED
+    await pg.click("[data-gdph='1']"); await asyncio.sleep(0.3)
+    boxes = await E("() => [...document.querySelectorAll('[data-gdconf]')].map(x => x.dataset.gdconf)")
+    d0 = await E("() => document.getElementById('gdTurnOn').disabled")
+    for k in boxes[:-1]: await pg.check("[data-gdconf='%s']" % k)
+    d1 = await E("() => document.getElementById('gdTurnOn').disabled")
+    sw_blocked = await E("() => { const b = document.querySelector('[data-gdon=\"%s\"]'); return !b || b.disabled; }" % nid)
+    await pg.check("[data-gdconf='%s']" % boxes[-1]); await asyncio.sleep(0.1)
+    d2 = await E("() => document.getElementById('gdTurnOn').disabled")
+    await pg.click("#gdTurnOn"); await asyncio.sleep(1.6)
+    r = await E("() => [GD.rules['%s'].on, GD.rules['%s'].confirmed]" % (nid, nid))
+    check("CONFIRM_REQUIRED: a new challenge can't be turned on until every number is ticked", len(boxes) >= 4 and d0 and d1 and sw_blocked and not d2 and r == [True, True]
+          and (G["rules"].get(nid) or {}).get("confirmed") is True, [boxes, d0, d1, sw_blocked, d2, r])
+    # SAVE_PUT: typing a new target sends one guardPut, a second after the last key
+    await pg.click("[data-gdsel=c1]"); await asyncio.sleep(0.3); await pg.click("[data-gdunit='$']"); await asyncio.sleep(0.2)
+    mark = len(G.get("puts", [])); await pg.fill("#gdF_target", ""); await pg.type("#gdF_target", "9000", delay=120); await asyncio.sleep(0.4)
+    early = [x for x in G.get("puts", [])[mark:] if "c1" in x]
+    await asyncio.sleep(1.4); puts = [x for x in G.get("puts", [])[mark:] if "c1" in x]
+    check("SAVE_PUT: editing the target sends one guardPut (debounced) with the new value", not early and len(puts) == 1 and puts[0]["c1"].get("target") == 9000 and G["rules"]["c1"]["target"] == 9000, [len(early), puts])
+    # NEXT_PHASE
+    await pg.click("[data-gdsel=c3]"); await asyncio.sleep(0.3); await pg.click("#gdNext"); await asyncio.sleep(0.3)
+    await pg.select_option("#gdNxPh", "2"); await pg.select_option("#gdNxAcct", "5555"); await pg.fill("#gdNxStart", "100000"); await pg.click("#gdNxGo")
+    ok = await wait(pg, "() => GD.rules.c3.acctId == 5555 && !(GD.state.c3 || {}).blocked", 5); await asyncio.sleep(1.6)
+    r = await E("() => [GD.rules.c3.target, GD.rules.c3.acctId, GD.rules.c3.phase, (GD.state.c3 || {}).blocked || null, (GD.state.c3.hits || []).length]")
+    st3 = G["state"].get("c3") or {}; txt = await E(PANEL_TXT)
+    check("NEXT_PHASE: phase 2 on 5555 with 100,000 → target 5,000, the block lifted, the old hit and log kept", ok and r == [5000, 5555, 2, None, 1] and G["rules"]["c3"]["target"] == 5000
+          and st3.get("blocked") is None and len(st3.get("hits") or []) == 1 and "Target reached at $108,100.00" in txt, [r, st3.get("blocked"), "Target reached at $108,100.00" in txt])
+    # UNBLOCK_TYPED
+    await pg.click("[data-gdsel=c4]"); await asyncio.sleep(0.3)
+    await pg.fill("#gdUnb", "nope"); await pg.click("#gdUnbGo"); await asyncio.sleep(0.5)
+    still = await E("() => !!(GD.state.c4 || {}).blocked")
+    await pg.fill("#gdUnb", "unblock"); await pg.click("#gdUnbGo"); await asyncio.sleep(0.8)
+    r = await E("() => (GD.state.c4 || {}).blocked || null")
+    check("UNBLOCK_TYPED: anything but UNBLOCK keeps the max-loss block; 'unblock' (any case) lifts it", still and r is None and (G["state"].get("c4") or {}).get("blocked") is None, [still, r])
+    # CHIP: the nearest limit in the Trade watch
+    await E("() => openTrade('CT:EURUSD')"); await wait(pg, "() => CTT.state === 'ready'", 15)
+    tk = await wait(pg, "() => (document.getElementById('trGdChip') || {}).innerText && document.getElementById('trGdChip').innerText.includes('to go')", 10)
+    await E("() => goPage('charts')")
+    ok = await wait(pg, "() => document.getElementById('trWatch') && document.getElementById('trWatch').innerText.includes('to go')", 15)
+    check("CHIP: the nearest limit shows in the Trade watch and on the ticket", ok and tk, [await E("() => (document.getElementById('trWatch') || {}).innerText.slice(0, 160)"), tk])
+    await ctx.close()
+    # PHONE
+    reset_ct()
+    ctx = await b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    await setup(ctx); jst2 = journal_state(rules_off=True); jst2["guard"]["rules"] = {"c1": chal("c1", 4242)}
+    await route_journal(ctx, jst2); await route_keeper(ctx, keeper_state())
+    await ctx.add_init_script("(s => { try { if (localStorage.getItem('__t_seeded')) return; Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, v)); localStorage.setItem('__t_seeded', '1'); } catch (e) {} })(%s);" % json.dumps({"finder-ctrader": CT_CFG}))
+    pg = await ctx.new_page(); pg.on("pageerror", lambda e: ERRS.append(str(e)))
+    await pg.route_web_socket(re.compile(r"wss://(live|demo)\.ctraderapi\.com:5036.*"), ct_handler(OPTS))
+    await pg.goto("http://localhost:8765/#trade"); await asyncio.sleep(1.5)
+    ok = await wait(pg, "() => (" + PANEL_TXT + ")().includes('YOUR CHALLENGES')", 30)
+    r = await pg.evaluate("() => { const p = document.getElementById('gdPanel'), g = p.querySelector('.gdgrid'); return [getComputedStyle(g).gridTemplateColumns.split(' ').length, p.scrollWidth <= p.clientWidth + 1, document.documentElement.scrollWidth <= 391]; }")
+    check("PHONE: at 390×844 the panel is one column with no sideways scroll", ok and r == [1, True, True], r)
+    await ctx.close()
+
+PARTS = {"part1": part1, "part2a": part2a, "part2b": part2b, "part2c": part2c, "part2d": part2d, "part3": part3}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

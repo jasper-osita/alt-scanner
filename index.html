@@ -665,6 +665,42 @@ h1,h2,h3,.nav,.ngrp,.brand,.crumb,.btn,.tab,.qchip,.gchip,.pill,.livebadge,.regi
 .xtrack::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line)}
 .xtrack i{position:absolute;top:0;bottom:0;border-radius:4px}.xtrack i.up{background:var(--green)}.xtrack i.dn{background:var(--red)}
 .momogrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#gdPanel{margin-top:14px}body.authoff #gdPanel{display:none!important}
+.gdhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.gdhead h2{margin:0}.gdhead p{margin:2px 0 0}.gdmaster{display:flex;align-items:center;gap:6px}
+.gdsw{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--text);font:inherit;font-size:12px;cursor:pointer;padding:4px;min-height:32px}
+.gdswk{position:relative;width:34px;height:20px;border-radius:10px;background:var(--badge);transition:background .15s}.gdswk::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.gdsw[aria-checked=true] .gdswk{background:var(--green)}.gdsw[aria-checked=true] .gdswk::after{left:16px}.gdsw:disabled{opacity:.45;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){.gdswk,.gdswk::after{transition:none}}
+.gdgrid{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;margin-top:12px}@media (max-width:700px){.gdgrid{grid-template-columns:minmax(0,1fr)}}
+.gdlbl{font-size:11px;letter-spacing:.06em;color:var(--mute);font-weight:600;margin:8px 0 4px}
+.gdit{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;padding-right:4px}.gdit.on{border-color:var(--accent)}
+.gditb{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px;background:none;border:0;color:var(--text);font:inherit;text-align:left;padding:8px 10px;cursor:pointer}
+.gdst{font-size:12px;color:var(--mute)}.gdst.ok{color:var(--green)}.gdst.bad{color:var(--red)}
+.gdbar{display:block;width:100%;height:4px;border-radius:2px;background:var(--pill);overflow:hidden}.gdbar i{display:block;height:100%;background:var(--amber)}
+.gdmain{min-width:0}.gdhd h3{margin:0}
+.gdmeters{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0}
+.gdm{border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}.gdbig{font-size:18px;font-weight:600;color:var(--strong);margin:2px 0 6px}
+.gdm.t .gdbar i{background:var(--green)}.gdm.d .gdbar i,.gdm.m .gdbar i{background:var(--red)}
+.gdsec{border-top:1px solid var(--line);padding-top:10px;margin-top:12px;min-width:0}.gdsec h3{margin:0 0 6px;font-size:14px}.gdsech{display:flex;align-items:center;gap:8px}.gdsech h3{margin:0}
+.gdchips>div:not(.gdlbl){display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.gdchipb{border:1px solid var(--line);background:var(--pill);color:var(--text);border-radius:14px;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer;min-height:30px}.gdchipb.on{border-color:var(--accent);color:var(--strong)}
+.gdchk{font-weight:400;letter-spacing:0;margin-left:6px}
+.gdfields{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 16px;margin-top:10px}
+.gdf{display:flex;flex-direction:column;gap:4px;font-size:11px;letter-spacing:.04em;color:var(--mute);font-weight:600;min-width:0}
+.gdf .meta,.gdf .tog,.gdf select,.gdf input,.gdf .gdinl{letter-spacing:0;font-weight:400}.gdfw{grid-column:1/-1}
+.gdinl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}.gdf input,.gdf select{min-width:0;max-width:100%;box-sizing:border-box}.gdinl>input[data-gdf]:not([style]){flex:1 1 90px}
+.gdu{color:var(--mute);font-weight:400}.gdconf{font-weight:400;letter-spacing:0;color:var(--amber);margin-left:6px;display:inline-flex;gap:4px;align-items:center}
+#gdPanel input:not([type=checkbox]):not([type=radio]),#gdPanel select{border:1px solid var(--pill-b);border-radius:8px;background:var(--pill);color:var(--text);padding:6px 8px;font:inherit;font-size:13px}
+.gdchecks{display:flex;flex-direction:column;gap:4px}.gdchecks .tog,.gdf .tog{white-space:normal}
+.gdturn{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.gdother{list-style:none;margin:0;padding:0}.gdother li{padding:6px 0;border-bottom:1px solid var(--line)}.gdother li>div:first-child{display:flex;gap:8px;justify-content:space-between;align-items:baseline}
+.gdtag{font-size:11px;color:var(--green);white-space:nowrap}.gdtag.rem{color:var(--mute)}
+.gdrow2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}@media (max-width:900px){.gdrow2{grid-template-columns:minmax(0,1fr)}}
+.gdlog{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;font-size:12.5px}.gdlog li{padding:3px 0}.gdlog time{color:var(--mute);margin-right:6px}
+.gdblock{border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0}.gdblock.up{border-color:var(--green)}.gdblock.down{border-color:var(--red)}.gdblock p{margin:4px 0}
+.gdnx{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.gdnx label{display:flex;flex-direction:column;font-size:12px;color:var(--mute)}
+.gdchip{font-size:12px;white-space:nowrap;border:1px solid var(--line);border-radius:10px;padding:1px 8px;color:var(--text)}.gdchip.down{border-color:var(--red)}.gdchip.up{border-color:var(--green)}
+#trGdChip{margin:4px 0}#trGdChip:empty{display:none}.gderr{color:var(--red)}.gderr:empty{display:none}
 .trpage{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:14px;align-items:start}
 @media (max-width:900px){.trpage{grid-template-columns:1fr}}
 .trticket{display:flex;flex-direction:column;gap:10px}.trticket .xmh{display:flex;justify-content:space-between;align-items:center}
@@ -1534,6 +1570,7 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
     <div class="card trticket">
       <div class="xmh"><h2>Order ticket</h2><div><button class="btn sm" id="trChart" type="button">Chart</button> <button class="btn sm" id="trSet" type="button">Trade settings</button></div></div>
       <div class="meta" id="trVenue"></div>
+      <div id="trGdChip" aria-live="polite"></div>
       <label class="trrow">Market <input id="trSym" list="trSymList" autocomplete="off" spellcheck="false" placeholder="e.g. XAUUSD, NAS100, BTCUSDT"></label><datalist id="trSymList"></datalist>
       <div class="meta" id="trQuote"></div>
       <div class="xseg trside" id="trSide" role="group" aria-label="Side"><button data-side="buy" class="buy">Buy</button><button data-side="sell" class="sell">Sell</button></div>
@@ -1555,6 +1592,7 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
       <div class="card"><h2>Activity</h2><div id="trLog" class="trlog meta"></div></div>
     </div>
   </section>
+  <section class="card" id="gdPanel" data-page="trade" aria-label="Challenge guard"></section>
 
   <section class="tblock" data-page="screener watch day swing aots momentum">
   <div class="quick" id="quick" aria-label="One-click views"></div>
@@ -13152,7 +13190,7 @@ function twMount() {                              // the panel lives under the c
   if (!on) { if (el) { el.remove(); window.dispatchEvent(new Event("resize")); } return null; }
   if (el) return el;
   el = document.createElement("div"); el.id = "trWatch"; el.className = "trw"; body.after(el);
-  el.innerHTML = `<div class="trwgrip" id="twGrip" title="Drag to resize"></div><div class="trwh"><div class="trwtabs" role="tablist" aria-label="Trade watch"></div><span class="trwsum" id="twSum"></span><span style="flex:1"></span>
+  el.innerHTML = `<div class="trwgrip" id="twGrip" title="Drag to resize"></div><div class="trwh"><div class="trwtabs" role="tablist" aria-label="Trade watch"></div><span class="trwsum" id="twSum"></span><span class="gdchipw" id="twGd"></span><span style="flex:1"></span>
     <select id="twRange" class="trwsel" aria-label="History range" hidden>${[[1, "Today"], [7, "7 days"], [30, "30 days"], [90, "90 days"], [365, "1 year"]].map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
     <button class="btn sm" id="twReload" hidden>Refresh</button><span class="trwcolw"><button class="btn sm" id="twColBtn" aria-haspopup="true">Columns ▾</button><div class="trwcols" id="twColPop" hidden></div></span>
     <button class="chx" id="twToggle" aria-label="Hide or show the trade watch"></button></div><div class="trwb" id="twBody"></div>`;
@@ -13818,6 +13856,7 @@ function gdSync() {                                          // open the sockets
 async function gdLoad() {
   const j = await authApi("guardGet");
   GD.rules = j.rules || {}; GD.state = j.state || {}; GD.rev = +j.rev || 0; GD.beats = j.beats || {};
+  if (typeof GDV !== "undefined") Object.entries(GDV.save).forEach(([k, v]) => { GD.rules[k] = { ...(GD.rules[k] || {}), ...v }; });   // a change not sent yet stays
   gdSync();
 }
 function gdStatePut(id, f) {                                // day start and peak go to the store, at most every 5 s per challenge
@@ -13896,6 +13935,319 @@ async function gdMinute() {                                  // every minute: st
   if (!GD.on) return gdStart();
   try { const r = await authApi("guardRev"); if (+r.rev !== GD.rev) await gdLoad(); else gdSync(); } catch (e) {}
 }
+/* ---- the panel on the Trade page: your challenges, the meters, the rules, other rules, the always-on guard, what it did ---- */
+const GDV = { sel: null, unit: "%", nx: null, conf: {}, save: {}, saveT: null, err: "", logs: [], logAt: 0, loaded: false, drawn: false, msg: {} };
+const GD_TZ = ["America/New_York", "Europe/Prague", "Europe/London", "Asia/Manila", "UTC"];
+const GD_BASIS = [["balance", "start-of-day balance"], ["equity", "start-of-day equity"], ["higher", "start-of-day balance or equity, whichever is higher"]];
+const GD_MAXT = [["static", "Static"], ["trailEod", "Trailing (end of day)"], ["trailBalance", "Trailing (highest balance)"], ["trailLive", "Trailing (live)"]];
+const GD_CONF = c => ["start", ...(c.target != null ? ["target"] : []), "daily", "max", "reset", "minDays"];
+const gdE = v => ncEsc(v).replace(/'/g, "&#39;");
+const gdNum2 = v => (+v || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const gdWhole = v => "$" + Math.round(Math.abs(+v || 0)).toLocaleString("en-US");
+const gdParse = v => { const s = String(v == null ? "" : v).replace(/[,$%\s]/g, ""); return s === "" || !isFinite(+s) ? null : +s; };
+const gdPctOf = (c, v) => +c.start > 0 ? Math.round(v / c.start * 1e5) / 1e3 : 0;
+const gdSel = () => { const l = gdList(); if (!l.find(c => c.id === GDV.sel)) GDV.sel = l.length ? l[0].id : null; return gdCh(GDV.sel); };
+const gdAcctLbl = c => c.venue === "mx" ? "MEXC futures" : `cTrader · ${c.acctLogin || c.acctId || "no account yet"}`;
+const gdSw = (on, attr, label, dis) => `<button type="button" class="gdsw" role="switch" aria-checked="${on ? "true" : "false"}" ${attr}${dis ? " disabled" : ""} aria-label="${gdE(label)}"><span class="gdswk" aria-hidden="true"></span><span class="gdswl">${on ? "On" : "Off"}</span></button>`;
+function gdFresh2(id) { const r = GD.read[id]; return r && Date.now() - r.at < 10e3 ? r : null; }
+function gdBlockOf(id) { const b = (GD.state[id] || {}).blocked; return b && !(typeof b.until === "number" && Date.now() >= b.until) ? b : null; }
+
+function gdSaveRules(id, f) {                                // change a challenge (or the master switch "_all"): here at once, to the store a second after the last change
+  const cur = GD.rules[id] && typeof GD.rules[id] === "object" ? GD.rules[id] : {};
+  GD.rules[id] = { ...cur, ...f };
+  GDV.save[id] = { ...(GDV.save[id] || {}), ...f };
+  clearTimeout(GDV.saveT); GDV.saveT = setTimeout(gdFlushRules, 1000);
+  gdSync();
+}
+async function gdFlushRules() {
+  const rules = GDV.save; GDV.save = {}; GDV.saveT = null; if (!Object.keys(rules).length) return;
+  try {
+    const r = await authApi("guardPut", { rules }); if (r && r.rev) GD.rev = +r.rev; GDV.err = "";
+    if (location.port === "8787") fetch("/guard/poke", { method: "POST" }).catch(() => {});   // the Mac guard re-reads at once
+  } catch (e) {
+    Object.entries(rules).forEach(([k, v]) => { GDV.save[k] = { ...v, ...(GDV.save[k] || {}) }; });
+    GDV.err = "Couldn't save the rules: " + e.message + ". Trying again in 10 seconds."; GDV.saveT = setTimeout(gdFlushRules, 10e3);
+  }
+  gdPaint();
+}
+function gdStateSet(id, f) { GD.state[id] = { ...(GD.state[id] || {}), ...f }; gdStateNow(id, f);
+  if (location.port === "8787") fetch("/guard/poke", { method: "POST" }).catch(() => {}); }   // the Mac guard re-reads at once (an unblock too)
+
+function gdNew() {                                           // a new challenge: Alpha Pro 8% phase 1 on the account the Trade page is on; off until every number is confirmed
+  const a = typeof CTT !== "undefined" && CTT.acct ? CTT.acct : (GD.list || [])[0] || null, id = "c" + Date.now().toString(36);
+  const c = guardFromPreset("alpha", "pro8", 1, { start: 100000, acctId: a ? +a.ctidTraderAccountId : null, acctLogin: a ? String(a.traderLogin || a.ctidTraderAccountId) : "", live: a ? !!a.isLive : false });
+  GDV.sel = id; GDV.conf[id] = {}; gdSaveRules(id, { ...c, id }); gdLog(id, "New challenge: " + c.name); gdRender();
+}
+function gdPreset(c, f) {                                    // a chip: fill every field from the firm's preset; the numbers need confirming again
+  const firm = f.firm || c.firm, P = (GUARD_PRESETS.find(x => x.id === firm) || GUARD_PRESETS[GUARD_PRESETS.length - 1]);
+  const prog = P.programs.find(x => x.id === (f.program || (f.firm ? null : c.program))) || P.programs[0];
+  const ph = prog.phases.find(x => String(x.phase) === String(f.phase != null ? f.phase : f.firm || f.program ? prog.phases[0].phase : c.phase)) || prog.phases[0];
+  const n = guardFromPreset(P.id, prog.id, ph.phase, { start: c.start, payout: f.payout || c.payout || "onDemand", acctId: c.acctId, acctLogin: c.acctLogin, venue: c.venue || "ct", live: c.live });
+  GDV.conf[c.id] = {};
+  gdSaveRules(c.id, { ...n, id: c.id, on: false, confirmed: false, startedAt: c.startedAt || n.startedAt });
+  gdRender();
+}
+function gdTurnOn(id) {
+  const c = gdCh(id); if (!c) return; const conf = GDV.conf[id] || {};
+  if (!c.confirmed && !GD_CONF(c).every(k => conf[k])) return;
+  gdSaveRules(id, { confirmed: true, on: true }); gdLog(id, "Guard turned on for " + gdName(c)); gdRender();
+}
+function gdNextPhase(id, phase, acctId, start) {             // a target block → the next phase on its own account: new rules, the block lifted, hits and log kept
+  const c = gdCh(id); if (!c || !(+start > 0)) return;
+  const a = gdListed(acctId), mx = acctId === "mexc";
+  const n = guardFromPreset(c.firm || "blank", c.program, phase, { start: +start, payout: c.payout || "onDemand", acctId: mx ? null : +acctId, acctLogin: mx ? "" : a ? String(a.traderLogin || acctId) : String(acctId),
+    venue: mx ? "mx" : "ct", live: a ? !!a.isLive : !!c.live });
+  gdSaveRules(id, { ...n, id, on: c.on !== false, confirmed: true, startedAt: Date.now() });
+  gdStateSet(id, { blocked: null, dayStart: null, peak: null }); GD.mem[id] = {};
+  gdLog(id, `Started ${phase === "funded" ? "the funded stage" : "phase " + phase} on ${mx ? "MEXC" : "account " + (a ? a.traderLogin || acctId : acctId)} with ${gdUsd(+start)}`);
+  GDV.nx = null; gdRender();
+}
+function gdUnblock(id, typed) {
+  if (String(typed || "").trim().toUpperCase() !== "UNBLOCK") { GDV.msg[id] = "Type UNBLOCK to lift the block."; gdPaint(true); return; }
+  gdStateSet(id, { blocked: null }); GD.mem[id] = {}; GDV.msg[id] = ""; gdLog(id, "Block lifted by you"); gdRender();
+}
+
+/* field ↔ rules: $ fields show money or % of the start; the daily limit is always a % (of the start or of the day-start amount), shown in money in $ mode */
+const GD_FIELDS = {
+  start: { get: c => gdNum2(c.start), set: (c, v) => { const k = +c.start > 0 ? v / c.start : 1, m = x => x == null ? x : Math.round(x * k * 100) / 100;
+    return { start: v, target: m(c.target), max: { ...c.max, amount: m(c.max && c.max.amount) }, targetCushion: m(c.targetCushion), lossBuffer: m(c.lossBuffer),
+      daily: { ...c.daily, amount: c.daily && c.daily.pctOf === "start" ? Math.round(c.daily.pct * v) / 100 : null } }; }, redraw: true },
+  target: { money: true, get: c => c.target, set: (c, v) => ({ target: v }) },
+  daily: { get: (c, u) => u === "$" ? gdNum2(Math.round(+c.daily.pct * c.start) / 100) : gdNum2(c.daily.pct), set: (c, v, u) => { const pct = u === "$" ? gdPctOf(c, v) : v;
+    return { daily: { ...c.daily, pct, amount: c.daily.pctOf === "start" ? Math.round(pct * c.start) / 100 : null } }; } },
+  max: { money: true, get: c => c.max.amount, set: (c, v) => ({ max: { ...c.max, amount: v } }) },
+  cushion: { money: true, get: c => c.targetCushion, set: (c, v) => ({ targetCushion: v }) },
+  buffer: { money: true, get: c => c.lossBuffer, set: (c, v) => ({ lossBuffer: v }) },
+  minDays: { get: c => c.minDays || 0, set: (c, v) => ({ minDays: Math.max(0, Math.round(v)) }) },
+  eLots: { get: c => (c.early || {}).lots, set: (c, v) => ({ early: { ...(c.early || {}), lots: v } }) },
+  eMins: { get: c => Math.round(((c.early || {}).holdSec || 300) / 6) / 10, set: (c, v) => ({ early: { ...(c.early || {}), holdSec: Math.round(v * 60) } }) },
+  warnAt: { get: c => c.warnAt || 80, set: (c, v) => ({ warnAt: Math.min(99, Math.max(1, v)) }) },
+};
+const gdFv = (c, k) => { const F = GD_FIELDS[k], u = GDV.unit; if (F.money) { const v = F.get(c); return v == null ? "" : u === "%" ? gdNum2(gdPctOf(c, v)) : gdNum2(v); } return String(F.get(c, u)); };
+function gdFieldSet(id, k, raw) {
+  const c = gdCh(id), F = GD_FIELDS[k], v = gdParse(raw); if (!c || !F || v == null || v < 0) return;
+  const val = F.money && GDV.unit === "%" ? Math.round(v * c.start) / 100 : v, patch = F.set(c, val, GDV.unit);
+  if (Object.entries(patch).every(([k, x]) => JSON.stringify(x) === JSON.stringify(c[k]))) return;   // the same number again (a blur after typing): nothing to send
+  gdSaveRules(id, patch);
+}
+const gdConfBox = (c, k) => c.confirmed ? "" : `<label class="gdconf"><input type="checkbox" data-gdconf="${k}"${(GDV.conf[c.id] || {})[k] ? " checked" : ""}> Confirm</label>`;
+const gdIn = (c, k, w = "") => `<input id="gdF_${k}" data-gdf="${k}" inputmode="decimal" autocomplete="off" value="${gdE(gdFv(c, k))}"${w ? ` style="width:${w}"` : ""}>`;
+const gdUnitTag = () => `<span class="gdu">${GDV.unit === "%" ? "%" : "$"}</span>`;
+
+function gdRulesHTML(c) {
+  const P = GUARD_PRESETS.find(x => x.id === c.firm) || GUARD_PRESETS[GUARD_PRESETS.length - 1], prog = P.programs.find(x => x.id === c.program) || P.programs[0];
+  const funded = c.phase === "funded", chip = (attr, v, on, l) => `<button type="button" class="gdchipb${on ? " on" : ""}" ${attr}="${gdE(v)}" aria-pressed="${on}">${gdE(l)}</button>`;
+  const host = P.src ? P.src.replace(/^https?:\/\//, "").split("/")[0].replace(/^(www|help)\./, "") : "";
+  const checked = P.checked && P.id !== "blank" ? `Checked on ${gdE(host)}, ${gdE(P.checked)}` : P.id === "blank" ? "Blank: type in your own numbers." : "Not checked yet";
+  const d = c.daily || {}, M = c.max || {}, fri = c.friClose || { on: false, at: "04:50" }, oh = c.onHit || {}, E = c.early || { lots: 0.01, holdSec: 300 };
+  const resetPht = (() => { try { const [h, m] = String(d.reset || "17:00").split(":").map(Number), p = gdParts(Date.now(), d.tz || "UTC"); return phtHM(gdWall(p.y, p.mo, p.d, h, m, d.tz || "UTC")); } catch (e) { return ""; } })();
+  const accts = (GD.list || []).map(a => `<option value="${a.ctidTraderAccountId}"${String(a.ctidTraderAccountId) === String(c.acctId) && c.venue !== "mx" ? " selected" : ""}>cTrader ${a.isLive ? "live" : "demo"} · ${gdE(a.traderLogin || a.ctidTraderAccountId)}</option>`).join("");
+  const known = (GD.list || []).some(a => String(a.ctidTraderAccountId) === String(c.acctId));
+  return `<div class="gdsech"><h3>Rules for this challenge</h3><span class="xseg gdunit" role="group" aria-label="Show amounts in">${["%", "$"].map(u => `<button type="button" data-gdunit="${u}" class="${GDV.unit === u ? "on" : ""}" aria-pressed="${GDV.unit === u}">${u}</button>`).join("")}</span></div>
+  <div class="gdchips"><div class="gdlbl">FIRM <span class="gdchk">${checked}</span></div><div>${GUARD_PRESETS.map(f => chip("data-gdfirm", f.id, f.id === P.id, f.firm)).join("")}</div>
+    <div class="gdlbl">PROGRAM</div><div>${P.programs.map(p => chip("data-gdprog", p.id, p.id === prog.id, p.label)).join("")}</div>
+    <div class="gdlbl">PHASE</div><div>${prog.phases.map(p => chip("data-gdph", p.phase, String(p.phase) === String(c.phase), p.phase === "funded" ? "Funded" : "Phase " + p.phase)).join("")}</div>
+    ${funded ? `<div class="gdlbl">PAYOUTS</div><div>${chip("data-gdpay", "onDemand", c.payout !== "biWeekly", "On-demand")}${chip("data-gdpay", "biWeekly", c.payout === "biWeekly", "Bi-weekly")} <span class="meta">${c.payout === "biWeekly" ? "No best day rule on bi-weekly payouts" : "Best day 40% applies"}</span></div>` : ""}</div>
+  <p class="meta">Filled in from ${gdE(P.firm)}'s ${gdE(prog.label)} rules. Change anything that's different on your account${c.confirmed ? "." : ", then confirm each number and turn the guard on."}</p>
+  <div class="gdfields">
+    <label class="gdf">NAME<input id="gdF_name" data-gdtext="name" value="${gdE(c.name || "")}" autocomplete="off"></label>
+    <label class="gdf">ACCOUNT<select id="gdS_acct" data-gdsel2="acct">${accts}${!known && c.venue !== "mx" ? `<option value="${gdE(c.acctId || "")}" selected>cTrader · ${gdE(c.acctLogin || c.acctId || "pick an account")}${GD.list ? " (not in your login)" : ""}</option>` : ""}<option value="mexc"${c.venue === "mx" ? " selected" : ""}>MEXC futures</option></select></label>
+    <div class="gdf"><span>STARTING BALANCE ${gdConfBox(c, "start")}</span><span class="gdinl"><span class="gdu">$</span>${gdIn(c, "start")}</span></div>
+    <div class="gdf"><span>PROFIT TARGET ${c.target != null ? gdConfBox(c, "target") : ""}</span>${c.target == null ? `<span class="meta">None when funded</span>` : `<span class="gdinl">${gdIn(c, "target")}${gdUnitTag()}</span><span class="meta">${GDV.unit === "%" ? gdUsd(c.target) : gdNum2(gdPctOf(c, c.target)) + "%"} · closes all at ${gdUsd(+c.start + +c.target + (+c.targetCushion || 0))}</span>`}</div>
+    <div class="gdf"><span>DAILY LOSS LIMIT ${gdConfBox(c, "daily")}</span><span class="gdinl">${gdIn(c, "daily")}${gdUnitTag()}<select id="gdS_pctOf" data-gdsel2="pctOf" aria-label="Measured from"><option value="dayStart"${d.pctOf !== "start" ? " selected" : ""}>of the day-start amount</option><option value="start"${d.pctOf === "start" ? " selected" : ""}>of the starting balance</option></select></span>
+      <select id="gdF_basis" data-gdsel2="basis" aria-label="Day-start amount">${GD_BASIS.map(([v, l]) => `<option value="${v}"${d.basis === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+    <div class="gdf"><span>DAY RESETS AT ${gdConfBox(c, "reset")}</span><span class="gdinl"><input type="time" id="gdT_reset" data-gdtime="reset" aria-label="Day resets at" value="${gdE(d.reset || "17:00")}"><select id="gdS_tz" data-gdsel2="tz" aria-label="Time zone">${[...new Set([d.tz || "America/New_York", ...GD_TZ])].map(z => `<option${z === d.tz ? " selected" : ""}>${gdE(z)}</option>`).join("")}</select></span><span class="meta">= ${resetPht} PHT today</span></div>
+    <div class="gdf"><span>MAX LOSS ${gdConfBox(c, "max")}</span><span class="gdinl">${gdIn(c, "max")}${gdUnitTag()}</span><select id="gdS_maxType" data-gdsel2="maxType" aria-label="Max loss type">${GD_MAXT.map(([v, l]) => `<option value="${v}"${M.type === v ? " selected" : ""}>${l}</option>`).join("")}</select>
+      ${M.type !== "static" ? `<label class="tog"><input type="checkbox" id="gdC_lock" data-gdchk="lockAtStart"${M.lockAtStart ? " checked" : ""}> Stops rising at the starting balance</label>` : ""}</div>
+    <div class="gdf"><span>CLOSE AT THE TARGET</span><span class="gdinl">${gdIn(c, "cushion", "90px")}${gdUnitTag()}</span><span class="meta">The moment equity reaches it, plus this so the fills land at or above it (0 = exactly at the target)</span></div>
+    <div class="gdf"><span>CLOSE BEFORE A LOSS LIMIT</span><span class="gdinl">${gdIn(c, "buffer", "90px")}${gdUnitTag()}</span><span class="meta">Before the line, for slippage</span></div>
+    <div class="gdf"><span>WARN ME AT</span><span class="gdinl">${gdIn(c, "warnAt", "70px")}<span class="gdu">%</span></span><span class="meta">of the way to any limit</span></div>
+    <div class="gdf"><span>ALSO CLOSE ALL</span><label class="tog"><input type="checkbox" id="gdC_fri" data-gdchk="fri"${fri.on ? " checked" : ""}> Fridays at <input type="time" id="gdT_fri" data-gdtime="fri" value="${gdE(fri.at || "04:50")}" aria-label="Friday close time"></label><span class="meta">PHT Saturday morning, before the weekend</span></div>
+    <div class="gdf gdfw"><span>TARGET BEFORE THE MINIMUM DAYS ${gdConfBox(c, "minDays")}</span><span class="gdinl">Minimum trading days ${gdIn(c, "minDays", "56px")}</span>
+      <span class="meta gdinl">From the next day, allow only ${gdIn(c, "eLots", "64px")} lots, closed after ${gdIn(c, "eMins", "52px")} minutes and before the firm's day ends · and close all if equity falls back to the target</span></div>
+    <div class="gdf gdfw"><span>WHEN A LIMIT IS HIT</span><div class="gdchecks"><label class="tog"><input type="checkbox" checked disabled> Close every open trade on this account</label>
+      <label class="tog"><input type="checkbox" data-gdchk="cancelPending"${oh.cancelPending !== false ? " checked" : ""}> Cancel pending orders</label>
+      <label class="tog"><input type="checkbox" data-gdchk="block"${oh.block !== false ? " checked" : ""}> Block new orders (target: until the next phase · daily loss: until the reset)</label>
+      <label class="tog"><input type="checkbox" data-gdchk="bell"${oh.bell !== false ? " checked" : ""}> Show it in the bell, with a sound</label></div></div>
+  </div>
+  ${c.confirmed ? "" : `<div class="gdturn"><button type="button" class="btn" id="gdTurnOn"${GD_CONF(c).every(k => (GDV.conf[c.id] || {})[k]) ? "" : " disabled"}>Turn the guard on</button><span class="meta">Tick Confirm beside each number first: the firm's page is the judge.</span></div>`}`;
+}
+
+function gdOtherHTML(c) {                                    // the firm's other rules: what the guard enforces, what it only counts and reminds you about
+  const A = GD.acct[+c.acctId], deals = A ? A.deals || [] : [], now = Date.now(), days = guardDays(c, deals, now), rows = [];
+  const tag = x => ["block", "close"].includes(x.enforce) ? "The guard enforces" : "Reminder only";
+  if (+c.minDays > 0) rows.push({ rule: `At least ${c.minDays} trading day${c.minDays === 1 ? "" : "s"} in this phase (a trade opened and closed the same day)`, tag: "The guard enforces",
+    how: `Counts your days: ${days.done} of ${c.minDays} so far. Hit the target early and the guard allows tiny ${(c.early || {}).lots || 0.01}-lot trades on the days still needed` });
+  (c.extras || []).forEach(x => {
+    const v = x.value;
+    if (x.kind === "minProfitDays") rows.push({ rule: `Minimum ${v} profitable days`, tag: tag(x), how: `Counts profitable days: ${days.profitDays} of ${v} so far` });
+    else if (x.kind === "newsBan") rows.push({ rule: `No opening or closing on affected markets ${v.mins} minutes either side of big news`, tag: tag(x),
+      how: v.closeBanned ? "Blocks new orders in those windows. It won't close there unless a loss limit would break; then it closes anyway (losing the account is worse)" : "Blocks new orders in those windows" });
+    else if (x.kind === "inactiveDays") rows.push({ rule: `Trade at least once every ${v} days`, tag: tag(x), how: `Reminds you on day ${Math.max(1, v - 5)} without a trade · ${days.idleDays} day${days.idleDays === 1 ? "" : "s"} since the last one` });
+    else if (x.kind === "shortTrades") { const s = guardShort(deals, +c.target || 0);
+      rows.push({ rule: "Average trade length over 2 minutes; profit from trades of 2 minutes or less under half your target (half your profit once funded)", tag: tag(x),
+        how: s.avgSec == null ? "Tracks both on this account once you have closed trades" : `Average ${Math.round(s.avgSec / 6) / 10} min · short-trade profit ${Math.round(s.shortShare)}% of the target` }); }
+    else if (x.kind === "maxRiskPerMarket") rows.push({ rule: `Max risk per market: open loss on one market under ${v}% (losing trades on it added up)`, tag: tag(x), how: `Closes that market's trades at ${Math.round((v - 0.1) * 100) / 100}%, before the firm's line` });
+    else if (x.kind === "weekendFlat") rows.push({ rule: "No holding over the weekend", tag: tag(x), how: (c.friClose || {}).on ? "Friday close-all is on" : "Friday close-all is off; switch it on above" });
+    else if (x.kind === "maxLots") rows.push({ rule: `No more than ${v} lots open at once`, tag: tag(x), how: "Refuses an order that would go over it" });
+    else if (x.kind === "bestDay") rows.push({ rule: `Best day: no single day over ${v}% of your total profit`, tag: tag(x),
+      how: x.enforce === "block" ? `Stops new trades for the day when today's profit reaches ${v}% of your total` : "Tells you when a day goes over it" });
+    else rows.push({ rule: x.kind, tag: tag(x), how: "" });
+  });
+  return rows.length ? `<ul class="gdother">${rows.map(o => `<li><div><b>${gdE(o.rule)}</b><span class="gdtag${o.tag === "Reminder only" ? " rem" : ""}">${o.tag}</span></div><div class="meta">${gdE(o.how)}</div></li>`).join("")}</ul>`
+    : `<p class="meta">Nothing extra on this one. Add your own if your account has more.</p>`;
+}
+
+function gdMeters(c) {
+  const r = gdFresh2(c.id), s = +c.start || 0, buf = +c.lossBuffer || 0, pct = v => gdNum2(Math.round(v / (s || 1) * 1e4) / 100);
+  const meter = (cls, k, big, line, w) => `<div class="gdm ${cls}"><div class="gdlbl">${k}</div><div class="gdbig">${big}</div><div class="gdbar"><i style="width:${Math.max(0, Math.min(100, w || 0))}%"></i></div><div class="meta">${line}</div></div>`;
+  const tgt = c.target == null ? meter("t", "PROFIT TARGET", "None when funded", "The guard only protects the loss limits now", 0)
+    : meter("t", `PROFIT TARGET +${pct(c.target)}%`, r ? (r.dist.target <= 0 ? "Reached" : `${gdUsd(r.dist.target)} to go`) : "—", `Closes all at ${gdUsd(s + +c.target + (+c.targetCushion || 0))}`, r ? r.pct.target : 0);
+  const dAt = r ? r.floors.daily + buf : null, mAt = r ? r.floors.max + buf : null, M = c.max || {};
+  const daily = meter("d", `DAILY LOSS −${gdNum2((c.daily || {}).pct)}%`, r ? `${gdUsd(Math.max(0, r.eq - dAt))} to go` : "—", r ? `Closes all at ${gdUsd(dAt)}` : "Waiting for a fresh reading", r ? r.pct.daily : 0);
+  const max = meter("m", `MAX LOSS −${pct(M.amount)}%`, r ? `${gdUsd(Math.max(0, r.eq - mAt))} to go` : "—",
+    (r ? `Closes all at ${gdUsd(mAt)}` : "Waiting for a fresh reading") + (M.type === "static" ? " · never moves" : " · moves up with your best " + (M.type === "trailLive" ? "equity" : "balance") + (M.lockAtStart ? ", up to the start" : "")), r ? r.pct.max : 0);
+  return tgt + daily + max;
+}
+function gdNearest(c) {                                      // → {k, v, tone} the closest line, or null
+  const r = gdFresh2(c.id); if (!r) return null; const buf = +c.lossBuffer || 0, out = [];
+  if (c.target != null) out.push({ k: "Target", v: r.dist.target, sign: "+", tone: "up" });
+  out.push({ k: "Daily", v: r.eq - (r.floors.daily + buf), sign: "−", tone: "down" }, { k: "Max", v: r.eq - (r.floors.max + buf), sign: "−", tone: "down" });
+  return out.sort((a, b) => a.v - b.v)[0];
+}
+function gdChipHTML(acctId) {                                // the nearest limit for the account the ticket trades on: "Daily −$1,240 to go"
+  if (acctId == null || typeof GD === "undefined") return "";
+  const cs = gdList().filter(c => gdOnOff(c) && ((acctId === "mexc" && c.venue === "mx") || (c.venue !== "mx" && String(c.acctId) === String(acctId))));
+  return cs.map(c => { const b = gdBlockOf(c.id);
+    if (b) return `<span class="gdchip down" title="${gdE(gdName(c))}">🛡 Blocked: ${gdE(GD_WHY[b.why] || b.why)}</span>`;
+    const n = gdNearest(c); return n ? `<span class="gdchip ${n.tone}" title="${gdE(gdName(c))}: the nearest limit">🛡 ${n.k} ${n.sign}${gdWhole(n.v)} to go</span>` : "";
+  }).join(" ");
+}
+function gdBlockHTML(c) {
+  const b = gdBlockOf(c.id); if (!b) return "";
+  const days = b.why === "target" && b.early ? guardDays(c, (GD.acct[+c.acctId] || {}).deals || [], Date.now()) : null;
+  if (b.why === "target") {
+    const nx = GDV.nx === c.id, P = GUARD_PRESETS.find(x => x.id === c.firm), prog = P && P.programs.find(x => x.id === c.program), phases = prog ? prog.phases.map(p => p.phase) : [1, 2, "funded"];
+    const next = phases[Math.min(phases.length - 1, Math.max(0, phases.findIndex(p => String(p) === String(c.phase)) + 1))];
+    return `<div class="gdblock up"><b>${days && days.need > 0 ? `Target reached · days still needed: ${days.need}` : "Target reached"}</b>
+      <p class="meta">${days && days.need > 0 ? `From the next firm day, only ${(c.early || {}).lots || 0.01}-lot trades, each closed after ${Math.round(((c.early || {}).holdSec || 300) / 60)} minutes.` : "New orders on this account are blocked until you start the next phase."}</p>
+      ${nx ? `<div class="gdnx"><label>Phase <select id="gdNxPh">${phases.map(p => `<option value="${p}"${String(p) === String(next) ? " selected" : ""}>${p === "funded" ? "Funded" : "Phase " + p}</option>`).join("")}</select></label>
+        <label>Account <select id="gdNxAcct">${(GD.list || []).map(a => `<option value="${a.ctidTraderAccountId}">cTrader ${a.isLive ? "live" : "demo"} · ${gdE(a.traderLogin || a.ctidTraderAccountId)}</option>`).join("")}<option value="mexc">MEXC futures</option></select></label>
+        <label>Starting balance <input id="gdNxStart" inputmode="decimal" value="${gdE(c.start)}"></label><button type="button" class="btn" id="gdNxGo">Start</button><button type="button" class="btn sm" data-gd="nxcancel">Cancel</button></div>
+        <p class="meta">Alpha's next phase is a new account: pick it. The old hits and log stay.</p>`
+      : `<button type="button" class="btn" id="gdNext">Start the next phase</button>`}</div>`;
+  }
+  if (b.why === "max" || b.until === "manual") return `<div class="gdblock down"><b>Max loss limit hit</b><p class="meta">New orders stay blocked until you lift the block. Usually the challenge is over.</p>
+    <div class="gdnx"><input id="gdUnb" autocomplete="off" placeholder="Type UNBLOCK to lift the block" aria-label="Type UNBLOCK to lift the block"><button type="button" class="btn sm" id="gdUnbGo">Lift the block</button></div><div class="meta">${gdE(GDV.msg[c.id] || "")}</div></div>`;
+  return `<div class="gdblock down"><b>${b.why === "bestDay" ? "Best-day cap reached" : "Daily loss limit hit"}</b><p class="meta">New orders are blocked until the firm's day ends${typeof b.until === "number" ? ` (${phtHM(b.until)} PHT)` : ""}.</p></div>`;
+}
+function gdLogHTML(c) {
+  const seen = new Set(), lines = [...GD.log.map(l => ({ ...l, by: l.by || "finder" })), ...GDV.logs].filter(l => !l.id || !c || String(l.id) === String(c.id))
+    .filter(l => { const k = l.at + "|" + l.text; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => b.at - a.at).slice(0, 30);
+  return lines.length ? lines.map(l => `<li><time>${phtHM(l.at)}</time> ${gdE(l.text)}${l.by === "mac" ? ` <span class="meta">· Mac</span>` : ""}</li>`).join("") : `<li class="meta">Nothing yet. Closes, blocks and heads-ups show up here.</li>`;
+}
+function gdMacHTML() {
+  const last = Math.max(GD.beatAt || 0, ...Object.values(GD.read).map(r => r.at || 0));
+  return `<h3>Always-on guard</h3><p><b>${GD.on ? "Guard on in The Finder" : "The Finder's guard is off"}</b> <span class="meta">${GD.on ? (last ? "· last check " + phtHM(last) : "· starting") : "· log in to cTrader with trading allowed"}</span></p>
+    <div id="gdMacCard" class="meta">The guard on your Mac keeps watching with The Finder closed.</div>`;
+}
+function gdListHTML() {
+  const l = gdList();
+  return l.length ? l.map(c => { const st = gdStatus(c.id), r = gdFresh2(c.id), w = r ? Math.max(r.pct.daily || 0, r.pct.max || 0) : 0, on = gdOnOff(c);
+    return `<div class="gdit${c.id === GDV.sel ? " on" : ""}"><button type="button" class="gditb" data-gdsel="${gdE(c.id)}"><b>${gdE(gdName(c))}</b><span class="meta">${gdE(gdAcctLbl(c))}</span>
+      <span class="gdst ${st === "watching" ? "ok" : st === "paused" ? "" : "bad"}">${gdE(gdBlockOf(c.id) ? "blocked: " + (GD_WHY[gdBlockOf(c.id).why] || "") : st)}</span><span class="gdbar"><i style="width:${Math.min(100, w)}%"></i></span></button>
+      ${gdSw(!!c.on, `data-gdon="${gdE(c.id)}"`, `Guard on for ${gdName(c)}`, !c.confirmed)}</div>`; }).join("")
+    : `<p class="meta">No challenges yet.</p>`;
+}
+function gdHeadHTML(c) {
+  const r = gdFresh2(c.id), st = gdStatus(c.id), A = GD.acct[+c.acctId], eq = r ? r.eq : A && A.bal != null ? gdEq(A) : null;
+  return `<h3>${gdE(gdName(c))}</h3><div class="meta">${gdE(gdAcctLbl(c))}${eq != null ? " · equity " + gdUsd(eq) : ""}</div>
+    <div class="gdst ${st === "watching" ? "ok" : st === "paused" ? "" : "bad"}">${gdE(st === "watching" ? "Watching: closes everything at your limits" : st[0].toUpperCase() + st.slice(1))}</div>`;
+}
+
+function gdSet(id, html, force) { const el = $(id); if (!el || (!force && el.contains(document.activeElement)) || el._h === html) return; el._h = html; el.innerHTML = html; }
+function gdRender() {                                        // the whole panel (the rules form only here, so typing never loses focus)
+  const P = $("gdPanel"); if (!P) return; GDV.drawn = true;
+  const fid = document.activeElement && P.contains(document.activeElement) ? document.activeElement.id : null;
+  if (!authOn()) { P.innerHTML = `<h2>Challenge guard</h2><p class="meta">Log in to use the challenge guard.</p>`; return; }
+  if (!GD.on && !GDV.loaded) { GDV.loaded = true; gdLoad().then(gdRender).catch(e => { GDV.err = "Couldn't load your challenges: " + e.message; gdPaint(); }); }
+  const c = gdSel(), m = gdMasterOn(); GDV.drawnSel = c ? c.id : null;
+  P.innerHTML = `<div class="gdhead"><div><h2>Challenge guard</h2><p class="meta">Trade page · closes everything at your limits, so you don't have to</p></div>
+      <div class="gdmaster">${gdSw(m, `data-gd="master"`, "Challenge guard on for every challenge")}<span class="meta">${m ? "Watching every challenge that's on" : "Paused: nothing is watched"}</span></div></div>
+    <div class="gderr meta" id="gdErr"></div>
+    <div class="gdgrid"><div class="gdside"><div class="gdlbl">YOUR CHALLENGES</div><div id="gdList"></div><button type="button" class="btn sm" data-gd="new">+ New challenge</button></div>
+    <div class="gdmain">${c ? `<div class="gdhd" id="gdHead"></div><div id="gdBlock"></div><div class="gdmeters" id="gdMeters"></div>
+      <section class="gdsec" id="gdRules">${gdRulesHTML(c)}</section>
+      <section class="gdsec"><h3>Other rules on this challenge</h3><p class="meta">From the firm's rules. The guard enforces what it can; the rest it counts and reminds you about.</p><div id="gdOther"></div></section>
+      <div class="gdrow2"><section class="gdsec" id="gdMac"></section><section class="gdsec"><h3>What it did</h3><ul class="gdlog" id="gdLog"></ul></section></div>`
+      : `<p class="meta">Add a challenge with + New challenge: pick the firm, program and phase, check the numbers, and turn the guard on.</p>`}</div></div>`;
+  gdPaint(true);
+  const f = fid && $(fid); if (f) { f.focus(); if (f.select && f.tagName === "INPUT" && f.type !== "checkbox") f.select(); }   // keep your place across a redraw
+}
+function gdPaint(force) {                                    // the live parts, every second while the panel is on screen
+  const P = $("gdPanel"); if (!P || !GDV.drawn) return;
+  const s0 = gdSel(); if ((s0 ? s0.id : null) !== GDV.drawnSel) return gdRender();          // the rules arrived, or the challenge went away
+  if (force) P.querySelectorAll("[id]").forEach(e => { e._h = null; });
+  const c = gdCh(GDV.sel);
+  gdSet("gdErr", gdE(GDV.err)); gdSet("gdList", gdListHTML());
+  if (!c) return;
+  gdSet("gdHead", gdHeadHTML(c)); gdSet("gdBlock", gdBlockHTML(c), force); gdSet("gdMeters", gdMeters(c)); gdSet("gdOther", gdOtherHTML(c)); gdSet("gdMac", gdMacHTML()); gdSet("gdLog", gdLogHTML(c));
+  const now = Date.now(); if (authOn() && now - GDV.logAt > 60e3) { GDV.logAt = now; authApi("guardLog", { since: 0 }).then(j => { GDV.logs = (j && j.log) || []; gdSet("gdLog", gdLogHTML(gdCh(GDV.sel))); }).catch(() => {}); }
+}
+function gdChips() {                                         // the chip on the order ticket and in the Trade watch header
+  const id = typeof CTT !== "undefined" && CTT.acct ? CTT.acct.ctidTraderAccountId : null, h = gdChipHTML(id);
+  ["trGdChip", "twGd"].forEach(k => gdSet(k, h));
+}
+function gdPanelTick() {
+  gdChips(); const P = $("gdPanel"); if (!P || !P.offsetParent) return; if (!GDV.drawn) gdRender(); else gdPaint();   // an error here shows in the console (and fails a test); the next second tries again
+}
+setInterval(gdPanelTick, 1000);
+
+(function gdBind() {
+  const P = $("gdPanel"); if (!P) return;
+  P.addEventListener("click", e => {
+    const t = e.target.closest("button, [data-gdsel]"); if (!t || t.disabled) return;
+    const d = t.dataset, c = gdCh(GDV.sel);
+    if (d.gd === "master") { gdSaveRules("_all", { on: !gdMasterOn() }); gdLog("", gdMasterOn() ? "Challenge guard turned on" : "Challenge guard paused for every challenge"); return gdRender(); }
+    if (d.gd === "new") return gdNew();
+    if (d.gd === "nxcancel") { GDV.nx = null; return gdPaint(true); }
+    if (d.gdon) { const x = gdCh(d.gdon); if (!x || !x.confirmed) return; gdSaveRules(x.id, { on: !x.on }); gdLog(x.id, `Guard ${x.on ? "paused" : "turned on"} for ${gdName(x)}`); return gdRender(); }
+    if (d.gdsel) { GDV.sel = d.gdsel; GDV.nx = null; return gdRender(); }
+    if (d.gdunit) { GDV.unit = d.gdunit; return gdRender(); }
+    if (!c) return;
+    if (d.gdfirm) return gdPreset(c, { firm: d.gdfirm });
+    if (d.gdprog) return gdPreset(c, { program: d.gdprog });
+    if (d.gdph) return gdPreset(c, { phase: d.gdph === "funded" ? "funded" : +d.gdph });
+    if (d.gdpay) return gdPreset(c, { payout: d.gdpay });
+    if (t.id === "gdTurnOn") return gdTurnOn(c.id);
+    if (t.id === "gdNext") { GDV.nx = c.id; return gdPaint(true); }
+    if (t.id === "gdNxGo") { const ph = $("gdNxPh").value; return gdNextPhase(c.id, ph === "funded" ? "funded" : +ph, $("gdNxAcct").value, gdParse($("gdNxStart").value)); }
+    if (t.id === "gdUnbGo") return gdUnblock(c.id, $("gdUnb").value);
+  });
+  P.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "gdUnb") { const c = gdCh(GDV.sel); if (c) gdUnblock(c.id, e.target.value); } });
+  P.addEventListener("input", e => {
+    const t = e.target, c = gdCh(GDV.sel); if (!c) return;
+    if (t.dataset.gdf && !GD_FIELDS[t.dataset.gdf].redraw) { gdFieldSet(c.id, t.dataset.gdf, t.value); gdPaint(); }
+    if (t.dataset.gdtext === "name") gdSaveRules(c.id, { name: t.value.slice(0, 80) });
+  });
+  P.addEventListener("change", e => {
+    const t = e.target, d = t.dataset, c = gdCh(GDV.sel); if (!c) return;
+    if (d.gdconf) { GDV.conf[c.id] = { ...(GDV.conf[c.id] || {}), [d.gdconf]: t.checked }; const b = $("gdTurnOn"); if (b) b.disabled = !GD_CONF(c).every(k => GDV.conf[c.id][k]); return; }
+    if (d.gdf) { gdFieldSet(c.id, d.gdf, t.value); setTimeout(gdRender, 0); return; }   // after the focus has moved on: the redraw keeps it there
+    if (d.gdsel2 === "acct") { const v = t.value, a = gdListed(v);
+      gdSaveRules(c.id, v === "mexc" ? { venue: "mx", acctId: null, acctLogin: "" } : { venue: "ct", acctId: +v, acctLogin: a ? String(a.traderLogin || v) : String(v), live: a ? !!a.isLive : !!c.live }); return gdRender(); }
+    if (d.gdsel2 === "pctOf") { gdSaveRules(c.id, { daily: { ...c.daily, pctOf: t.value, amount: t.value === "start" ? Math.round(c.daily.pct * c.start) / 100 : null } }); return gdRender(); }
+    if (d.gdsel2 === "basis") return gdSaveRules(c.id, { daily: { ...c.daily, basis: t.value } });
+    if (d.gdsel2 === "tz") { gdSaveRules(c.id, { daily: { ...c.daily, tz: t.value } }); return gdRender(); }
+    if (d.gdsel2 === "maxType") { gdSaveRules(c.id, { max: { ...c.max, type: t.value } }); return gdRender(); }
+    if (d.gdtime === "reset" && /^\d\d:\d\d$/.test(t.value)) { gdSaveRules(c.id, { daily: { ...c.daily, reset: t.value } }); return gdRender(); }
+    if (d.gdtime === "fri" && /^\d\d:\d\d$/.test(t.value)) return gdSaveRules(c.id, { friClose: { ...(c.friClose || {}), at: t.value } });
+    if (d.gdchk === "fri") { gdSaveRules(c.id, { friClose: { ...(c.friClose || { at: "04:50" }), on: t.checked } }); return gdPaint(); }
+    if (d.gdchk === "lockAtStart") return gdSaveRules(c.id, { max: { ...c.max, lockAtStart: t.checked } });
+    if (["cancelPending", "block", "bell"].includes(d.gdchk)) return gdSaveRules(c.id, { onHit: { ...(c.onHit || {}), [d.gdchk]: t.checked } });
+  });
+})();
+
 setTimeout(gdStart, 2000); GD.revT = setInterval(gdMinute, 60e3);
 </script>
 

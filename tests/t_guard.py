@@ -21,14 +21,15 @@ def chal(cid, acct, on=True, start=100000, target=8000, **kw):
     c.update(kw); return c
 
 def reset_ct(bal4242=10000000):
-    CT_TRADE.update({"pos": [], "ord": [], "deals": [], "balance": bal4242, "pnl": {}, "fail": {}, "hold2121": False}); CT_TRADE["log"].clear()
-    CT_ACCTS.clear(); CT_2102.clear(); CT_SOCKS.clear(); CT_WS_ACCTS.clear()
+    CT_TRADE.update({"pos": [], "ord": [], "deals": [], "balance": bal4242, "pnl": {}, "fail": {}, "hold2121": False, "follow": False, "fee": 0}); CT_TRADE["log"].clear()
+    CT_ACCTS.clear(); CT_2102.clear(); CT_SOCKS.clear(); CT_WS_ACCTS.clear(); CT_PX.clear()
 
-async def open_app(b, rules, hash="trade", opts=None, state=None):
+async def open_app(b, rules, hash="trade", opts=None, state=None, log=None):
     ctx = await b.new_context(viewport={"width": 1400, "height": 900})
     await setup(ctx)
     jst = journal_state(rules_off=True); jst["guard"]["rules"] = rules
     if state: jst["guard"]["state"] = state
+    if log: jst["guard"]["log"] = log
     await route_journal(ctx, jst); kst = keeper_state(); await route_keeper(ctx, kst)
     await ctx.add_init_script("(s => { try { if (localStorage.getItem('__t_seeded')) return; Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, v)); localStorage.setItem('__t_seeded', '1'); } catch (e) {} })(%s);"
                               % json.dumps({"finder-ctrader": CT_CFG}))
@@ -36,6 +37,7 @@ async def open_app(b, rules, hash="trade", opts=None, state=None):
     await pg.route_web_socket(re.compile(r"wss://(live|demo)\.ctraderapi\.com:5036.*"), ct_handler(opts or OPTS))
     await pg.route_web_socket("wss://fstream.binance.com/stream", lambda ws: None)
     await pg.goto("http://localhost:8765/#" + hash); await asyncio.sleep(1.5)
+    await pg.evaluate("() => { window.__sitReal = window.__sitReal || window.sitWins; window.sitWins = () => []; }")    # the real calendar must not decide a test
     return ctx, pg, jst
 
 async def wait(pg, js, secs=20):
@@ -57,22 +59,21 @@ async def part1(b):
     ok = await wait(pg, "() => typeof GD !== 'undefined' && GD.acct[4242] && GD.acct[5555] && GD.acct[4242].bal != null && GD.acct[5555].bal != null", 30)
     r = await E("() => typeof GD === 'undefined' ? null : [GD.acct[4242] && GD.acct[4242].bal, GD.acct[5555] && GD.acct[5555].bal]")
     check("TWO_ACCTS: both challenge accounts are watched, each with its own balance", ok and r == [100000, 50000], r)
-    # EQ_SUM: a position's broker P&L, then a tick moves it
-    CT_TRADE["pos"].append(POS(9100)); CT_TRADE["pnl"][9100] = (1234, 1200)
-    ct_push(2126, {"ctidTraderAccountId": 4242, "executionType": 3, "position": POS(9100)})
+    # EQ_SUM: the broker's P&L (2187) at 1.1010, then a tick to 1.1200 moves equity before the broker's next figure
+    CT_TRADE["follow"] = True; CT_TRADE["fee"] = -30
+    ct_push(2131, {"ctidTraderAccountId": 4242, "symbolId": 1, "bid": 110100, "ask": 110102})
+    CT_TRADE["pos"].append(POS(9100)); ct_push(2126, {"ctidTraderAccountId": 4242, "executionType": 3, "position": POS(9100)})
     ok = await wait(pg, "() => { const A = GD.acct[4242]; return A && A.snap[9100] && A.snap[9100].px > 0 && gdAcct(4242).fresh; }", 15)
     e0 = await E("() => gdAcct(4242).eq")
     ct_push(2131, {"ctidTraderAccountId": 4242, "symbolId": 1, "bid": 112000, "ask": 112010})
-    await asyncio.sleep(0.4)
-    r = await E("""() => { const A = GD.acct[4242], s = A.snap[9100], live = guardLivePnl({ side: 1, units: 100000, entry: 1.1 }, s, A.ticks[1]);
-      return [gdAcct(4242).eq, A.bal + live, A.ticks[1].bid, s.px, A.bal + s.net]; }""")
-    # the tick moves equity off the broker's last figure, unless a new 2187 already priced it at the tick (then both agree)
-    check("EQ_SUM: equity = balance + the broker's P&L moved by the live tick", ok and abs(r[0] - r[1]) < 1e-6 and r[2] == 1.12 and (r[3] == 1.12 or abs(r[0] - r[4]) > 0.001), [e0] + r)
+    await asyncio.sleep(0.3)
+    r = await E("() => [gdAcct(4242).eq, GD.acct[4242].bal, GD.acct[4242].ticks[1].bid]")
+    check("EQ_SUM: equity = balance + the broker's P&L (fees kept), moved by the live tick", ok and abs(e0 - (r[1] + 99.7)) < 0.01 and abs(r[0] - (r[1] + 1999.7)) < 0.01 and r[2] == 1.12, [e0] + r)
     # FRESH_TIMEOUT: nothing newer than 6 s → not fresh
     r = await E("() => { const A = GD.acct[4242]; Object.values(A.ticks).forEach(t => t.at -= 6000); Object.values(A.snap).forEach(s => s.at -= 6000); return gdAcct(4242).fresh; }")
     check("FRESH_TIMEOUT: no tick or broker P&L for 6 s → the read isn't fresh", r is False, r)
     # RECONNECT_NO_CLOSE: the socket drops; on the way back positions arrive before the balance
-    CT_TRADE["hold2121"] = True; CT_TRADE["pnl"][9100] = (-9000000, -9000000)      # a huge loss on the books if anything read it half-loaded
+    CT_TRADE["hold2121"] = True; CT_TRADE["follow"] = False; CT_TRADE["pnl"][9100] = (-9000000, -9000000)      # a huge loss on the books if anything read it half-loaded
     n0 = len([x for x in CT_TRADE["log"] if x[0] == 2111])
     await ct_drop(5555)                                    # only the guard authorises 5555: the server drops the guard's demo socket
     ok = await wait(pg, "() => GD.sock[false] && GD.sock[false].state === 'ready' && GD.acct[4242] && GD.acct[4242].pos.length === 1", 20)
@@ -87,7 +88,172 @@ async def part1(b):
     check("PAUSED: a paused challenge's account is never authorised", 777 not in CT_2102 and r[1] == "paused" and r[2] == "watching", [r, sorted(set(CT_2102))])
     await ctx.close()
 
-PARTS = {"part1": part1}
+# ---------------- part 2: the Finder acts ----------------
+# Account 4242 ($100,000, start 100,000): P1 buy 1 lot EURUSD at 1.1 (equity = 100,000 + (bid − 1.1) × 100,000), P2 sell 0.5 lot GBPUSD at its ask, O1 a limit order.
+# Lines (Alpha Pro 8%): daily 96,000 + buffer 50; max 92,000 + 50; target 108,000 + cushion 20.
+def tick(sid, bid, acct=4242, glitch=False, spread=2):
+    ct_push(2131, {"ctidTraderAccountId": acct, "symbolId": sid, "bid": int(round(bid * 1e5)), "ask": int(round(bid * 1e5)) + spread, **({"_glitch": True} if glitch else {})})
+def add_pos(pos, acct=4242):
+    (ct_store(acct))["pos"].append(pos); ct_push(2126, {"ctidTraderAccountId": acct, "executionType": 3, "position": pos})
+def seed42(orders=True):
+    reset_ct(); CT_TRADE["follow"] = True
+    CT_PX[1] = (110000, 110002); CT_PX[2] = (127000, 127002)
+    CT_TRADE["pos"] = [POS(9101, 1, 10000000, 1, 1.1), POS(9102, 2, 5000000, 2, 1.27002)]
+    CT_TRADE["ord"] = [{"orderId": 5101, "tradeData": {"symbolId": 1, "volume": 1000000, "tradeSide": 1}, "orderType": 2, "limitPrice": 1.05}] if orders else []
+L = lambda t, acct=None: [p for tt, p in CT_TRADE["log"] if tt == t and (acct is None or int(p.get("ctidTraderAccountId", 0)) == acct)]
+IDS = lambda t, k: [int(p.get(k)) for p in L(t)]
+BELL = "(t => NC.filter(n => n.kind === 'Challenge' && n.title.includes(t)).length)"
+FRESH = "(id => { const a = gdAcct(id); return a.fresh && GD.state && Object.values(GD.state).length >= 0; })"
+
+async def part2a(b):
+    print("2a) Loss limits, the gate, orders from elsewhere, both guards closing, a closed market, two accounts")
+    seed42(); a5 = ct_acct(5555, balance=5000000); a5["follow"] = True; CT_PX[3] = (15000000, 15000100)
+    a5["pos"] = [POS(9201, 3, 1000000, 1, 150.0)]
+    rules = {"c1": chal("c1", 4242, minDays=0), "c2": chal("c2", 5555, start=50000, target=4000, minDays=0)}
+    ctx, pg, jst = await open_app(b, rules)
+    E = pg.evaluate
+    ok = await wait(pg, "() => typeof gdAcct === 'function' && gdAcct(4242).fresh && gdAcct(5555).fresh && GD.acct[4242].pos.length === 2", 30)
+    check("2a ready: both accounts read fresh", ok, await E("() => typeof gdAcct === 'function' && [gdAcct(4242), gdAcct(5555).eq]"))
+    # WARN_ONCE_APP
+    tick(1, 1.0670); await asyncio.sleep(0.3); tick(1, 1.0671); await asyncio.sleep(1.5)
+    n = await E(BELL + "('daily loss limit is')")
+    check("WARN_ONCE_APP: 80% of the daily loss twice → one alert", n == 1, [n, await E("() => NC.filter(n => n.kind === 'Challenge').map(n => n.title)")])
+    tick(1, 1.1000); await asyncio.sleep(0.8)
+    # LOSS_ONE_BAD_TICK: one feed glitch under the line, then a normal tick
+    n0 = len(L(2111)); tick(1, 1.0590, glitch=True); tick(1, 1.1000); await asyncio.sleep(2)
+    r = await E("() => [!!(GD.state.c1 || {}).blocked, gdAcct(4242).eq]")
+    check("LOSS_ONE_BAD_TICK: one bad tick and a normal one → nothing closed", len(L(2111)) == n0 and r[0] is False, [len(L(2111)) - n0, r])
+    # LOSS_TWO_TICKS
+    tick(1, 1.0590); await asyncio.sleep(0.3); tick(1, 1.0580)
+    ok = await wait(pg, "() => (GD.state.c1 || {}).blocked && !GD.acct[4242].pos.length && !GD.acct[4242].ord.length", 6)
+    r = await E("() => [((GD.state.c1 || {}).blocked || {}).why, ((GD.state.c1 || {}).blocked || {}).until]")
+    check("LOSS_TWO_TICKS: under the daily line twice → all closed and cancelled, blocked", ok and r[0] == "daily" and sorted(IDS(2111, "positionId")) == [9101, 9102] and IDS(2108, "orderId") == [5101]
+          and await E(BELL + "('Daily loss limit on Test c1: closed 2 trades')") == 1 and (jst["guard"]["state"].get("c1") or {}).get("blocked", {}).get("why") == "daily", [r, IDS(2111, "positionId"), IDS(2108, "orderId")])
+    # BLOCK_GATE
+    await E("() => openTrade('CT:EURUSD')"); await wait(pg, "() => CTT.state === 'ready'", 15)
+    r = await E("() => cttPlace({ x: cttSym('CT:EURUSD'), side: 'buy', type: 'market', lots: 0.01 }).then(() => 'placed', e => e.message)")
+    await pg.fill("#trSize", "0.01"); await pg.click("#trGo"); await asyncio.sleep(0.2); await pg.click("#trGo"); await asyncio.sleep(1)
+    w = await E("() => document.getElementById('trWarn').innerText")
+    check("BLOCK_GATE: blocked → cttPlace refuses, the ticket says why, no 2106", r == "Challenge guard: this account is blocked (daily loss limit)" and "Challenge guard: this account is blocked" in w and not L(2106), [r, w, len(L(2106))])
+    # ELSEWHERE
+    add_pos(POS(9103, 1, 1000000)); ok = await wait(pg, "() => true", 1)
+    for _ in range(24):
+        if 9103 in IDS(2111, "positionId") and not any(x["positionId"] == 9103 for x in CT_TRADE["pos"]): break
+        await asyncio.sleep(0.25)
+    check("ELSEWHERE: a trade opened in the cTrader app while blocked is closed", 9103 in IDS(2111, "positionId") and not any(x["positionId"] == 9103 for x in CT_TRADE["pos"]), IDS(2111, "positionId"))
+    # BOTH_CLOSE: the Mac got there first
+    CT_TRADE["fail"]["9104"] = "POSITION_NOT_FOUND"; add_pos(POS(9104, 1, 1000000)); await asyncio.sleep(3)
+    r = await E("() => [NC.filter(n => n.kind === 'Challenge' && n.title.startsWith(\"Couldn't close\")).length, GD.state.c1.hits.length, GD.acct[4242].pos.map(p => p.positionId)]")
+    check("BOTH_CLOSE: 'position not found' counts as closed: no alert, one hit", 9104 in IDS(2111, "positionId") and r[0] == 0 and r[1] == 1 and 9104 not in r[2], r)
+    # MARKET_CLOSED
+    CT_TRADE["fail"]["9105"] = "MARKET_CLOSED"; add_pos(POS(9105, 1, 1000000)); t0 = time.time()
+    ok1 = await wait(pg, "() => " + BELL + "(\"Couldn't close EURUSD: market closed. Trying every 5 seconds.\") === 1", 6)
+    for _ in range(48):
+        if not any(x["positionId"] == 9105 for x in CT_TRADE["pos"]): break
+        await asyncio.sleep(0.25)
+    gone = not any(x["positionId"] == 9105 for x in CT_TRADE["pos"]); tries = IDS(2111, "positionId").count(9105)
+    check("MARKET_CLOSED: the alert, then a retry 5 s later closes it", ok1 and gone and tries == 2 and time.time() - t0 >= 4.5, [ok1, gone, tries, round(time.time() - t0, 1)])
+    # TWO_KEPT_APART
+    mark = len(CT_TRADE["log"]); tick(3, 150.50, acct=5555)
+    ok = await wait(pg, "() => (GD.state.c2 || {}).blocked && !GD.acct[5555].pos.length", 6)
+    after = [(t, int(p.get("ctidTraderAccountId", 0))) for t, p in CT_TRADE["log"][mark:] if t in (2111, 2108)]
+    check("TWO_KEPT_APART: a hit on 5555 sends nothing for 4242", ok and after and all(a == 5555 for _, a in after), after)
+    # CONFIRM_FAST: one read under the line, no more ticks → the broker's figure (asked at once) confirms it
+    CT_TRADE["balance"] = 10000000; tick(1, 1.1000)
+    await E("() => { GD.state.c1 = {}; GD.mem.c1 = {}; }"); add_pos(POS(9106, 1, 10000000, 1, 1.1))
+    ok = await wait(pg, "() => gdAcct(4242).fresh && GD.acct[4242].pos.some(p => p.positionId === 9106) && GD.acct[4242].bal === 100000 && !(GD.state.c1 || {}).blocked", 10)
+    await asyncio.sleep(0.5); t0 = time.time(); tick(1, 1.0560)                  # the earlier closes count toward today, so the line sits near 95,833
+    hit = await wait(pg, "() => (GD.state.c1 || {}).blocked", 3); dt = time.time() - t0
+    check("CONFIRM_FAST: a single read under the line is confirmed by the broker within 1 s", ok and hit and dt <= 1.0 and 9106 in IDS(2111, "positionId"), [ok, hit, round(dt, 2)])
+    # NO_TG
+    await E("() => { ncShow(true); ncSetView(true); }")
+    r = await E("() => [NC.filter(n => n.kind === 'Challenge').length, NC.filter(n => n.kind === 'Challenge').every(n => n.noTg), !!document.querySelector('[data-ncrow=\"Challenge\"]'), !!document.querySelector('[data-ncrow=\"Challenge\"] [data-ncw=\"phone\"]')]")
+    check("NO_TG: guard alerts are in-app only; the Challenge row has no Phone box", r[0] > 0 and r[1] and r[2] and not r[3], r)
+    await ctx.close()
+
+async def part2b(b):
+    print("2b) Paused does nothing, the Friday close, the target in one tick")
+    seed42(); fc = {"on": True, "at": "04:50"}
+    ctx, pg, jst = await open_app(b, {"c1": chal("c1", 4242, minDays=0, friClose=fc)})
+    E = pg.evaluate
+    ok = await wait(pg, "() => typeof gdAcct === 'function' && gdAcct(4242).fresh && GD.acct[4242].pos.length === 2", 30)
+    # PAUSE_STOPS
+    await E("() => { GD.rules.c1.on = false; gdSync(); }"); tick(1, 1.1810); await asyncio.sleep(1.5)
+    check("PAUSE_STOPS: paused → crossing the target does nothing", ok and not L(2111) and not L(2108) and await E("() => !(GD.state.c1 || {}).blocked"), [len(L(2111)), len(L(2108))])
+    tick(1, 1.1000); await E("() => { GD.rules.c1.on = true; gdSync(); }")
+    ok = await wait(pg, "() => gdAcct(4242).fresh && GD.acct[4242].pos.length === 2", 15)
+    # FRIDAY
+    await E("() => gdFriday(gdCh('c1'), Date.parse('2026-12-19T04:55:00+08:00'))")
+    ok2 = await wait(pg, "() => !GD.acct[4242].pos.length && !GD.acct[4242].ord.length", 6)
+    check("FRIDAY: Saturday 04:55 PHT with the close at 04:50 → all closed, no block", ok and ok2 and sorted(IDS(2111, "positionId")) == [9101, 9102] and IDS(2108, "orderId") == [5101]
+          and await E("() => !(GD.state.c1 || {}).blocked") and await E(BELL + "('closed 2 trades before the weekend')") == 1, [IDS(2111, "positionId"), IDS(2108, "orderId")])
+    # TARGET_ONE_TICK
+    CT_TRADE["balance"] = 10000000; CT_TRADE["pos"] = [POS(9111, 1, 10000000, 1, 1.1), POS(9112, 2, 5000000, 2, 1.27002)]
+    CT_TRADE["ord"] = [{"orderId": 5111, "tradeData": {"symbolId": 1, "volume": 1000000, "tradeSide": 1}, "orderType": 2, "limitPrice": 1.05}]
+    ct_push(2126, {"ctidTraderAccountId": 4242, "executionType": 2})
+    ok = await wait(pg, "() => gdAcct(4242).fresh && GD.acct[4242].pos.length === 2 && GD.acct[4242].ord.length === 1 && GD.acct[4242].bal === 100000", 15)
+    await E("""() => { const ws = GD.sock[false].ws, io = window.__io = [], snd = ws.send.bind(ws);
+      ws.send = d => { io.push(["out", JSON.parse(d).payloadType]); snd(d); }; ws.addEventListener("message", ev => io.push(["in", JSON.parse(ev.data).payloadType])); }""")
+    n0 = len(CT_TRADE["log"]); t0 = time.time(); tick(1, 1.1810)
+    hit = await wait(pg, "() => (GD.state.c1 || {}).blocked", 3); dt = time.time() - t0
+    await wait(pg, "() => !GD.acct[4242].pos.length", 3)
+    io = await E("() => window.__io"); outs = [i for i, x in enumerate(io) if x[0] == "out" and x[1] in (2111, 2108)]; ins = [i for i, x in enumerate(io) if x[0] == "in" and x[1] in (2126, 2132)]
+    check("TARGET_ONE_TICK: one tick over the line → every close and cancel in one burst within 1 s, blocked", ok and hit and dt <= 1.0 and len(outs) == 3 and ins and max(outs) < min(ins)
+          and sorted(IDS(2111, "positionId"))[-2:] == [9111, 9112] and 5111 in IDS(2108, "orderId") and await E("() => GD.state.c1.blocked.why") == "target"
+          and await E(BELL + "('Target reached on Test c1')") == 1, [hit, round(dt, 2), io[:12]])
+    await ctx.close()
+
+async def part2c(b):
+    print("2c) Early-target mode")
+    seed42(orders=False); CT_TRADE["pos"] = [POS(9101, 1, 10000000, 1, 1.1)]
+    day = NOW() - 3 * 864 * 10**5; CT_TRADE["deals"] = [
+        {"dealId": 801, "positionId": 8001, "symbolId": 1, "volume": 1000000, "tradeSide": 1, "executionPrice": 1.1, "executionTimestamp": day - 60000},
+        {"dealId": 802, "positionId": 8001, "symbolId": 1, "volume": 1000000, "tradeSide": 2, "executionPrice": 1.101, "executionTimestamp": day,
+         "closePositionDetail": {"entryPrice": 1.1, "grossProfit": 10000, "swap": 0, "commission": 0, "balance": 10000000, "closedVolume": 1000000, "moneyDigits": 2}}]
+    ctx, pg, jst = await open_app(b, {"c1": chal("c1", 4242, minDays=3, startedAt=NOW() - 10 * 864 * 10**5)})
+    E = pg.evaluate
+    ok = await wait(pg, "() => typeof gdAcct === 'function' && gdAcct(4242).fresh && GD.acct[4242].dealsAt > 0", 30)
+    tick(1, 1.1810)
+    hit = await wait(pg, "() => (GD.state.c1 || {}).blocked && !GD.acct[4242].pos.length", 5)
+    r = await E("() => [GD.state.c1.blocked.why, GD.state.c1.blocked.early, guardDayKey(gdCh('c1'), Date.now()), guardGate(4242, { lots: 0.01, sym: 'EURUSD' })]")
+    check("EARLY_MODE: target with 1 of 3 days → 'days still needed: 2', small trades from the next firm day", ok and hit and r[0] == "target" and r[1] and r[1]["from"] > r[2]
+          and await E(BELL + "('Target reached · days still needed: 2')") == 1 and r[3] and "blocked" in r[3]["text"], r)
+    await E("() => { GD.state.c1.blocked.early.from = guardDayKey(gdCh('c1'), Date.now()); }")      # the next firm day
+    g = await E("() => [guardGate(4242, { lots: 0.01, sym: 'EURUSD' }), guardGate(4242, { lots: 0.02, sym: 'EURUSD' })]")
+    check("EARLY_MODE gate: 0.01 lots pass, 0.02 are refused", g[0] is None and g[1] and g[1]["text"] == "Challenge guard: only 0.01 lots until the days are done", g)
+    add_pos(POS(9301, 1, 100000, 1, 1.18, ago=301000)); add_pos(POS(9302, 1, 100000, 1, 1.18, ago=10000))
+    for _ in range(24):
+        if 9301 in IDS(2111, "positionId"): break
+        await asyncio.sleep(0.25)
+    await asyncio.sleep(1.5)
+    check("EARLY_MODE: a 0.01 trade held 300 s is closed, a newer one stays", 9301 in IDS(2111, "positionId") and 9302 not in IDS(2111, "positionId"), [IDS(2111, "positionId"), await E("() => gdAcct(4242)")])
+    await ctx.close()
+
+async def part2d(b):
+    print("2d) A firm that bans closing around news")
+    nb = [{"kind": "newsBan", "value": {"mins": 0.1, "closeBanned": True}, "enforce": "block"}]
+    WIN = "(ms => { window.calAll = () => [{ id: 't1', at: Date.now() + ms, ccy: 'EUR', title: 'Test release', impact: 'High' }]; GD.winsAt = {}; GD.wins = {}; })"
+    for kind in ("target", "max"):
+        seed42(orders=False); CT_TRADE["pos"] = [POS(9101, 1, 10000000, 1, 1.1)]
+        ctx, pg, jst = await open_app(b, {"c1": chal("c1", 4242, minDays=0, extras=nb)})
+        E = pg.evaluate
+        ok = await wait(pg, "() => typeof gdAcct === 'function' && gdAcct(4242).fresh", 30)
+        await E(WIN + "(2000)"); t0 = time.time()                       # a window from 4 s ago to 8 s from now
+        if kind == "target":
+            tick(1, 1.1810); hit = await wait(pg, "() => (GD.state.c1 || {}).blocked", 3); await asyncio.sleep(2)
+            held = 9101 not in IDS(2111, "positionId")
+            for _ in range(60):
+                if 9101 in IDS(2111, "positionId"): break
+                await asyncio.sleep(0.25)
+            check("NEWS_HOLD: the target close waits for the window, then runs", ok and hit and held and 9101 in IDS(2111, "positionId") and time.time() - t0 >= 7, [hit, held, round(time.time() - t0, 1)])
+        else:
+            tick(1, 1.0190); hit = await wait(pg, "() => (GD.state.c1 || {}).blocked", 3)
+            check("NEWS_HOLD: a max-loss hit in the window closes at once", ok and hit and 9101 in IDS(2111, "positionId") and time.time() - t0 < 2.5 and await E("() => GD.state.c1.blocked.why") == "max", [hit, round(time.time() - t0, 1)])
+        await ctx.close()
+
+# ---------------- part 3: the panel ----------------
+PANEL_TXT = "() => (document.getElementById('gdPanel') || {}).innerText || ''"
+PARTS = {"part1": part1, "part2a": part2a, "part2b": part2b, "part2c": part2c, "part2d": part2d}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

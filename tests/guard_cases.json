@@ -2725,6 +2725,28 @@
 "want": null
 },
 {
+"name": "LIVE_PNL_KNOWN_RATE",
+"fn": "guardLivePnl",
+"args": [
+{
+"side": 1,
+"units": 100000,
+"entry": 1.1
+},
+{
+"gross": 0,
+"net": -7,
+"px": 1.1,
+"k": 1
+},
+{
+"bid": 1.102,
+"ask": 1.1021
+}
+],
+"want": 193
+},
+{
 "name": "BEST_DAY_CAP",
 "fn": "guardBestDay",
 "args": [

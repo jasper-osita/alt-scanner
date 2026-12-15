@@ -209,8 +209,17 @@ def ct_store(aid):
 def ct_release(aid):
     S = ct_store(aid); S["hold2121"] = False; held = S.pop("held", [])
     for f in held: f()
+def ct_upl(S, x):
+    """A position's (gross, net) P&L in cents. "follow": like a broker, at the price it last saw (CT_PX), fee S["fee"]; else the fixed S["pnl"] figures."""
+    if not S.get("follow"): return S.get("pnl", {}).get(x["positionId"], (1234, 1200))
+    td = x["tradeData"]; bid, ask = CT_PX.get(int(td["symbolId"])) or (round(x["price"] * 1e5), round(x["price"] * 1e5))
+    g = round(((bid / 1e5 - x["price"]) if td["tradeSide"] in (1, "BUY") else (x["price"] - ask / 1e5)) * int(td["volume"]))
+    return (g, g + S.get("fee", 0))
+CT_PX = {}                        # symbolId → (bid, ask) as the broker sees them (1e5 ints): set by pushed spots, read by 2127 and by 2187 in "follow" mode
 def ct_push(pt, payload):
-    """Send an event (a spot 2131, an execution 2126…) to every open mock cTrader socket."""
+    """Send an event (a spot 2131, an execution 2126…) to every open mock cTrader socket. A spot with "_glitch": True reaches the feed only (the broker never priced it)."""
+    payload = dict(payload); glitch = payload.pop("_glitch", False)
+    if pt == 2131 and not glitch and "symbolId" in payload: CT_PX[int(payload["symbolId"])] = (payload.get("bid"), payload.get("ask"))
     for w in list(CT_SOCKS):
         try: w.send(json.dumps({"payloadType": pt, "payload": payload}))
         except Exception: pass
@@ -269,14 +278,16 @@ def ct_handler(opts):
             if t == 2127:
                 reply(2128, {})
                 for sid in (p.get("symbolId") or [1])[:40]:
-                    last = candles(CT_LIST[sid - 1], "1h")[-1][4]
-                    ws.send(json.dumps({"payloadType": 2131, "payload": {"ctidTraderAccountId": p.get("ctidTraderAccountId", 4242), "symbolId": sid, "bid": round(last * 1.01 * 1e5), "ask": round(last * 1.0101 * 1e5)}}))
+                    last = candles(CT_LIST[sid - 1], "1h")[-1][4]; bid, ask = CT_PX.get(int(sid)) or (round(last * 1.01 * 1e5), round(last * 1.0101 * 1e5))
+                    ws.send(json.dumps({"payloadType": 2131, "payload": {"ctidTraderAccountId": p.get("ctidTraderAccountId", 4242), "symbolId": sid, "bid": bid, "ask": ask}}))
                 return
             # ---- trading (Trade page) ----
             if t in (2106, 2124, 2187, 2111, 2110, 2108, 2109, 2133): CT_TRADE["log"].append((t, dict(p)))
             S = ct_store(p.get("ctidTraderAccountId", 4242))
             if t in (2111, 2108) and str(p.get("positionId", p.get("orderId"))) in S.get("fail", {}):
-                code = S["fail"].pop(str(p.get("positionId", p.get("orderId")))); return reply(2132, {"errorCode": code, "description": code})
+                code = S["fail"].pop(str(p.get("positionId", p.get("orderId"))))
+                if code == "POSITION_NOT_FOUND": S["pos"] = [x for x in S["pos"] if x["positionId"] != int(p.get("positionId"))]     # the other guard closed it first
+                return reply(2132, {"errorCode": code, "description": code})
             if t == 2106:
                 sid = p["symbolId"]; px = candles(CT_LIST[sid - 1], "1h")[-1][4]
                 if p.get("orderType") == 1:
@@ -288,7 +299,7 @@ def ct_handler(opts):
                 oid = 5000 + len(CT_TRADE["ord"]); o = {"orderId": oid, "tradeData": {"symbolId": sid, "volume": p["volume"], "tradeSide": p["tradeSide"]}, "orderType": p["orderType"], "limitPrice": p.get("limitPrice"), "stopPrice": p.get("stopPrice"), "stopLoss": p.get("stopLoss"), "takeProfit": p.get("takeProfit")}
                 CT_TRADE["ord"].append(o); return reply(2126, {"executionType": 2, "order": o})
             if t == 2124: return reply(2125, {"ctidTraderAccountId": p["ctidTraderAccountId"], "position": S["pos"], "order": S["ord"]})
-            if t == 2187: return reply(2188, {"ctidTraderAccountId": p["ctidTraderAccountId"], "moneyDigits": 2, "positionUnrealizedPnL": [{"positionId": x["positionId"], "grossUnrealizedPnL": S.get("pnl", {}).get(x["positionId"], (1234, 1200))[0], "netUnrealizedPnL": S.get("pnl", {}).get(x["positionId"], (1234, 1200))[1]} for x in S["pos"]]})
+            if t == 2187: return reply(2188, {"ctidTraderAccountId": p["ctidTraderAccountId"], "moneyDigits": 2, "positionUnrealizedPnL": [{"positionId": x["positionId"], "grossUnrealizedPnL": ct_upl(S, x)[0], "netUnrealizedPnL": ct_upl(S, x)[1]} for x in S["pos"]]})
             if t == 2111:
                 for x in S["pos"]:
                     if x["positionId"] == p["positionId"]:
@@ -297,6 +308,7 @@ def ct_handler(opts):
                         S["deals"].append({"dealId": 700 + len(S["deals"]), "positionId": x["positionId"], "symbolId": sid, "volume": x["tradeData"]["volume"], "tradeSide": 3 - side, "executionPrice": px * 1.002, "executionTimestamp": now,
                                                   "closePositionDetail": {"entryPrice": x["price"], "grossProfit": 4520, "swap": -30, "commission": -150, "balance": 1852034, "closedVolume": x["tradeData"]["volume"], "moneyDigits": 2}})
                 if S is not CT_TRADE and not any(x["positionId"] == p["positionId"] for x in S["pos"]): return reply(2132, {"errorCode": "POSITION_NOT_FOUND", "description": "Position not found"})
+                if S.get("follow"): S["balance"] = S.get("balance", 1852034) + sum(ct_upl(S, x)[1] for x in S["pos"] if x["positionId"] == p["positionId"])     # the close books its P&L
                 S["pos"] = [x for x in S["pos"] if x["positionId"] != p["positionId"]]; return reply(2126, {"executionType": 3, "deal": {"executionPrice": 1}})
             if t == 2109:
                 for x in CT_TRADE["ord"]:
@@ -654,6 +666,7 @@ async def route_journal(ctx, st):
         if a == "guardRev": return await send(200, {"rev": G["rev"]})
         if a == "guardGet": return await send(200, {"rules": G["rules"], "state": G["state"], "rev": G["rev"], "beats": G["beats"]})
         if a == "guardPut":
+            G.setdefault("puts", []).append(json.loads(json.dumps(p.get("rules") or {})))
             for k, f in (p.get("rules") or {}).items():
                 if f is None: G["rules"].pop(k, None)
                 else: G["rules"][k] = _jmerge(G["rules"].get(k), f, now)

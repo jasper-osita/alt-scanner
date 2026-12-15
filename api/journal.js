@@ -105,6 +105,10 @@ module.exports = async (req, res) => {
         return mergeMap(cur, items, now);
       });
       if (done === null) throw fail(503, "busy");
+      if (Object.values(p.state).some(f => obj(f) && "blocked" in f)) {    // a block or an unblock moves the rev: the other guard re-reads within a minute
+        const rv = await S.change("guard-rev.json", v => ({ rev: (obj(v) ? +v.rev || 0 : 0) + 1 }));
+        if (rv === null) throw fail(503, "busy");
+      }
       return send(200, { ok: true });
     }
     if (p.action === "guardBeat") {

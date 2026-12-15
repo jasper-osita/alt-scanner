@@ -3,6 +3,8 @@
 import http.server, socketserver, sys, os, json, urllib.request, urllib.error, urllib.parse, subprocess, threading, time
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8787
 ROOT = os.path.dirname(os.path.abspath(__file__))
+import re
+sys.path.insert(0, ROOT); import guard                  # the always-on challenge guard (guard.py, guard_rules.py)
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
        "img-src 'self' data: https://s3-symbol-logo.tradingview.com; "
        "connect-src 'self' https://fapi.binance.com https://api.binance.com https://data-api.binance.vision https://api.bybit.com https://api.bytick.com https://contract.mexc.com https://api.mexc.com https://api.coingecko.com https://api.alternative.me https://api.telegram.org https://api.github.com https://*.vercel.app https://gist.githubusercontent.com https://openapi.ctrader.com wss://fstream.binance.com wss://stream.binance.com:9443 wss://data-stream.binance.vision wss://stream.bybit.com wss://contract.mexc.com wss://live.ctraderapi.com:5036 wss://demo.ctraderapi.com:5036; "
@@ -152,7 +154,35 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.path.split("?")[0] in ("/", "/index.html", "/sw.js", "/manifest.webmanifest"): self.send_header("Cache-Control", "no-cache")
         if self.path.startswith("/version.json"): self.send_header("Cache-Control", "no-store")
         super().end_headers()
+    def local_only(self):
+        origin = self.headers.get("Origin", "")
+        if origin and not origin.startswith(("http://localhost:", "http://127.0.0.1:")):
+            self.send_response(403); self.end_headers(); return False
+        return True
+    def guard_reply(self, code, obj=None):
+        body = json.dumps(obj).encode() if obj is not None else b""
+        self.send_response(code)
+        if obj is not None: self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store"); self.send_header("Content-Length", str(len(body))); self.end_headers()
+        if body: self.wfile.write(body)
+    def guard_post(self, path):
+        # The always-on challenge guard (guard.py): pages served by this Mac app only. Setup saves the site and the
+        # session token in ~/.finder-guard.json (mode 600); nothing here ever answers with a token or a cTrader value.
+        if not self.local_only(): return
+        if path == "/guard/poke": guard.poke(); return self.guard_reply(204)
+        if path == "/guard/off": guard.off(); return self.guard_reply(204)
+        try:
+            n = min(int(self.headers.get("Content-Length", "0") or 0), 8192)
+            p = json.loads(self.rfile.read(n) or b"{}"); site, token = str(p.get("site") or ""), str(p.get("token") or "")
+            if not re.match(r"^(https://[A-Za-z0-9.-]+(:\d+)?|http://(localhost|127\.0\.0\.1):\d+)/?$", site) or not 20 <= len(token) <= 4096: raise ValueError("bad")
+        except Exception: return self.guard_reply(400, {"error": "Send the site address and your session."})
+        try: good = guard.setup(site, token)
+        except Exception: return self.guard_reply(502, {"error": "Couldn't reach The Finder's site from this Mac."})
+        return self.guard_reply(200, {"ok": True}) if good else self.guard_reply(401, {"error": "Log in again."})
     def do_GET(self):
+        if self.path.split("?")[0] == "/guard/status":
+            if not self.local_only(): return
+            return self.guard_reply(200, guard.status())
         if self.path.startswith("/proxy/mexc-priv/"): return self.relay_mexc_private("GET")
         if self.path.startswith("/proxy/bybit/"):
             rest = self.path[len("/proxy/bybit"):]
@@ -212,6 +242,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
     def do_POST(self):
         if self.path.startswith("/proxy/mexc-priv/"): return self.relay_mexc_private("POST")
+        if self.path.split("?")[0] in ("/guard/setup", "/guard/poke", "/guard/off"): return self.guard_post(self.path.split("?")[0])
         # cTrader sign-in: swap the one-minute sign-in code (or a refresh token) for tokens. Only for pages served
         # by this Mac app; the request goes straight to openapi.ctrader.com and nothing is logged or stored here.
         if self.path.split("?")[0] != "/api/ct-token":
@@ -255,7 +286,7 @@ def auto_update_loop():
             new = _git("rev-parse", "HEAD")
             if old and new and old != new:
                 print(time.strftime("%F %T"), "updated", new[:7], flush=True)
-                if "server.py" in _git("diff", "--name-only", old, new).split():
+                if {"server.py", "guard.py", "guard_rules.py"} & set(_git("diff", "--name-only", old, new).split()):
                     os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
         except Exception as e:
             print(time.strftime("%F %T"), "update check failed:", e, flush=True)
@@ -264,5 +295,6 @@ class Server(socketserver.ThreadingMixIn, socketserver.TCPServer):
     allow_reuse_address = True; daemon_threads = True
 if __name__ == "__main__":
     threading.Thread(target=auto_update_loop, daemon=True).start()
+    threading.Thread(target=guard.start, daemon=True).start()          # the always-on challenge guard (idles until set up from The Finder)
     with Server(("127.0.0.1", PORT), Handler) as s:       # 127.0.0.1 only: nothing outside this Mac can reach it
         s.serve_forever()

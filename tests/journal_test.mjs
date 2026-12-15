@@ -196,6 +196,13 @@ t("GUARD_STATE_HITS", async () => {
   const r = await call(m, { action: "guardGet", token: tk }), s = r.body.state.c1;
   expect(s.hits.length === 1 && s.blocked.why === "target" && s.peak.bal === 1, `state ${r.raw}`);
 });
+t("GUARD_STATE_BLOCK_REV", async () => {                 // a block or an unblock moves the rev: the Mac re-reads within a minute
+  full(); const m = load(); const tk = await login(m); await call(m, { action: "guardPut", token: tk, rules: { c1: CH } });
+  await call(m, { action: "guardState", token: tk, state: { c1: { peak: { bal: 1 } } } });
+  let r = await call(m, { action: "guardRev", token: tk }); expect(r.body.rev === 1, `peak only → ${r.raw}`);
+  await call(m, { action: "guardState", token: tk, state: { c1: { blocked: null } } });
+  r = await call(m, { action: "guardRev", token: tk }); expect(r.body.rev === 2, `unblock → ${r.raw}`);
+});
 t("GUARD_BEAT_LOG", async () => {
   full(); const m = load(); const tk = await login(m);
   const lines = n => Array.from({ length: n }, (_, i) => ({ at: 1000 + i, id: "c1", text: "line " + i }));

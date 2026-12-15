@@ -679,6 +679,7 @@ async def route_journal(ctx, st):
                     for h in f["hits"]: have.setdefault(h.get("id"), h)
                     f["hits"] = list(have.values())
                 G["state"][k] = _jmerge(G["state"].get(k), f, now)
+            if any(isinstance(f, dict) and "blocked" in f for f in (p.get("state") or {}).values()): G["rev"] += 1     # like api/journal.js: a block or an unblock moves the rev
             return await send(200, {"ok": True})
         if a == "guardBeat":
             if not G["redis"]: return await send(503, {"error": "The always-on guard needs Upstash Redis."})

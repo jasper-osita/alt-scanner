@@ -13,7 +13,7 @@ async def part1(pg, q, wait):
     await q("() => goPage('charts')"); await wait("() => chBuilt && chVis()[0].t.length > 50")
     check("desk mode in a chart tab", await q("() => document.body.classList.contains('desk')"))
     icons = await q("() => [...document.querySelectorAll('#dkStrip [data-dkp]')].map(b => b.getAttribute('aria-label'))")
-    check("icon strip", icons == ["Watchlist", "Alerts", "Scanner boards", "Economic calendar", "News and fundamentals", "Order ticket"], icons)
+    check("icon strip", icons == ["Watchlist", "Alerts", "Scanner boards", "Economic calendar", "News and fundamentals", "Day forecast", "Order ticket"], icons)
     check("Watchlist keeps Objects and Data", await q("() => DK.panel === 'wl' && !!document.querySelector('#chWL [data-side=\"obj\"]') && !!document.querySelector('#chWL [data-side=\"data\"]')"))
     r = await q("() => { const a = document.getElementById('chGrid').getBoundingClientRect().width; document.body.classList.remove('desk'); const b = document.getElementById('chGrid').getBoundingClientRect().width; dkSync(); return [Math.round(a), Math.round(b)]; }")
     check("no less chart than before at 1440 px", r[0] >= r[1] - 1, r)

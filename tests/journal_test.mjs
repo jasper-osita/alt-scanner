@@ -250,6 +250,15 @@ t("GUARD_REV_ONLY", async () => {                        // the Mac asks every 6
   expect(r.status === 200 && r.body.rev === 1 && RD.n <= 2 && W.all === w0, `→ ${r.raw} reads ${RD.n} writes ${W.all - w0}`);
 });
 
+t("MOVE_TO_REDIS", async () => {                        // journal and guard data saved in Blob is still there once Redis is connected
+  if (BACKEND !== "redis") return;
+  env({ BLOB_STORE_ID: "store_test", FINDER_PASS: PASS }); let m = load(); let tk = await login(m);
+  let r = await call(m, { action: "guardPut", token: tk, rules: { c1: CH } }); expect(r.status === 200, `put on Blob → ${r.status} ${r.raw}`);
+  env({ KV_REST_API_URL: REDIS, KV_REST_API_TOKEN: "redis-token", BLOB_STORE_ID: "store_test", FINDER_PASS: PASS }); m = load(); tk = await login(m);
+  r = await call(m, { action: "guardGet", token: tk }); expect(r.status === 200 && r.body.rules && r.body.rules.c1 && r.body.rules.c1.acctId === 4242, `guardGet after Redis → ${r.raw}`);
+  expect([...DB.keys()].some(k => k.startsWith("journal/")), "nothing copied into Redis");
+});
+
 const okOn = { redis: new Set(), blob: new Set() };
 for (const be of ["redis", "blob"]) { BACKEND = be;
   for (const [name, fn] of cases) { reset(); try { await fn(); okOn[be].add(name); console.log(`ok ${be}: ${name}`); } catch (e) { console.log(`FAIL ${be}: ${name}: ${e.message}`); } } }

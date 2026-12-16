@@ -18,7 +18,7 @@ function retry(read, write) {
   };
 }
 
-function redisStore(url, token, prefix) {
+function redisStore(url, token, prefix, old) {            // old: the Blob store used before Redis was connected; a key Redis lacks is copied from it once
   const R = async (...cmd) => {
     const r = await fetch(url, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(cmd.map(String)) });
     const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw storeErr(); return j.result;
@@ -26,8 +26,9 @@ function redisStore(url, token, prefix) {
   const CAS = "local c = redis.call('get', KEYS[1]); local r = 0 " +
     "if c then local ok, j = pcall(cjson.decode, c); if ok and type(j) == 'table' and j._rev then r = tonumber(j._rev) end end " +
     "if r ~= tonumber(ARGV[1]) then return 0 end redis.call('set', KEYS[1], ARGV[2]); return 1";
-  const read = async path => {
-    const s = await R("GET", prefix + path); if (s == null) return { v: null, etag: null };
+  const read = async (path, moved) => {
+    const s = await R("GET", prefix + path);
+    if (s == null) { if (old && !moved) { const b = await old.read(path).catch(() => ({ v: null })); if (b.v != null) { await write(path, b.v, "new"); return read(path, true); } } return { v: null, etag: null }; }
     let v = null; try { v = JSON.parse(s); } catch (e) {}
     return { v, etag: v && typeof v === "object" ? +v._rev || 0 : 0 };
   };
@@ -63,8 +64,9 @@ function blobStore(prefix) {
 
 function storeFor(prefix = "journal/") {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL, token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (url && token) return redisStore(url, token, prefix);
-  if (process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN) return blobStore(prefix);
+  const blob = process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN;
+  if (url && token) return redisStore(url, token, prefix, blob ? blobStore(prefix) : null);
+  if (blob) return blobStore(prefix);
   return null;
 }
 module.exports = { storeFor };

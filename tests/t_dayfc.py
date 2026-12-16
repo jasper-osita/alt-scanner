@@ -133,8 +133,8 @@ async def part4(pg, q):
     check("DF_PANEL: levels, how it held up, till when and the day used so far", all(s in t for s in ["Today's levels", "How it held up", "Till when", "Day's move used so far", "No GVZ value to use today"]), t[:400])
     check("DF_NO_TRADE: with no position the card says so", "No open trade on" in t)
     FUND_SRV["key"] = True; await q("() => tdLoad(true)"); await q("() => goPage('tday')"); await asyncio.sleep(0.5)
-    r = await q("() => { const s = document.getElementById('dfSec'); return s ? [s.querySelectorAll('.dfrow').length, (TD.markets || []).filter(m => m.sym && dfMk(m.sym)).length] : null; }")
-    check("DF_TD_SECTION: a row per Trading day market", r and r[0] == r[1] and r[0] > 0, r)
+    r = await q("() => { const s = document.getElementById('dfSec'); return s ? [s.querySelectorAll('.dfrow').length, dfTdMarkets().length, dfTdMarkets().filter(m => m.mk !== 'BTC').length === (TD.markets || []).filter(m => m.sym && dfMk(m.sym)).length] : null; }")
+    check("DF_TD_SECTION: a row per Trading day market (plus Bitcoin when it's on the watchlist)", r and r[0] == r[1] and r[0] > 0 and r[2], r)
     await q("() => { const b = document.querySelector('#dfSec .dfrow[data-mk=\"Gold\"]') || document.querySelector('#dfSec .dfrow'); b.click(); }"); await asyncio.sleep(0.4)
     t = await q("() => (document.getElementById('dfSel') || {}).innerText || ''")
     check("DF_TD_CARD: clicking a market shows its card", "Today's levels" in t or "No forecast for" in t or "closed today" in t, t[:200])
@@ -226,7 +226,49 @@ async def part7(pg, q):
       for (let i = 0; i < 6; i++) dfChartPaint(i % 2 ? Q : P, g, 800, 400); window.dfChip = f; return n; }""")
     check("RV_CHIP_ONCE: two panes with different markets don't rewrite the Forecast switch on every paint", r == 0, r)
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7}
+async def part8(pg, q):
+    print("8) leftovers: Bitcoin on weekends, one gauge reading a day, replay, trailing stops, the gauge's date")
+    await q(HELP)
+    r = await q(r"""() => { const sat = (() => { let k = tdKey(Date.now()) - 7; while (new Date(k * 864e5).getUTCDay() !== 6) k--; return k; })();
+      const ks = []; for (let k = sat - 40; k <= sat; k++) ks.push(k);                     // every day, weekends too (Bitcoin trades them)
+      let c = 100; const days = ks.map((k, i) => { const o = c; c = o * (i % 2 ? 1.004 : 1 / 1.004); return dfPath(k, [[0, o], [24, c]]); });
+      const K = dfK(days), b = dfCalc('BTC', K, null, sat, tdStart(sat) + 5 * 3600e3, null, null), g = dfCalc('Gold', K, null, sat, tdStart(sat) + 5 * 3600e3, null, null);
+      return [b.err, b.src, b.lv.length, b.o === days.at(-1).bars[0][0], g.err]; }""")
+    check("DF_BTC_WEEKEND: Bitcoin has a forecast on a Saturday; Gold is closed", r == [None, "own", 7, True, "closed"], r)
+    r = await q(r"""() => { const key = tdKey(Date.now()), ks = []; for (let k = key; ks.length < 60; k--) if (!tdWeekend(k)) ks.unshift(k);
+      let c = 2400; const days = ks.map((k, i) => { const o = c; c = o * (i % 2 ? 1.004 : 1 / 1.004); return dfPath(k, [[0, o], [24, c]]); });
+      const K = dfK(days), g1 = ks.map(k => ({ day: k - 2, v: 20 })), g2 = [...g1, { day: key - 1, v: 32 }];
+      dfCfgSet({ pick: {} }); delete DF.by.Gold;
+      const a = dfStore('CT:XAUUSD', 'Gold', K, g1, null, key), b = dfStore('CT:XAUUSD', 'Gold', K, g2, null, key);
+      delete DF.by.Gold; const c2 = dfStore('CT:XAUUSD', 'Gold', K, g2, null, key);                 // a page reload: the day's pick is remembered
+      dfCfgSet({ pick: {} }); const d = dfStore('CT:XAUUSD', 'Gold', K, g2, null, key);              // a new day (no pick yet) takes the newest
+      return [a.g, b.g, c2.g, d.g, a.gDay === key - 2]; }""")
+    check("DF_GAUGE_ONCE: the gauge reading is picked once a day, so the levels don't move when last night's close arrives late", r == [20, 20, 20, 32, True], r)
+    r = await q(r"""() => { const key = tdKey(Date.now()), r = { mk: 'Gold', name: 'Gold', key, o: 2400, M: 24, pct: 1, src: 'gauge', g: 16, gId: 'GVZCLS', gName: 'GVZ', lv: dfLevels(2400, 24), test: null, trust: 'Mixed', till: null, today: null };
+      const a = dfCardHTML({ ...r, gDay: key - 1 }), b = dfCardHTML({ ...r, gDay: key - 4 });
+      return [/last night/.test(a), /last night/.test(b), /close on /.test(b)]; }""")
+    check("DF_GAUGE_DATE: an older gauge close is named by its day, not 'last night'", r == [True, False, True], r)
+    if await q(WEEKEND): print("   (a weekend: the chart and trade checks are skipped)"); return
+    await chart(q); await q("() => dfCfgSet({ on: true, pick: {} })")
+    r = await q(f"() => ({FAKE})(['CT:XAUUSD', 'Gold', chActP().c.at(-1)])")
+    o, M = r["o"], r["M"]
+    await q("() => { DF.by.Gold.trust = 'Mixed'; RP.on = true; }"); await paint(q)
+    r = await q("() => { const d = chActP().dfDrawn; RP.on = false; return d; }")
+    check("DF_REPLAY: no band while bar replay is on", r is None, r)
+    await q(f"() => ({STUB})([{o}, {M}, {o}])")
+    await q("() => { CTT.positions[0].trailingStopLoss = true; dfViews(); dkOpen('fc'); }"); await asyncio.sleep(0.4)
+    pg.once("dialog", lambda d: asyncio.ensure_future(d.accept()))
+    await q("() => document.querySelector('#chWL [data-dftp]').click()"); await asyncio.sleep(0.6)
+    r = await q("() => window.__calls")
+    check("DF_TRAIL: setting the take-profit keeps a trailing stop trailing", len(r) == 1 and r[0][1].get("trailingStopLoss") is True and "stopLoss" in r[0][1], r)
+    r = await q("() => { const f = window.chWLItems; window.chWLItems = () => [{ sym: 'BTCUSDT' }, { sym: 'ETHUSDT' }]; const h = dfMarketsHTML(); window.chWLItems = () => [{ sym: 'ETHUSDT' }]; const h2 = dfMarketsHTML(); window.chWLItems = f; return [/data-mk=\"BTC\"/.test(h), /data-mk=\"BTC\"/.test(h2)]; }")
+    check("DF_BTC_TD: Bitcoin joins the Trading day table when it's on your watchlist", r == [True, False], r)
+    FUND_SRV["key"] = True; await q("() => tdLoad(true)"); await q("() => { window.__had = CHW.slice(); CHW.push('BTCUSDT'); goPage('tday'); }"); await asyncio.sleep(0.5)
+    await q("() => { const b = document.querySelector('#dfSec .dfrow[data-mk=\"BTC\"]'); b && b.click(); }"); await asyncio.sleep(0.4)
+    r = await q("() => { const s = document.getElementById('dfSel'); const t = s ? s.querySelector('h4').textContent : null; CHW.splice(0, CHW.length, ...window.__had); return [TD_SEL, t]; }")
+    check("DF_BTC_TD_PICK: clicking Bitcoin there shows its card", r == ["BTC", "Bitcoin"], r)
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

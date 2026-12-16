@@ -214,6 +214,16 @@ t("KEEPER_TOKEN_NO_COUNT", async () => {
   expect(failKeys().length === before && !failKeys().some(k => k.includes("2.2.2.2")), `counter keys ${failKeys()}`);
 });
 
+t("MOVE_TO_REDIS: a login saved in Blob is still there once Redis is connected, and forget clears both", async () => {
+  if (BACKEND !== "redis") return;
+  env({ BLOB_STORE_ID: "store_test", FINDER_PASS: PASS }); let m = load(); await call(m, seed());
+  env({ KV_REST_API_URL: REDIS, KV_REST_API_TOKEN: "redis-token", BLOB_STORE_ID: "store_test", FINDER_PASS: PASS }); m = load();
+  let r = await call(m, { action: "get", pass: PASS }); expect(r.status === 200 && r.body.accessToken === "tok-1", `get after Redis → ${r.status} ${r.raw}`);
+  expect(DB.has("ct:login"), "login not copied into Redis");
+  r = await call(m, { action: "forget", pass: PASS }); expect(r.status === 200, `forget → ${r.status}`);
+  r = await call(m, { action: "get", pass: PASS }); expect(r.status === 404, `forgotten login came back from Blob → ${r.status}`);
+});
+
 globalThis.__KEEPER_BLOB__ = fakeBlob; globalThis.__JOURNAL_BLOB__ = fakeBlob;
 for (const be of ["redis", "blob"]) { BACKEND = be;
   for (const [name, fn] of cases) { reset(); try { await fn(); console.log(`ok ${be}: ${name}`); } catch (e) { console.log(`FAIL ${be}: ${name}: ${e.message}`); } } }

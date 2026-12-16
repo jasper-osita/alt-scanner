@@ -71,8 +71,15 @@ function blobStore() {                                       // private Vercel B
 }
 function storeFor() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL, token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (url && token) return redisStore(url, token);
-  if (process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN) return blobStore();
+  const blob = process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN;
+  if (url && token) {
+    const R = redisStore(url, token); if (!blob) return R;
+    const B = blobStore();                                     // Redis connected after Blob: the login saved in Blob moves over once; forget clears both
+    return { ...R,
+      getLogin: async () => { const v = await R.getLogin(); if (v) return v; const b = await B.getLogin().catch(() => null); if (b) await R.setLogin(b); return b; },
+      delLogin: async () => { await R.delLogin(); await B.delLogin().catch(() => {}); } };
+  }
+  if (blob) return blobStore();
   return null;
 }
 

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.16.1358">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.16.1445">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -3736,10 +3736,11 @@ const DF_GAUGE = { NAS100: "VXNCLS", US500: "VIXCLS", US30: "VIXCLS", Gold: "GVZ
 const DF_GNAME = { VXNCLS: ["VXN", "the Nasdaq fear gauge"], VIXCLS: ["VIX", "the S&P 500 fear gauge"], GVZCLS: ["GVZ", "the gold fear gauge"], OVXCLS: ["OVX", "the oil fear gauge"] };
 const DF_LV = [["s+", "Stretch", 1.5], ["e+", "Edge", 1], ["h+", "Halfway", .5], ["o", "Day open", 0], ["h-", "Halfway", -.5], ["e-", "Edge", -1], ["s-", "Stretch", -1.5]];
 const DF_SESS = [["Asia", 0, 4], ["London", 4, 10], ["Lunch", 10, 11.5], ["Pre-NY", 11.5, 13.5], ["NY AM", 13.5, 16], ["NY PM", 16, 20]];   // hours after session 8:00
-function dfDaysOHLC(K) {                              // candles → [{ key, o, h, l, c, bars: [{ t, h, l }] in order, full }] by trading day, weekends dropped
+const DF_ALLWEEK = new Set(["BTC"]);                   // markets that trade on weekends too
+function dfDaysOHLC(K, all) {                              // candles → [{ key, o, h, l, c, bars: [{ t, h, l }] in order, full }] by trading day, weekends dropped
   const D = new Map(); if (!K || !K.t) return [];
   for (let i = 0; i < K.t.length; i++) {
-    const k = tdKey(K.t[i]); if (tdWeekend(k)) continue;
+    const k = tdKey(K.t[i]); if (!all && tdWeekend(k)) continue;
     let d = D.get(k); if (!d) D.set(k, d = { key: k, o: +K.o[i], h: -Infinity, l: Infinity, c: +K.c[i], bars: [] });
     const h = +K.h[i], l = +K.l[i]; d.h = Math.max(d.h, h); d.l = Math.min(d.l, l); d.c = +K.c[i]; d.bars.push({ t: K.t[i], h, l });
   }
@@ -3797,15 +3798,15 @@ function dfExitWhere(o, M, side, px) {               // where an exit landed aga
 }
 function dfCalc(mk, K1h, gauge, key, now, prof, todayK) {     // one market's forecast for trading day `key`
   const gid = DF_GAUGE[mk] || null, out = { mk, key, o: null, M: null, pct: null, src: null, g: null, gId: gid, gName: null, lv: [], test: null, trust: null, till: null, today: null, err: null };
-  if (tdWeekend(key)) { out.err = "closed"; return out; }
-  const D = dfDaysOHLC(K1h), t15 = todayK && todayK.t ? dfDaysOHLC(todayK).find(d => d.key === key) : null;
+  const all = DF_ALLWEEK.has(mk); if (!all && tdWeekend(key)) { out.err = "closed"; return out; }
+  const D = dfDaysOHLC(K1h, all), t15 = todayK && todayK.t ? dfDaysOHLC(todayK, all).find(d => d.key === key) : null;
   let T = D.find(d => d.key === key);
   if (!T && t15) { T = { ...t15, full: false }; D.push(T); D.sort((a, b) => a.key - b.key); }        // the hourly history hasn't caught up with today yet
   if (!D.length) { out.err = "No data yet"; return out; }
   if (!T) { out.err = "No candles for today yet"; return out; }
   const i = D.indexOf(T), mv = dfMoveFor(D, i, gauge); if (!mv) { out.err = "Not enough history yet"; return out; }
   const hi = Math.max(T.h, t15 ? t15.h : -Infinity), lo = Math.min(T.l, t15 ? t15.l : Infinity), M = T.o * mv.pct / 100;
-  Object.assign(out, { o: T.o, M, pct: mv.pct, src: mv.src, g: mv.g, gName: mv.src === "gauge" && gid ? DF_GNAME[gid][0] : null, lv: dfLevels(T.o, M), today: { h: hi, l: lo, range: hi - lo } });
+  Object.assign(out, { o: T.o, M, pct: mv.pct, src: mv.src, g: mv.g, gDay: mv.gDay, gName: mv.src === "gauge" && gid ? DF_GNAME[gid][0] : null, lv: dfLevels(T.o, M), today: { h: hi, l: lo, range: hi - lo } });
   out.test = dfTest(D, gauge, i); out.trust = dfTrust(out.test); out.till = prof ? dfTill(prof, key, out.today) : null;
   return out;
 }
@@ -5463,7 +5464,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.16.1358";
+const APP_VERSION = "2026.12.16.1445";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -10993,7 +10994,7 @@ function tdRender() {
   document.querySelectorAll("[data-tdview]").forEach(b => { const on = b.dataset.tdview === TD_VIEW; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
   $("tdMeta").textContent = TD.busy ? "Reading the markets…" : TD.at ? `${tdDayLbl(TD.key)} · updated ${tdClock(TD.at)} PHT` : "";
   if (!TD.markets.length) { el.innerHTML = `<div class="empty">${TD.busy ? "Reading two years of candles for your markets: the first time takes a minute." : TD.err ? "Couldn't read the markets: " + tdEsc(TD.err) : "Loading…"}</div>`; return; }
-  if (!TD_SEL || !TD.markets.some(m => m.mk === TD_SEL)) TD_SEL = (TD.markets.find(m => m.call) || TD.markets[0]).mk;
+  if (!TD_SEL || !TD.markets.some(m => m.mk === TD_SEL) && !dfTdMarkets().some(m => m.mk === TD_SEL)) TD_SEL = (TD.markets.find(m => m.call) || TD.markets[0]).mk;
   el.innerHTML = TD_VIEW === "week" ? tdWeekHTML() : tdTodayHTML();
   fcLineBind(el); dfTdBind(el);
   el.querySelectorAll("[data-mk]").forEach(r => r.onclick = () => { TD_SEL = r.dataset.mk; tdRender(); });
@@ -11104,7 +11105,7 @@ function tdChip() {                                 // the Charts page chip
 /* ===================== Day forecast: today's band per market (core: dfCalc), drawn on the chart, in the Desk panel, on Trading day, in the ticket and the journal ===================== */
 const DF_KEY = "finder-df";
 const DF = { by: {}, p: {}, g: {}, tried: {} };
-const dfCfg = () => { const s = lsGet(DF_KEY, {}) || {}; return { on: s.on !== false, alert: s.alert || {}, seen: s.seen || {} }; };
+const dfCfg = () => { const s = lsGet(DF_KEY, {}) || {}; return { on: s.on !== false, alert: s.alert || {}, seen: s.seen || {}, pick: s.pick || {} }; };
 const dfCfgSet = f => lsSet(DF_KEY, { ...dfCfg(), ...f });
 async function dfGauge(id) {                          // a fear gauge's daily closes [{ day, v }] (about 2½ years), kept 6 hours; a failure retries after 10 minutes
   const c = DF.g[id]; if (c && c.p) return c.p.catch(() => null);
@@ -11125,7 +11126,9 @@ async function dfGauge(id) {                          // a fear gauge's daily cl
 function dfStore(sym, mk, K1, g, K15, key, now = Date.now()) {          // compute and keep one market's forecast
   const days = K1 && K1.t && K1.t.length ? tdDays(K1) : null, prof = days && days.size ? tdProfile(days, null, key, 20) : null;
   const last = K15 && K15.c && K15.c.length ? +K15.c.at(-1) : K1 && K1.c && K1.c.length ? +K1.c.at(-1) : null;
+  const pk = dfCfg().pick[mk]; if (g && pk && pk.key === key) g = g.filter(x => x.day <= pk.gDay);      // the gauge reading picked earlier today stays, so the levels don't move mid-day
   const r = { ...dfCalc(mk, K1, g, key, now, prof && prof.n ? prof : null, K15), sym, last, at: Date.now(), name: typeof chName === "function" ? chName(sym) : sym };
+  if (r.src === "gauge" && r.gDay != null && !(pk && pk.key === key)) { const P = Object.fromEntries(Object.entries(dfCfg().pick).filter(([, v]) => v.key === key)); dfCfgSet({ pick: { ...P, [mk]: { key, gDay: r.gDay } } }); }
   DF.by[mk] = r; if (typeof chDirty !== "undefined") chDirty = true;
   return r;
 }
@@ -11167,7 +11170,7 @@ const DF_TRUST_CLS = { "Holds up well": "up", "Mixed": "warn", "Not reliable her
 /* ---- the chart: the band from Now to the right, the day open from its first candle (intraday up to 1 hour) ---- */
 function dfChartPaint(P, g, W, H) {
   P.dfDrawn = null; const sym = chPS(P); if (typeof CH !== "undefined" && DF.chipSym !== CH.sym) { DF.chipSym = CH.sym; dfChip(); }
-  if (!dfCfg().on || !(CH_IV[P.tf] <= 3600e3) || !dfMk(sym)) return;
+  if (!dfCfg().on || !(CH_IV[P.tf] <= 3600e3) || !dfMk(sym) || (typeof RP !== "undefined" && RP.on)) return;      // replay shows old candles: today's band doesn't belong on them
   const r = DF.by[dfMk(sym)]; if (!dfFresh(r, sym)) dfWant(sym); if (!dfToday(r) || r.sym !== sym) return;
   if (r.trust === "Not reliable here") return;
   const Hm = P.oscL && P.oscL.length ? P.oscL[0].top * H - 4 : H, x0 = chX(P, P.t.at(-1)); if (x0 == null || x0 > W) return;
@@ -11203,7 +11206,7 @@ function dfCardHTML(r) {
   const nm = xEsc(r.name || r.mk);
   if (r.err) return `<div class="empty">${r.err === "closed" ? `${nm} is closed today: no band.` : `No forecast for ${nm} yet: ${xEsc(r.err.charAt(0).toLowerCase() + r.err.slice(1))}.`}</div>`;
   const t = r.test, px = dfPrice(r), pct = r.pct.toFixed(2), gd = DF_GNAME[r.gId], inside10 = t && t.insidePct != null ? Math.round(t.insidePct / 10) : null;
-  const src = r.src === "gauge" ? `From ${gd[0]} (${gd[1]}) at ${r.g} last night: ${r.g} ÷ 16 ≈ ±${pct}% today, from the day open at ${dfPx(r.o)}.`
+  const src = r.src === "gauge" ? `From ${gd[0]} (${gd[1]}) at ${r.g} ${r.gDay == null || r.key - r.gDay <= 1 ? "last night" : `(the close on ${new Date(r.gDay * 864e5).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })})`}: ${r.g} ÷ 16 ≈ ±${pct}% today, from the day open at ${dfPx(r.o)}.`
     : `${gd ? `No ${gd[0]} value to use today, so the` : `No fear gauge for ${nm}: the`} band comes from its own last 20 days, about ±${pct}% today, from the day open at ${dfPx(r.o)}.`;
   const rows = r.lv.map(l => { const d = px != null ? px - l.p : null;
     return `<tr class="dflv ${l.id[0]}"><td>${l.id === "o" ? "Day open" : `${l.name} ${DF_SIGN[l.k]}`}</td><td>${dfPx(l.p)}</td><td>${d == null ? "—" : (d <= 0 ? "+" : "−") + dfPx(Math.abs(d))}</td><td>${l.id === "o" || !t ? "–" : (t.reach[l.id] ?? "–") + (t.reach[l.id] != null ? "%" : "")}</td></tr>`; }).join("");
@@ -11243,14 +11246,20 @@ async function dfSetTp(r) {                            // the plan's first level
   const T = dfTradeOf(r); if (!T) return; const st = dfPlan(r.lv, T.side, T.entry, T.stop, dfPrice(r) ?? T.entry, r.test)[0]; if (!st) return;
   const l = r.lv.find(x => x.id === st.lvl), R = v => cttRound(+v, trDig(T.x));
   if (!confirm(`Set the take-profit of your ${r.name || r.mk} ${T.side === "buy" ? "long" : "short"} to ${dfPx(st.p)} (the ${l.name.toLowerCase()} line)?`)) return;
-  try { await cttReq(2110, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, positionId: T.pos.positionId, ...(T.pos.stopLoss ? { stopLoss: R(T.pos.stopLoss) } : {}), takeProfit: R(st.p) });
+  try { await cttReq(2110, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, positionId: T.pos.positionId, ...(T.pos.stopLoss ? { stopLoss: R(T.pos.stopLoss) } : {}), ...(T.pos.trailingStopLoss ? { trailingStopLoss: true } : {}), ...(T.pos.guaranteedStopLoss ? { guaranteedStopLoss: true } : {}), takeProfit: R(st.p) });
     trLog(`cTrader: ${T.x.symbolName} TP set to ${R(st.p)} (forecast ${l.name.toLowerCase()} line)`); toast("Take-profit set"); await cttRefresh(); }
   catch (e) { toast(`Not changed: ${xEsc(e.message)}`); trLog(`Couldn't change the order: ${e.message}`, true); }
   dfViews();
 }
 /* ---- Trading day: the markets table and the selected market's card ---- */
+function dfTdMarkets() {                              // Trading day's markets with a forecast, plus Bitcoin when it's on your watchlist
+  const M = (TD.markets || []).filter(m => m.sym && dfMk(m.sym));
+  let w = []; try { w = typeof chWLItems === "function" ? chWLItems().map(x => x.sym) : []; } catch (e) {}
+  const b = w.find(s => dfMk(s) === "BTC"); if (b && !M.some(m => m.mk === "BTC")) M.push({ sym: b, mk: "BTC", name: "Bitcoin" });
+  return M;
+}
 function dfMarketsHTML() {
-  const M = (TD.markets || []).filter(m => m.sym && dfMk(m.sym)); if (!M.length) return "";
+  const M = dfTdMarkets(); if (!M.length) return "";
   M.forEach(m => { if (!dfToday(DF.by[m.mk])) dfWant(m.sym); });
   const row = m => { const r = DF.by[m.mk];
     if (!dfToday(r)) return `<button class="dfrow ${m.mk === TD_SEL ? "on" : ""}" data-mk="${xEsc(m.mk)}"><b>${xEsc(m.name)}</b><span class="mu">${r && r.err ? xEsc(r.err === "closed" ? "Closed today" : r.err) : "Working it out…"}</span><span></span><span></span><span></span></button>`;
@@ -11262,7 +11271,7 @@ function dfMarketsHTML() {
     <div class="dftblw"><div class="dfhd"><span>Market</span><span>Forecast from</span><span>Move</span><span>Where price is in the band</span><span>Trust</span></div>${M.map(row).join("")}</div>
     ${sel ? `<div class="dfsel" id="dfSel"><h4>${xEsc(sel.name)}</h4>${dfCardHTML(dfToday(r) || (r && r.err) ? r : null)}</div>` : ""}</div>`;
 }
-function dfTdBind(el) { const s = el && el.querySelector("#dfSel"), sel = (TD.markets || []).find(m => m.mk === TD_SEL); if (s && sel) dfCardBind(s, DF.by[sel.mk]); }
+function dfTdBind(el) { const s = el && el.querySelector("#dfSel"), sel = dfTdMarkets().find(m => m.mk === TD_SEL); if (s && sel) dfCardBind(s, DF.by[sel.mk]); }
 /* ---- alerts: a level reached for the first time today, once ---- */
 function dfTick(now = Date.now()) {
   const c = dfCfg(), key = tdKey(now), seen = Object.fromEntries(Object.entries(c.seen).filter(([k]) => +k.split(":")[0] >= key - 1)); let ch = Object.keys(seen).length !== Object.keys(c.seen).length;
@@ -11283,7 +11292,7 @@ setInterval(() => { try { dfTick(); } catch (e) {} }, 20e3);
 async function dfBandFor(t) {                          // → "past the edge" etc., or null when the history doesn't cover that day
   const s = t && String(t.sym || ""), sym = t && t.venue === "ct" && !s.startsWith("CT:") ? "CT:" + s : t && t.venue === "mx" ? s.replace(/^MX:/, "").replace("_", "") : s;   // the journal keeps the broker's own name
   const mk = t && dfMk(sym); if (!mk || !(t.exit > 0) || !t.closed) return null;
-  const K = await tdHist(sym), g = DF_GAUGE[mk] ? await dfGauge(DF_GAUGE[mk]) : null, D = dfDaysOHLC(K), i = D.findIndex(d => d.key === tdKey(t.closed));
+  const K = await tdHist(sym), g = DF_GAUGE[mk] ? await dfGauge(DF_GAUGE[mk]) : null, D = dfDaysOHLC(K, DF_ALLWEEK.has(mk)), i = D.findIndex(d => d.key === tdKey(t.closed));
   if (i < 0) return null; const mv = dfMoveFor(D, i, g); if (!mv) return null;
   return dfExitWhere(D[i].o, D[i].o * mv.pct / 100, t.dir === "sell" ? "sell" : "buy", +t.exit);
 }

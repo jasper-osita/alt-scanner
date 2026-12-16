@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.16.0859">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.16.1005">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -5368,7 +5368,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.16.0859";
+const APP_VERSION = "2026.12.16.1005";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -13494,7 +13494,7 @@ if (page === "charts" && !chBuilt) chPageShown(true);
    Rules and state live in the journal store (authApi guardGet / guardPut / guardState). The rule math is in core (guardRead, guardJudge…).
    It only ever closes (2111) and cancels (2108) — and the MEXC close/cancel calls — never opens a trade. */
 const GD = { rules: {}, state: {}, rev: 0, beats: {}, acct: {}, mem: {}, read: {}, log: [], logSent: 0, on: false, sock: {}, list: null, retry: {}, nw: {}, put: {}, startAt: 0, timer: null, revT: null,
-  fri: {}, idle: {}, winsAt: {}, wins: {}, newsAt: {}, beatAt: 0, bdWarn: {}, mx: { at: 0, busy: false, err: null } };
+  fri: {}, idle: {}, winsAt: {}, wins: {}, newsAt: {}, beatAt: 0, bdWarn: {}, rck: {}, beatErr: null, idleAt: 0, mx: { at: 0, busy: false, err: null } };
 const GD_FRESH = 5000, GD_WEEK = 7 * 864e5;
 const GD_WHY = { target: "target reached", daily: "daily loss limit", max: "max loss limit", bestDay: "best-day cap", manual: "blocked by you" };
 const gdMasterOn = () => !(GD.rules._all && GD.rules._all.on === false);           // the master switch: off pauses every challenge in both guards
@@ -13519,7 +13519,9 @@ function gdBestOf(sv, lo, of) {                              // the better of th
 }
 const gdUsd = v => "$" + (+v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const gdHM = ms => new Date(ms + PHT_MS).toISOString().slice(11, 16);                 // PHT, 24 h, "04:55"
-const gdGone = e => /NOT_FOUND|ALREADY_CLOSED|not found|already closed/i.test(String((e && e.code) || "") + " " + String((e && e.message) || ""));   // the other guard (or you) got there first: closed
+const gdGone = e => /(POSITION|ORDER)_NOT_FOUND|ALREADY_CLOSED|POSITION_NOT_OPEN|already closed|\b(position|order)\b[^.]{0,20}\bnot found/i.test(String((e && e.code) || "") + " " + String((e && e.message) || ""));   // the other guard (or you) got there first: closed (an account or symbol not found is a real failure)
+const gdRejected = p => /REJECTED/i.test(String(p && p.executionType)) || [7, 8].includes(+(p && p.executionType));   // a 2126 answer to a close that says cTrader rejected it: still open
+const gdCalReady = () => typeof CAL !== "undefined" && ((CAL.items || []).length > 0 || Object.values(CAL.weeks || {}).some(w => (w || []).length > 0));
 function gdLog(id, text) { GD.log.push({ at: Date.now(), id: id || "", text }); GD.log = GD.log.slice(-200); }
 function gdAlert(c, title, detail, icon = "🛡️", tone = "warn") { return ncAdd({ kind: "Challenge", noTg: true, icon, tone, sym: null, title, detail: detail || "" }); }
 
@@ -13595,7 +13597,7 @@ function gdPosOf(A, p) {
 }
 function gdOrdOf(A, o) {
   const td = o.tradeData || {}, sid = +td.symbolId, sp = A.syms[sid], x = A.byId[sid];
-  return { orderId: +o.orderId, symbolId: sid, sym: x ? x.symbolName : String(sid), side: gdSide(td.tradeSide), type: +o.orderType, lots: sp ? +td.volume / sp.lotSize : null };
+  return { orderId: +o.orderId, symbolId: sid, sym: x ? x.symbolName : String(sid), side: gdSide(td.tradeSide), type: +o.orderType, lots: sp ? +td.volume / sp.lotSize : null, openAt: +td.openTimestamp || +o.utcLastUpdateTimestamp || null };
 }
 async function gdWatch(acctId, live) {
   const S = GD.sock[live]; acctId = +acctId;
@@ -13616,7 +13618,8 @@ async function gdBal(id) {
   const A = GD.acct[id], S = A && A.sock; if (!S) return;
   const tr = (await gdReq(S, 2121, { ctidTraderAccountId: id })).trader || {};
   if (GD.acct[id] !== A || A.sock !== S || S.state !== "ready") return;
-  A.md = tr.moneyDigits != null ? +tr.moneyDigits : 2; A.bal = +(tr.balance || 0) / 10 ** A.md; A.balAt = Date.now();
+  if (tr.balance == null) return;                              // no balance in the answer: not read (never $0)
+  A.md = tr.moneyDigits != null ? +tr.moneyDigits : 2; A.bal = +tr.balance / 10 ** A.md; A.balAt = Date.now();
 }
 async function gdBook(id) {
   const A = GD.acct[id], S = A && A.sock; if (!S) return;
@@ -13767,7 +13770,7 @@ function gdJudge(c, A, now) {
   const acct = { bal: V.bal, eq: V.eq, fresh: true }, read = guardRead(c, st, acct, now), j = guardJudge(c, st, read, GD.mem[c.id], now);
   GD.mem[c.id] = j.mem; GD.read[c.id] = { ...read, at: now };
   if (j.act === "target" || j.act === "daily" || j.act === "max") return gdHit(c, j.act, read, now);
-  if (j.act === "warn") { const nm = j.which === "max" ? "max loss limit" : "daily loss limit"; gdLog(c.id, `${nm} at ${Math.round(read.pct[j.which])}%`);
+  if (j.act === "warn") { const nm = j.which === "max" ? "max loss limit" : "daily loss limit"; gdLog(c.id, `${nm} at ${Math.round(read.pct[j.which])}%`); gdStatePut(c.id, { warned: j.mem.warned });   // given once, also after a reload
     gdAlert(c, `${gdName(c)}: ${nm} is ${Math.round(read.pct[j.which])}% of the way`, `Equity ${gdUsd(read.eq)}, the line is ${gdUsd(read.floors[j.which])}.`, "⚠️"); }
   if (j.mem.lossAt === now) {                                // one read under the line: ask again now, the answer is the second read
     if (c.venue !== "mx") gdPnl(+c.acctId); else { GD.mx.at = 0; setTimeout(() => gdMxTick(Date.now()), 0); }
@@ -13784,7 +13787,7 @@ function gdJudge(c, A, now) {
 function gdHit(c, why, read, now, opt = {}) {                // a limit: close everything at once, block, say so once (opt.noClose: block only)
   const st = GD.state[c.id] = GD.state[c.id] || {}; if (st.blocked) return;
   const bell = ((c.onHit || {}).bell !== false);
-  const V = gdView(c, GD.acct[+c.acctId]), key = guardDayKey(c, now), hid = `${c.id}:${why}:${key}`;
+  const V = gdView(c, GD.acct[+c.acctId]), key = guardDayKey(c, now), hid = `${c.id}:${why}:${key}${st.lift ? ":" + st.lift : ""}`;   // after an unblock, a new hit
   const until = why === "target" ? "nextPhase" : why === "max" ? "manual" : guardDayEnd(c, now);
   const days = why === "target" && c.venue !== "mx" ? guardDays(c, V.deals, now) : null, early = days && days.need > 0 ? { from: guardDayKey(c, guardDayEnd(c, now) + 1000) } : null;
   st.blocked = { why, until, at: now, ...(early ? { early } : {}), ...(opt.noClose ? { noClose: true } : {}) };
@@ -13803,7 +13806,12 @@ function gdHit(c, why, read, now, opt = {}) {                // a limit: close e
   });
 }
 function gdBlocked(c, A, st, V, now) {                       // blocked: nothing stays open (early-target mode: only what its rules list)
-  const b = st.blocked, early = b.early && guardDayKey(c, now) >= b.early.from;
+  let b = st.blocked;
+  if (b.early && A && A.dealsAt && guardDays(c, V.deals, now).need <= 0) {   // the minimum days are done: the plain "start the next phase" block
+    const { early: _e, chk: _c, ...nb } = b; b = st.blocked = nb; gdStateNow(c.id, { blocked: nb }); gdLog(c.id, "Minimum days done: start the next phase");
+    gdAlert(c, `${gdName(c)}: minimum days done. Start the next phase`, "New orders on this account are blocked until you do.", "🎯", "up");
+  }
+  const early = b.early && guardDayKey(c, now) >= b.early.from;
   if (early) {
     const list = guardEarly(c, st, { bal: V.bal, eq: V.fresh ? V.eq : null }, V.positions, now);
     if (list.length) gdCloseAll(c.id, "early", { pos: list.map(x => x.positionId) });
@@ -13812,7 +13820,27 @@ function gdBlocked(c, A, st, V, now) {                       // blocked: nothing
     return;
   }
   if (b.noClose) return;                                        // best day: open trades stay
+  const fresh = [...V.positions, ...V.orders].map(x => +x.openAt || 0).filter(t => t > (+b.at || 0));
+  if (fresh.length && (b.chk || 0) < Math.max(...fresh)) return gdRecheck(c, b);   // opened since the block: still blocked? (lifted on another device a moment ago)
   if (V.positions.length || (V.orders.length && !gdKeepOrd(c, b.why))) gdCloseAll(c.id, b.why);
+  if (b.why === "target" && V.fresh && V.positions.length) {     // held back (the firm's news window): the loss lines still close it
+    gdDayTick(c, V, now);
+    const read = guardRead(c, st, { bal: V.bal, eq: V.eq, fresh: true }, now), j = guardJudge(c, { ...st, blocked: null }, read, GD.mem[c.id], now);
+    GD.mem[c.id] = j.mem;
+    if (j.act === "daily" || j.act === "max") { gdLog(c.id, `${GD_WHY[j.act]} at ${gdUsd(read.eq)}: closing the trades held for the news window`); gdCloseAll(c.id, j.act); }
+    else if (j.mem.lossAt === now) { if (c.venue !== "mx") gdPnl(+c.acctId); else { GD.mx.at = 0; setTimeout(() => gdMxTick(Date.now()), 0); } }
+  }
+}
+function gdRecheck(c, b) {                                   // the store's word on this block (one read at a time); unreachable → the block here stands
+  if (GD.rck[c.id]) return; GD.rck[c.id] = 1;
+  authApi("guardGet").then(j => {
+    const sv = (j.state || {})[c.id] || {}, nb = sv.blocked, st = GD.state[c.id] = GD.state[c.id] || {};
+    if (sv.lift != null) st.lift = sv.lift;
+    if (st.blocked !== b) return;
+    if (nb && +nb.at > +b.at) { st.blocked = nb; gdLog(c.id, "Block changed on another device"); }
+    else if (!nb && +sv.lift > +b.at) { st.blocked = null; GD.mem[c.id] = {}; gdLog(c.id, "Block lifted on another device"); }   // unblocked or a next phase, after this block
+    else b.chk = Date.now();                                    // the same block, or the store hasn't got this one yet: it stands
+  }).catch(() => { b.chk = Date.now(); }).finally(() => { GD.rck[c.id] = 0; });
 }
 function gdCloseAll(cid, why, only) {                        // → Promise<{closed, left, held}>: every 2111 / 2108 sent in one burst, then the book is read again
   const c = gdCh(cid); if (!c) return Promise.resolve({ closed: [], left: [], held: [] });
@@ -13830,7 +13858,8 @@ function gdCloseAll(cid, why, only) {                        // → Promise<{clo
   return Promise.allSettled(jobs.map(j => j.p)).then(async rs => {
     const closed = [], left = [];
     rs.forEach((r, i) => { const j = jobs[i]; T[j.k] = { busy: false, at: Date.now() };
-      if (r.status === "fulfilled" || gdGone(r.reason)) closed.push(j.it); else left.push({ ...j.it, k: j.k, err: r.reason && r.reason.message, code: r.reason && r.reason.code }); });
+      if (r.status === "fulfilled" && gdRejected(r.value)) left.push({ ...j.it, k: j.k, err: "cTrader rejected the close" + (r.value.errorCode ? ` (${r.value.errorCode})` : ""), code: r.value.errorCode });
+      else if (r.status === "fulfilled" || gdGone(r.reason)) closed.push(j.it); else left.push({ ...j.it, k: j.k, err: r.reason && r.reason.message, code: r.reason && r.reason.code }); });
     closed.forEach(x => gdLog(c.id, `${x.positionId != null ? "Closed" : "Cancelled"} ${x.sym} (${why})`));
     const n = A.syncN = (A.syncN || 0) + 1; A.sync = Date.now();
     try { await Promise.all([gdBook(+c.acctId), gdBal(+c.acctId)]); } catch (e) {}
@@ -13896,8 +13925,13 @@ async function gdLoad() {
   const old = GD.state || {};
   GD.rules = j.rules || {}; GD.state = j.state || {}; GD.rev = +j.rev || 0; GD.beats = j.beats || {};
   Object.keys(old).forEach(id => { const c = gdCh(id); if (c) GD.state[id] = { ...(GD.state[id] || {}), ...gdBestOf(GD.state[id], old[id], gdOf(c)) }; });   // a better figure not sent yet stays
+  Object.entries(GD.state).forEach(([id, sv]) => gdWarnIn(id, sv));
   if (typeof GDV !== "undefined") Object.entries(GDV.save).forEach(([k, v]) => { GD.rules[k] = { ...(GD.rules[k] || {}), ...v }; });   // a change not sent yet stays
   gdSync();
+}
+function gdWarnIn(id, sv) {                                    // the 80% heads-ups already given (by either guard) stay given
+  if (!sv || !sv.warned || typeof sv.warned !== "object") return; const m = GD.mem[id] || {};
+  GD.mem[id] = { ...m, warned: { ...sv.warned, ...(m.warned || {}) } };
 }
 function gdStatePut(id, f) {                                // day start and peak go to the store, at most every 5 s per challenge
   const q = GD.put[id] = { ...(GD.put[id] || {}), ...f };
@@ -13946,14 +13980,15 @@ function gdTimer(now = Date.now()) {                          // once a second
     const ia = gdExtra(c, "inactiveDays");
     if (ia && A && A.dealsAt) { const d = guardDays(c, A.deals, now); if (d.idleDays >= Math.max(1, (+ia.value || 30) - 5) && GD.idle[c.id] !== day) { GD.idle[c.id] = day;
       gdAlert(c, `${gdName(c)}: no trade for ${d.idleDays} days. The firm closes the account at ${+ia.value || 30}.`, "One small trade resets the count.", "⏳"); } }
-    if (gdExtra(c, "newsBan") && now - (GD.newsAt[c.id] || 0) >= 3600e3) { GD.newsAt[c.id] = now; GD.winsAt[c.id] = 0; authApi("guardState", { state: { [c.id]: { newsWin: gdWins(c, now) } } }).catch(() => {}); }   // for the Mac, which has no calendar
+    if (gdExtra(c, "newsBan") && now - (GD.newsAt[c.id] || 0) >= 3600e3 && gdCalReady()) { GD.newsAt[c.id] = now; GD.winsAt[c.id] = 0; authApi("guardState", { state: { [c.id]: { newsWin: gdWins(c, now) } } }).catch(() => {}); }   // for the Mac, which has no calendar
   });
   if (now - GD.beatAt >= 60e3) gdBeat(now);
 }
 function gdBeat(now) {                                       // The Finder is watching: a beat and the new log lines (Upstash Redis only; Blob answers 503 and the lines stay here)
   GD.beatAt = now; if (!authOn() || !gdList().some(gdOnOff)) return;
   const log = GD.log.filter(l => l.at > GD.logSent);
-  authApi("guardBeat", { who: "finder", at: now, ver: (document.querySelector("meta[name=version]") || {}).content || "", log }).then(() => { if (log.length) GD.logSent = log[log.length - 1].at; }).catch(() => {});
+  authApi("guardBeat", { who: "finder", at: now, ver: (document.querySelector("meta[name=version]") || {}).content || "", log }).then(() => { GD.beatErr = null; if (log.length) GD.logSent = log[log.length - 1].at; })
+    .catch(e => { GD.beatErr = e && e.status === 503 && /Upstash/i.test(e.message) ? e.message : null; });   // Blob: the always-on guard can't run
 }
 function gdMxTick(now) {                                      // MEXC challenges: read the account every 2 s, then judge
   if (!gdList().some(c => gdOnOff(c) && c.venue === "mx") || typeof mxtOn !== "function" || !mxtOn() || GD.mx.busy || now - GD.mx.at < 2000) return;
@@ -13974,16 +14009,24 @@ function gdStop() {
   Object.values(GD.sock).forEach(S => { gdClose(S); S.state = "off"; }); GD.sock = {}; GD.acct = {};
 }
 async function gdMinute() {                                  // every minute: start or stop with the login, re-read the rules when they changed
-  if (!gdCanRun()) { if (GD.on) gdStop(); return; }
+  if (!gdCanRun()) { if (GD.on) gdStop(); return gdIdle(); }
   if (!GD.on) return gdStart();
   try { const r = await authApi("guardRev"); if (+r.rev !== GD.rev) await gdLoad(); else gdSync(); } catch (e) {}
+}
+async function gdIdle(now = Date.now()) {                     // this device can't run the guard: with a challenge on and nothing else watching it, say so (once a day here)
+  if (!authOn() || now - (GD.idleAt || 0) < 600e3) return; GD.idleAt = now;
+  try { await gdLoad(); } catch (e) { return; }
+  const b = (GD.beats || {}).mac, macOk = !!(b && b.at && now - b.at < 180e3), need = gdList().filter(c => gdOnOff(c) && (c.venue === "mx" || !macOk)), day = phtDayKey(now);
+  if (!need.length || gdSeen().idle === day) return;
+  gdSeenSet({ idle: day });
+  gdAlert(null, "Challenge guard isn't running here", `Nothing is watching ${need.map(gdName).join(", ")} right now. Log in to cTrader with trading allowed${need.some(c => c.venue === "mx") ? " (or add your MEXC API key)" : ""} on this device, or turn on the always-on guard on your Mac.`, "⚠️");
 }
 /* ---- the panel on the Trade page: your challenges, the meters, the rules, other rules, the always-on guard, what it did ---- */
 const GDV = { sel: null, unit: "%", nx: null, conf: {}, save: {}, saveT: null, err: "", logs: [], logAt: 0, loaded: false, drawn: false, msg: {} };
 const GD_TZ = ["America/New_York", "Europe/Prague", "Europe/London", "Asia/Manila", "UTC"];
 const GD_BASIS = [["balance", "start-of-day balance"], ["equity", "start-of-day equity"], ["higher", "start-of-day balance or equity, whichever is higher"]];
 const GD_MAXT = [["static", "Static"], ["trailEod", "Trailing (end of day)"], ["trailBalance", "Trailing (highest balance)"], ["trailLive", "Trailing (live)"]];
-const GD_CONF = c => ["start", ...(c.target != null ? ["target"] : []), "daily", "max", "reset", "minDays"];
+const GD_CONF = c => ["start", ...(c.target != null ? ["target"] : []), "daily", "max", "reset", "minDays", ...((c.extras || []).length ? ["extras"] : [])];   // the firm's other rules too
 const gdE = v => ncEsc(v).replace(/'/g, "&#39;");
 const gdNum2 = v => (+v || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const gdWhole = v => "$" + Math.round(Math.abs(+v || 0)).toLocaleString("en-US");
@@ -14040,14 +14083,16 @@ function gdNextPhase(id, phase, acctId, start) {             // a target block �
   const a = gdListed(acctId), mx = acctId === "mexc";
   const n = guardFromPreset(c.firm || "blank", c.program, phase, { start: +start, payout: c.payout || "onDemand", acctId: mx ? null : +acctId, acctLogin: mx ? "" : a ? String(a.traderLogin || acctId) : String(acctId),
     venue: mx ? "mx" : "ct", live: a ? !!a.isLive : !!c.live });
-  gdSaveRules(id, { ...n, id, on: c.on !== false, confirmed: true, startedAt: Date.now() });
-  gdStateSet(id, { blocked: null, dayStart: null, peak: null }); GD.mem[id] = {};
-  gdLog(id, `Started ${phase === "funded" ? "the funded stage" : "phase " + phase} on ${mx ? "MEXC" : "account " + (a ? a.traderLogin || acctId : acctId)} with ${gdUsd(+start)}`);
+  gdSaveRules(id, { ...n, id, on: false, confirmed: false, startedAt: Date.now() }); GDV.conf[id] = {};   // the new phase's numbers are confirmed before the guard acts on them
+  gdStateSet(id, { blocked: null, dayStart: null, peak: null, lift: Date.now() }); GD.mem[id] = {};
+  const nm = phase === "funded" ? "the funded stage" : "phase " + phase;
+  gdLog(id, `Started ${nm} on ${mx ? "MEXC" : "account " + (a ? a.traderLogin || acctId : acctId)} with ${gdUsd(+start)}`);
+  gdAlert(gdCh(id), `Check the numbers for ${nm}, then turn the guard on`, `${gdName(gdCh(id))}: the guard isn't watching the new account until you do.`, "🛡️");
   GDV.nx = null; gdRender();
 }
 function gdUnblock(id, typed) {
   if (String(typed || "").trim().toUpperCase() !== "UNBLOCK") { GDV.msg[id] = "Type UNBLOCK to lift the block."; gdPaint(true); return; }
-  gdStateSet(id, { blocked: null }); GD.mem[id] = {}; GDV.msg[id] = ""; gdLog(id, "Block lifted by you"); gdRender();
+  gdStateSet(id, { blocked: null, lift: Date.now() }); GD.mem[id] = {}; GDV.msg[id] = ""; gdLog(id, "Block lifted by you"); gdRender();
 }
 
 /* field ↔ rules: $ fields show money or % of the start; the daily limit is always a % (of the start or of the day-start amount), shown in money in $ mode */
@@ -14221,7 +14266,7 @@ function gdRender() {                                        // the whole panel 
     <div class="gdgrid"><div class="gdside"><div class="gdlbl">YOUR CHALLENGES</div><div id="gdList"></div><button type="button" class="btn sm" data-gd="new">+ New challenge</button></div>
     <div class="gdmain">${c ? `<div class="gdhd" id="gdHead"></div><div id="gdBlock"></div><div class="gdmeters" id="gdMeters"></div>
       <section class="gdsec" id="gdRules">${gdRulesHTML(c)}</section>
-      <section class="gdsec"><h3>Other rules on this challenge</h3><p class="meta">From the firm's rules. The guard enforces what it can; the rest it counts and reminds you about.</p><div id="gdOther"></div></section>
+      <section class="gdsec"><h3>Other rules on this challenge ${(c.extras || []).length ? gdConfBox(c, "extras") : ""}</h3><p class="meta">From the firm's rules. The guard enforces what it can; the rest it counts and reminds you about.</p><div id="gdOther"></div></section>
       <div class="gdrow2"><section class="gdsec" id="gdMac"></section><section class="gdsec"><h3>What it did</h3><ul class="gdlog" id="gdLog"></ul></section></div>`
       : `<p class="meta">Add a challenge with + New challenge: pick the firm, program and phase, check the numbers, and turn the guard on.</p>`}</div></div>`;
   gdPaint(true);
@@ -14308,6 +14353,7 @@ function gdMacState(now = Date.now()) {                     // running · quiet 
 function gdMacCard(now = Date.now()) {
   const s = gdMacState(now), b = (GD.beats || {}).mac || {}, M = GD.mac, setup = label => `<button type="button" class="btn sm" data-gd="macsetup"${M.busy ? " disabled" : ""}>${label}</button>`;
   let h;
+  if (GD.beatErr) return `<p class="gdst bad">The always-on guard needs Upstash Redis</p><p class="meta">Your journal store is Vercel Blob, which can't take the Mac's check-in every 30 seconds. Connect Upstash Redis to your Vercel project (Storage, then Upstash Redis), then turn the Mac guard on here.</p>`;
   if (s === "running") h = `<p class="gdst ok">Running on your Mac</p><dl class="gdmacdl"><dt>Last check</dt><dd>${gdAgo(now - b.at)}</dd><dt>cTrader login</dt><dd>OK · renews by itself</dd>
     <dt>Rules</dt><dd>Up to date${M.revAt ? ` (changed ${phtHM(M.revAt)})` : ""}</dd></dl>`;
   else if (s === "quiet") h = `<p class="gdst bad">Mac guard quiet since ${phtHM(b.at)}</p><p class="meta">Check the Mac is awake and online, with The Finder's app running. Until it's back, only The Finder (while open) watches.</p>`;
@@ -14315,6 +14361,7 @@ function gdMacCard(now = Date.now()) {
   else if (s === "starting") h = `<p class="meta">Turned on. It shows as running after its first check (within a minute).</p>`;
   else h = `<p class="meta">The guard on your Mac keeps watching with The Finder closed.</p>` + (gdOnMac() ? setup("Turn on always-on guard") : `<p class="meta">Open The Finder on your Mac at localhost:8787 to turn it on.</p>`);
   return h + (M.renewBad ? `<p class="gdst bad">The Mac guard couldn't renew its login. Log in again on the Mac.</p>` : "") + (M.msg ? `<p class="meta">${gdE(M.msg)}</p>` : "")
+    + (gdOnMac() && M.status && M.status.err ? `<p class="meta">Mac guard says: ${gdE(M.status.err)}</p>` : "")
     + `<p class="meta">Your Mac needs to stay on and online: set it to never sleep while plugged in.</p>`;
 }
 async function gdMacSetup() {                                // The Finder opened on the Mac: hand the guard there the site and this session (it checks it with the site)
@@ -14332,7 +14379,7 @@ async function gdMacWatch(now = Date.now()) {                // every 30 s (5 mi
   if (!gdList().some(gdOnOff) && now - (GD.mac.at || 0) < 300e3) return;
   GD.mac.at = now;
   try { const j = await authApi("guardGet"); GD.beats = j.beats || {};
-    Object.entries(j.state || {}).forEach(([id, sv]) => { const c = gdCh(id); if (c) GD.state[id] = { ...(GD.state[id] || {}), ...gdBestOf(sv, GD.state[id], gdOf(c)) }; });   // the Mac's figures, when better
+    Object.entries(j.state || {}).forEach(([id, sv]) => { const c = gdCh(id); if (c) GD.state[id] = { ...(GD.state[id] || {}), ...gdBestOf(sv, GD.state[id], gdOf(c)) }; gdWarnIn(id, sv); });   // the Mac's figures, when better
     if (+j.rev !== GD.mac.rev) { if (GD.mac.rev != null) GD.mac.revAt = now; GD.mac.rev = +j.rev; } } catch (e) { return; }
   if (gdOnMac()) fetch("/guard/status").then(r => (r.ok ? r.json() : null)).then(s => { if (s) GD.mac.status = s; }).catch(() => {});
   const seen = gdSeen(), b = GD.beats.mac, act = gdList().filter(gdActive);

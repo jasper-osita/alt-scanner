@@ -216,6 +216,15 @@ t("GUARD_STATE_KEEP", async () => {                       // a stale device can'
   r = await st({ peak: null, dayStart: null });
   expect(r.peak === null && r.dayStart === null, `reset → ${JSON.stringify(r)}`);
 });
+t("GUARD_WARNED_UNION", async () => {                     // both guards' 80% heads-ups are kept (one guard's write doesn't drop the other's); only the latest few
+  full(); const m = load(); const tk = await login(m); await call(m, { action: "guardPut", token: tk, rules: { c1: CH } });
+  const st = async f => { await call(m, { action: "guardState", token: tk, state: { c1: f } }); return (await call(m, { action: "guardGet", token: tk })).body.state.c1; };
+  await st({ warned: { "2026-12-16:daily": 1 } });
+  let r = await st({ warned: { "2026-12-16:max": 1 } });
+  expect(r.warned["2026-12-16:daily"] === 1 && r.warned["2026-12-16:max"] === 1, `union → ${JSON.stringify(r.warned)}`);
+  for (let d = 1; d <= 9; d++) r = await st({ warned: { [`2026-11-0${d}:daily`]: 1 } });
+  expect(Object.keys(r.warned).length <= 6 && r.warned["2026-12-16:max"] === 1, `latest kept → ${JSON.stringify(r.warned)}`);
+});
 t("GUARD_BEAT_LOG", async () => {
   full(); const m = load(); const tk = await login(m);
   const lines = n => Array.from({ length: n }, (_, i) => ({ at: 1000 + i, id: "c1", text: "line " + i }));

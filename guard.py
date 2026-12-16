@@ -7,7 +7,7 @@ It only ever sends close (2111) and cancel (2108): never an order that opens a t
 
 On disk: ~/.finder-guard.json (mode 600) holds the site address and the session token, nothing else.
 Standard library only. Times are ms since 1970 (UTC), like JS; the rule math is guard_rules.py (a port of core)."""
-import base64, hashlib, json, os, socket, ssl, struct, threading, time, urllib.error, urllib.request
+import base64, hashlib, json, os, re, socket, ssl, struct, threading, time, urllib.error, urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import guard_rules as R
@@ -128,10 +128,18 @@ class CtError(Exception):
     def __init__(self, msg, code=None): super().__init__(msg); self.code = code
 
 
+GONE = re.compile(r"(POSITION|ORDER)_NOT_FOUND|ALREADY_CLOSED|POSITION_NOT_OPEN|already closed|\b(position|order)\b[^.]{0,20}\bnot found", re.I)
+
+
 def gone(e):
-    """the other guard (or you) closed it first: closed"""
-    s = "%s %s" % (getattr(e, "code", "") or "", e)
-    return any(x in s.lower() for x in ("not_found", "already_closed", "not found", "already closed"))
+    """the other guard (or you) closed it first: closed. Only a missing position or order (an account or symbol not found is a real failure)"""
+    return bool(GONE.search("%s %s" % (getattr(e, "code", "") or "", e)))
+
+
+def rejected(p):
+    """a 2126 answer to a close that says cTrader rejected it: the trade is still open"""
+    t = str((p or {}).get("executionType") or "")
+    return t in ("7", "8") or "REJECTED" in t.upper()
 
 
 class CtSession:
@@ -321,6 +329,8 @@ class Guard:
             for cid in set(old) | set(st):
                 sv = st.get(cid) or {}; c = self.ch(cid)
                 self.state[cid] = {**sv, **best_of(sv, old.get(cid), of_ch(c) if c else None)}   # a better figure of this Mac's, not sent yet, stays
+                w = sv.get("warned")
+                if isinstance(w, dict): m = self.mem.setdefault(cid, {}); m["warned"] = {**w, **(m.get("warned") or {})}   # an 80% heads-up already given stays given
             self.err = None
         except ApiError as e: self.err = str(e)
         except Exception as e: self.err = "couldn't reach The Finder's site"
@@ -404,6 +414,7 @@ class Guard:
 
     def bal(self, aid):
         A = self.acct[aid]; tr = A["sock"].req(2121, {"ctidTraderAccountId": aid}).get("trader") or {}
+        if tr.get("balance") is None: return                      # no balance in the answer: not read (never $0)
         A["md"] = int(tr["moneyDigits"]) if tr.get("moneyDigits") is not None else 2
         A["bal"] = float(tr.get("balance") or 0) / 10 ** A["md"]; A["balAt"] = self.now()
 
@@ -416,7 +427,7 @@ class Guard:
     def ord_of(self, A, o):
         td = o.get("tradeData") or {}; sid = int(td.get("symbolId") or 0); sp = A["syms"].get(sid); x = (A["byId"] or {}).get(sid) or {}
         return {"orderId": int(o["orderId"]), "symbolId": sid, "sym": x.get("symbolName") or str(sid), "side": side(td.get("tradeSide")),
-                "lots": float(td.get("volume") or 0) / sp["lotSize"] if sp else None}
+                "lots": float(td.get("volume") or 0) / sp["lotSize"] if sp else None, "openAt": int(td.get("openTimestamp") or o.get("utcLastUpdateTimestamp") or 0) or None}
 
     def book(self, aid):
         A = self.acct[aid]; S = A["sock"]; r = S.req(2124, {"ctidTraderAccountId": aid})
@@ -522,7 +533,7 @@ class Guard:
     def status_of(self, c):
         if not c: return "not watching: this challenge was removed"
         if not self.onoff(c): return "paused"
-        if (c.get("venue") or "ct") != "ct": return "not watching: The Finder watches MEXC challenges"
+        if (c.get("venue") or "ct") != "ct": return "watched by The Finder"            # MEXC: not the Mac's to watch, nothing to warn about
         S = self.sess.get(self.live_of(c))
         if S and S.scope is False: return "not watching: log in to cTrader with trading allowed"
         if S and S.accts and not self.listed(c.get("acctId")): return "not watching: this account isn't in your cTrader login"
@@ -537,7 +548,7 @@ class Guard:
         cid = c["id"]; st = self.state.setdefault(cid, {}); V = self.view(A, now); b = st.get("blocked")
         if b and num(b.get("until")) and now >= b["until"]:
             st["blocked"] = None; self.write_state(cid, {"blocked": None}); self.note(cid, "Block lifted: a new firm day"); b = None
-        if b: return self.blocked(c, A, st, V, now)
+        if b: return self.blocked(c, A, st, V, now, again)
         if not V["fresh"]: return
         self.day_tick(c, A, V, now)
         read = R.guardRead(c, st, {"bal": V["bal"], "eq": V["eq"], "fresh": True}, now)
@@ -546,6 +557,7 @@ class Guard:
         if j["act"] == "warn":
             nm = "max loss limit" if j["which"] == "max" else "daily loss limit"
             self.note(cid, "%s at %d%%" % (nm, round(read["pct"][j["which"]])))
+            self.put_state(cid, {"warned": j["mem"]["warned"]}, now)
         if j["mem"].get("lossAt") == now and again:            # one read under the line: ask the broker now, its answer is the second read
             try: self.pnl(int(c["acctId"]))
             except Exception: return
@@ -556,7 +568,7 @@ class Guard:
     def hit(self, c, why, read, now):
         cid = c["id"]; st = self.state.setdefault(cid, {})
         if st.get("blocked"): return
-        A = self.acct[int(c["acctId"])]; key = R.guardDayKey(c, now); hid = "%s:%s:%s" % (cid, why, key)
+        A = self.acct[int(c["acctId"])]; key = R.guardDayKey(c, now); hid = "%s:%s:%s" % (cid, why, key) + (":%s" % st["lift"] if st.get("lift") else "")   # after an unblock, a new hit
         until = "nextPhase" if why == "target" else "manual" if why == "max" else R.guardDayEnd(c, now)
         days = R.guardDays(c, A["deals"], now) if why == "target" else None
         early = {"from": R.guardDayKey(c, R.guardDayEnd(c, now) + 1000)} if days and days["need"] > 0 else None
@@ -569,8 +581,17 @@ class Guard:
         if early and not seen: self.note(cid, "Target reached · days still needed: %d. From the next firm day, %s-lot trades only." % (days["need"], (c.get("early") or {}).get("lots", 0.01)))
         return r
 
-    def blocked(self, c, A, st, V, now):
-        b = st["blocked"]; early = b.get("early") and R.guardDayKey(c, now) >= b["early"].get("from", "")
+    def recheck(self, now):
+        """read the rules and state again now → True when the site answered"""
+        self.poked = True; self.read_rules(now)
+        return self.getAt == now
+
+    def blocked(self, c, A, st, V, now, again=True):
+        cid = c["id"]; b = st["blocked"]
+        if b.get("early") and A["dealsAt"] and R.guardDays(c, A["deals"], now)["need"] <= 0:   # the minimum days are done: the plain "start the next phase" block
+            b = st["blocked"] = {k: v for k, v in b.items() if k not in ("early", "chk")}
+            self.write_state(cid, {"blocked": b}); self.note(cid, "Minimum days done: start the next phase")
+        early = b.get("early") and R.guardDayKey(c, now) >= b["early"].get("from", "")
         if early:
             lst = R.guardEarly(c, st, {"bal": V["bal"], "eq": V["eq"] if V["fresh"] else None}, V["positions"], now)
             if lst: self.close_all(c, "early", {"pos": [x["positionId"] for x in lst]}, now)
@@ -578,7 +599,26 @@ class Guard:
             if big: self.close_all(c, "early", {"pos": [], "ord": big}, now)
             return
         if b.get("noClose"): return                              # best day: open trades stay
+        new = [x.get("openAt") or 0 for x in V["positions"] + V["orders"] if (x.get("openAt") or 0) > (b.get("at") or 0)]
+        if new and (b.get("chk") or 0) < max(new):              # a trade opened since the block: is it still blocked? (lifted on another device a moment ago)
+            if self.recheck(now):
+                st = self.state.setdefault(cid, {}); nb = st.get("blocked")
+                if nb and (nb.get("at") or 0) > (b.get("at") or 0): return   # a newer block from the other guard
+                if not nb and (st.get("lift") or 0) > (b.get("at") or 0): self.mem[cid] = {}; return   # unblocked or a next phase, after this block
+                if nb and nb.get("at") == b.get("at"): b = nb
+                else: st["blocked"] = b                              # the store hasn't got this block yet: it stands
+            b["chk"] = now
         if V["positions"] or (V["orders"] and not keep_ord(c, b.get("why"))): self.close_all(c, b.get("why"), None, now)
+        if b.get("why") == "target" and V["fresh"] and V["positions"]:   # held back (the firm's news window): the loss lines still close it
+            self.day_tick(c, A, V, now)
+            read = R.guardRead(c, st, {"bal": V["bal"], "eq": V["eq"], "fresh": True}, now)
+            j = R.guardJudge(c, {**st, "blocked": None}, read, self.mem.get(cid), now); self.mem[cid] = j["mem"]
+            if j["act"] in ("daily", "max"):
+                self.note(cid, "%s at %s: closing the trades held for the news window" % (WHY[j["act"]], usd(read["eq"]))); self.close_all(c, j["act"], None, now)
+            elif j["mem"].get("lossAt") == now and again:
+                try: self.pnl(int(c["acctId"]))
+                except Exception: return
+                return self.judge(c, now, False)
 
     def close_all(self, c, why, only, now):
         """every 2111 / 2108 sent in one burst, then the book is read again → {closed, left, held}"""
@@ -603,7 +643,8 @@ class Guard:
         except Exception as e:
             self.down(A["sock"]); res = [(False, CtError(str(e)))] * len(jobs)
         for (k, it, _, _), (good, r) in zip(jobs, res):
-            if good or gone(r): out["closed"].append(it)
+            if good and rejected(r): out["left"].append({**it, "err": "cTrader rejected the close" + (" (%s)" % r.get("errorCode") if r.get("errorCode") else ""), "code": r.get("errorCode")})
+            elif good or gone(r): out["closed"].append(it)
             else: out["left"].append({**it, "err": str(r), "code": getattr(r, "code", None)})
         for x in out["closed"]: self.note(cid, "%s %s (%s)" % ("Closed" if "positionId" in x else "Cancelled", x["sym"], why))
         for x in out["left"]: self.note(cid, "Couldn't close %s: %s" % (x["sym"], x["err"]))

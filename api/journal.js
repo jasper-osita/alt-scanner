@@ -112,6 +112,10 @@ module.exports = async (req, res) => {
         for (const [id, f0] of Object.entries(p.state)) {
           if (!obj(f0)) continue;
           const f = keepState(cur[id], f0, ofRule(rules[id]));
+          if (obj(f.warned)) {                                           // the 80% heads-ups already given: both guards', the latest six
+            const all = { ...(obj(cur[id]) && obj(cur[id].warned) ? cur[id].warned : {}), ...f.warned };
+            f.warned = Object.fromEntries(Object.keys(all).sort().slice(-6).map(k => [k, all[k]]));
+          }
           if (Array.isArray(f.hits)) {                                   // hits: one per id, whoever wrote it first
             const seen = new Map(((obj(cur[id]) && Array.isArray(cur[id].hits)) ? cur[id].hits : []).filter(obj).map(h => [h.id, h]));
             f.hits.filter(h => obj(h) && h.id && !seen.has(h.id)).forEach(h => seen.set(h.id, h));

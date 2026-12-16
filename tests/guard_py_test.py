@@ -63,7 +63,7 @@ class FakeCt:
     """answers like tests/mock.py's account handler: two accounts, settable balance and P&L, records every request (2111/2108 too)"""
     def __init__(self):
         self.list = [{"ctidTraderAccountId": 111, "isLive": False, "traderLogin": 900111}, {"ctidTraderAccountId": 222, "isLive": False, "traderLogin": 900222}]
-        self.acct = {a: {"bal": 10000000, "pos": [], "ord": [], "pnl": {}, "seq": [], "fail": {}} for a in (111, 222)}
+        self.acct = {a: {"bal": 10000000, "pos": [], "ord": [], "pnl": {}, "seq": [], "fail": {}, "reject": set(), "deals": [], "nobal": False} for a in (111, 222)}
         self.scope, self.log, self.trace, self.socks = "SCOPE_TRADE", [], [], []
     def factory(self, host): w = FakeWs(self, host); self.socks.append(w); return w
     def add_pos(self, aid, pid, lots=0.01, side=1, price=1.1, open_ms=None, pnl=0.0, push=False):
@@ -86,16 +86,18 @@ class FakeCt:
         if t == 2102: return R(2103, {"ctidTraderAccountId": aid})
         if t == 2114: return R(2115, {"ctidTraderAccountId": aid, "symbol": [{"symbolId": 1, "symbolName": "EURUSD"}, {"symbolId": 2, "symbolName": "XAUUSD"}]})
         if t == 2116: return R(2117, {"ctidTraderAccountId": aid, "symbol": [{"symbolId": s, "lotSize": 10000000, "digits": 5} for s in p.get("symbolId", [])]})
-        if t == 2121: return R(2122, {"ctidTraderAccountId": aid, "trader": {"ctidTraderAccountId": aid, "balance": A["bal"], "moneyDigits": 2}})
+        if t == 2121: return R(2122, {"ctidTraderAccountId": aid, "trader": {"ctidTraderAccountId": aid, "moneyDigits": 2, **({} if A["nobal"] else {"balance": A["bal"]})}})
         if t == 2124: return R(2125, {"ctidTraderAccountId": aid, "position": A["pos"], "order": A["ord"]})
         if t == 2127: return R(2128, {})
-        if t == 2133: return R(2134, {"ctidTraderAccountId": aid, "deal": [], "hasMore": False})
+        if t == 2133: return R(2134, {"ctidTraderAccountId": aid, "deal": [d for d in A["deals"] if p["fromTimestamp"] <= d["executionTimestamp"] <= p["toTimestamp"]], "hasMore": False})
         if t == 2187:
             if A["seq"]: A["pnl"].update(A["seq"].pop(0))
             return R(2188, {"ctidTraderAccountId": aid, "moneyDigits": 2, "positionUnrealizedPnL": [{"positionId": x["positionId"], "grossUnrealizedPnL": round(A["pnl"].get(x["positionId"], 0) * 100),
                                                                                                     "netUnrealizedPnL": round(A["pnl"].get(x["positionId"], 0) * 100)} for x in A["pos"]]})
         if t == 2111:
             pid = p.get("positionId")
+            if pid in A["reject"]:
+                A["reject"].discard(pid); return R(2126, {"ctidTraderAccountId": aid, "executionType": "ORDER_REJECTED", "errorCode": "MARKET_CLOSED"})
             if str(pid) in A["fail"]:
                 code = A["fail"].pop(str(pid))
                 if code == "POSITION_NOT_FOUND": A["pos"] = [x for x in A["pos"] if x["positionId"] != pid]
@@ -343,5 +345,83 @@ def server_no_guard():
     out = subprocess.run([sys.executable, "-c", code], cwd=d, capture_output=True, text=True, timeout=30)
     assert "imported True" in out.stdout, (out.stdout, out.stderr[-400:])
 eng("PY_SERVER_NO_GUARD", server_no_guard)
+
+# ---- the final review's minor findings
+def gone_narrow():
+    import guard as G
+    E = G.CtError
+    got = [G.gone(E("Position not found", "POSITION_NOT_FOUND")), G.gone(E("ORDER_NOT_FOUND", "ORDER_NOT_FOUND")),
+           G.gone(E("Trading account not found", "TRADING_ACCOUNT_NOT_FOUND")), G.gone(E("Symbol not found", "SYMBOL_NOT_FOUND"))]
+    assert got == [True, True, False, False], got
+eng("PY_GONE_NARROW", gone_narrow)
+
+def bal_missing():
+    r = Rig(); r.step(); r.ct.acct[111]["nobal"] = True; r.g.bal(111)
+    assert r.g.acct[111]["bal"] == 100000, r.g.acct[111]["bal"]
+eng("PY_BAL_MISSING", bal_missing)
+
+def rejected():
+    r = Rig(); r.ct.add_pos(111, 1, pnl=8100); r.ct.acct[111]["reject"].add(1); r.step(); r.step(1)
+    txt = " | ".join(l["text"] for l in r.g.log)
+    assert "Couldn't close EURUSD" in txt and "Closed EURUSD" not in txt, txt
+eng("PY_REJECTED", rejected)
+
+def mx_quiet():
+    r = Rig({"c1": CH(venue="mx", acctId=None)}); r.step(); r.step(1, 35)
+    s = r.g.status_of(r.g.ch("c1")); txt = " | ".join(l["text"] for l in r.g.log)
+    assert not s.startswith("not watching") and "not watching" not in txt, (s, txt)
+eng("PY_MX_QUIET", mx_quiet)
+
+def warn_persist():
+    r = Rig(); r.ct.add_pos(111, 1, pnl=-3300); r.step(); r.step(1, 7)
+    n1 = sum("daily loss limit at" in l["text"] for l in r.g.log); w = (r.site.state.get("c1") or {}).get("warned")
+    r2 = Rig(state=json.loads(json.dumps(r.site.state))); r2.ct.add_pos(111, 1, pnl=-3300); r2.step(); r2.step(1, 3)
+    n2 = sum("daily loss limit at" in l["text"] for l in r2.g.log)
+    assert n1 == 1 and w and n2 == 0, (n1, w, n2)
+eng("PY_WARN_PERSIST", warn_persist)
+
+def stale_block():
+    r = Rig(state={"c1": {"blocked": {"why": "daily", "until": (T0 + 3600) * 1000, "at": T0 * 1000 - 60000}}}); r.step(); r.step(1)
+    r.site.state["c1"].update(blocked=None, lift=T0 * 1000)               # lifted from another device; the rev move hasn't been read yet
+    r.ct.add_pos(111, 9, pnl=-5, open_ms=T0 * 1000, push=True); r.step(1); r.step(1)
+    assert not r.ct.sent(2111) and not r.g.state["c1"].get("blocked"), (r.ct.sent(2111), r.g.state["c1"].get("blocked"))
+eng("PY_STALE_BLOCK", stale_block)
+
+def block_stands():
+    r = Rig(state={"c1": {"blocked": {"why": "daily", "until": (T0 + 3600) * 1000, "at": T0 * 1000 - 60000}}}); r.step(); r.step(1)
+    r.site.state["c1"]["blocked"] = None                                   # the store lost it (no unblock, no next phase): the block stands
+    r.ct.add_pos(111, 9, pnl=-5, open_ms=T0 * 1000, push=True); r.step(1); r.step(1)
+    assert [p["positionId"] for p in r.ct.sent(2111)] == [9] and r.g.state["c1"].get("blocked"), (r.ct.sent(2111), r.g.state["c1"])
+eng("PY_BLOCK_STANDS", block_stands)
+
+def held_loss():
+    wins = [{"from": T0 * 1000 - 60000, "to": T0 * 1000 + 3600000, "ccys": ["EUR", "USD"], "title": "CPI"}]
+    news = [{"kind": "newsBan", "value": {"mins": 2, "closeBanned": True}, "enforce": "block"}]
+    r = Rig({"c1": CH(extras=news)}, {"c1": {"blocked": {"why": "target", "until": "nextPhase", "at": T0 * 1000 - 60000}, "newsWin": wins}})
+    r.ct.add_pos(111, 1, pnl=10); r.step(); r.step(1, 3)
+    assert not r.ct.sent(2111), "held for the news window"
+    r.ct.acct[111]["seq"] = [{1: -3990}, {1: -3995}, {1: -3995}]; r.step(2); r.step(0.2)
+    assert len(r.ct.sent(2111)) == 1, "a loss line closes it anyway: %s" % r.ct.sent(2111)
+eng("PY_HELD_LOSS", held_loss)
+
+def early_done():
+    import guard_rules as GR
+    def pair(pid, days, did):
+        at = T0 * 1000 - days * 86400000
+        return [{"dealId": did, "positionId": pid, "symbolId": 1, "volume": 100000, "tradeSide": 1, "executionTimestamp": at - 60000},
+                {"dealId": did + 1, "positionId": pid, "symbolId": 1, "volume": 100000, "tradeSide": 2, "executionTimestamp": at,
+                 "closePositionDetail": {"grossProfit": 1000, "swap": 0, "commission": 0, "closedVolume": 100000, "moneyDigits": 2}}]
+    st = {"c1": {"blocked": {"why": "target", "until": "nextPhase", "at": T0 * 1000 - 4 * 86400000, "early": {"from": GR.guardDayKey(CH(), T0 * 1000)}}}}
+    r = Rig({"c1": CH(minDays=3)}, st); r.ct.acct[111]["bal"] = 10820000
+    r.ct.acct[111]["deals"] = pair(81, 1, 801) + pair(82, 2, 811) + pair(83, 3, 821)
+    r.ct.add_pos(111, 1, lots=0.01, open_ms=T0 * 1000); r.step(); r.step(1); r.step(1)
+    b = r.site.state["c1"]["blocked"]
+    assert b and b["why"] == "target" and not b.get("early") and [p["positionId"] for p in r.ct.sent(2111)] == [1], (b, r.ct.sent(2111))
+eng("PY_EARLY_DONE", early_done)
+
+def rehit_id():
+    r = Rig(state={"c1": {"lift": 1797320000000}}); r.ct.add_pos(111, 1, pnl=8100); r.step(); r.step(1)
+    h = r.site.state["c1"]["hits"]; assert len(h) == 1 and h[0]["id"].endswith(":1797320000000"), h
+eng("PY_REHIT_ID", rehit_id)
 
 sys.exit(1 if fails else 0)

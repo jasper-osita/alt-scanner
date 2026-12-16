@@ -205,7 +205,7 @@ async def ct_drop(aid):
                 try: await w.close()
                 except Exception: pass
 def ct_acct(aid, balance=10000000):
-    CT_ACCTS[aid] = {"pos": [], "ord": [], "log": CT_TRADE["log"], "deals": [], "balance": balance, "pnl": {}, "fail": {}}; return CT_ACCTS[aid]
+    CT_ACCTS[aid] = {"pos": [], "ord": [], "log": CT_TRADE["log"], "deals": [], "balance": balance, "pnl": {}, "fail": {}, "reject": {}}; return CT_ACCTS[aid]
 def ct_store(aid):
     try: return CT_ACCTS.get(int(aid)) or CT_TRADE
     except Exception: return CT_TRADE
@@ -287,6 +287,8 @@ def ct_handler(opts):
             # ---- trading (Trade page) ----
             if t in (2106, 2124, 2187, 2111, 2110, 2108, 2109, 2133): CT_TRADE["log"].append((t, dict(p)))
             S = ct_store(p.get("ctidTraderAccountId", 4242))
+            if t == 2111 and str(p.get("positionId")) in S.get("reject", {}):     # cTrader answers the close with a rejected execution (the trade stays open)
+                S["reject"].pop(str(p.get("positionId"))); return reply(2126, {"ctidTraderAccountId": p.get("ctidTraderAccountId"), "executionType": 7, "errorCode": "MARKET_CLOSED"})
             if t in (2111, 2108) and str(p.get("positionId", p.get("orderId"))) in S.get("fail", {}):
                 code = S["fail"].pop(str(p.get("positionId", p.get("orderId"))))
                 if code == "POSITION_NOT_FOUND": S["pos"] = [x for x in S["pos"] if x["positionId"] != int(p.get("positionId"))]     # the other guard closed it first
@@ -678,6 +680,8 @@ async def route_journal(ctx, st):
             for k, f in (p.get("state") or {}).items():
                 r = G["rules"].get(k); of = ("%s:%s" % ("mx" if r.get("venue") == "mx" else r.get("acctId"), r.get("start"))) if isinstance(r, dict) else None
                 f = _keep_state(G["state"].get(k), dict(f), of)      # like api/journal.js keepState (core guardKeepState)
+                if isinstance(f.get("warned"), dict):                # like api/journal.js: both guards' heads-ups, the latest six
+                    allw = {**((G["state"].get(k) or {}).get("warned") or {}), **f["warned"]}; f["warned"] = {x: allw[x] for x in sorted(allw)[-6:]}
                 if isinstance(f.get("hits"), list):
                     have = {h.get("id"): h for h in (G["state"].get(k) or {}).get("hits") or []}
                     for h in f["hits"]: have.setdefault(h.get("id"), h)

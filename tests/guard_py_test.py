@@ -284,4 +284,64 @@ def server_endpoints():
     finally: s.shutdown(); s.server_close(); G.GUARD = None
 eng("PY_SERVER_ENDPOINTS", server_endpoints)
 
+# ---- the final review's findings
+def spot(r, bid, sid=1, aid=111):
+    for w in r.ct.socks:
+        if not w.closed: w.q.append({"payloadType": 2131, "payload": {"ctidTraderAccountId": aid, "symbolId": sid, "bid": int(round(bid * 1e5)), "ask": int(round(bid * 1e5)) + 2}})
+def k_far():
+    r = Rig(); r.ct.add_pos(111, 1, lots=1, price=1.1, pnl=0); r.step()
+    r.ct.acct[111]["pnl"][1] = 30; spot(r, 1.1001); r.step(0.5)           # the broker priced 1.1003; the feed showed 1.1001: 3 points in, 2 off
+    r.ct.acct[111]["pnl"][1] = 310; spot(r, 1.1031); r.step(0.5); r.step(2.1)
+    spot(r, 1.1032); r.step(0.3)
+    A = r.g.acct[111]; v = r.g.eq(A) - A["bal"]
+    assert abs(v - 320) < 15, "live P&L %.2f, k %s" % (v, A["kOf"].get(1))
+eng("PY_K_FAR", k_far)
+
+def state_of_keep():
+    r = Rig(); r.ct.add_pos(111, 1, pnl=10); r.step(); r.step(6)
+    st = r.site.state["c1"]
+    assert (st.get("dayStart") or {}).get("of") == "111:100000" and (st.get("peak") or {}).get("of") == "111:100000", st
+    r.g.state["c1"]["peak"] = {"eodBal": 100000, "bal": 104000, "eq": 104000, "of": "111:100000"}       # the Mac's own, not sent yet
+    r.site.state["c1"]["peak"] = {"eodBal": 100000, "bal": 101000, "eq": 101000, "of": "111:100000"}
+    r.g.poke(); r.step(0.1)
+    assert r.g.state["c1"]["peak"]["bal"] == 104000, r.g.state["c1"]["peak"]
+    r.site.state["c1"]["peak"] = {"eodBal": 100000, "bal": 105000, "eq": 105000, "of": "111:100000"}
+    r.g.poke(); r.step(0.1)
+    assert r.g.state["c1"]["peak"]["bal"] == 105000, r.g.state["c1"]["peak"]
+eng("PY_STATE_KEEP", state_of_keep)
+
+def bestday_noclose():
+    r = Rig(state={"c1": {"blocked": {"why": "bestDay", "until": (T0 + 86400) * 1000, "at": T0 * 1000, "noClose": True}}}); r.ct.add_pos(111, 1, pnl=10)
+    r.ct.acct[111]["ord"].append({"orderId": 77, "orderType": 2, "tradeData": {"symbolId": 1, "volume": 100000, "tradeSide": 1}})
+    r.step(); r.step(1, 3)
+    assert not r.ct.sent(2111) and not r.ct.sent(2108), "best day blocks orders only: %s" % (r.ct.sent(2111) + r.ct.sent(2108))
+eng("PY_BESTDAY_NOCLOSE", bestday_noclose)
+
+def keep_orders():
+    r = Rig({"c1": CH(onHit={"cancelPending": False, "block": True, "bell": True})}); r.ct.add_pos(111, 1, pnl=8100)
+    r.ct.acct[111]["ord"].append({"orderId": 77, "orderType": 2, "tradeData": {"symbolId": 1, "volume": 100000, "tradeSide": 1}})
+    r.step(); r.step(1, 3)
+    assert len(r.ct.sent(2111)) == 1 and not r.ct.sent(2108), "'Cancel pending orders' off: %s / %s" % (r.ct.sent(2111), r.ct.sent(2108))
+eng("PY_KEEP_ORDERS", keep_orders)
+
+def slow_site():
+    r = Rig(); r.ct.add_pos(111, 1, pnl=10); r.step(); n = len(r.ct.socks)
+    http = r.site.http
+    def slow(url, body):
+        if body.get("action") == "guardBeat": r.clk.t += 35                 # the site took 35 s to answer the beat
+        return http(url, body)
+    r.g.http = slow; r.step(31); r.step(0.1); r.step(0.1)
+    assert len(r.ct.socks) == n and r.g.status_of(r.g.ch("c1")) == "watching", "a slow site isn't a dead socket: %d sockets" % len(r.ct.socks)
+eng("PY_SLOW_SITE", slow_site)
+
+def server_no_guard():
+    import subprocess
+    d = tempfile.mkdtemp(prefix="gdsrv-"); root = os.path.dirname(HERE)
+    shutil.copy(os.path.join(root, "server.py"), d)
+    open(os.path.join(d, "guard.py"), "w").write("raise SyntaxError('a broken push')\n")
+    code = "import sys; sys.argv=['server.py']; sys.path.insert(0, %r); import server; print('imported', server.guard is None)" % d
+    out = subprocess.run([sys.executable, "-c", code], cwd=d, capture_output=True, text=True, timeout=30)
+    assert "imported True" in out.stdout, (out.stdout, out.stderr[-400:])
+eng("PY_SERVER_NO_GUARD", server_no_guard)
+
 sys.exit(1 if fails else 0)

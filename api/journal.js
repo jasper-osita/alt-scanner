@@ -32,6 +32,20 @@ const mergeMap = (map, items, now) => {
   return next;
 };
 
+function keepState(cur, f, of) {                           // the same rule as core guardKeepState (index.html): peaks only rise, an exact day start beats an estimate, the first one stays, another account's figures are dropped
+  const out = { ...f }, c = obj(cur) ? cur : {};
+  for (const k of ["peak", "dayStart"]) {
+    if (!(k in out) || !obj(out[k])) continue;
+    const v = out[k], was = c[k];
+    if (of && v.of && v.of !== of) { delete out[k]; continue; }
+    if (!obj(was) || (of && was.of && was.of !== of) || (v.of && was.of && v.of !== was.of)) continue;
+    if (k === "peak") out[k] = { ...v, eodBal: Math.max(+was.eodBal || 0, +v.eodBal || 0), bal: Math.max(+was.bal || 0, +v.bal || 0), eq: Math.max(+was.eq || 0, +v.eq || 0) };
+    else if (String(was.key) > String(v.key) || (String(was.key) === String(v.key) && !(was.approx && !v.approx))) out[k] = was;
+  }
+  return out;
+}
+const ofRule = r => obj(r) ? `${r.venue === "mx" ? "mx" : r.acctId}:${r.start}` : null;   // which account and start a challenge's figures belong to
+
 async function getGen(S) { const g = (await S.read("auth/gen.json")).v; return obj(g) ? +g.gen || 0 : 0; }
 
 module.exports = async (req, res) => {
@@ -92,10 +106,12 @@ module.exports = async (req, res) => {
     }
     if (p.action === "guardState") {
       if (!obj(p.state)) return send(400, { error: "Send the state to change." });
+      const g = (await S.read("guard.json")).v, rules = obj(g) ? strip(g) : {};
       const now = Date.now(), done = await S.change("guard-state.json", v => {
         const cur = obj(v) ? strip(v) : {}, items = {};
-        for (const [id, f] of Object.entries(p.state)) {
-          if (!obj(f)) continue;
+        for (const [id, f0] of Object.entries(p.state)) {
+          if (!obj(f0)) continue;
+          const f = keepState(cur[id], f0, ofRule(rules[id]));
           if (Array.isArray(f.hits)) {                                   // hits: one per id, whoever wrote it first
             const seen = new Map(((obj(cur[id]) && Array.isArray(cur[id].hits)) ? cur[id].hits : []).filter(obj).map(h => [h.id, h]));
             f.hits.filter(h => obj(h) && h.id && !seen.has(h.id)).forEach(h => seen.set(h.id, h));

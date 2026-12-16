@@ -4,7 +4,10 @@ import http.server, socketserver, sys, os, json, urllib.request, urllib.error, u
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8787
 ROOT = os.path.dirname(os.path.abspath(__file__))
 import re
-sys.path.insert(0, ROOT); import guard                  # the always-on challenge guard (guard.py, guard_rules.py)
+sys.path.insert(0, ROOT)
+try: import guard                                       # the always-on challenge guard (guard.py, guard_rules.py)
+except Exception as e:                                  # a broken guard never takes the app (and its auto-update) down with it
+    guard = None; print("challenge guard not loaded:", e, flush=True)
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
        "img-src 'self' data: https://s3-symbol-logo.tradingview.com; "
        "connect-src 'self' https://fapi.binance.com https://api.binance.com https://data-api.binance.vision https://api.bybit.com https://api.bytick.com https://contract.mexc.com https://api.mexc.com https://api.coingecko.com https://api.alternative.me https://api.telegram.org https://api.github.com https://*.vercel.app https://gist.githubusercontent.com https://openapi.ctrader.com wss://fstream.binance.com wss://stream.binance.com:9443 wss://data-stream.binance.vision wss://stream.bybit.com wss://contract.mexc.com wss://live.ctraderapi.com:5036 wss://demo.ctraderapi.com:5036; "
@@ -169,6 +172,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # The always-on challenge guard (guard.py): pages served by this Mac app only. Setup saves the site and the
         # session token in ~/.finder-guard.json (mode 600); nothing here ever answers with a token or a cTrader value.
         if not self.local_only(): return
+        if guard is None: return self.guard_reply(503, {"error": "The always-on guard didn't load on this Mac."})
         if path == "/guard/poke": guard.poke(); return self.guard_reply(204)
         if path == "/guard/off": guard.off(); return self.guard_reply(204)
         try:
@@ -182,6 +186,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0] == "/guard/status":
             if not self.local_only(): return
+            if guard is None: return self.guard_reply(503, {"error": "The always-on guard didn't load on this Mac."})
             return self.guard_reply(200, guard.status())
         if self.path.startswith("/proxy/mexc-priv/"): return self.relay_mexc_private("GET")
         if self.path.startswith("/proxy/bybit/"):
@@ -295,6 +300,6 @@ class Server(socketserver.ThreadingMixIn, socketserver.TCPServer):
     allow_reuse_address = True; daemon_threads = True
 if __name__ == "__main__":
     threading.Thread(target=auto_update_loop, daemon=True).start()
-    threading.Thread(target=guard.start, daemon=True).start()          # the always-on challenge guard (idles until set up from The Finder)
+    if guard: threading.Thread(target=guard.start, daemon=True).start()          # the always-on challenge guard (idles until set up from The Finder)
     with Server(("127.0.0.1", PORT), Handler) as s:       # 127.0.0.1 only: nothing outside this Mac can reach it
         s.serve_forever()

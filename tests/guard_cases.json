@@ -3898,5 +3898,345 @@
 ]
 ],
 "want": false
+},
+{
+"name": "LIVE_PNL_ANCHORED",
+"fn": "guardLivePnl",
+"args": [
+{
+"side": 1,
+"units": 100000,
+"entry": 1.1
+},
+{
+"gross": 500,
+"net": 493,
+"px": 1.105,
+"k": 3
+},
+{
+"bid": 1.1051,
+"ask": 1.1052
+}
+],
+"want": 523
+},
+{
+"name": "KEEP_PEAK_MAX",
+"fn": "guardKeepState",
+"args": [
+{
+"peak": {
+"eodBal": 100000,
+"bal": 103000,
+"eq": 103500,
+"of": "4242:100000"
+}
+},
+{
+"peak": {
+"eodBal": 100000,
+"bal": 102000,
+"eq": 102000,
+"of": "4242:100000"
+}
+},
+"4242:100000"
+],
+"want": {
+"peak": {
+"eodBal": 100000,
+"bal": 103000,
+"eq": 103500,
+"of": "4242:100000"
+}
+}
+},
+{
+"name": "KEEP_PEAK_RESET",
+"fn": "guardKeepState",
+"args": [
+{
+"peak": {
+"eodBal": 100000,
+"bal": 103000,
+"eq": 103500,
+"of": "4242:100000"
+}
+},
+{
+"peak": null,
+"dayStart": null,
+"blocked": null
+},
+"4242:100000"
+],
+"want": {
+"peak": null,
+"dayStart": null,
+"blocked": null
+}
+},
+{
+"name": "KEEP_OLD_ACCT",
+"fn": "guardKeepState",
+"args": [
+{},
+{
+"peak": {
+"eodBal": 108000,
+"bal": 108000,
+"eq": 108000,
+"of": "4242:100000"
+},
+"blocked": null
+},
+"5555:100000"
+],
+"want": {
+"blocked": null
+}
+},
+{
+"name": "KEEP_NEW_ACCT_WINS",
+"fn": "guardKeepState",
+"args": [
+{
+"peak": {
+"eodBal": 108000,
+"bal": 108000,
+"eq": 108000,
+"of": "4242:100000"
+}
+},
+{
+"peak": {
+"eodBal": 100000,
+"bal": 100000,
+"eq": 100000,
+"of": "5555:100000"
+}
+},
+"5555:100000"
+],
+"want": {
+"peak": {
+"eodBal": 100000,
+"bal": 100000,
+"eq": 100000,
+"of": "5555:100000"
+}
+}
+},
+{
+"name": "KEEP_DAY_EXACT",
+"fn": "guardKeepState",
+"args": [
+{
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 100000,
+"equity": 100500,
+"approx": false,
+"of": "4242:100000"
+}
+},
+{
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 97500,
+"equity": 97500,
+"approx": true,
+"of": "4242:100000"
+}
+},
+"4242:100000"
+],
+"want": {
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 100000,
+"equity": 100500,
+"approx": false,
+"of": "4242:100000"
+}
+}
+},
+{
+"name": "KEEP_DAY_FIRST",
+"fn": "guardKeepState",
+"args": [
+{
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 100000,
+"equity": 100500,
+"approx": false,
+"of": "4242:100000"
+}
+},
+{
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 100000,
+"equity": 100400,
+"approx": false,
+"of": "4242:100000"
+}
+},
+"4242:100000"
+],
+"want": {
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 100000,
+"equity": 100500,
+"approx": false,
+"of": "4242:100000"
+}
+}
+},
+{
+"name": "KEEP_DAY_EXACT_WINS",
+"fn": "guardKeepState",
+"args": [
+{
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 97500,
+"equity": 97500,
+"approx": true,
+"of": "4242:100000"
+}
+},
+{
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 100000,
+"equity": 100500,
+"approx": false,
+"of": "4242:100000"
+}
+},
+"4242:100000"
+],
+"want": {
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 100000,
+"equity": 100500,
+"approx": false,
+"of": "4242:100000"
+}
+}
+},
+{
+"name": "KEEP_DAY_NEWER",
+"fn": "guardKeepState",
+"args": [
+{
+"dayStart": {
+"key": "2026-12-15",
+"at": 1797328800000,
+"balance": 100000,
+"equity": 100000,
+"approx": false,
+"of": "4242:100000"
+}
+},
+{
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 99000,
+"equity": 99000,
+"approx": true,
+"of": "4242:100000"
+}
+},
+"4242:100000"
+],
+"want": {
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 99000,
+"equity": 99000,
+"approx": true,
+"of": "4242:100000"
+}
+}
+},
+{
+"name": "KEEP_DAY_OLDER",
+"fn": "guardKeepState",
+"args": [
+{
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 100000,
+"equity": 100000,
+"approx": false,
+"of": "4242:100000"
+}
+},
+{
+"dayStart": {
+"key": "2026-12-15",
+"at": 1797328800000,
+"balance": 99000,
+"equity": 99000,
+"approx": false,
+"of": "4242:100000"
+}
+},
+"4242:100000"
+],
+"want": {
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 100000,
+"equity": 100000,
+"approx": false,
+"of": "4242:100000"
+}
+}
+},
+{
+"name": "KEEP_NO_CUR",
+"fn": "guardKeepState",
+"args": [
+null,
+{
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 100000,
+"equity": 100000,
+"approx": false
+}
+},
+null
+],
+"want": {
+"dayStart": {
+"key": "2026-12-16",
+"at": 1797328800000,
+"balance": 100000,
+"equity": 100000,
+"approx": false
+}
+}
 }
 ]

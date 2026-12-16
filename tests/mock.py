@@ -20,6 +20,9 @@ TRADFI = {"XAU": "COMMODITY", "XAG": "COMMODITY", "XPT": "COMMODITY", "XPD": "CO
 TF_SYMS = [b + "USDT" for b in TRADFI]
 ALL_SYMS = COINS + TF_SYMS
 # drift per hour: BTC steady up, ETH stronger (phase-2-like), large caps mixed, memes hot, generics spread out
+def _keep_state(cur, f, of):
+    import sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import guard_rules; return guard_rules.guardKeepState(cur, f, of)
 def drift_of(base):
     if base == "BTC": return 0.00010
     if base == "ETH": return 0.00016
@@ -673,7 +676,8 @@ async def route_journal(ctx, st):
             G["rev"] += 1; return await send(200, {"ok": True, "rev": G["rev"]})
         if a == "guardState":
             for k, f in (p.get("state") or {}).items():
-                f = dict(f)
+                r = G["rules"].get(k); of = ("%s:%s" % ("mx" if r.get("venue") == "mx" else r.get("acctId"), r.get("start"))) if isinstance(r, dict) else None
+                f = _keep_state(G["state"].get(k), dict(f), of)      # like api/journal.js keepState (core guardKeepState)
                 if isinstance(f.get("hits"), list):
                     have = {h.get("id"): h for h in (G["state"].get(k) or {}).get("hits") or []}
                     for h in f["hits"]: have.setdefault(h.get("id"), h)

@@ -214,7 +214,7 @@ def urllib_post(url, body):
     q = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "TheFinder-guard/1.0"})
     try:
-        with urllib.request.urlopen(q, timeout=20) as r: code, raw = r.status, r.read()
+        with urllib.request.urlopen(q, timeout=8) as r: code, raw = r.status, r.read()   # short: the guard waits on the site between its socket reads
     except urllib.error.HTTPError as e: code, raw = e.code, e.read()
     try: return code, json.loads(raw or b"{}")
     except ValueError: return code, {}
@@ -231,6 +231,7 @@ class Guard:
         self.renewAt, self.renewFails = None, 0
         self.fri, self.put, self.putAt, self.unsaved = {}, {}, {}, {}
         self.reload, self.stopped, self.halt = False, False, False
+        self.stepEnd = None                                  # when the sockets were last read: time spent waiting on the site isn't socket silence
 
     def now(self):
         return int(self.clock() * 1000)
@@ -316,8 +317,10 @@ class Guard:
             self.rules, self.rev, self.loaded, self.getAt = j.get("rules") or {}, int(j.get("rev") or 0), True, now
             st = j.get("state") or {}
             for cid, f in self.unsaved.items(): st[cid] = {**(st.get(cid) or {}), **{k: v for k, v in f.items() if k != "hits"}}
-            for cid in list(self.state): self.state[cid] = st.get(cid) or {}
-            for cid, f in st.items(): self.state[cid] = f
+            old, self.state = self.state, {}
+            for cid in set(old) | set(st):
+                sv = st.get(cid) or {}; c = self.ch(cid)
+                self.state[cid] = {**sv, **best_of(sv, old.get(cid), of_ch(c) if c else None)}   # a better figure of this Mac's, not sent yet, stays
             self.err = None
         except ApiError as e: self.err = str(e)
         except Exception as e: self.err = "couldn't reach The Finder's site"
@@ -436,23 +439,30 @@ class Guard:
     def pnl(self, aid):
         """the broker's P&L per position (2187), stamped when asked"""
         A = self.acct[aid]; S = A["sock"]; sent = A["pnlSent"] = self.now()
+        seen = {p["positionId"]: dict(A["ticks"][p["symbolId"]]) for p in A["pos"] if A["ticks"].get(p["symbolId"])}   # the feed's price as the figure is asked for
         u = S.req(2187, {"ctidTraderAccountId": aid}); md = int(u["moneyDigits"]) if u.get("moneyDigits") is not None else A["md"]; snap = {}
         for x in u.get("positionUnrealizedPnL") or []:
             pid = int(x["positionId"]); p = next((q for q in A["pos"] if q["positionId"] == pid), None)
             gross = float(x.get("grossUnrealizedPnL") or 0) / 10 ** md
             net = float(x["netUnrealizedPnL"] if x.get("netUnrealizedPnL") is not None else x.get("grossUnrealizedPnL") or 0) / 10 ** md
-            snap[pid] = {"gross": gross, "net": net, "px": self.snap_px(A, p, gross) if p else None, "k": A["kOf"].get(pid), "at": sent}
+            snap[pid] = {"gross": gross, "net": net, "px": self.snap_px(A, p, gross, seen.get(pid)) if p else None, "k": A["kOf"].get(pid), "at": sent}
         A["snap"], A["pnlAt"] = snap, self.now()
 
-    def snap_px(self, A, p, gross):
-        """the price the broker's figure stands for: money per price unit (k) learnt from the tick, kept steady"""
-        t = A["ticks"].get(p["symbolId"]); tp = (t.get("bid") if p["side"] == 1 else t.get("ask")) if t else None; s = 1 if p["side"] == 1 else -1
-        k_new = gross / ((tp - p["entry"]) * p["units"] * s) if tp is not None and abs(tp - p["entry"]) > 1e-9 and gross and p["units"] else None
-        k0 = A["kOf"].get(p["positionId"]) or A["kSym"].get(p["symbolId"])
-        if k_new and k_new > 0 and (not k0 or 0.5 < k_new / k0 < 2): A["kOf"][p["positionId"]] = A["kSym"][p["symbolId"]] = k_new
-        elif k0 and not A["kOf"].get(p["positionId"]): A["kOf"][p["positionId"]] = k0
+    def snap_px(self, A, p, gross, t=None):
+        """the price the broker's figure was read at (the feed's, when asked) and money per price unit (k): learnt only far from the entry, the middle of the last five"""
+        s = 1 if p["side"] == 1 else -1
+        tp = (t.get("bid") if p["side"] == 1 else t.get("ask")) if t else None
+        sp = t["ask"] - t["bid"] if t and t.get("ask") is not None and t.get("bid") is not None and t["ask"] > t["bid"] else 0
+        far = tp is not None and abs(tp - p["entry"]) >= (20 * sp if sp > 0 else 5e-4 * abs(p["entry"]))
+        k_new = gross / ((tp - p["entry"]) * p["units"] * s) if far and gross and p["units"] else None
+        H = A.setdefault("kHist", {})
+        if k_new and k_new > 0:
+            h = H[p["positionId"]] = (H.get(p["positionId"]) or [])[-4:] + [k_new]
+            A["kOf"][p["positionId"]] = A["kSym"][p["symbolId"]] = sorted(h)[len(h) // 2]
+        elif not A["kOf"].get(p["positionId"]) and A["kSym"].get(p["symbolId"]): A["kOf"][p["positionId"]] = A["kSym"][p["symbolId"]]
         k = A["kOf"].get(p["positionId"])
-        return p["entry"] + gross / (k * p["units"] * s) if k and p["units"] else None
+        if not k or not p["units"]: return None                 # no k yet: the broker's figure is the read
+        return tp if tp is not None else p["entry"] + gross / (k * p["units"] * s)
 
     def deals(self, aid):
         """closed trades since the challenge started (2133, a week a request): trades for the rules, balance moves for the day start"""
@@ -567,7 +577,8 @@ class Guard:
             E = c.get("early") or {"lots": 0.01}; big = [o["orderId"] for o in V["orders"] if (o["lots"] or 0) > float(E.get("lots", 0.01)) + 1e-9]
             if big: self.close_all(c, "early", {"pos": [], "ord": big}, now)
             return
-        if V["positions"] or V["orders"]: self.close_all(c, b.get("why"), None, now)
+        if b.get("noClose"): return                              # best day: open trades stay
+        if V["positions"] or (V["orders"] and not keep_ord(c, b.get("why"))): self.close_all(c, b.get("why"), None, now)
 
     def close_all(self, c, why, only, now):
         """every 2111 / 2108 sent in one burst, then the book is read again → {closed, left, held}"""
@@ -581,7 +592,7 @@ class Guard:
         for p in A["pos"]:
             if (pick_p is None or p["positionId"] in pick_p) and ok("p%d" % p["positionId"]):
                 (out["held"] if R.guardNewsHold(c, now, p["sym"], why, wins) else ps).append(p)
-        os_ = [o for o in A["ord"] if (pick_o is None or o["orderId"] in pick_o) and ok("o%d" % o["orderId"])]
+        os_ = [] if keep_ord(c, why) else [o for o in A["ord"] if (pick_o is None or o["orderId"] in pick_o) and ok("o%d" % o["orderId"])]
         if why in ("friday", "early", "risk"):
             for p in ps + out["held"]: A["want"][p["positionId"]] = {"cid": cid, "why": why}     # closes that aren't a block keep trying by themselves
         if not ps and not os_: return out
@@ -605,10 +616,11 @@ class Guard:
     def day_tick(self, c, A, V, now):
         """each fresh read: a new firm day takes its starting balance (once the closed trades are in); the highs follow"""
         cid = c["id"]; st = self.state.setdefault(cid, {}); acct = {"bal": V["bal"], "eq": V["eq"]}; f = {}
-        if A["dealsAt"] and (not st.get("dayStart") or st["dayStart"].get("key") != R.guardDayKey(c, now)):
-            f["dayStart"] = st["dayStart"] = R.guardDayStart(c, st, acct, V["moves"], now)
+        if not st.get("dayStart") or st["dayStart"].get("key") != R.guardDayKey(c, now):
+            if A["dealsAt"] and A["dealsAt"] >= R.gdDayStartAt(c, now): f["dayStart"] = st["dayStart"] = {**R.guardDayStart(c, st, acct, V["moves"], now), "of": of_ch(c)}
+            else: A["dealsDirty"] = True                          # a new day: the closed trades read since the reset come first
         pk, o = R.guardPeak(c, st, acct, now), st.get("peak") or {}
-        if any(abs(float(o.get(k) or 0) - pk[k]) >= 0.01 for k in ("eodBal", "bal", "eq")): f["peak"] = st["peak"] = pk
+        if any(abs(float(o.get(k) or 0) - pk[k]) >= 0.01 for k in ("eodBal", "bal", "eq")): f["peak"] = st["peak"] = {**pk, "of": of_ch(c)}
         if f: self.put_state(cid, f, now)
 
     def friday(self, c, now):
@@ -626,6 +638,8 @@ class Guard:
     def step(self):
         now = self.now()
         if not self.token or not self.site: return
+        if self.stepEnd is not None and now - self.stepEnd > 5000:      # this pass started late (the site was slow): the sockets weren't being read meanwhile
+            for S in self.sess.values(): S.lastAt += now - self.stepEnd
         if self.renewAt is None: self.renewAt = now
         self.read_rules(now)
         for cid in list(self.unsaved): self.flush_state(cid)
@@ -656,6 +670,7 @@ class Guard:
                 S.err = str(e); self.down(S)
             except CtError as e:
                 S.err = str(e)
+        self.stepEnd = self.now()                                # the sockets were last read here; what follows waits on the site
         for c in self.chs():
             s = self.status_of(c)
             if s.startswith("not watching"):
@@ -732,6 +747,27 @@ class Guard:
 
 def side(v):
     return 2 if str(v) in ("2", "SELL") else 1
+
+
+def of_ch(c):
+    """which account and start a day start or peak belongs to (as The Finder writes it)"""
+    return "%s:%s" % ("mx" if c.get("venue") == "mx" else R._js_str(c.get("acctId")), R._js_str(c.get("start")))
+
+
+def keep_ord(c, why):
+    """'Cancel pending orders' off: a limit closes trades only"""
+    return why in ("target", "daily", "max", "bestDay") and (c.get("onHit") or {}).get("cancelPending") is False
+
+
+def best_of(sv, lo, of):
+    """the better of the store's and this Mac's day start and peak (core guardKeepState)"""
+    sv = sv if isinstance(sv, dict) else {}
+    mine = {k: lo[k] for k in ("peak", "dayStart") if isinstance(lo, dict) and isinstance(lo.get(k), dict)}
+    out, r = R.guardKeepState(sv, mine, of), {}
+    for k in ("peak", "dayStart"):
+        v = out[k] if k in out else sv.get(k)
+        if isinstance(v, dict) and (not of or not v.get("of") or v.get("of") == of): r[k] = v
+    return r
 
 
 # ---------------------------------------------------------------- what server.py calls

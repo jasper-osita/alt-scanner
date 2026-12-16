@@ -410,7 +410,136 @@ async def part4(b):
           ok and absent and len(posts) == 1 and posts[0].get("token") == "test-token" and str(posts[0].get("site", "")).startswith("http"), [ok, absent, posts])
     await ctx.close()
 
-PARTS = {"part1": part1, "part2a": part2a, "part2b": part2b, "part2c": part2c, "part2d": part2d, "part3": part3, "part4": part4}
+# ---------------- part 5: the final review's findings ----------------
+OF = "4242:100000"
+async def part5a(b):
+    print("5a) Reads: money per price unit, a fill mid-read, closes made while away, the shared day start and peak")
+    reset_ct(); CT_TRADE["follow"] = True; CT_PX[1] = (110000, 110002); CT_PX[2] = (127000, 127002)
+    CT_TRADE["pos"] = [POS(9101, 1, 10000000, 1, 1.1)]
+    ctx, pg, jst = await open_app(b, {"c1": chal("c1", 4242, minDays=0)})
+    E = pg.evaluate
+    ok = await wait(pg, "() => typeof gdAcct === 'function' && gdAcct(4242).fresh && GD.acct[4242].pos.length === 1 && GD.acct[4242].dealsAt > 0", 30)
+    # K_MISMATCH: the feed's price at the broker's figure is off by 2 points while the trade is 3 points in → k must not lock in at 3×
+    tick(1, 1.10010, glitch=True); await asyncio.sleep(0.6)
+    CT_PX[1] = (110030, 110032); await E("() => gdPnl(4242)"); await asyncio.sleep(0.6)
+    tick(1, 1.1031); await asyncio.sleep(2.6); tick(1, 1.1032); await asyncio.sleep(0.4)
+    r = await E("() => [gdAcct(4242).eq - GD.acct[4242].bal, GD.acct[4242].kOf[9101]]")
+    check("K_MISMATCH: a k learnt from a price 2 points off doesn't stick: the live P&L follows the broker", ok and r[0] is not None and abs(r[0] - 320) < 15, r)
+    # STATE_OF: the day start and peak the Finder writes say which account they belong to
+    await asyncio.sleep(6)
+    sv = jst["guard"]["state"].get("c1") or {}
+    check("STATE_OF: day start and peak are written with their account", (sv.get("dayStart") or {}).get("of") == OF and (sv.get("peak") or {}).get("of") == OF, [sv.get("dayStart"), sv.get("peak")])
+    # ADOPT_PEAK: the Mac saw a higher peak; the Finder takes it on its next read of the store
+    jst["guard"]["state"]["c1"]["peak"] = {"eodBal": 100000, "bal": 103000, "eq": 103000, "of": OF}
+    await E("() => gdMacWatch()"); await asyncio.sleep(0.5)
+    r = await E("() => (GD.state.c1.peak || {}).bal")
+    check("ADOPT_PEAK: a higher peak in the store is taken by the Finder", r == 103000, r)
+    await ctx.close()
+    reset_ct(); CT_TRADE["follow"] = True; CT_PX[1] = (110000, 110002); CT_PX[2] = (127000, 127002); CT_TRADE["pos"] = [POS(9101, 1, 10000000, 1, 1.1)]
+    ctx, pg, jst = await open_app(b, {"c1": chal("c1", 4242, minDays=0)})
+    E = pg.evaluate
+    ok = await wait(pg, "() => typeof gdAcct === 'function' && gdAcct(4242).fresh && GD.acct[4242].pos.length === 1 && GD.acct[4242].dealsAt > 0", 30)
+    # SYNC_NO_FALSE_TARGET: a loser's stop fills; the book answers, the balance is late; a winner's tick in the gap mustn't read as the target
+    CT_TRADE["pos"].append(POS(9102, 2, 10000000, 1, 1.27)); ct_push(2126, {"ctidTraderAccountId": 4242, "executionType": 3, "position": POS(9102, 2, 10000000, 1, 1.27)})
+    tick(2, 1.2500); tick(1, 1.1700)
+    ok = await wait(pg, "() => gdAcct(4242).fresh && GD.acct[4242].pos.length === 2 && Math.abs(gdAcct(4242).eq - 105000) < 20", 10)
+    CT_TRADE["hold2121"] = True; CT_TRADE["pos"] = [x for x in CT_TRADE["pos"] if x["positionId"] != 9102]; CT_TRADE["balance"] = 9800000
+    ct_push(2126, {"ctidTraderAccountId": 4242, "executionType": 3, "position": {**POS(9102, 2, 10000000, 1, 1.27), "positionStatus": 2},
+                   "deal": {"dealId": 990, "positionId": 9102, "closePositionDetail": {"grossProfit": -200000, "balance": 9800000, "moneyDigits": 2}}})
+    await asyncio.sleep(0.9); tick(1, 1.1810); await asyncio.sleep(1.5)
+    r1 = [9101 in IDS(2111, "positionId"), await E("() => !!(GD.state.c1 || {}).blocked")]
+    ct_release(4242); await asyncio.sleep(1.5)
+    r2 = await E("() => [!!(GD.state.c1 || {}).blocked, gdAcct(4242).fresh, gdAcct(4242).eq]")
+    check("SYNC_NO_FALSE_TARGET: between the book and the balance nothing is judged; no false target", ok and r1 == [False, False] and r2[0] is False and r2[1] and abs(r2[2] - 106100) < 20, [ok, r1, r2])
+    await ctx.close()
+    reset_ct(); CT_TRADE["follow"] = True; CT_PX[1] = (110000, 110002); CT_PX[2] = (127000, 127002); CT_TRADE["pos"] = [POS(9101, 1, 10000000, 1, 1.1)]
+    ctx, pg, jst = await open_app(b, {"c1": chal("c1", 4242, minDays=0)})
+    E = pg.evaluate
+    ok = await wait(pg, "() => typeof gdAcct === 'function' && gdAcct(4242).fresh && GD.acct[4242].pos.length === 1 && GD.acct[4242].dealsAt > 0", 30)
+    # RECONNECT_DEALS: away (socket down) while a trade closed at a $2,500 loss; back on a new firm day → the day start counts it
+    CT_TRADE["hold2121"] = True
+    at = max(await E("() => gdDayStartAt(gdCh('c1'), Date.now())") + 1000, NOW() - 60000)
+    CT_TRADE["deals"] += [{"dealId": 991, "positionId": 9301, "symbolId": 1, "volume": 1000000, "tradeSide": 1, "executionPrice": 1.1, "executionTimestamp": at - 500},
+                          {"dealId": 992, "positionId": 9301, "symbolId": 1, "volume": 1000000, "tradeSide": 2, "executionPrice": 1.075, "executionTimestamp": at,
+                           "closePositionDetail": {"entryPrice": 1.1, "grossProfit": -250000, "swap": 0, "commission": 0, "balance": 9750000, "closedVolume": 1000000, "moneyDigits": 2}}]
+    CT_TRADE["balance"] = 9750000
+    await ct_drop(4242)
+    await E("() => { GD.state.c1 = { ...(GD.state.c1 || {}), dayStart: { key: '2000-01-01', at: 0, balance: 1, equity: 1 } }; }")
+    ok = await wait(pg, "() => GD.sock[false] && GD.sock[false].state === 'ready' && GD.acct[4242] && GD.acct[4242].pos.length === 1", 20)
+    await asyncio.sleep(1.5); ct_release(4242)
+    ok2 = await wait(pg, "() => gdAcct(4242).fresh && (GD.state.c1.dayStart || {}).key !== '2000-01-01'", 15)
+    r = await E("() => GD.state.c1.dayStart")
+    check("RECONNECT_DEALS: after a reconnect the closed trades are read again before the day start is taken", ok and ok2 and abs(r["balance"] - 100000) < 0.01, [ok, ok2, r])
+    await ctx.close()
+
+def deal_pair(pid, days_ago, net_cents, did):
+    at = NOW() - days_ago * 864 * 10**5
+    return [{"dealId": did, "positionId": pid, "symbolId": 1, "volume": 1000000, "tradeSide": 1, "executionPrice": 1.1, "executionTimestamp": at - 60000},
+            {"dealId": did + 1, "positionId": pid, "symbolId": 1, "volume": 1000000, "tradeSide": 2, "executionPrice": 1.11, "executionTimestamp": at,
+             "closePositionDetail": {"entryPrice": 1.1, "grossProfit": net_cents, "swap": 0, "commission": 0, "balance": 10000000, "closedVolume": 1000000, "moneyDigits": 2}}]
+
+async def part5b(b):
+    print("5b) Best day, the 'when a limit is hit' switches, an estimated day start")
+    for enforce in ("warn", "block"):
+        reset_ct(); CT_TRADE["follow"] = True; CT_PX[1] = (110000, 110002); CT_TRADE["pos"] = [POS(9101, 1, 10000000, 1, 1.1)]; CT_TRADE["deals"] = deal_pair(8101, 2, 100000, 801)
+        bd = [{"kind": "bestDay", "value": 40, "enforce": enforce}]
+        ctx, pg, jst = await open_app(b, {"c1": chal("c1", 4242, minDays=0, extras=bd, startedAt=NOW() - 10 * 864 * 10**5)})
+        E = pg.evaluate
+        ok = await wait(pg, "() => typeof gdAcct === 'function' && gdAcct(4242).fresh && GD.acct[4242].dealsAt > 0", 30)
+        tick(1, 1.1070); await asyncio.sleep(2.5)                     # today +$700 against a cap of $666.67 (40% of the total)
+        r = await E("() => [((GD.state.c1 || {}).blocked || {}).why || null, guardGate(4242, { lots: 0.01, sym: 'EURUSD' }), NC.filter(n => n.kind === 'Challenge' && /best-day/i.test(n.title)).length]")
+        closed = 9101 in IDS(2111, "positionId")
+        if enforce == "warn":
+            check("BESTDAY_WARN: a reminder-only best day closes nothing, blocks nothing, says so once", ok and not closed and r[0] is None and r[1] is None and r[2] == 1, [ok, closed, r])
+        else:
+            check("BESTDAY_BLOCK: the cap blocks new orders and leaves the open trade alone", ok and not closed and r[0] == "bestDay" and r[1] and "best-day" in r[1]["text"], [ok, closed, r])
+        await ctx.close()
+    # ONHIT_SWITCHES: pending orders kept, no bell, when those are off
+    seed42()
+    ctx, pg, jst = await open_app(b, {"c1": chal("c1", 4242, minDays=0, onHit={"cancelPending": False, "block": True, "bell": False})})
+    E = pg.evaluate
+    ok = await wait(pg, "() => typeof gdAcct === 'function' && gdAcct(4242).fresh && GD.acct[4242].pos.length === 2", 30)
+    tick(1, 1.0590); await asyncio.sleep(0.3); tick(1, 1.0580)
+    hit = await wait(pg, "() => (GD.state.c1 || {}).blocked && !GD.acct[4242].pos.length", 6); await asyncio.sleep(2)
+    n = await E("() => NC.filter(n => n.kind === 'Challenge' && n.title.startsWith('Daily loss limit on')).length")
+    check("ONHIT_SWITCHES: 'Cancel pending orders' and 'Show it in the bell' off → the order stays, no bell item", ok and hit and 5101 not in IDS(2108, "orderId") and n == 0, [ok, hit, IDS(2108, "orderId"), n])
+    # DAY_EST: an estimated day start says so on the daily meter
+    await E("() => { const s = GD.state.c1; s.blocked = null; s.dayStart = { ...(s.dayStart || {}), key: guardDayKey(gdCh('c1'), Date.now()), approx: true }; gdPaint(true); }")
+    await asyncio.sleep(0.5)
+    t = await E(PANEL_TXT)
+    check("DAY_EST: the panel says when the day start is estimated", "Day start estimated" in t, t[:400])
+    await ctx.close()
+
+async def part5c(b):
+    print("5c) A MEXC challenge's loss limit")
+    reset_ct()
+    async def init(ctx): await ctx.add_init_script("try { localStorage.setItem('finder-mexc-trade', JSON.stringify({ key: 'k', secret: 's' })); } catch (e) {}")
+    ctx, pg, jst = await open_app(b, {"m1": chal("m1", None, venue="mx", minDays=0)}, init=init)
+    E = pg.evaluate
+    await E("""() => { window.__mxEq = 100000; window.__mxCalls = [];
+      window.mxtRefresh = async () => { await new Promise(r => setTimeout(r, 150)); const e = window.__mxEq;
+        MXT.asset = { equity: e, unrealized: e - 100000 }; MXT.orders = []; MXT.err = null;
+        MXT.positions = window.__mxShut ? [] : [{ positionId: 77, symbol: 'BTC_USDT', positionType: 1, holdVol: 10, openType: 1, unrealised: e - 100000, createTime: Date.now() - 60000 }]; };
+      window.mxtReq = async (m, p, body) => { window.__mxCalls.push([m, p]); if (/order\/create/.test(p)) window.__mxShut = true; return {}; }; }""")
+    ok = await wait(pg, "() => typeof GD !== 'undefined' && GD.on && GD.mx.at > 0 && gdStatus('m1') === 'watching'", 30)
+    await E("() => { window.__mxEq = 95900; }")
+    hit = await wait(pg, "() => ((GD.state.m1 || {}).blocked || {}).why === 'daily'", 8)
+    r = await E("() => window.__mxCalls.filter(c => /order\/create/.test(c[1])).length")
+    check("MX_LOSS: a MEXC challenge under its daily line is confirmed at once and closed", ok and hit and r >= 1, [ok, hit, r])
+    await ctx.close()
+
+async def part5d(b):
+    print("5d) No challenges, no store traffic")
+    reset_ct()
+    ctx, pg, jst = await open_app(b, {})
+    E = pg.evaluate
+    await wait(pg, "() => typeof GD !== 'undefined' && GD.on", 20)
+    n0 = len(jst["calls"]); await E("() => { gdMacWatch(); gdBeat(Date.now()); }"); await asyncio.sleep(1)
+    calls = [c for c in jst["calls"][n0:] if str(c).startswith("guard")]
+    check("IDLE_NO_TRAFFIC: with no challenges the Mac check and the beat ask the store nothing", not calls, calls)
+    await ctx.close()
+
+PARTS = {"part1": part1, "part2a": part2a, "part2b": part2b, "part2c": part2c, "part2d": part2d, "part3": part3, "part4": part4, "part5a": part5a, "part5b": part5b, "part5c": part5c, "part5d": part5d}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

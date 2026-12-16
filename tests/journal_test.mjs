@@ -203,6 +203,19 @@ t("GUARD_STATE_BLOCK_REV", async () => {                 // a block or an unbloc
   await call(m, { action: "guardState", token: tk, state: { c1: { blocked: null } } });
   r = await call(m, { action: "guardRev", token: tk }); expect(r.body.rev === 2, `unblock → ${r.raw}`);
 });
+t("GUARD_STATE_KEEP", async () => {                       // a stale device can't lower the peak or replace an exact day start; another account's figures are dropped; next phase resets
+  full(); const m = load(); const tk = await login(m); await call(m, { action: "guardPut", token: tk, rules: { c1: CH } });
+  const of = "4242:100000", ds = (bal, approx) => ({ key: "2026-12-16", at: 1, balance: bal, equity: bal, approx, of });
+  const st = async f => { await call(m, { action: "guardState", token: tk, state: { c1: f } }); return (await call(m, { action: "guardGet", token: tk })).body.state.c1; };
+  let r = await st({ peak: { eodBal: 100000, bal: 103000, eq: 103000, of }, dayStart: ds(100000, false) });
+  r = await st({ peak: { eodBal: 100000, bal: 101000, eq: 101000, of }, dayStart: ds(97500, true) });
+  expect(r.peak.bal === 103000 && r.peak.eq === 103000, `peak lowered → ${JSON.stringify(r.peak)}`);
+  expect(r.dayStart.balance === 100000, `exact day start replaced → ${JSON.stringify(r.dayStart)}`);
+  r = await st({ peak: { eodBal: 108000, bal: 108000, eq: 108000, of: "5555:100000" } });
+  expect(r.peak.bal === 103000, `another account's peak → ${JSON.stringify(r.peak)}`);
+  r = await st({ peak: null, dayStart: null });
+  expect(r.peak === null && r.dayStart === null, `reset → ${JSON.stringify(r)}`);
+});
 t("GUARD_BEAT_LOG", async () => {
   full(); const m = load(); const tk = await login(m);
   const lines = n => Array.from({ length: n }, (_, i) => ({ at: 1000 + i, id: "c1", text: "line " + i }));

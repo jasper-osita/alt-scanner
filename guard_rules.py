@@ -182,7 +182,24 @@ def guardLivePnl(pos, snap, tick):
     if k_known > 0: k = k_known
     elif abs(px - entry) < 1e-9 or not mv or mv != mv: return None
     else: k = _plus(_g(snap, "gross")) / mv
-    return k * (close - entry) * units * s + (_plus(_g(snap, "net")) - _plus(_g(snap, "gross")))
+    return _plus(_g(snap, "net")) + k * (close - px) * units * s   # anchored on the price the figure was read at
+
+
+def guardKeepState(cur, f, of):
+    """a write of day start / peak against what's stored: peaks only rise, an exact day start beats an estimate, the first one stays, another account's figures are dropped"""
+    o = lambda v: isinstance(v, dict)
+    out = dict(f or {}); c = cur if o(cur) else {}
+    for k in ("peak", "dayStart"):
+        if k not in out or not o(out[k]): continue
+        v, was = out[k], c.get(k)
+        if of and v.get("of") and v.get("of") != of: out.pop(k); continue
+        if not o(was) or (of and was.get("of") and was.get("of") != of) or (v.get("of") and was.get("of") and v.get("of") != was.get("of")): continue
+        if k == "peak":
+            out[k] = {**v, **{x: max(_n(_g(was, x)), _n(_g(v, x))) for x in ("eodBal", "bal", "eq")}}
+        else:
+            wk, vk = _js_str(was.get("key")), _js_str(v.get("key"))
+            if wk > vk or (wk == vk and not (was.get("approx") and not v.get("approx"))): out[k] = was
+    return out
 
 
 def gdExtra(ch, kind):

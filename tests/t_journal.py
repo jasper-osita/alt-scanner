@@ -755,7 +755,61 @@ async def part11(b):
     check("I6 EXPIRES: when the login ends, trading hides without a reload", r == [True, False], r)
     await ctx.close()
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9, "part10": part10, "part11": part11}
+# ---- part 12: the deferred minors (M1–M7) ----
+async def part12(b):
+    print("12) the deferred minors")
+    jst = journal_state(); kst = keeper_state()
+    ctx, pg, jst, kst, _ = await open_app(b, jst=jst, kst=kst, hash="journal/%E0%A4%A")      # M3: a broken link must not stop the app
+    E = pg.evaluate
+    ok = await wait(pg, "() => JN.loaded.size > 0", 20)
+    n0 = len(ERRS)
+    await E("() => { location.hash = '#journal/%E0%A4%A'; }"); await asyncio.sleep(0.8)
+    check("M3 BAD_LINK: a broken #journal link on start and on a hash change throws nothing", ok and not [e for e in ERRS if "URI" in e] and len(ERRS) == n0, ERRS[-3:])
+    # M1: a trade whose candles never load gets ranFail after 3 tries, and stops being retried
+    r = await E("""async () => { const id = 'ct:demo:77:9101', o = Date.now() - 2 * 36e5;
+      JN.trades[id] = { sym: 'CT:EURUSD', venue: 'ct', opened: o, closed: o + 36e5, entry: 1.08, month: jnMonth(o + 36e5) };
+      const keep = jnRanCandles; let n = 0; jnRanCandles = async () => { n++; throw new Error('no candles'); };
+      for (let i = 0; i < 5; i++) { if (!JN.trades[id].ranFail && !JW.ran.includes(id)) JW.ran.push(id); jnRanPump(); await new Promise(r => setTimeout(r, 120)); }
+      jnRanCandles = keep; return [n, JN.trades[id].ranFail === true]; }""")
+    check("M1 RAN_FAIL: after 3 failed tries the trade says it couldn't load the candles, and stops trying", r == [3, True], r)
+    # M2: an edit made while a slow save is on its way is still sent when that save ends
+    jst["put_delay"] = 6
+    await E("() => { jnPut('days', tdKey(Date.now()), { before: 'first' }); jnFlush(); }"); await asyncio.sleep(0.5)
+    await E("() => { jnPut('days', tdKey(Date.now()), { after: 'second' }); jnFlush(); }")      # the timer firing during the slow save
+    jst["put_delay"] = 0
+    await asyncio.sleep(12)
+    r = [json.dumps(x.get("days") or {}) for x in jst["bodies"]]
+    check("M2 FLUSH_REARM: an edit made during a slow save is sent after it", any("second" in x for x in r), r)
+    # M4: a market holiday is greyed on the Journal calendar like a weekend
+    r = await E("""() => { const keep = holEntries, k = tdKey(Date.now()); holEntries = (a, b) => a === k ? [{ mk: 'US', half: false, name: 'Test day' }] : [];
+      const box = document.createElement('div'); box.innerHTML = jnCalHTML(); holEntries = keep;
+      const d = box.querySelector('.jncal > div.tdy'); return d ? d.classList.contains('we') : 'no today'; }""")
+    check("M4 HOLIDAY_GREY: a US or UK market holiday is greyed on the calendar", r is True, r)
+    # M6: a limit order that fills after 2 minutes still carries the rule it was asked about
+    r = await E("""() => { const keep = jnPositions; JW.looked = true; JW.placed = [];
+      jnPlaced('EURUSD', { side: 'buy', type: 'limit', sl: 1.07, asked: ['session'] });
+      jnPlaced('GBPUSD', { side: 'buy', type: 'market', sl: 1.25, asked: ['pair'] });
+      JW.placed.forEach(p => p.at -= 3 * 60e3);
+      const mk = (pid, sym) => ({ id: 'ct:demo:77:' + pid, venue: 'ct', live: false, acct: '77', sym, key: sym, name: sym, dir: 'buy', opened: Date.now() - 5000, entry: 1.08, volume: 100000, stop: 1.07 });
+      jnPositions = () => [mk('9201', 'EURUSD'), mk('9202', 'GBPUSD')]; jnSeeOpen(); jnPositions = keep;
+      const a = JN.open['ct:demo:77:9201'] || {}, m = JN.open['ct:demo:77:9202'] || {};
+      return [!!(a.askedOnce && a.askedOnce.placed), a.stopSrc, !!m.askedOnce]; }""")
+    check("M6 PENDING_ASKED: a limit order filling 3 minutes later keeps 'asked once more'; a market order that old doesn't match", r == [True, "placed", False], r)
+    # M5: a 401 that isn't the journal's own "Log in again." leaves the login and the keys alone
+    jst["proxy401"] = True; kst["proxy401"] = True
+    r = await E("""async () => { const out = [];
+      try { await authApi('check'); } catch (e) { out.push(e.status); }
+      try { await ctKeeper('get'); } catch (e) { out.push(e.status); }
+      return [out, authOn(), !!localStorage.getItem('finder-auth')]; }""")
+    check("M5 FOREIGN_401: a 401 from something in between keeps you logged in", r == [[401, 401], True, True], r)
+    jst["proxy401"] = False; kst["proxy401"] = False
+    try: await E("""async () => { localStorage.setItem('finder-auth', JSON.stringify({ token: 'nope', exp: Date.now() + 864e5 })); try { await authApi('check'); } catch (e) {} }""")
+    except Exception: pass                                          # logging out reloads the page
+    ok = await wait(pg, "() => !authOn() && localStorage.getItem('finder-auth') === null", 10)
+    check("M5 OWN_401: the journal's own 'Log in again.' still logs you out", ok)
+    await ctx.close()
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9, "part10": part10, "part11": part11, "part12": part12}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

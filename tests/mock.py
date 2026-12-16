@@ -20,6 +20,9 @@ TRADFI = {"XAU": "COMMODITY", "XAG": "COMMODITY", "XPT": "COMMODITY", "XPD": "CO
 TF_SYMS = [b + "USDT" for b in TRADFI]
 ALL_SYMS = COINS + TF_SYMS
 # drift per hour: BTC steady up, ETH stronger (phase-2-like), large caps mixed, memes hot, generics spread out
+def _keep_state(cur, f, of):
+    import sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import guard_rules; return guard_rules.guardKeepState(cur, f, of)
 def drift_of(base):
     if base == "BTC": return 0.00010
     if base == "ETH": return 0.00016
@@ -188,11 +191,46 @@ CT_ASSET = {"USD": 1, "EUR": 2, "JPY": 3, "XAU": 4, "GBP": 5}
 def CT_BASE(n): return 9 if n in CT_QUOTE_FIX else CT_ASSET.get(n[:3], 9) if len(n) == 6 and n.isupper() else 9
 CT_QUOTE_FIX = {"VIX": 1, "UST2Y": 1, "UST5Y": 1, "UST10Y": 1, "UST30Y": 1, "BUND": 2, "GILT": 5}
 def CT_QUOTE(n): return CT_QUOTE_FIX[n] if n in CT_QUOTE_FIX else CT_ASSET.get(n[3:6], 9) if len(n) == 6 and n.isupper() else (2 if n in ("GER40",) else 3 if n == "JPN225" else 5 if n == "UK100" else 1)
-CT_TRADE = {"pos": [], "ord": [], "log": [], "deals": []}
+CT_TRADE = {"pos": [], "ord": [], "log": [], "deals": []}      # account 4242 (the Trade page's); optional "balance" (cents), "pnl" {positionId: (gross, net) cents}, "fail" {positionId|orderId: errorCode}
+CT_ACCTS = {}                     # other accounts by ctidTraderAccountId, same shape as CT_TRADE (the challenge guard's second account): ct_acct(5555)
+CT_SOCKS = []; CT_2102 = []       # every open mock socket (ct_push sends to all); the accounts each 2102 authorised
+CT_WS_ACCTS = {}                  # id(socket) → the accounts authorised on it (ct_drop closes the ones carrying an account)
+async def ct_drop(aid):
+    """The server drops every socket that authorised this account (like a dead line); the page sees the close."""
+    for w in list(CT_SOCKS):
+        if aid in CT_WS_ACCTS.get(id(w), ()):
+            if w in CT_SOCKS: CT_SOCKS.remove(w)
+            try: await w.close(code=1006, reason="dropped")
+            except Exception:
+                try: await w.close()
+                except Exception: pass
+def ct_acct(aid, balance=10000000):
+    CT_ACCTS[aid] = {"pos": [], "ord": [], "log": CT_TRADE["log"], "deals": [], "balance": balance, "pnl": {}, "fail": {}, "reject": {}}; return CT_ACCTS[aid]
+def ct_store(aid):
+    try: return CT_ACCTS.get(int(aid)) or CT_TRADE
+    except Exception: return CT_TRADE
+def ct_release(aid):
+    S = ct_store(aid); S["hold2121"] = False; held = S.pop("held", [])
+    for f in held: f()
+def ct_upl(S, x):
+    """A position's (gross, net) P&L in cents. "follow": like a broker, at the price it last saw (CT_PX), fee S["fee"]; else the fixed S["pnl"] figures."""
+    if not S.get("follow"): return S.get("pnl", {}).get(x["positionId"], (1234, 1200))
+    td = x["tradeData"]; bid, ask = CT_PX.get(int(td["symbolId"])) or (round(x["price"] * 1e5), round(x["price"] * 1e5))
+    g = round(((bid / 1e5 - x["price"]) if td["tradeSide"] in (1, "BUY") else (x["price"] - ask / 1e5)) * int(td["volume"]))
+    return (g, g + S.get("fee", 0))
+CT_PX = {}                        # symbolId → (bid, ask) as the broker sees them (1e5 ints): set by pushed spots, read by 2127 and by 2187 in "follow" mode
+def ct_push(pt, payload):
+    """Send an event (a spot 2131, an execution 2126…) to every open mock cTrader socket. A spot with "_glitch": True reaches the feed only (the broker never priced it)."""
+    payload = dict(payload); glitch = payload.pop("_glitch", False)
+    if pt == 2131 and not glitch and "symbolId" in payload: CT_PX[int(payload["symbolId"])] = (payload.get("bid"), payload.get("ask"))
+    for w in list(CT_SOCKS):
+        try: w.send(json.dumps({"payloadType": pt, "payload": payload}))
+        except Exception: pass
 CT_AUTH = {"access": set(), "refresh": set(), "n": 0}      # opts["rotate"]: like the real service, one live sign-in; each renewal ends the old pair
 def ct_handler(opts):
     """opts: {'secret': 'sec', 'token': 'tok', 'live': True} — what the fake server accepts; 'drop': symbol names this broker doesn't list; 'rename': {name: the broker's own name}."""
     def handler(ws):
+        CT_SOCKS.append(ws)              # no ws.on_close here: a close handler makes Playwright read a close code the page may not send (KeyError 'code'); ct_push skips dead sockets
         def on(msg):
             m = json.loads(msg); t = m.get("payloadType"); p = m.get("payload") or {}; cid = m.get("clientMsgId")
             if opts.get("names"):
@@ -212,8 +250,9 @@ def ct_handler(opts):
                 if not ok: return reply(2142, {"errorCode": "CH_ACCESS_TOKEN_INVALID", "description": "Invalid access token"})
                 accts = [{"ctidTraderAccountId": 4242, "isLive": opts["live"], "traderLogin": 5150123, "brokerTitleShort": "Pepperstone"}]
                 if opts.get("demo2"): accts.append({"ctidTraderAccountId": 777, "isLive": False, "traderLogin": 900777, "brokerTitleShort": "Demo Broker"})
+                if opts.get("guard"): accts.append({"ctidTraderAccountId": 5555, "isLive": False, "traderLogin": 905555, "brokerTitleShort": "Prop Firm"})
                 return reply(2150, {"accessToken": p["accessToken"], "permissionScope": opts.get("scope", "SCOPE_VIEW"), "ctidTraderAccount": accts})
-            if t == 2102: return reply(2103, {"ctidTraderAccountId": p["ctidTraderAccountId"]})
+            if t == 2102: CT_2102.append(p["ctidTraderAccountId"]); CT_WS_ACCTS.setdefault(id(ws), set()).add(int(p["ctidTraderAccountId"])); return reply(2103, {"ctidTraderAccountId": p["ctidTraderAccountId"]})
             if t == 2114: return reply(2115, {"ctidTraderAccountId": p["ctidTraderAccountId"], "symbol": [{"symbolId": i + 1, "symbolName": opts.get("rename", {}).get(n, n), "enabled": True, "baseAssetId": CT_BASE(n), "quoteAssetId": CT_QUOTE(n)} for i, n in enumerate(CT_LIST) if n not in opts.get("drop", ())]})
             if t == 2137:
                 name = CT_LIST[p["symbolId"] - 1]; iv = CT_IV[p["period"]]
@@ -226,7 +265,11 @@ def ct_handler(opts):
             if t == 2173 and p.get("refreshToken") not in (opts.get("refresh", "ref"), "ref-renewed"): return reply(2142, {"errorCode": "CH_ACCESS_TOKEN_INVALID", "description": "Invalid refresh token"})
             if t == 2173: return reply(2174, {"accessToken": "tok-renewed", "refreshToken": "ref-renewed", "expiresIn": 2628000, "tokenType": "bearer"})
             if t == 2104: return reply(2105, {"version": "mock"})
-            if t == 2121: return reply(2122, {"ctidTraderAccountId": 4242, "trader": {"ctidTraderAccountId": 4242, "balance": 1852034, "moneyDigits": 2, "depositAssetId": 1, "leverageInCents": 50000}})
+            if t == 2121:
+                a = p.get("ctidTraderAccountId", 4242); S = ct_store(a)
+                ans = lambda: reply(2122, {"ctidTraderAccountId": a, "trader": {"ctidTraderAccountId": a, "balance": S.get("balance", 1852034), "moneyDigits": 2, "depositAssetId": 1, "leverageInCents": 50000}})
+                if S.get("hold2121"): S.setdefault("held", []).append(ans); return     # answered later by ct_release(aid)
+                return ans()
             if t == 2112: return reply(2113, {"ctidTraderAccountId": 4242, "asset": [{"assetId": 1, "name": "USD"}, {"assetId": 2, "name": "EUR"}, {"assetId": 3, "name": "JPY"}, {"assetId": 4, "name": "XAU"}, {"assetId": 5, "name": "GBP"}]})
             if t == 2116:
                 out = []
@@ -238,11 +281,18 @@ def ct_handler(opts):
             if t == 2127:
                 reply(2128, {})
                 for sid in (p.get("symbolId") or [1])[:40]:
-                    last = candles(CT_LIST[sid - 1], "1h")[-1][4]
-                    ws.send(json.dumps({"payloadType": 2131, "payload": {"ctidTraderAccountId": 4242, "symbolId": sid, "bid": round(last * 1.01 * 1e5), "ask": round(last * 1.0101 * 1e5)}}))
+                    last = candles(CT_LIST[sid - 1], "1h")[-1][4]; bid, ask = CT_PX.get(int(sid)) or (round(last * 1.01 * 1e5), round(last * 1.0101 * 1e5))
+                    ws.send(json.dumps({"payloadType": 2131, "payload": {"ctidTraderAccountId": p.get("ctidTraderAccountId", 4242), "symbolId": sid, "bid": bid, "ask": ask}}))
                 return
             # ---- trading (Trade page) ----
             if t in (2106, 2124, 2187, 2111, 2110, 2108, 2109, 2133): CT_TRADE["log"].append((t, dict(p)))
+            S = ct_store(p.get("ctidTraderAccountId", 4242))
+            if t == 2111 and str(p.get("positionId")) in S.get("reject", {}):     # cTrader answers the close with a rejected execution (the trade stays open)
+                S["reject"].pop(str(p.get("positionId"))); return reply(2126, {"ctidTraderAccountId": p.get("ctidTraderAccountId"), "executionType": 7, "errorCode": "MARKET_CLOSED"})
+            if t in (2111, 2108) and str(p.get("positionId", p.get("orderId"))) in S.get("fail", {}):
+                code = S["fail"].pop(str(p.get("positionId", p.get("orderId"))))
+                if code == "POSITION_NOT_FOUND": S["pos"] = [x for x in S["pos"] if x["positionId"] != int(p.get("positionId"))]     # the other guard closed it first
+                return reply(2132, {"errorCode": code, "description": code})
             if t == 2106:
                 sid = p["symbolId"]; px = candles(CT_LIST[sid - 1], "1h")[-1][4]
                 if p.get("orderType") == 1:
@@ -253,16 +303,18 @@ def ct_handler(opts):
                     CT_TRADE["pos"].append(pos); return reply(2126, {"executionType": 3, "position": pos, "deal": {"executionPrice": px}})
                 oid = 5000 + len(CT_TRADE["ord"]); o = {"orderId": oid, "tradeData": {"symbolId": sid, "volume": p["volume"], "tradeSide": p["tradeSide"]}, "orderType": p["orderType"], "limitPrice": p.get("limitPrice"), "stopPrice": p.get("stopPrice"), "stopLoss": p.get("stopLoss"), "takeProfit": p.get("takeProfit")}
                 CT_TRADE["ord"].append(o); return reply(2126, {"executionType": 2, "order": o})
-            if t == 2124: return reply(2125, {"ctidTraderAccountId": p["ctidTraderAccountId"], "position": CT_TRADE["pos"], "order": CT_TRADE["ord"]})
-            if t == 2187: return reply(2188, {"ctidTraderAccountId": p["ctidTraderAccountId"], "moneyDigits": 2, "positionUnrealizedPnL": [{"positionId": x["positionId"], "grossUnrealizedPnL": 1234, "netUnrealizedPnL": 1200} for x in CT_TRADE["pos"]]})
+            if t == 2124: return reply(2125, {"ctidTraderAccountId": p["ctidTraderAccountId"], "position": S["pos"], "order": S["ord"]})
+            if t == 2187: return reply(2188, {"ctidTraderAccountId": p["ctidTraderAccountId"], "moneyDigits": 2, "positionUnrealizedPnL": [{"positionId": x["positionId"], "grossUnrealizedPnL": ct_upl(S, x)[0], "netUnrealizedPnL": ct_upl(S, x)[1]} for x in S["pos"]]})
             if t == 2111:
-                for x in CT_TRADE["pos"]:
+                for x in S["pos"]:
                     if x["positionId"] == p["positionId"]:
                         sid = x["tradeData"]["symbolId"]; px = candles(CT_LIST[sid - 1], "1h")[-1][4]; now = int(time.time() * 1000); side = x["tradeData"]["tradeSide"]
-                        CT_TRADE["deals"].append({"dealId": 700 + len(CT_TRADE["deals"]), "positionId": x["positionId"], "symbolId": sid, "volume": x["tradeData"]["volume"], "tradeSide": side, "executionPrice": x["price"], "executionTimestamp": now - 3600e3})
-                        CT_TRADE["deals"].append({"dealId": 700 + len(CT_TRADE["deals"]), "positionId": x["positionId"], "symbolId": sid, "volume": x["tradeData"]["volume"], "tradeSide": 3 - side, "executionPrice": px * 1.002, "executionTimestamp": now,
+                        S["deals"].append({"dealId": 700 + len(S["deals"]), "positionId": x["positionId"], "symbolId": sid, "volume": x["tradeData"]["volume"], "tradeSide": side, "executionPrice": x["price"], "executionTimestamp": now - 3600e3})
+                        S["deals"].append({"dealId": 700 + len(S["deals"]), "positionId": x["positionId"], "symbolId": sid, "volume": x["tradeData"]["volume"], "tradeSide": 3 - side, "executionPrice": px * 1.002, "executionTimestamp": now,
                                                   "closePositionDetail": {"entryPrice": x["price"], "grossProfit": 4520, "swap": -30, "commission": -150, "balance": 1852034, "closedVolume": x["tradeData"]["volume"], "moneyDigits": 2}})
-                CT_TRADE["pos"] = [x for x in CT_TRADE["pos"] if x["positionId"] != p["positionId"]]; return reply(2126, {"executionType": 3, "deal": {"executionPrice": 1}})
+                if S is not CT_TRADE and not any(x["positionId"] == p["positionId"] for x in S["pos"]): return reply(2132, {"errorCode": "POSITION_NOT_FOUND", "description": "Position not found"})
+                if S.get("follow"): S["balance"] = S.get("balance", 1852034) + sum(ct_upl(S, x)[1] for x in S["pos"] if x["positionId"] == p["positionId"])     # the close books its P&L
+                S["pos"] = [x for x in S["pos"] if x["positionId"] != p["positionId"]]; return reply(2126, {"executionType": 3, "deal": {"executionPrice": 1}})
             if t == 2109:
                 for x in CT_TRADE["ord"]:
                     if x["orderId"] == p["orderId"]:
@@ -270,13 +322,13 @@ def ct_handler(opts):
                             if k in p: (x["tradeData"] if k == "volume" else x)[k] = p[k]
                         x["stopLoss"] = p.get("stopLoss"); x["takeProfit"] = p.get("takeProfit")      # like cTrader: a level left out is removed
                 return reply(2126, {"executionType": 4})
-            if t == 2133: return reply(2134, {"ctidTraderAccountId": p["ctidTraderAccountId"], "deal": [d for d in CT_TRADE["deals"] if p["fromTimestamp"] <= d["executionTimestamp"] <= p["toTimestamp"]], "hasMore": False})
+            if t == 2133: return reply(2134, {"ctidTraderAccountId": p["ctidTraderAccountId"], "deal": [d for d in S["deals"] if p["fromTimestamp"] <= d["executionTimestamp"] <= p["toTimestamp"]], "hasMore": False})
             if t == 2110:
                 for x in CT_TRADE["pos"]:
                     if x["positionId"] == p["positionId"]: x["stopLoss"] = p.get("stopLoss"); x["takeProfit"] = p.get("takeProfit")
                 return reply(2126, {"executionType": 4})
             if t == 2108:
-                CT_TRADE["ord"] = [x for x in CT_TRADE["ord"] if x["orderId"] != p["orderId"]]; return reply(2126, {"executionType": 5})
+                S["ord"] = [x for x in S["ord"] if x["orderId"] != p["orderId"]]; return reply(2126, {"executionType": 5})
             reply(2142, {"errorCode": "UNSUPPORTED", "description": f"mock has no {t}"})
         ws.on_message(on)
     return handler
@@ -538,7 +590,7 @@ async def setup_fund(ctx):
 
 # ---------------- fake shared-login keeper (/api/ct-keeper) ----------------
 def keeper_state():
-    return {"pass": "correct horse 42", "login": None, "gets": 0, "seeds": 0, "bads": [], "serve_stale": False, "fail503": False, "junk": False, "err403": None, "token_reqs": 0}
+    return {"pass": "correct horse 42", "login": None, "gets": 0, "seeds": 0, "bads": [], "serve_stale": False, "fail503": False, "junk": False, "err403": None, "token_reqs": 0, "proxy401": False}
 async def route_keeper(ctx, st):
     async def handle(route):
         r = route.request
@@ -547,6 +599,7 @@ async def route_keeper(ctx, st):
         p = json.loads(r.post_data or "{}"); send = lambda code, obj: route.fulfill(status=code, content_type="application/json", body=json.dumps(obj))
         if st["fail503"]: return await send(503, {"error": "The shared login isn't set up yet: add the Upstash Redis store to this Vercel project and set FINDER_PASS."})
         if st["junk"]: return await route.fulfill(status=200, content_type="text/html", body="<html>not the keeper</html>")
+        if st["proxy401"]: return await send(401, {"error": "Unauthorized"})       # a 401 from something in between (a proxy, the host's own protection), not the keeper
         tok = p.get("token") if not p.get("pass") else None          # a logged-in device shows its login token instead (api/journal.js)
         if tok:
             st["token_reqs"] += 1
@@ -574,7 +627,8 @@ def journal_state(rules_off=False):
     # rules_off: the journal's trading rules (pair risk, trades open, sessions) don't ask before orders, so a suite's order clicks don't depend on the hour it runs
     st = {"rules": {"pairRisk": 0, "maxOpen": 0, "sessions": [], "sitOut": True}, "_t": {"rules": 1}} if rules_off else {}
     return {"pass": "correct horse 42", "gen": 0, "tokens": set(), "store": {"settings": st, "trades": {}, "days": {}, "open": {}, "cancelled": []},
-            "puts": 0, "down": False, "reject": False, "calls": [], "bodies": [], "get_delay": 0}
+            "puts": 0, "down": False, "reject": False, "calls": [], "bodies": [], "get_delay": 0, "put_delay": 0, "proxy401": False,
+            "guard": {"rules": {}, "state": {}, "rev": 0, "beats": {}, "log": [], "redis": True}}
 def _jmerge(cur, fields, now):
     rec = dict(cur or {}); ts = dict(rec.get("_t") or {}); inc = fields.get("_t") or {}
     for f, v in fields.items():
@@ -590,6 +644,7 @@ async def route_journal(ctx, st):
         if r.method != "POST": return await route.fulfill(status=405, body="")
         p = json.loads(r.post_data or "{}"); a = p.get("action"); st["calls"].append(a); now = int(time.time() * 1000)
         send = lambda code, obj: route.fulfill(status=code, content_type="application/json", body=json.dumps(obj))
+        if st["proxy401"] and a != "login": return await send(401, {"error": "Unauthorized"})   # not the journal's own answer
         if a == "login":
             if p.get("pass") != st["pass"]: return await send(403, {"error": "That passphrase didn't work."})
             tok = "tok-j-%d-%d" % (st["gen"], len(st["tokens"]) + 1); st["tokens"].add(tok); VALID_TOKENS.add(tok)
@@ -611,7 +666,38 @@ async def route_journal(ctx, st):
             day_month = lambda k: time.strftime("%Y-%m", time.gmtime(int(k) * 86400))
             return await send(200, {"settings": S["settings"], "trades": {k: v for k, v in S["trades"].items() if v.get("month") in ms},
                                     "days": {k: v for k, v in S["days"].items() if day_month(k) in ms}, "open": S["open"], "cancelled": S["cancelled"]})
+        G = st["guard"]
+        if a == "renew": return await send(200, {"token": tk, "exp": now + 30 * 864 * 10**5})
+        if a == "guardRev": return await send(200, {"rev": G["rev"]})
+        if a == "guardGet": return await send(200, {"rules": G["rules"], "state": G["state"], "rev": G["rev"], "beats": G["beats"]})
+        if a == "guardPut":
+            G.setdefault("puts", []).append(json.loads(json.dumps(p.get("rules") or {})))
+            for k, f in (p.get("rules") or {}).items():
+                if f is None: G["rules"].pop(k, None)
+                else: G["rules"][k] = _jmerge(G["rules"].get(k), f, now)
+            G["rev"] += 1; return await send(200, {"ok": True, "rev": G["rev"]})
+        if a == "guardState":
+            for k, f in (p.get("state") or {}).items():
+                r = G["rules"].get(k); of = ("%s:%s" % ("mx" if r.get("venue") == "mx" else r.get("acctId"), r.get("start"))) if isinstance(r, dict) else None
+                f = _keep_state(G["state"].get(k), dict(f), of)      # like api/journal.js keepState (core guardKeepState)
+                if isinstance(f.get("warned"), dict):                # like api/journal.js: both guards' heads-ups, the latest six
+                    allw = {**((G["state"].get(k) or {}).get("warned") or {}), **f["warned"]}; f["warned"] = {x: allw[x] for x in sorted(allw)[-6:]}
+                if isinstance(f.get("hits"), list):
+                    have = {h.get("id"): h for h in (G["state"].get(k) or {}).get("hits") or []}
+                    for h in f["hits"]: have.setdefault(h.get("id"), h)
+                    f["hits"] = list(have.values())
+                G["state"][k] = _jmerge(G["state"].get(k), f, now)
+            if any(isinstance(f, dict) and "blocked" in f for f in (p.get("state") or {}).values()): G["rev"] += 1     # like api/journal.js: a block or an unblock moves the rev
+            return await send(200, {"ok": True})
+        if a == "guardBeat":
+            if not G["redis"]: return await send(503, {"error": "The always-on guard needs Upstash Redis."})
+            b = {"at": p.get("at") or now}
+            if p.get("needsLogin"): b["needsLogin"] = True
+            G["beats"][p.get("who")] = b; G["log"] = (G["log"] + [dict(l, by=p.get("who")) for l in (p.get("log") or [])])[-200:]
+            return await send(200, {"ok": True})
+        if a == "guardLog": return await send(200, {"log": [l for l in G["log"] if l.get("at", 0) > (p.get("since") or 0)]})
         if a == "put":
+            if st["put_delay"]: await asyncio.sleep(st["put_delay"])
             st["puts"] += 1; st["bodies"].append(p)
             for k, f in (p.get("trades") or {}).items():
                 if not f.get("month"): return await send(400, {"error": "A trade needs its month."})

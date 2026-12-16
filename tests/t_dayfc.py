@@ -190,7 +190,43 @@ async def part6(pg, q):
       const s = (el.innerText.match(/Exit vs the day's band[^\n]*/) || [""])[0]; el.remove(); return [w, s]; }""")
     check("DF_JOURNAL: the trade page says where the exit landed against that day's band", r[0] == "past the edge" and r[1] == "Exit vs the day's band: past the edge", r)
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6}
+async def part7(pg, q):
+    print("7) review fixes")
+    await q(HELP); FUND_SRV["key"] = False
+    # the journal stores the broker's bare name (XAUUSD): the band must come from cTrader's CT:XAUUSD
+    r = await q(r"""async () => { await scTx('kl', 'readwrite', st => st.delete('df|GVZCLS')); DF.g = {};
+      const key = tdKey(Date.now()) - 7, ks = []; for (let k = key; ks.length < 60; k--) if (!tdWeekend(k)) ks.unshift(k);
+      let c = 2400; const days = ks.map((k, i) => { const o = c; c = o * (i % 2 ? 1.004 : 1 / 1.004); return dfPath(k, [[0, o], [24, c]]); });
+      const asked = []; window.tdHist = async s => { asked.push(s); return s === 'CT:XAUUSD' ? dfK(days) : null; };
+      const D = dfDaysOHLC(dfK(days)), i = D.length - 1, mv = dfMoveFor(D, i, null), M = D[i].o * mv.pct / 100;
+      const t = { sym: 'XAUUSD', venue: 'ct', dir: 'buy', entry: D[i].o, exit: D[i].o + 1.2 * M, opened: tdStart(D[i].key) + 3600e3, closed: tdStart(D[i].key) + 5 * 3600e3 };
+      const w = await dfBandFor(t).catch(e => 'threw ' + e.message); return [w, asked]; }""")
+    check("RV_JOURNAL_BARE: a cTrader trade saved as XAUUSD gets its band from CT:XAUUSD", r == ["past the edge", ["CT:XAUUSD"]], r)
+    r = await q("() => [dfMk('CT:XTIUSD'), dfMk('CT:XBRUSD'), dfMk('CT:SpotBrent'), dfMk('BTCUSDT'), dfMk('CT:BTCUSD'), dfMk('BTCDOMUSDT'), DF_GAUGE.Brent]")
+    check("RV_OIL_SPLIT: Brent is its own market, Bitcoin dominance isn't Bitcoin", r == ["Oil", "Brent", "Brent", "BTC", "BTC", None, "OVXCLS"], r)
+    if await q(WEEKEND): print("   (a weekend: the chart checks are skipped)"); return
+    await chart(q); await q("() => dfCfgSet({ on: true })")
+    await q(f"() => ({FAKE})(['CT:XAUUSD', 'Gold', chActP().c.at(-1)])")
+    await q("() => { DF.by.Gold.trust = 'Mixed'; DF.by.Gold.sym = 'XAUUSD.other'; DF.tried = {}; DF.p = {}; window.__dfLoads = []; window.__dfLoad0 = window.__dfLoad0 || dfLoad; window.dfLoad = async s => { window.__dfLoads.push(s); return null; }; }")
+    await paint(q)
+    r = await q("() => [chActP().dfDrawn, window.__dfLoads]")
+    check("RV_OTHER_SOURCE: a forecast made for another symbol isn't drawn; this chart's own is asked for", r[0] is None and r[1] == ["CT:XAUUSD"], r)
+    await q("() => { DF.by.Gold.sym = 'CT:XAUUSD'; DF.by.Gold.at = Date.now() - 16 * 60e3; DF.tried = {}; window.__dfLoads = []; }"); await paint(q)
+    r = await q("() => [!!chActP().dfDrawn, window.__dfLoads]")
+    check("RV_REFRESH: a forecast older than 15 minutes is still drawn and is reloaded", r == [True, ["CT:XAUUSD"]], r)
+    await q("() => { DF.tried = {}; window.__dfLoads = []; dfCfgSet({ alert: {} }); dfAlertSet(DF.by.Gold, true); DF.by = {}; dfTick(); }")
+    r = await q("() => [dfCfg().alert.Gold, window.__dfLoads]")
+    check("RV_TICK_RELOAD: after a reload an alert market with no forecast yet is loaded", r == ["CT:XAUUSD", ["CT:XAUUSD"]], r)
+    await q("() => { window.dfLoad = window.__dfLoad0; dfCfgSet({ alert: {} }); }")
+    FUND_SRV["key"] = False
+    r = await q("async () => { await scTx('kl', 'readwrite', st => st.delete('df|VIXCLS')); DF.g = {}; return Promise.all([dfGauge('VIXCLS'), dfGauge('VIXCLS')]).then(v => v, e => 'threw'); }")
+    check("RV_GAUGE_SHARED: when the gauge fails, a second market asking at the same time gets nothing (and falls back), not an error", r == [None, None], r)
+    r = await q("""() => { let n = 0; const f = window.dfChip; window.dfChip = () => { n++; }; const P = chActP(), g = document.createElement('canvas').getContext('2d');
+      const Q = Object.assign(Object.create(Object.getPrototypeOf(P)), P, { psym: 'CT:EURUSD' });
+      for (let i = 0; i < 6; i++) dfChartPaint(i % 2 ? Q : P, g, 800, 400); window.dfChip = f; return n; }""")
+    check("RV_CHIP_ONCE: two panes with different markets don't rewrite the Forecast switch on every paint", r == 0, r)
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

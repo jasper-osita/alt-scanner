@@ -979,6 +979,49 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
   .phacts{display:flex;gap:8px}.phacts .chip{flex:1 1 0;min-height:44px;border-radius:22px;border:1px solid var(--pill-b);background:transparent;color:var(--text);font:14px var(--font);cursor:pointer}
   .phacts .phnew{border-color:#2f4f9e;color:#b3c8ff}
   .phwlempty{padding:16px 0}
+  /* Explore, Journal, Menu: tiles, section heads, cards, list rows; the Boards sheet */
+  .phmid{text-align:center}
+  .phtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 6px}
+  .phtiles.two{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+  .phtile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:84px;padding:10px 6px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:14px var(--font);text-align:center;cursor:pointer}
+  .phtiles.two .phtile{min-height:96px;align-items:flex-start;justify-content:space-between;padding:14px;color:var(--strong);font-size:16px;text-align:left}
+  .phsec{margin:18px 0 8px;font:700 13px var(--font);color:var(--mute);letter-spacing:.02em}
+  .phmks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .phmk{display:flex;flex-direction:column;gap:3px;min-height:44px;padding:12px 12px 0;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--mute);font:inherit;text-align:left;cursor:pointer;overflow:hidden}
+  .phmk.up{color:var(--green)}.phmk.dn{color:var(--red)}.phmk:disabled{cursor:default}
+  .phmkn{font:600 15px var(--font);color:var(--strong)}.phmkp{font-size:17px;color:var(--strong);font-variant-numeric:tabular-nums}.phmkc{font-size:13px}
+  .phmk svg{display:block;width:calc(100% + 24px);height:40px;margin:2px -12px 0}.phmk:not(:has(svg)){padding-bottom:12px}
+  .phrds{display:flex;flex-direction:column;gap:10px}
+  .phrd{display:flex;flex-direction:column;gap:6px;width:100%;min-height:44px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+  .phrdh{display:flex;align-items:center;gap:8px;width:100%}.phrdh b{flex:1 1 auto;min-width:0;font-size:16px;color:var(--strong)}.phrdh .phtag{flex:none;padding:2px 10px;font-size:13px}
+  .phrdl{font-size:14px;line-height:1.45;color:var(--text)}
+  .phnews{display:flex;flex-direction:column;gap:4px;min-height:44px;padding:12px 0;border-bottom:1px solid var(--line);color:var(--strong);text-decoration:none}
+  .phnewsm{font-size:13px;color:var(--mute)}.phnewst{font-size:16px;line-height:1.35}
+  .phpill{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--pill-b);background:transparent;color:var(--text);font:14px var(--font);cursor:pointer}
+  .phpill.phwide{display:block;width:100%;margin:16px 0 0}
+  .phjncards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 10px}
+  .phjncard{padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--panel);min-width:0}
+  .phjncl{font-size:12px;color:var(--mute)}.phjncv{margin-top:3px;font-size:16px;color:var(--strong);font-variant-numeric:tabular-nums}.phjncv.up{color:var(--green)}.phjncv.dn{color:var(--red)}.phjncv small{font-size:12px;color:var(--mute)}
+  .phjnrem{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 10%,var(--panel));color:var(--amber);font-size:14px}
+  .phjnrem span{flex:1 1 auto}.phjnrem .chip{flex:none;white-space:nowrap;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);background:transparent;color:var(--amber);font:14px var(--font);cursor:pointer}
+  .phjnrow{display:flex;flex-direction:column;gap:6px;width:100%;min-height:44px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+  .phjnr1{display:flex;align-items:center;gap:8px;width:100%}.phjnm{flex:1 1 auto;min-width:0;font-size:16px;color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phjnr1>b:last-child{font-size:16px;font-variant-numeric:tabular-nums}
+  .phside{flex:none;padding:2px 8px;border-radius:8px;font-size:13px}.phside.buy{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}.phside.sell{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
+  .phjnr2{font-size:13px;color:var(--mute)}.phjnr3{font-size:14px;color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.phjnr3.nonote{color:var(--amber)}
+  .phjnwork{padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-size:14px;line-height:1.5}.phjnwork p{margin:0}.phjnwork p+p{margin-top:6px}.phjnwork b{color:var(--strong)}
+  .phacctcard{display:flex;align-items:center;gap:12px;margin:6px 0;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+  .phav{display:grid;place-items:center;width:52px;height:52px;flex:none;border-radius:14px;background:color-mix(in srgb,var(--accent) 25%,var(--panel));color:var(--strong)}
+  .phact{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}.phact b{font-size:18px;color:var(--strong)}.phact span{font-size:13px;color:var(--mute)}
+  .phct{flex:none;padding:4px 10px;border-radius:10px;font-size:13px;background:var(--pill);color:var(--mute)}.phct.on{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}.phct.wait{color:var(--amber)}
+  .phlist{display:flex;flex-direction:column;margin:8px 0 0}
+  .phli{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);font:16px var(--font);text-align:left;cursor:pointer}
+  .phli>svg:last-child{color:var(--mute);flex:none}.phlil{flex:1 1 auto;min-width:0}.phlis{flex:none;font-size:14px;color:var(--mute)}.phlis.on{color:var(--green)}.phli.phout{color:var(--red)}
+  .phlit{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;padding:8px 0}.phlid{font-size:13px;color:var(--mute)}
+  .phtile:focus-visible,.phmk:focus-visible,.phrd:focus-visible,.phnews:focus-visible,.phpill:focus-visible,.phjnrow:focus-visible,.phjnrem .chip:focus-visible,.phli:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .phbsheet{position:fixed;inset:0;z-index:95;display:flex;align-items:flex-end;background:rgba(0,0,0,.55)}.phbsheet[hidden]{display:none}
+  .phbpanel{width:100%;max-height:82vh;overflow-y:auto;box-sizing:border-box;padding:6px 16px calc(16px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0;background:var(--panel);border-top:1px solid var(--line)}
+  .phgrab{width:40px;height:5px;margin:4px auto 6px;border-radius:3px;background:var(--pill-b)}
+  .phbhead{display:flex;align-items:center;justify-content:space-between}.phbhead h2{margin:0;font:600 18px var(--display);color:var(--strong)}
 }
 .riskbar{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:6px 0 12px;background:var(--panel);font-size:13px}.riskbar.elev{border-color:color-mix(in srgb,var(--amber) 55%,transparent);background:color-mix(in srgb,var(--amber) 8%,var(--panel))}
 .riskbar.high{border-color:color-mix(in srgb,var(--red) 60%,transparent);background:color-mix(in srgb,var(--red) 9%,var(--panel))}.riskbar.calm b{color:var(--green)}.riskbar.elev b{color:var(--amber)}.riskbar.high b{color:var(--red)}
@@ -16733,7 +16776,7 @@ function phPopHash(e) {                                // the hashchange that co
 { const c0 = chPickClose; chPickClose = function () { c0(); if (PH.on) phHistSync(); }; }
 let phSyncT = 0;                                       // an overlay that opened or closed some other way (a touch outside, Escape, its own code): line up after
 new MutationObserver(() => { if (PH.on && !phSyncT) phSyncT = setTimeout(() => { phSyncT = 0; phHistSync(); }, 0); })
-  .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
+  .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class", "open"] });   // "open": the app's <dialog>s
 function phTab(t) {                                    // a bottom tab: where you left it; tapping the tab you're on goes to its top
   if (!PH_TABS.includes(t)) t = "watch";
   PH.popURL = null;                                    // a Back's hashchange has come and gone by the time you tap
@@ -16891,10 +16934,11 @@ function phWlRedrawList(rows = phWlRows()) {           // the whole list (the se
 function phWlAct(sym, k, btn) {
   if (k === "chart") { if (typeof phChartOpen === "function") phChartOpen(sym); else openInCharts(sym); return; }
   if (k === "order") { window.phOrder(sym, "buy"); return; }
-  if (k === "brief") {
-    const m = dkFbMkOf(sym); if (!m) return; fbOpen(m.k, btn); const d = $("fbDlg");
-    if (d && d.open) { phLayer("brief", () => fbClose()); if (!d._phw) { d._phw = 1; d.addEventListener("close", () => phLayerOff("brief")); } }
-  }
+  if (k === "brief") { const m = dkFbMkOf(sym); if (m) phBrief(m.k, btn); }
+}
+function phBrief(k, btn) {                             // a market's brief (fbOpen), with a Back entry
+  fbOpen(k, btn); const d = $("fbDlg");
+  if (d && d.open) { phLayer("brief", () => fbClose()); if (!d._phw) { d._phw = 1; d.addEventListener("close", () => phLayerOff("brief")); } }
 }
 PH_BIND.watch = el => {
   $("phBell").onclick = () => { if (typeof ncClearToasts === "function") ncClearToasts(); ncShow(true); };
@@ -16958,6 +17002,185 @@ document.addEventListener("visibilitychange", () => {   // back on screen: one t
   if (document.visibilityState !== "visible" || !PH.on || PH.tab !== "watch" || PH.chart || PH.stacks.watch.length) return;
   phCtReconnect(5e3); phTick();
 });
+/* ---- Explore, Journal and Menu (spec "Explore", "Journal tab", "Menu"; Settled 4 and 8). Each screen reads the app's own data and opens the existing
+   pages through phOpen, so Back returns here. Boards is a sheet over Explore (phBoards, layer "boards"). The app's <dialog id="dlg"> (Connect cTrader,
+   Log in, a coin's details) counts as an overlay, so Back closes it. ---- */
+PH_BUILTINS.unshift([() => { const d = $("dlg"); return !!(d && d.open); }, () => $("dlg").close()]);
+const phIc = (d, n = 24) => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const PH_I = { news: "M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 9h8M8 12h8M8 15h5", cal: "M6 6h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM4 10h16M9 4v4M15 4v4",
+  fund: "M4 20h16M7 16V10M12 16V6M17 16v-4", day: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2", book: "M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z",
+  boards: "M4 12h16M4 7h10M4 17h7", focus: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", pair: "M4 7h7v10H4zM13 7h7v10h-7z", guide: "M5 5h14v14H5zM9 9h6v6H9z",
+  bell: "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0", shield: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z", star: "M12 4l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z",
+  coins: "M4 6h16M4 12h16M4 18h16", sync: "M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4", lock: "M9 10V7a3 3 0 1 1 6 0v3M6 10h12v10H6z",
+  out: "M10 5H5v14h5M14 8l4 4-4 4M18 12H9", in: "M14 5h5v14h-5M10 8l4 4-4 4M14 12H5",
+  gear: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1",
+  user: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1.5-4 4.5-6 8-6s6.5 2 8 6", next: "M9 6l6 6-6 6", x: "M6 6l12 12M18 6L6 18" };
+function phScrollEl(find, tab) {                       // after a page opens: bring a part of it under the header (it may draw a moment later)
+  let n = 0, seen = 0;
+  const go = () => {
+    if (!PH.on || PH.tab !== tab) return; const el = find();
+    if (el && el.offsetHeight) { window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 64)); if (++seen < 4) setTimeout(go, 300); return; }   // again while what's above it fills in
+    if (++n < 30) setTimeout(go, 150);
+  };
+  setTimeout(go, 150);
+}
+function phChart(sym) { if (!sym) return; if (typeof phChartOpen === "function") phChartOpen(sym); else openInCharts(sym); }
+/* Explore: tiles, Markets today, Today's read (3 cards), the next high-impact event, top stories */
+const PH_EX_TILES = [["news", "News", PH_I.news], ["calendar", "Calendar", PH_I.cal], ["fund", "Fundamentals", PH_I.fund], ["tday", "Trading day", PH_I.day], ["playbook", "Playbook", PH_I.book], ["boards", "Boards", PH_I.boards]];
+const PH_BOARDS = [["overview", "Overview", "Crypto"], ["momentum", "Momentum", "Crypto"], ["day", "Day trade", "Crypto"], ["swing", "Swing", "Crypto"], ["aots", "Trend starting", "Crypto"],
+  ["macroov", "Forex overview", "Money flow and focus this week"], ["macromomo", "Forex momentum", "Forex, metals and indices"], ["macropair", "Pair picker", "Which of two related markets to trade"]];
+const PH_MKTS = [["Nasdaq 100", ["Nasdaq 100", "NAS100"]], ["US 30", ["Dow Jones", "US30"]], ["Gold", ["Gold", "XAUUSD"]], ["Dollar index", ["US Dollar Index", "USDX", "DXY"]]];
+function phSpark(c) {                                  // a small line (and its fill) from closes, in a 100 × 34 box
+  c = (c || []).filter(v => v != null && isFinite(v)); if (c.length < 2) return "";
+  const lo = Math.min(...c), hi = Math.max(...c), X = i => (i / (c.length - 1) * 100).toFixed(1), Y = v => (hi > lo ? 3 + 28 * (hi - v) / (hi - lo) : 17).toFixed(1);
+  const line = c.map((v, i) => `${i ? "L" : "M"}${X(i)},${Y(v)}`).join("");
+  return `<svg viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"><path d="${line}L100,34L0,34Z" fill="currentColor" opacity=".12"/><path d="${line}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function phMktsHTML() {
+  return PH_MKTS.map(([label, names]) => {
+    const r = typeof fRow === "function" ? fRow(names) : null, q = r ? chQuote(r.symbol) : null, px = q ? q.price : r ? r.price : null, pc = q && q.chg != null ? q.chg : r ? r.chg24h : null;
+    const cls = pc == null ? "" : pc >= 0 ? "up" : "dn";
+    return `<button class="phmk ${cls}" data-sym="${phEsc(r ? r.symbol : "")}"${r ? ` aria-label="${phEsc(label)}: open the chart"` : " disabled"}><span class="phmkn">${phEsc(label)}</span>
+      <span class="phmkp">${px != null ? chFmt(px) : "—"}</span><span class="phmkc">${pc == null ? "Waiting for prices" : `${pc >= 0 ? "+" : "−"}${Math.abs(pc).toFixed(2)}% today`}</span>${phSpark(r && r.c1 ? r.c1.c.slice(-24) : null)}</button>`;
+  }).join("");
+}
+function phReadHTML() {                                // Today's read: the first 3 of Fundamentals' cards (lean and the top reason)
+  let C = []; try { C = fundCardsData().slice(0, 3); } catch (e) {}
+  if (!C.length) return `<p class="meta">Fills in as the data loads.</p>`;
+  return C.map(c => { const [cls, w] = c.v[0] === "up" ? ["opp", "Tailwind"] : c.v[0] === "dn" ? ["sit", "Headwind"] : ["", /^Mixed/.test(c.v[1]) ? "Mixed" : "Waiting"];
+    return `<button class="phrd" data-fmk="${phEsc(c.k)}" aria-label="${phEsc(c.k)}: ${phEsc(c.v[1])}. Open the market brief"><span class="phrdh"><b>${phEsc(c.k)}</b><span class="phtag ${cls}">${w}</span></span>
+      <span class="phrdl">${phEsc(c.L[0] ? c.L[0][1] : "Waiting for data…")}</span></button>`; }).join("");
+}
+function phEvHTML(now = Date.now()) {                  // the next high-impact release and what it means for sitting out
+  let ev = null; try { ev = calAll().find(x => x.at > now - 5 * 60e3 && x.impact === "High" && x.src !== "risk" && x.src !== "struct"); } catch (e) {}
+  if (!ev) return `<p class="meta">No high-impact releases coming up.</p>`;
+  let s = null; try { s = sitFor({ name: `${ev.ccy}/${ev.ccy}` }, ev.at, sitWins(now)); } catch (e) {}   // a name like "USD/USD" answers to that one currency (sitCcys); asked at the release time
+  const day = phtDayKey(ev.at) === phtDayKey(now) ? "Today" : phtDay(ev.at).slice(0, 3);
+  return `<button class="phrd phev" data-go="calendar" aria-label="${phEsc(ev.ccy + " " + ev.title)}: open the calendar"><span class="phrdh"><b>${phEsc(ev.ccy + " " + ev.title)}</b>${s && s.state ? phTagHTML({ tag: s.short, tagKind: s.state }) : ""}</span>
+    <span class="phrdl">${day} ${phEsc(ev.timeLbl || phtHM(ev.at))}${ev.at > now ? ` · in ${inTxt(ev.at - now)}` : " · now"}${ev.forecast ? ` · forecast ${phEsc(ev.forecast)}` : ""}</span></button>`;
+}
+function phNewsHTML() {
+  const N = ((typeof FUND !== "undefined" && FUND.news && FUND.news.items) || []).slice(0, 2);
+  if (!N.length) return `<p class="meta">Headlines load in a moment.</p>`;
+  return N.map(x => `<a class="phnews" href="${phEsc(x.link)}" target="_blank" rel="noopener noreferrer"><span class="phnewsm">${x.t ? phtHM(x.t) : ""}${x.tag ? " · " + phEsc(x.tag) : ""}${x.src ? " · " + phEsc(x.src) : ""}</span><span class="phnewst">${phEsc(x.title)}</span></a>`).join("");
+}
+PH_SCREENS.explore = () => `<div class="phwlhead"><h1 class="phh">Explore</h1><button class="phbell" id="phExFind" aria-label="Search markets">${PH_SEARCH_SVG}</button></div>
+  <div class="phtiles">${PH_EX_TILES.map(([k, l, ic]) => `<button class="phtile" data-ex="${k}">${phIc(ic)}<span>${l}</span></button>`).join("")}</div>
+  <h2 class="phsec">Markets today</h2><div class="phmks" id="phExMk">${phMktsHTML()}</div>
+  <h2 class="phsec">Today's read</h2><div class="phrds" id="phExRead">${phReadHTML()}</div>
+  <h2 class="phsec">Next big release</h2><div class="phrds" id="phExEv">${phEvHTML()}</div>
+  <h2 class="phsec">Top stories</h2><div id="phExNews">${phNewsHTML()}</div>`;
+PH_BIND.explore = el => {
+  $("phExFind").onclick = () => { PH.wl.search = true; PH.wl.q = ""; phTab("watch"); if ($("phWlQ")) $("phWlQ").focus(); };
+  el.querySelector(".phtiles").onclick = e => { const b = e.target.closest("[data-ex]"); if (!b) return; const k = b.dataset.ex;
+    if (k === "boards") return phBoards();
+    phOpen(k === "news" ? "fund" : k);
+    if (k === "news") phScrollEl(() => document.querySelector("#fundBody .fnewsp"), "explore"); };
+  $("phExMk").onclick = e => { const b = e.target.closest(".phmk[data-sym]"); if (b && !b.disabled) phChart(b.dataset.sym); };
+  $("phExRead").onclick = e => { const b = e.target.closest("[data-fmk]"); if (b) phBrief(b.dataset.fmk, b); };
+  $("phExEv").onclick = e => { if (e.target.closest("[data-go]")) phOpen("calendar"); };
+  if (!PH.fundAsked && typeof fundLoad === "function") { PH.fundAsked = 1; fundLoad(false).catch(() => {}); }   // Today's read needs Fundamentals' data (cached; a refresh at most once a session from here)
+};
+function phExTick() {                                  // every 2 s: prices; every 10 s: the read, the next release, the headlines
+  const put = (id, h) => { const n = $(id); if (n && n._h !== h) { n.innerHTML = h; n._h = h; } };
+  put("phExMk", phMktsHTML());
+  if ((PH.exN = (PH.exN || 0) + 1) % 5) return;
+  put("phExRead", phReadHTML()); put("phExEv", phEvHTML()); put("phExNews", phNewsHTML());
+}
+PH_TICK.explore = phExTick;
+function phBoards() {                                  // the boards, as a sheet over Explore: a board opens on Explore's stack
+  let s = $("phBoards");
+  if (!s) {
+    s = document.createElement("div"); s.id = "phBoards"; s.className = "phbsheet"; s.hidden = true; document.body.appendChild(s);
+    s.addEventListener("click", e => {
+      if (e.target === s || e.target.closest("[data-bclose]")) { phBoardsClose(); return; }
+      const b = e.target.closest("[data-board]"); if (b) phOpen(b.dataset.board);   // phOpen closes the sheet (its layer) and its Back entry becomes the page's
+    });
+    s.addEventListener("keydown", e => { if (e.key === "Escape") phBoardsClose(); });
+  }
+  s.innerHTML = `<div class="phbpanel" role="dialog" aria-modal="true" aria-labelledby="phBoardsT"><div class="phgrab" aria-hidden="true"></div>
+    <div class="phbhead"><h2 id="phBoardsT">Boards</h2><button class="phbell" data-bclose aria-label="Close">${phIc(PH_I.x, 22)}</button></div>
+    <div class="phlist">${PH_BOARDS.map(([id, l, sub]) => `<button class="phli" data-board="${id}"><span class="phlit"><span class="phlil">${l}</span><span class="phlid">${sub}</span></span>${phIc(PH_I.next, 18)}</button>`).join("")}</div></div>`;
+  s.hidden = false; phLayer("boards", () => { s.hidden = true; });
+  const f = s.querySelector("[data-board]"); if (f) f.focus({ preventScroll: true });
+}
+function phBoardsClose() { const s = $("phBoards"); if (s) s.hidden = true; phLayerOff("boards"); }
+/* Journal: today's P&L, the review streak, the last 30 days' R; the no-note reminder; today's trades; What's working; Daily journal */
+const phJnNoted = t => !!(t.why || t.next || t.notes || (t.mistakes || []).length || (t.moods || []).length || t.stars);   // as jnHabits counts a note
+function phJnData(now = Date.now()) {
+  const k = tdKey(now), R = jnRules(), all = Object.values(JN.trades).filter(t => t && (t.opened || t.closed));
+  const today = all.filter(t => jnTKey(t) === k).sort((a, b) => jnAt(b) - jnAt(a)), shut = all.filter(t => t.closed && tdKey(t.closed) === k);
+  const m30 = all.filter(t => t.closed && t.closed > now - 30 * 864e5);
+  return { R, today, net: shut.some(t => t.net != null && isFinite(t.net)) ? jnSum(shut, t => t.net) : null, s30: jnStats(m30, R), work: jnWorking(m30, R), streak: jnDayStreak(now),
+    bare: today.filter(t => t.closed && !phJnNoted(t)) };
+}
+function phJnRowHTML(t, R) {
+  let sc = null; try { sc = jnScore(t, R); } catch (e) {}
+  const buy = t.dir === "buy", res = jnRok(t) ? `<b class="${jnCls(t.R)}">${jnSg(t.R)}R</b>` : t.closed ? `<b class="${jnCls(t.net)}">${jnMoney(t.net) || "—"}</b>` : `<b>Open</b>`;
+  const sub = [t.setup !== undefined ? jnSetupText(t.setup) : "", sc != null ? `plan ${sc}` : "", t.live ? "" : "Demo"].filter(Boolean).join(" · ");
+  const note = String(t.why || t.notes || t.next || "").trim();
+  return `<button class="phjnrow" data-jt="${phEsc(t.id)}"><span class="phjnr1"><span class="phside ${buy ? "buy" : "sell"}">${buy ? "Buy" : "Sell"}</span><b class="phjnm">${phEsc(t.name || t.sym || "")}${t.session ? " · " + phEsc(t.session) : ""}</b>${res}</span>
+    ${sub ? `<span class="phjnr2">${phEsc(sub)}</span>` : ""}<span class="phjnr3${note || !t.closed ? "" : " nonote"}">${note ? phEsc(note) : t.closed ? "No note yet" : "Still open"}</span></button>`;
+}
+PH_SCREENS.journal = () => {
+  const D = phJnData(), n = D.bare.length, pt = D.s30.perTradeR;
+  const card = (l, v, cls) => `<div class="phjncard"><div class="phjncl">${l}</div><div class="phjncv ${cls || ""}">${v}</div></div>`;
+  return `<div class="phwlhead"><h1 class="phh">Journal</h1><button class="phpill" id="phJnDaily">Daily journal</button></div>
+    <div class="phjncards">${card("Today", D.net == null ? "—" : jnMoney(D.net), jnCls(D.net))}${card("Kept the plan", `${D.streak} day${D.streak === 1 ? "" : "s"}`)}${card("Last 30 days", pt == null ? "—" : `${jnSg(pt)}R<small> a trade</small>`, jnCls(pt))}</div>
+    ${n ? `<div class="phjnrem" role="status"><span>${n} trade${n === 1 ? "" : "s"} from today ${n === 1 ? "has" : "have"} no note yet</span><button class="chip" data-jnnote="${phEsc(D.bare[0].id)}">Add note</button></div>` : ""}
+    <h2 class="phsec">Today</h2><div class="phrds">${D.today.length ? D.today.map(t => phJnRowHTML(t, D.R)).join("") : `<p class="meta">No trades today yet.</p>`}</div>
+    <h2 class="phsec">What's working</h2><div class="phjnwork">${D.work.length ? D.work.map(w => `<p><b>${phEsc(w.title)}</b> ${phEsc(w.line)}</p>`).join("") : `<p class="meta">Shows once 5 trades in a group do better than your average (last 30 days).</p>`}</div>
+    <button class="phpill phwide" id="phJnAll">All trades and stats</button>`;
+};
+function phJnOpen(sub) {                               // one trade (#journal/<id>), the daily journal ("day") or the whole journal (""), on this tab's stack
+  JNV.view = sub ? String(sub) : ""; JNV.only = null; if (sub === "day") JNV.day = null;
+  phOpen("journal"); if (page === "journal") renderJournal();
+}
+PH_BIND.journal = el => {
+  if (JNV.view) JNV.view = "";                         // the Journal screen shows: the journal page opens on its overview unless a row asks for more
+  const need = jnRangeMonths("month").filter(m => !JN.loaded.has(m) && !JNA.asked.has(m));
+  if (need.length) { need.forEach(m => JNA.asked.add(m)); jnLoad(need); }
+  $("phJnDaily").onclick = () => phJnOpen("day"); $("phJnAll").onclick = () => phJnOpen("");
+  el.onclick = e => { const b = e.target.closest("[data-jt], [data-jnnote]"); if (b) phJnOpen(b.dataset.jt || b.dataset.jnnote); };
+};
+window.addEventListener("jn-change", () => { if (PH.on && PH.tab === "journal" && !PH.stacks.journal.length && !PH.chart) phRender(); });
+/* Menu: the bell and settings, the account card, tiles, then the list */
+function phAcctCardHTML() {
+  const a = authGet(), on = authOn(), d = on ? Math.max(1, Math.ceil((a.exp - Date.now()) / 864e5)) : 0;
+  const [k, t] = !ctConfigured() ? ["off", "cTrader off"] : CT.state === "ready" ? ["on", "cTrader on"] : ["wait", "cTrader connecting"];
+  return `<span class="phav">${phIc(PH_I.user, 26)}</span><span class="phact"><b>${on ? "Logged in" : "Logged out"}</b><span>${on ? `${d} day${d === 1 ? "" : "s"} left on this device` : "Log in to see your trading"}</span></span><span class="phct ${k}">${t}</span>`;
+}
+function phMenuList() {                                // [key, label, icon, state]
+  const on = authOn(), gOn = typeof gdList === "function" && gdList().some(gdOnOff), sy = typeof SY === "function" && SY().token;
+  const conn = ctConfigured() ? (typeof mxtOn === "function" && mxtOn() ? "cTrader, MEXC" : "cTrader") : "None yet";
+  return [["nc", "Notifications", PH_I.bell, ""], ["guard", "Challenge guard", PH_I.shield, on ? (gOn ? "On" : "Off") : ""], ["watch", "Alerts", PH_I.star, ""], ["screener", "All coins", PH_I.coins, ""],
+    ["sync", "Sync", PH_I.sync, sy ? "On" : "Off"], ["conn", "Connections", PH_I.lock, conn], ["auth", on ? "Log out" : "Log in", on ? PH_I.out : PH_I.in, ""]];
+}
+const PH_MENU_TILES = [["tday", "Trading day", PH_I.day], ["focus", "Focus this week", PH_I.focus], ["macropair", "Pair picker", PH_I.pair], ["guide", "Model guide", PH_I.guide]];
+const phMenuListHTML = () => phMenuList().map(([k, l, ic, st]) => `<button class="phli${k === "auth" && authOn() ? " phout" : ""}" data-mi="${k}">${phIc(ic)}<span class="phlil">${l}</span>${st ? `<span class="phlis${st === "On" ? " on" : ""}">${phEsc(st)}</span>` : ""}${k === "auth" ? "" : phIc(PH_I.next, 18)}</button>`).join("");
+PH_SCREENS.menu = () => { const n = phBellCount();
+  return `<div class="phwlhead"><button class="phbell" id="phBell" aria-label="${n ? `Notifications, ${n} unread` : "Notifications"}">${PH_BELL_SVG}<span class="phbellct"${n ? "" : " hidden"}>${n > 99 ? "99+" : n}</span></button>
+    <h1 class="phh phmid">Menu</h1><button class="phbell" id="phSet" aria-label="Settings">${phIc(PH_I.gear, 22)}</button></div>
+    <div class="phacctcard" id="phAcctCard">${phAcctCardHTML()}</div>
+    <div class="phtiles two">${PH_MENU_TILES.map(([k, l, ic]) => `<button class="phtile" data-mt="${k}">${phIc(ic)}<span>${l}</span></button>`).join("")}</div>
+    <div class="phlist" id="phMenuList">${phMenuListHTML()}</div>`; };
+PH_BIND.menu = el => {
+  $("phBell").onclick = () => { if (typeof ncClearToasts === "function") ncClearToasts(); ncShow(true); };
+  $("phSet").onclick = () => chChartSettings();
+  el.querySelector(".phtiles").onclick = e => { const b = e.target.closest("[data-mt]"); if (!b) return;
+    if (b.dataset.mt === "focus") fcOpenCard(); else phOpen(b.dataset.mt); };   // Focus: the Forex overview scrolled to its card
+  $("phMenuList").onclick = e => { const b = e.target.closest("[data-mi]"); if (!b) return; const k = b.dataset.mi;
+    if (k === "nc") { if (typeof ncClearToasts === "function") ncClearToasts(); ncShow(true); }
+    else if (k === "guard") { phOpen("trade"); phScrollEl(() => $("gdPanel"), "menu"); }
+    else if (k === "watch" || k === "screener") phOpen(k);
+    else if (k === "sync") chChartSettings("sy");
+    else if (k === "conn") openCTSettings();
+    else if (k === "auth") { if (authOn()) authMenu(b); else authDialog(); } };   // Log out asks which: this device or all of them
+};
+PH_TICK.menu = () => {
+  const put = (id, h) => { const n = $(id); if (n && n._h !== h) { n.innerHTML = h; n._h = h; } };
+  put("phAcctCard", phAcctCardHTML()); put("phMenuList", phMenuListHTML()); phBellSync();
+};
 (function phBoot() {
   if (!isPhone()) return;
   PH.on = true; PH.base = phMark(); PH.desk = TB.active; mNav(false); document.body.classList.add("phone");   // a reload keeps its old marks: count from here, never drop into them

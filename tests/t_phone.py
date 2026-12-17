@@ -245,7 +245,97 @@ async def part3(pg, q):
     check("WL_ACCT: the account chip shows the account and goes to Trade", r and r[0] == "BUTTON" and r[1] >= 44 and r[2] and r2 == "trade", [r, r2])
     await q("""() => { const o = window.__ct0; CTT.state = o.state; window.cttSym = o.cttSym; CTT.spots = o.spots; CTT.specs = o.specs; CTT.acct = o.acct; window.phOrder = o.phOrder; CHW = o.chw; phTab('watch'); }""")
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3}
+async def part4(pg, q):
+    print("4) Explore, Journal and Menu screens")
+    await q("() => { if (typeof ncClearToasts === 'function') ncClearToasts(); ncShow(false); phTab('explore'); phTab('explore'); }"); await asyncio.sleep(0.4)
+    r = await q("() => [...document.querySelectorAll('#phScreen .phtiles [data-ex]')].map(b => [b.tagName, b.innerText.trim(), Math.round(b.getBoundingClientRect().height)])")
+    check("EX_TILES: six tiles, these labels in this order, each a button ≥ 44 px", [x[1] for x in r] == ["News", "Calendar", "Fundamentals", "Trading day", "Playbook", "Boards"]
+          and all(x[0] == "BUTTON" and x[2] >= 44 for x in r), r)
+    r = await q("() => [...document.querySelectorAll('#phScreen .phmk')].map(b => [b.tagName, b.querySelector('.phmkn').textContent.trim()])")
+    check("EX_MARKETS: Markets today has Nasdaq 100, US 30, Gold and the dollar index", r == [["BUTTON", "Nasdaq 100"], ["BUTTON", "US 30"], ["BUTTON", "Gold"], ["BUTTON", "Dollar index"]], r)
+    r = await q("() => [!!document.getElementById('phExRead'), !!document.getElementById('phExEv'), !!document.getElementById('phExNews'), document.querySelectorAll('#phExRead .phrd').length <= 3]")
+    check("EX_BELOW: Today's read (up to 3), the next event and top stories are there", r == [True, True, True, True], r)
+    await pg.tap('#phScreen [data-ex="playbook"]'); await asyncio.sleep(0.5)
+    r = await q("() => [PH.tab, page, PH.stacks.explore.slice(), document.getElementById('phTitle').textContent]")
+    check("EX_TILES: Playbook opens the Playbook page on Explore", r == ["explore", "playbook", ["playbook"], "Playbook"], r)
+    await pg.tap("#phBack"); await asyncio.sleep(0.6)
+    await pg.tap('#phScreen [data-ex="news"]'); await asyncio.sleep(2.5)
+    r = await q("() => { const n = document.querySelector('#fundBody .fnewsp'); return [page, PH.stacks.explore.slice(), n ? Math.round(n.getBoundingClientRect().top) : null]; }")
+    check("EX_NEWS: News opens Fundamentals with the headlines in view", r[:2] == ["fund", ["fund"]] and r[2] is not None and -5 <= r[2] <= 200, r)
+    await q("() => { phTab('explore'); }"); await asyncio.sleep(0.6)
+    await pg.tap('#phScreen [data-ex="boards"]'); await asyncio.sleep(0.4)
+    r = await q("() => { " + VIS + " const s = document.getElementById('phBoards'); return [vis(s), [...document.querySelectorAll('#phBoards [data-board]')].map(b => [b.querySelector('.phlil').textContent.trim(), b.dataset.board, Math.round(b.getBoundingClientRect().height)]), PH.layers.map(l => l.name), PH.hist]; }")
+    check("EX_BOARDS: Boards opens a sheet listing the 8 boards (each ≥ 44 px), with a Back entry", r[0] is True and [x[:2] for x in r[1]] == [["Overview", "overview"], ["Momentum", "momentum"], ["Day trade", "day"], ["Swing", "swing"], ["Trend starting", "aots"],
+          ["Forex overview", "macroov"], ["Forex momentum", "macromomo"], ["Pair picker", "macropair"]] and all(x[2] >= 44 for x in r[1]) and r[2] == ["boards"] and r[3] == 1, r)
+    await pg.go_back(); await asyncio.sleep(0.6)
+    r = await q("() => { " + VIS + " return [vis(document.getElementById('phBoards')), PH.layers.length, PH.hist, PH.tab, vis(document.getElementById('phScreen'))]; }")
+    check("EX_BOARDS: Back closes the sheet and stays on Explore", r == [False, 0, 0, "explore", True], r)
+    await pg.tap('#phScreen [data-ex="boards"]'); await asyncio.sleep(0.4)
+    await pg.tap('#phBoards [data-board="macroov"]'); await asyncio.sleep(0.6)
+    r = await q("() => { " + VIS + " return [vis(document.getElementById('phBoards')), PH.layers.length, page, PH.stacks.explore.slice(), PH.hist]; }")
+    check("EX_BOARDS: a board opens its page on Explore and the sheet goes", r == [False, 0, "macroov", ["macroov"], 1], r)
+    await q("() => { phTab('explore'); }"); await asyncio.sleep(0.6)
+    await q("""() => { const now = Date.now(); jnRangeMonths('month').forEach(m => { JN.loaded.add(m); JNA.asked.add(m); }); JN.loaded.add(jnMonth(now));
+      JN.trades = {}; JN.days = {}; JN.open = {};
+      JN.trades['ct:demo:1:901'] = { id: 'ct:demo:1:901', sym: 'CT:XAUUSD', name: 'Gold', dir: 'buy', live: false, opened: now - 2000, closed: now - 1000, R: 1.6, net: 54.2, session: 'London', setup: { model: 'NBB', grade: 'A' }, why: 'Waited for the 15m close', month: jnMonth(now) };
+      JN.trades['ct:demo:1:902'] = { id: 'ct:demo:1:902', sym: 'CT:EURUSD', name: 'EUR/USD', dir: 'sell', live: false, opened: now - 1800, closed: now - 900, R: -1, net: -20, session: 'Asia', setup: { model: 'V-Trade' }, month: jnMonth(now) };
+      phTab('journal'); phTab('journal'); }""")
+    await asyncio.sleep(0.4)
+    r = await q("""() => { const t = s => (document.querySelector(s) || {}).textContent || ''; return [document.querySelectorAll('#phScreen .phjnrow').length,
+      [...document.querySelectorAll('#phScreen .phjnrow')].map(b => b.dataset.jt), t('#phScreen .phjnrem'), [...document.querySelectorAll('#phScreen .phjncard')].map(c => c.innerText.replace(/\\s+/g, ' ').trim()),
+      t('#phJnDaily').trim(), !!document.querySelector('#phScreen .phjnwork')]; }""")
+    check("JN_TAB: two trades today, the no-note reminder, three cards, Daily journal and What's working", r[0] == 2 and set(r[1]) == {"ct:demo:1:901", "ct:demo:1:902"} and "1 trade" in r[2] and "no note" in r[2]
+          and len(r[3]) == 3 and r[3][0].startswith("Today") and "+34.20" in r[3][0] and r[3][1].startswith("Kept the plan") and r[3][2].startswith("Last 30 days") and "+0.3R" in r[3][2] and r[4] == "Daily journal" and r[5], r)
+    r = await q("() => { const b = document.querySelector('#phScreen .phjnrow[data-jt=\"ct:demo:1:902\"]'); return b ? [b.tagName, b.textContent.includes('No note yet'), b.textContent.includes('Sell'), Math.round(b.getBoundingClientRect().height)] : null; }")
+    check("JN_ROW: a trade row is a button with its side and 'No note yet'", r and r[0] == "BUTTON" and r[1] and r[2] and r[3] >= 44, r)
+    await pg.tap('#phScreen .phjnrow[data-jt="ct:demo:1:901"]'); await asyncio.sleep(0.6)
+    r = await q("() => [PH.tab, page, PH.stacks.journal.slice(), JNV.view, decodeURIComponent(location.hash), PH.hist]")
+    check("JN_OPEN: a row opens that trade's journal page (#journal/<id>) on Journal", r == ["journal", "journal", ["journal"], "ct:demo:1:901", "#journal/ct:demo:1:901", 1], r)
+    await pg.go_back(); await asyncio.sleep(0.6)
+    r = await q("() => { " + VIS + " return [PH.tab, PH.stacks.journal.length, vis(document.getElementById('phScreen')), PH.hist, location.hash]; }")
+    check("JN_OPEN: Back returns to the Journal screen", r == ["journal", 0, True, 0, "#journal"], r)
+    await pg.tap('#phScreen .phjnrem [data-jnnote]'); await asyncio.sleep(0.6)
+    r = await q("() => [page, JNV.view, PH.stacks.journal.slice()]")
+    check("JN_NOTE: Add note opens the trade with no note", r == ["journal", "ct:demo:1:902", ["journal"]], r)
+    await q("() => phTab('journal')"); await asyncio.sleep(0.6)
+    await pg.tap("#phJnDaily"); await asyncio.sleep(0.6)
+    r = await q("() => [page, JNV.view, decodeURIComponent(location.hash), PH.stacks.journal.slice()]")
+    check("JN_DAY: Daily journal opens #journal/day", r == ["journal", "day", "#journal/day", ["journal"]], r)
+    await q("() => phTab('journal')"); await asyncio.sleep(0.6)
+    await q("() => { phTab('menu'); phTab('menu'); }"); await asyncio.sleep(0.4)
+    r = await q("""() => [[...document.querySelectorAll('#phScreen .phlist [data-mi]')].map(b => [b.tagName, b.querySelector('.phlil').textContent.trim(), Math.round(b.getBoundingClientRect().height)]),
+      [...document.querySelectorAll('#phScreen .phtiles [data-mt]')].map(b => [b.innerText.trim(), Math.round(b.getBoundingClientRect().height)]), !!document.querySelector('#phScreen .phacctcard'), !!document.querySelector('#phScreen #phBell')]""")
+    want = ["Notifications", "Challenge guard", "Alerts", "All coins", "Sync", "Connections", "Log out"]
+    check("MENU_ITEMS: the list has Notifications, Challenge guard, Alerts, All coins, Sync, Connections, Log out (buttons ≥ 44 px)", [x[1] for x in r[0]] == want and all(x[0] == "BUTTON" and x[2] >= 44 for x in r[0]), r[0])
+    check("MENU_TILES: account card, bell, and tiles Trading day, Focus this week, Pair picker, Model guide", [x[0] for x in r[1]] == ["Trading day", "Focus this week", "Pair picker", "Model guide"] and all(x[1] >= 44 for x in r[1]) and r[2] and r[3], r[1:])
+    r = await q("() => (document.querySelector('#phScreen [data-mi=\"guard\"] .phlis') || {}).textContent")
+    check("MENU_GUARD: Challenge guard shows its state", r in ("On", "Off"), r)
+    await pg.tap('#phScreen [data-mi="nc"]'); await asyncio.sleep(0.4)
+    r = await q("() => document.getElementById('ncDrawer').classList.contains('open')")
+    await q("() => ncShow(false)"); await asyncio.sleep(0.4)
+    check("MENU_NC: Notifications opens the bell drawer", r is True, r)
+    await pg.tap('#phScreen [data-mi="watch"]'); await asyncio.sleep(0.5)
+    r = await q("() => [PH.tab, page, PH.stacks.menu.slice()]")
+    check("MENU_ALERTS: Alerts opens the Watchlist & alerts page on Menu", r == ["menu", "watch", ["watch"]], r)
+    await q("() => phTab('menu')"); await asyncio.sleep(0.6)
+    await pg.tap('#phScreen [data-mi="guard"]'); await asyncio.sleep(1.2)
+    r = await q("() => { const g = document.getElementById('gdPanel'); return [PH.tab, page, PH.stacks.menu.slice(), g ? Math.round(g.getBoundingClientRect().top) : null, Math.round(window.scrollY), document.documentElement.scrollHeight - innerHeight]; }")
+    check("MENU_GUARD: Challenge guard opens Trade on Menu, scrolled to the guard (or as far as the page goes)", r[:3] == ["menu", "trade", ["trade"]] and r[3] is not None and -5 <= r[3] and (r[3] <= 200 or abs(r[4] - r[5]) <= 2), r[:6])
+    await q("() => phTab('menu')"); await asyncio.sleep(0.6)
+    await pg.tap('#phScreen [data-mi="conn"]'); await asyncio.sleep(0.5)
+    r1 = await q("() => [document.getElementById('dlg').open, (document.querySelector('#dlg h3') || {}).textContent, PH.hist]")
+    await pg.go_back(); await asyncio.sleep(0.6)
+    r2 = await q("() => [document.getElementById('dlg').open, PH.tab, PH.hist]")
+    check("MENU_CONN: Connections opens the cTrader dialog, and Back closes it", r1 == [True, "Connect cTrader", 1] and r2 == [False, "menu", 0], [r1, r2])
+    await q("() => { window.__phAuth4 = localStorage.getItem('finder-auth'); localStorage.removeItem('finder-auth'); try { sessionStorage.removeItem('finder-auth'); } catch (e) {} authApply(); phTab('journal'); }"); await asyncio.sleep(0.4)
+    r = await q("() => { " + VIS + " return [authOn(), vis(document.querySelector('#phScreen .authcard')), !!document.querySelector('#phScreen .phjnrem'), document.querySelectorAll('#phScreen .phjnrow').length]; }")
+    check("JN_LOGGED_OUT: logged out, Journal shows the login card and no reminder", r == [False, True, False, 0], r)
+    await q("() => phTab('menu')"); await asyncio.sleep(0.4)
+    r = await q("() => [...document.querySelectorAll('#phScreen .phlist [data-mi] .phlil')].map(x => x.textContent.trim()).pop()")
+    check("JN_LOGGED_OUT: logged out, Menu still works and Log out becomes Log in", r == "Log in", r)
+    await q("() => { localStorage.setItem('finder-auth', window.__phAuth4); authApply(); phTab('watch'); }"); await asyncio.sleep(0.4)
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4}
 
 async def phone_page(pw, b=None):
     """A page on an iPhone 13 with the mocks every suite uses; returns (browser, ctx, page, q). Later parts reuse it."""

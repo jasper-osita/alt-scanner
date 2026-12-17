@@ -17638,8 +17638,8 @@ setInterval(() => { if (PH.on && PH.sheet === "sym" && document.visibilityState 
    Move stop to entry and Close half are greyed out on MEXC trades. Logged out nothing opens or asks.
    PH.tr: seg (pos | ord | hist), swiped (the row showing Edit / Close), det (the details sheet's row), edit (its form open), drag (a swipe under way),
    refAt (last refresh of positions), acctHome (where #chAcctPop lives while the account sheet borrows it). ---- */
-PH.tr = { seg: "pos", swiped: null, det: null, edit: false, drag: false, refAt: 0, acctHome: null, back: null };
-PH.conf = null;                                        // the open check: { res, key (the row it's about), back (focus) }
+PH.tr = { seg: "pos", swiped: null, det: null, edit: false, drag: false, refAt: 0, acctHome: null, back: null, busy: {} };   // busy: trade key → a call on its way
+PH.conf = null;                                        // the open check: { res, key (the row it's about), ct, acct (the cTrader account it was asked on), back (focus) }
 const PH_SW = 152;                                     // how far a swiped row slides: Edit and Close, 76 px each
 const phTrKey = r => r.kind + ":" + r.id;
 const phTrIsPos = r => r.kind === "pos" || r.kind === "mxp";
@@ -17657,13 +17657,25 @@ const phSgn = v => v == null || !isFinite(v) ? "—" : `${v >= 0 ? "+" : "−"}$
 const phUpDn = v => v == null || !isFinite(v) ? "" : v >= 0 ? "up" : "dn";
 function phTrR(r) { const risk = r.sl && r.entry ? Math.abs(r.entry - r.sl) : 0; return risk > 0 && r.cur > 0 ? (r.cur - r.entry) * (phTrBuy(r) ? 1 : -1) / risk : null; }
 const phTrRHTML = R => R == null ? "" : `<small class="${phUpDn(R)}">${R >= 0 ? "+" : "−"}${Math.abs(R).toFixed(2)}R</small>`;
+const phCtId = () => CTT.acct && CTT.acct.ctidTraderAccountId != null ? String(CTT.acct.ctidTraderAccountId) : null;
+const phTrBusy = key => !!PH.tr.busy[key];
+const PH_BUSY = "Sending… wait a moment";
+async function phTrRun(key, fn) {                      // one call on a trade: its actions grey out until the call settles and fresh positions land (≤ 8 s), so nothing reads its old volume
+  PH.tr.busy[key] = Date.now(); phTrPaint();
+  try { await fn(); } catch (e) { delete PH.tr.busy[key]; phTrPaint(); throw e; }
+  const mx = /^mx/.test(key);
+  setTimeout(() => Promise.race([Promise.resolve().then(() => mx ? mxtRefresh() : cttRefresh()).catch(() => {}), new Promise(r => setTimeout(r, 8e3))])
+    .then(() => { delete PH.tr.busy[key]; phTrPaint(); }), mx ? 800 : 300);
+}
+const phSlFlags = r => ({ ...(r.ref.trailingStopLoss ? { trailingStopLoss: true } : {}), ...(r.ref.guaranteedStopLoss ? { guaranteedStopLoss: true } : {}) });   // a 2110 keeps a trailing or guaranteed stop as it was
 function phTrSaid(t) { if (PH.tr.det && $("phDetMsg")) { $("phDetMsg").textContent = t; return; } toast(phEsc(t)); }
 /* the account box: equity with today's open P&L, balance, margin, free margin, margin level (cTrader); MEXC's equity; the guard's loss room */
 function phTrAcct() {
   if (CTT.state !== "ready" || !CTT.acct || !CTT.info) return null;
   const md = CTT.info.md != null ? +CTT.info.md : 2, P = CTT.positions || [], pl = P.reduce((a, p) => a + (+CTT.pnl[p.positionId] || 0), 0), bal = +CTT.info.balance || 0, eq = bal + pl;
-  const margin = P.reduce((a, p) => a + (+p.usedMargin || 0) / 10 ** (p.moneyDigits != null ? +p.moneyDigits : md), 0);
-  return { bal, eq, pl, n: P.length, margin, free: eq - margin, level: margin > 0 ? eq / margin * 100 : null };
+  const miss = P.some(p => p.usedMargin == null || !isFinite(+p.usedMargin));   // a position without its margin: margin, free and level unknown, not $0
+  const margin = miss ? null : P.reduce((a, p) => a + +p.usedMargin / 10 ** (p.moneyDigits != null ? +p.moneyDigits : md), 0);
+  return { bal, eq, pl, n: P.length, margin, free: margin == null ? null : eq - margin, level: margin > 0 ? eq / margin * 100 : null };
 }
 function phTrPickText() {                              // [dot, text] for the account picker: "Pepperstone demo · 4417"
   if (CTT.state === "ready" && CTT.acct) return [CTT.live ? "live" : "demo", `${trTitle(CTT.acct.brokerTitleShort || CTT.acct.brokerName || "cTrader")} ${CTT.live ? "live" : "demo"}${CTT.acct.traderLogin ? " · " + CTT.acct.traderLogin : ""}`];
@@ -17677,8 +17689,8 @@ function phTrGuardHTML() {                             // "Guard on · loss room
   const b = gdBlockOf(c.id); let txt, w = null;
   if (b) txt = `Guard: new trades blocked · ${GD_WHY[b.why] || b.why}`;
   else {
-    const r = gdFresh2(c.id), buf = +c.lossBuffer || 0;
-    const L = r ? [[r.eq - (r.floors.daily + buf), (+r.floors.dailyAmt || 0) - buf], [r.eq - (r.floors.max + buf), (+(c.max || {}).amount || 0) - buf]].filter(x => x[1] > 0).sort((a, z) => a[0] - z[0])[0] : null;
+    const r = gdFresh2(c.id), buf = +c.lossBuffer || 0, ma = r ? (+(c.max || {}).amount > 0 ? +c.max.amount : (+c.start || 0) - r.floors.max) : 0;   // max as a percentage: start − its floor
+    const L = r ? [[r.eq - (r.floors.daily + buf), (+r.floors.dailyAmt || 0) - buf], [r.eq - (r.floors.max + buf), ma - buf]].filter(x => x[1] > 0).sort((a, z) => a[0] - z[0])[0] : null;
     if (!r) txt = "Guard on · waiting for a reading";
     else if (!L) txt = "Guard on";
     else { const room = Math.max(0, L[0]); txt = `Guard on · loss room ${gdWhole(room)} of ${gdWhole(L[1])}`; w = Math.max(0, Math.min(100, room / L[1] * 100)); }
@@ -17688,7 +17700,7 @@ function phTrGuardHTML() {                             // "Guard on · loss room
 function phTrBoxHTML() {
   const a = phTrAcct(); let h;
   if (a) h = `<div class="phtreq"><span class="phtrk">Equity</span><b>${phMoney(a.eq)}</b>${a.n ? `<span class="${phUpDn(a.pl)}">${phSgn(a.pl)}</span>` : ""}</div>
-    <div class="phtrgrid">${[["Balance", phMoney(a.bal)], ["Margin", phMoney(a.margin)], ["Free", phMoney(a.free)], ["Level", a.level == null ? "—" : Math.round(a.level).toLocaleString("en-US") + "%"]]
+    <div class="phtrgrid">${[["Balance", phMoney(a.bal)], ["Margin", a.margin == null ? "—" : phMoney(a.margin)], ["Free", a.free == null ? "—" : phMoney(a.free)], ["Level", a.level == null ? "—" : Math.round(a.level).toLocaleString("en-US") + "%"]]
       .map(([k, v]) => `<div><div class="phtrk">${k}</div><div class="phtrv">${v}</div></div>`).join("")}</div>`;
   else h = `<p class="meta phtrnc">${!ctConfigured() ? "Connect cTrader to trade forex, metals and indices." : CTT.state === "connecting" || CTT.connecting ? "Connecting to your broker…"
     : CTT.state === "error" && CTT.err ? "Couldn't connect to your broker: " + phEsc(CTT.err) : "Not connected to your broker right now. Trying again…"}</p>${!ctConfigured() ? `<button class="phpill" data-tra="connect">Connect cTrader</button>` : ""}`;
@@ -17705,8 +17717,8 @@ function phTrParts(r) {                                // the bits of a row a re
     rr: `<b class="${phUpDn(r.pnl)}">${phSgn(r.pnl)}</b>${phTrRHTML(phTrR(r))}`, lbl: `${phTrWhat(r)}${r.pnl != null ? ", P&L " + phSgn(r.pnl) : ""}: open the details` };
 }
 function phTrPosHTML(r) {
-  const k = phTrKey(r), p = phTrParts(r), buy = phTrBuy(r), on = PH.tr.swiped === k, nm = phEsc(phTrName(r)), mx = r.kind === "mxp";
-  return `<div class="phtrrow" data-key="${phEsc(k)}"><div class="phtracts"${on ? "" : " hidden"}><button data-tra="edit" aria-label="Edit the stop and target on ${nm}"${mx ? " disabled" : ""}>Edit</button><button class="phtrx" data-tra="close" aria-label="Close ${nm} ${phEsc(r.dir)}">Close</button></div>
+  const k = phTrKey(r), p = phTrParts(r), buy = phTrBuy(r), on = PH.tr.swiped === k, nm = phEsc(phTrName(r)), mx = r.kind === "mxp", bz = phTrBusy(k) ? " disabled" : "";
+  return `<div class="phtrrow" data-key="${phEsc(k)}"><div class="phtracts"${on ? "" : " hidden"}><button data-tra="edit" aria-label="Edit the stop and target on ${nm}"${mx ? " disabled" : bz}>Edit</button><button class="phtrx" data-tra="close" aria-label="Close ${nm} ${phEsc(r.dir)}"${bz}>Close</button></div>
     <button class="phtrfront" data-tra="open" aria-label="${phEsc(p.lbl)}"${on ? ` style="transform:translateX(-${PH_SW}px)"` : ""}><span class="phtrbar ${buy ? "buy" : "sell"}" aria-hidden="true"></span>
       <span class="phtrm"><span class="phtrl1"><b>${nm}</b><span class="phtrsd ${buy ? "buy" : "sell"}">${phEsc(r.dir + " " + phTrLots(r))}</span></span><span class="phtrl2">${p.l2}</span><span class="phtrl3">${p.l3}</span></span>
       <span class="phtrr">${p.rr}</span></button></div>`;
@@ -17715,7 +17727,7 @@ function phTrOrdHTML(r) {
   const p = phTrParts(r), buy = phTrBuy(r), nm = phEsc(phTrName(r));
   return `<div class="phtrrow phtrord" data-key="${phEsc(phTrKey(r))}"><div class="phtrfront nos"><span class="phtrbar ${buy ? "buy" : "sell"}" aria-hidden="true"></span>
     <span class="phtrm"><span class="phtrl1"><b>${nm}</b><span class="phtrsd ${buy ? "buy" : "sell"}">${phEsc(`${r.dir} ${String(r.type).toLowerCase()} ${phTrLots(r)}`)}</span></span><span class="phtrl2">${p.l2}</span><span class="phtrl3"${p.l3 ? "" : " hidden"}>${p.l3}</span></span>
-    <button class="phpill" data-tra="cancel" aria-label="Cancel the ${nm} order">Cancel</button></div></div>`;
+    <button class="phpill" data-tra="cancel" aria-label="Cancel the ${nm} order"${phTrBusy(phTrKey(r)) ? " disabled" : ""}>Cancel</button></div></div>`;
 }
 function phTrHist(now = Date.now()) { return Object.values((typeof JN !== "undefined" && JN.trades) || {}).filter(t => t && t.closed && now - t.closed < 7 * 864e5).sort((a, b) => b.closed - a.closed).slice(0, 40); }
 function phTrHistHTML(t) {
@@ -17765,7 +17777,7 @@ function phTrListRedraw(sig) {                         // the set of rows change
 }
 function phTrPaint() {                                 // the screen's live parts, in place (every 2 s, and after anything changes)
   const put = (el, html) => { if (el && el._h !== html) { el.innerHTML = html; el._h = html; } };
-  if (PH.conf && PH.conf.key && !phTrFind(PH.conf.key)) phConfirmEnd(false);   // the trade a check asks about has gone: the check goes too
+  if (PH.conf && ((PH.conf.key && !phTrFind(PH.conf.key)) || (PH.conf.ct && PH.conf.acct !== phCtId()))) phConfirmEnd(false);   // the trade a check asks about has gone, or the account changed: the check goes too
   if (PH.tr.det) { const r = phTrFind(PH.tr.det); if (r) phDetPaint(r); else phDetGone(); }
   const P = $("phTrPick"); if (!P) return;
   put(P, phTrPickHTML()); P.setAttribute("aria-label", `Trading account: ${phTrPickText()[1]}. Change it`); put($("phTrBox"), phTrBoxHTML());
@@ -17778,6 +17790,7 @@ function phTrPaint() {                                 // the screen's live part
     put(n.querySelector(".phtrl2"), p.l2); const l3 = n.querySelector(".phtrl3"); put(l3, p.l3); if (l3) l3.hidden = !p.l3;
     if (p.rr != null) put(n.querySelector(".phtrr"), p.rr);
     if (p.lbl) { const f = n.querySelector(".phtrfront"); if (f.getAttribute("aria-label") !== p.lbl) f.setAttribute("aria-label", p.lbl); }
+    const bz = phTrBusy(phTrKey(r)); n.querySelectorAll("button[data-tra]").forEach(b => { const d = bz || (b.dataset.tra === "edit" && r.kind === "mxp"); if (b.disabled !== d) b.disabled = d; });
   });
 }
 function phTrTick() {                                  // every 2 s while the Trade screen shows: reconnect after a drop, fresh positions every 5 s, then paint
@@ -17833,7 +17846,7 @@ function phConfirm(text, okLabel = "OK", o = {}) {
     <p class="phctext" id="phConfT">${phEsc(text)}</p><div class="phcbtns"><button class="phcno" data-pc="no">${phEsc(no)}</button><button class="phcok${o.danger ? " danger" : ""}" data-pc="ok">${phEsc(okLabel)}</button></div></div>`;
   s.hidden = false;
   return new Promise(res => {
-    PH.conf = { res, key: o.key || null, back: document.activeElement };
+    PH.conf = { res, key: o.key || null, ct: o.ct != null ? !!o.ct : /^(pos|ord):/.test(o.key || ""), acct: phCtId(), back: document.activeElement };
     phLayer("confirm", () => phConfirmEnd(false));
     s.querySelector(".phcno").focus({ preventScroll: true });   // the safe answer has the focus
   });
@@ -17856,8 +17869,11 @@ function phBe(r) {                                     // → { ok } or { why }:
   if (r.kind !== "pos") return { why: "Not for MEXC trades" };
   const cur = +r.cur, e = +r.entry, buy = phTrBuy(r);
   if (!(cur > 0) || !(e > 0)) return { why: "Waiting for a price" };
+  if (r.sl) { const sl = +r.sl, tk = 10 ** -phTrDg(r) / 2;
+    if (Math.abs(sl - e) < tk) return { why: "The stop is at the entry already" };
+    if (buy ? sl > e : sl < e) return { why: "The stop is past the entry already" };   // moving it back to the entry would loosen it
+  }
   if (!(buy ? cur > e : cur < e)) return { why: "Price isn't past the entry yet" };
-  if (r.sl && Math.abs(r.sl - e) < 10 ** -phTrDg(r) / 2) return { why: "The stop is at the entry already" };
   return { ok: true };
 }
 function phDetFc(r) {                                  // one line on today's forecast: the next level in the trade's direction, and the ones already passed
@@ -17920,9 +17936,11 @@ function phDetPaint(r) {                               // the sheet's live parts
     ["Target", mx ? "—" : r.tp ? phTrPx(r, r.tp) : "None"], ["Swap", phSgn(r.swap)], ["Commission", phSgn(r.comm)], ["Gross", phSgn(gross)], ["Position ID", phEsc(r.id)]]
     .map(([k, v]) => `<div><div class="phdk">${k}</div><div class="phdv">${v}</div></div>`).join(""));
   const fc = phDetFc(r), F = $("phDetFc"); if (F) { F.hidden = !fc; if (F.textContent !== fc) F.textContent = fc; }
-  [["edit", r.kind === "pos" ? "" : "Not for MEXC trades"], ["be", phBe(r).why || ""], ["half", phHalf(r).why || ""]].forEach(([k, why]) => {
+  const bz = phTrBusy(phTrKey(r)), w = x => r.kind === "pos" && bz ? PH_BUSY : x;
+  [["edit", r.kind === "pos" ? w("") : "Not for MEXC trades"], ["be", w(phBe(r).why || "")], ["half", w(phHalf(r).why || "")]].forEach(([k, why]) => {
     const b = document.querySelector(`#phDet [data-pd="${k}"]`); if (!b) return; b.disabled = !!why; const sm = b.querySelector("small"); if (sm.textContent !== why) sm.textContent = why; });
-  const c = $("phDetClose"), t = `Close position · ${phSgn(r.pnl)}`; if (c && c.textContent !== t) c.textContent = t;
+  const c = $("phDetClose"), t = bz ? PH_BUSY : `Close position · ${phSgn(r.pnl)}`; if (c) { if (c.textContent !== t) c.textContent = t; c.disabled = bz; }
+  const sv = document.querySelector('#phDet [data-pd="save"]'); if (sv) sv.disabled = bz;
 }
 function phDetEditDraw() {                             // the stop and target form, prefilled from the position
   const E = $("phDetEdit"), r = PH.tr.det && phTrFind(PH.tr.det); if (!E) return;
@@ -17946,40 +17964,63 @@ function phDetAct(k) {
   else if (k === "save") { const a = $("phDetSl"), b = $("phDetTp"); if (a && b) phEditSave(key, a.value, b.value); }
 }
 const phRowKey = x => typeof x === "string" ? x : x ? (x.dataset && x.dataset.key) || phTrKey(x) : null;   // a key, a twRows row or a row's element
-/* the actions: each asks once, then reads its row again; nothing on a trade that closed or changed meanwhile */
+/* the actions: each asks once, then reads its row again; nothing on a trade that closed or changed meanwhile, on another account, or while a call on it is still on its way */
+const PH_BUSY_SAY = "Still sending the last change on this trade. Wait a moment, then try again.";
+function phTrStill(key, acct0, test) {                 // after a yes: the row as it is now, or null with the reason said
+  const r = phTrFind(key), ct = /^(pos|ord):/.test(key);
+  if (!authOn()) return null;
+  if (ct && (CTT.state !== "ready" || phCtId() !== acct0)) { phTrSaid(CTT.state !== "ready" ? "Lost the connection to your broker, so nothing was sent." : "Your trading account changed, so nothing was sent."); return null; }
+  if (phTrBusy(key)) { phTrSaid(PH_BUSY_SAY); return null; }
+  if (!r || (test && !test(r))) { phTrSaid(test && r ? test.say : "That trade has closed already, so nothing was sent."); return null; }
+  return r;
+}
 async function phTrClose(x) {                          // Close a position (cTrader 2111 with its whole volume, or MEXC's close) or Cancel a pending order (2108 / MEXC's cancel)
   if (!PH.on || !authOn()) return false;
   const key = phRowKey(x), r = phTrFind(key); if (!r) return false;
-  const pos = phTrIsPos(r), nm = phTrName(r);
+  if (phTrBusy(key)) { phTrSaid(PH_BUSY_SAY); return false; }
+  const pos = phTrIsPos(r), nm = phTrName(r), acct0 = phCtId();
   const ok = pos ? await phConfirm(`Close ${phTrWhat(r)} at about ${phSgn(r.pnl)}?`, "Close", { key, danger: true })
     : await phConfirm(`Cancel the ${nm} ${r.dir.toLowerCase()} ${String(r.type).toLowerCase()} order (${phTrLots(r)}) at ${phTrPx(r, r.price)}?`, "Cancel order", { key, no: "Keep it", danger: true });
   if (!ok) return false;
-  const r2 = phTrFind(key); if (!r2 || !authOn()) { phTrSaid("That trade has closed already, so nothing was sent."); return false; }
-  try { await trCloseIt(r2.kind, r2.ref); }
+  const r2 = phTrStill(key, acct0); if (!r2) return false;
+  try { await phTrRun(key, () => trCloseIt(r2.kind, r2.ref)); }
   catch (e) { phTrSaid(`Not done: ${e.message}`); trLog(`Couldn't close: ${e.message}`, true); return false; }
   if (PH.tr.det === key) phDetailClose(); phSwipeSet(null);
   toast(phEsc(pos ? `Closing ${phTrWhat(r2)}.` : `Cancelling the ${nm} order.`)); return true;
 }
 async function phCloseHalf(x) {                        // one 2111 with half the volume, rounded down to the step; greyed out when that's under the minimum
   if (!PH.on || !authOn()) return false;
-  const key = phRowKey(x), r = phTrFind(key); if (!r) return false; const h = phHalf(r); if (!h.vol) return false;
+  const key = phRowKey(x), r = phTrFind(key); if (!r) return false;
+  if (phTrBusy(key)) { phTrSaid(PH_BUSY_SAY); return false; }
+  const h = phHalf(r); if (!h.vol) return false; const acct0 = phCtId();
   const lots = h.lots != null ? `${(+h.lots).toFixed(2)} lots` : `${h.vol} units`;
   if (!await phConfirm(`Close half of ${phTrWhat(r)}: ${lots}${r.pnl != null ? `, about ${phSgn(r.pnl / 2)}` : ""}?`, "Close half", { key, danger: true })) return false;
-  const r2 = phTrFind(key), h2 = r2 ? phHalf(r2) : {};
-  if (!r2 || !authOn() || CTT.state !== "ready" || h2.vol !== h.vol) { phTrSaid("That trade changed or closed, so nothing was sent."); return false; }
-  try { await cttReq(2111, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, positionId: r2.ref.positionId, volume: h2.vol }); trLog(`cTrader: closing half of ${r2.sym}`); setTimeout(() => cttRefresh(), 400); }
+  const same = r => phHalf(r).vol === h.vol; same.say = "That trade changed, so nothing was sent.";
+  const r2 = phTrStill(key, acct0, same); if (!r2) return false;
+  try { await phTrRun(key, () => cttReq(2111, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, positionId: r2.ref.positionId, volume: h.vol })); trLog(`cTrader: closing half of ${r2.sym}`); }
   catch (e) { phTrSaid(`Not closed: ${e.message}`); trLog(`Couldn't close half: ${e.message}`, true); return false; }
   phTrSaid(`Closing half (${lots}).`); return true;
 }
-async function phStopToEntry(x) {                      // one 2110: the stop at the entry, the target kept; only once price is past the entry in the trade's favour
+async function phStopToEntry(x) {                      // one 2110: the stop at the entry, the target and a trailing or guaranteed stop kept; only once price is past the entry and the stop isn't already there or past it
   if (!PH.on || !authOn()) return false;
-  const key = phRowKey(x), r = phTrFind(key); if (!r || !phBe(r).ok) return false; const dg = phTrDg(r);
+  const key = phRowKey(x), r = phTrFind(key); if (!r) return false;
+  if (phTrBusy(key)) { phTrSaid(PH_BUSY_SAY); return false; }
+  if (!phBe(r).ok) return false; const dg = phTrDg(r), acct0 = phCtId();
   if (!await phConfirm(`Move the stop on ${phTrWhat(r)} to the entry, ${phPxFmt(r.entry, dg)}? From there the trade can't lose, apart from costs.`, "Move stop", { key })) return false;
-  const r2 = phTrFind(key); if (!r2 || !authOn() || CTT.state !== "ready" || !phBe(r2).ok) { phTrSaid("Price went back or the trade closed, so nothing was sent."); return false; }
-  try { await cttReq(2110, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, positionId: r2.ref.positionId, stopLoss: cttRound(+r2.entry, dg), ...(r2.tp ? { takeProfit: cttRound(+r2.tp, dg) } : {}) });
-    trLog(`cTrader: ${r2.sym} stop moved to the entry`); setTimeout(() => cttRefresh(), 400); }
+  const e0 = +r.entry, ok = x => !!phBe(x).ok && +x.entry === e0; ok.say = "Price went back or the stop moved, so nothing was sent.";
+  const r2 = phTrStill(key, acct0, ok); if (!r2) return false;
+  try { await phTrRun(key, () => cttReq(2110, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, positionId: r2.ref.positionId, stopLoss: cttRound(+r2.entry, dg), ...phSlFlags(r2), ...(r2.tp ? { takeProfit: cttRound(+r2.tp, dg) } : {}) }));
+    trLog(`cTrader: ${r2.sym} stop moved to the entry`); }
   catch (e) { phTrSaid(`Not moved: ${e.message}`); trLog(`Couldn't move the stop: ${e.message}`, true); return false; }
   phTrSaid("Stop moved to the entry."); return true;
+}
+function phPxParse(v) {                                // a typed price → a number, null (empty), NaN (not a price) or "two ways" (4,318: thousands or a decimal comma?)
+  let s = String(v == null ? "" : v).replace(/[\s\u00a0']/g, ""); if (s === "") return null;
+  if (/^\d{1,3}(,\d{3})+\.\d*$/.test(s) || /^\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replace(/,/g, "");   // 4,318.35 or 1,234,567: commas between thousands
+  else if (/^\d+,\d{3}$/.test(s)) return "two ways";
+  else if (/^\d*,\d+$/.test(s)) s = s.replace(",", ".");             // 4318,35: a decimal comma
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
+  return +s > 0 ? +s : NaN;
 }
 function phEditWhy(r, sl, tp) {                        // "" when the stop sits on the losing side and the target on the winning side of the price now
   if (Number.isNaN(sl) || Number.isNaN(tp)) return "Type a price, or leave the box empty for none. Nothing was sent.";
@@ -17994,25 +18035,31 @@ function phEditWhy(r, sl, tp) {                        // "" when the stop sits 
 async function phEditSave(key, slS, tpS) {             // Edit stop & target: check, ask, then one 2110
   if (!PH.on || !authOn()) return false;
   const r = phTrFind(key); if (!r || r.kind !== "pos") return false;
-  const num = s => { s = String(s == null ? "" : s).replace(/[,\s]/g, ""); return s === "" ? null : isFinite(+s) && +s > 0 ? +s : NaN; };
-  const sl = num(slS), tp = num(tpS), dg = phTrDg(r), f = v => v == null ? "none" : phPxFmt(v, dg); let why = phEditWhy(r, sl, tp);
+  if (phTrBusy(key)) { phTrSaid(PH_BUSY_SAY); return false; }
+  const sl = phPxParse(slS), tp = phPxParse(tpS), dg = phTrDg(r), f = v => v == null ? "none" : phPxFmt(v, dg), acct0 = phCtId();
+  const two = sl === "two ways" ? slS : tp === "two ways" ? tpS : null;
+  if (two != null) { phTrSaid(`"${String(two).trim()}" could be read two ways. Type the price with a dot for decimals and no commas, like 4318.35. Nothing was sent.`); return false; }
+  let why = phEditWhy(r, sl, tp);
   if (why) { phTrSaid(why); return false; }
   phTrSaid("");
   if (!await phConfirm(`Set the stop to ${f(sl)} and the target to ${f(tp)} on ${phTrWhat(r)}?`, "Save", { key })) return false;
-  const r2 = phTrFind(key); if (!r2 || !authOn() || CTT.state !== "ready") { phTrSaid("That trade has closed, so nothing was sent."); return false; }
+  const r2 = phTrStill(key, acct0); if (!r2) return false;
   if ((why = phEditWhy(r2, sl, tp))) { phTrSaid(why); return false; }   // price moved while you read the check
-  try { await cttReq(2110, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, positionId: r2.ref.positionId, ...(sl != null ? { stopLoss: cttRound(sl, dg) } : {}), ...(tp != null ? { takeProfit: cttRound(tp, dg) } : {}) });
-    trLog(`cTrader: ${r2.sym} stop ${f(sl)}, target ${f(tp)}`); setTimeout(() => cttRefresh(), 400); }
+  try { await phTrRun(key, () => cttReq(2110, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, positionId: r2.ref.positionId, ...(sl != null ? { stopLoss: cttRound(sl, dg), ...phSlFlags(r2) } : {}), ...(tp != null ? { takeProfit: cttRound(tp, dg) } : {}) }));
+    trLog(`cTrader: ${r2.sym} stop ${f(sl)}, target ${f(tp)}`); }
   catch (e) { phTrSaid(`Not changed: ${e.message}`); trLog(`Couldn't change the stop and target: ${e.message}`, true); return false; }
   PH.tr.edit = false; phDetEditDraw(); phTrSaid("Stop and target sent."); return true;
 }
 async function phCloseAll() {                          // lists every open trade in the check, then closes each one still open (trCloseIt)
   if (!PH.on || !authOn()) return false;
   const L = phTrRows("pos"); if (!L.length) return false;
-  if (!await phConfirm(`Close all ${L.length} trade${L.length === 1 ? "" : "s"}?\n` + L.map(r => `${phTrWhat(r)} · ${phSgn(r.pnl)}`).join("\n"), `Close all (${L.length})`, { danger: true })) return false;
+  if (L.some(r => phTrBusy(phTrKey(r)))) { toast(phEsc(PH_BUSY_SAY.replace("this trade", "a trade"))); return false; }
+  const ct = L.some(r => r.kind === "pos"), acct0 = phCtId();
+  if (!await phConfirm(`Close all ${L.length} trade${L.length === 1 ? "" : "s"}?\n` + L.map(r => `${phTrWhat(r)} · ${phSgn(r.pnl)}`).join("\n"), `Close all (${L.length})`, { danger: true, ct })) return false;
   let n = 0; const bad = [];
-  for (const r0 of L) { const r = phTrFind(phTrKey(r0)); if (!r || !authOn()) continue;
-    try { await trCloseIt(r.kind, r.ref); n++; } catch (e) { bad.push(`${phTrName(r)}: ${e.message}`); trLog(`Couldn't close: ${e.message}`, true); } }
+  for (const r0 of L) { const k = phTrKey(r0), r = phTrFind(k); if (!r || !authOn() || phTrBusy(k)) continue;
+    if (r.kind === "pos" && (CTT.state !== "ready" || phCtId() !== acct0)) { bad.push(`${phTrName(r)}: your trading account changed`); continue; }
+    try { await phTrRun(k, () => trCloseIt(r.kind, r.ref)); n++; } catch (e) { bad.push(`${phTrName(r)}: ${e.message}`); trLog(`Couldn't close: ${e.message}`, true); } }
   phSwipeSet(null); toast(phEsc(`Closing ${n} trade${n === 1 ? "" : "s"}.${bad.length ? " Not closed: " + bad.join("; ") : ""}`)); return bad.length === 0;
 }
 /* the account picker: the chart's own list (trAcctPop, #chAcctPop) borrowed into a bottom sheet, and put back when it closes */

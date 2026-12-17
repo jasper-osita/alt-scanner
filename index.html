@@ -939,7 +939,7 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
   .phtop h1{flex:1 1 auto;min-width:0;margin:0;font:600 18px var(--display);color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .phback{display:grid;place-items:center;width:44px;height:44px;flex:none;border:0;border-radius:22px;background:transparent;color:var(--text);cursor:pointer;padding:0}
   .phback:focus-visible{outline:2px solid var(--accent)}
-  .phtopact{display:flex;align-items:center;gap:4px;flex:none}.phtopact .btn{min-height:40px}
+  .phtopact{display:flex;align-items:center;gap:4px;flex:none}.phtopact .btn{min-height:44px}
   body.phone.phroot .phscreen{display:block}
   body.phone.phroot .layout{display:none!important}
   .phscreen .phh{font:700 26px var(--display);color:var(--strong);margin:8px 0 12px}
@@ -6725,8 +6725,8 @@ function navCollapse(on) {
 }
 $("navTog").onclick = () => navCollapse(!document.body.classList.contains("navcol"));
 try { if (localStorage.getItem("finder-navcol") === "1") navCollapse(true); } catch (e) {}
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1);
-  if (typeof phOn === "function" && phOn()) { phHashGo(h); return; }                 // phones: the link picks the bottom tab (<script id="phone">)
+window.addEventListener("hashchange", e => { const h = location.hash.slice(1);
+  if (typeof phOn === "function" && phOn()) { if (!phPopHash(e)) phHashGo(h); return; }                 // phones: the link picks the bottom tab (<script id="phone">)
   if (/^journal\//.test(h) && typeof jnRoute === "function") { let id = h.slice(8); try { id = decodeURIComponent(id); } catch (e) {} jnRoute(id); return; }   // a link to one trade or the daily journal
   if (h && h !== page) goPage(h); });
 
@@ -16562,7 +16562,8 @@ if (authOn()) jnLoad();
    (PH_BIND[tab](el) after drawing). Trade and Journal show the login card while logged out, whatever their screen. finder-ph keeps tab and sbOn.
    Overlays (sheets, details, a pending check) push a closer onto PH.closers: it returns true when it closed something; tabs, back and links run them first. */
 const PH_TABS = ["watch", "explore", "trade", "journal", "menu"], PH_AUTH_TABS = ["trade", "journal"], PH_KEY = "finder-ph";
-const PH = { on: false, tab: "watch", stacks: { watch: [], explore: [], trade: [], journal: [], menu: [] }, chart: null, sheet: null, sbOn: true, routing: 0, scroll: {}, closers: [], desk: null };
+const PH = { on: false, tab: "watch", stacks: { watch: [], explore: [], trade: [], journal: [], menu: [] }, chart: null, sheet: null, sbOn: true, routing: 0, scroll: {}, closers: [], desk: null,
+  hist: 0, popWait: 0, popURL: null };                  // hist = browser history entries this shell pushed above the tab's own screen; popWait = our own history.go() still to land
 const PH_SCREENS = {}, PH_BIND = {};
 const PH_TITLES = { overview: "Crypto overview", momentum: "Momentum", day: "Day trade", swing: "Swing", aots: "Trend starting", playbook: "Playbook", guide: "Model guide",
   macroov: "Forex overview", macromomo: "Forex momentum", macropair: "Pair picker", macro: "Forex, metals and indices", screener: "All coins", filters: "Filters and templates",
@@ -16588,10 +16589,10 @@ const phGoPage0 = goPage;                              // the tab router; phones
 function phRoute(id) { PH.routing++; try { phGoPage0(id); } finally { PH.routing--; } }
 goPage = function (id, keepTab) {                      // on a phone a page opens on the bottom tab you're on, so back returns there
   if (!PH.on || PH.routing) return phGoPage0(id, keepTab);
-  if (id === "trade") return phTab("trade");
+  if (id === "trade") { if (PH.tab !== "trade") phTab("trade"); return; }      // already there: its stack stays
   if (id === "journal") { if (PH.tab !== "journal") phTab("journal"); return phOpen("journal"); }
   if (id === "charts") return typeof phChartOpen === "function" ? phChartOpen() : phOpen("charts");
-  if (!PAGE_INFO[id]) return phTab("watch");
+  if (!PAGE_INFO[id]) { if (PH.tab !== "watch") phTab("watch"); return; }
   phOpen(id);
 };
 window.goPage = goPage;
@@ -16627,26 +16628,62 @@ function phCloseOverlays() {                           // sheets, details, a pen
 }
 function phLeaveChart() { if (PH.chart) { PH.chart = null; document.body.classList.remove("phchart"); } }   // the full-screen chart gives way to a tab (it fills this in)
 function phScrollTo(t, y) { window.scrollTo(0, y); requestAnimationFrame(() => { if (PH.tab === t && Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); }); }
+function phTop0() { window.scrollTo(0, 0); requestAnimationFrame(() => window.scrollTo(0, 0)); }   // after the router's own scroll restore (Home pages) runs
+/* ---- the phone's own Back (Android back, browser Back) walks the same steps as the header's back: one history entry per page on the tab's stack,
+   one for the full-screen chart, one for a sheet. Tab switches and re-taps drop the extra entries, so Back never lands in another tab's pages. ---- */
+const phDepth = () => PH.stacks[PH.tab].length + (PH.chart ? 1 : 0) + (PH.sheet ? 1 : 0);
+function phUrlNow() {                                  // the address for what's on screen (a dropped entry can land on an older one)
+  if (!PH.stacks[PH.tab].length) return PH_AUTH_TABS.includes(PH.tab) ? "#" + PH.tab : location.pathname + location.search;
+  return "#" + page + (page === "journal" && typeof JNV !== "undefined" && JNV.view ? "/" + encodeURIComponent(JNV.view) : "");
+}
+function phHistSync() {                                // make the entries above the tab's screen match what's open (later tasks call it after setting PH.chart / PH.sheet)
+  if (!PH.on || PH.popWait) return;                   // still landing an earlier drop: the popstate handler syncs again
+  const want = phDepth();
+  if (want > PH.hist) { for (let k = PH.hist; k < want; k++) history.pushState({ ph: 1 }, "", location.href); PH.hist = want; }
+  else if (want < PH.hist) {
+    PH.popWait++; const n = want - PH.hist; PH.hist = want; history.go(n);
+    setTimeout(() => { if (PH.popWait) { PH.popWait = 0; phHistSync(); } }, 1500);   // the browser had no such entries: carry on
+  }
+}
+const phHistPush = phHistSync;                         // an overlay or the chart opened (set PH.sheet / PH.chart first)
+window.addEventListener("popstate", () => {
+  if (!PH.on) return;                                  // the desktop is unchanged
+  if (PH.popWait > 0) {                                // our own drop landed: keep the address of what's on screen
+    PH.popWait--; PH.popURL = location.href; history.replaceState(null, "", phUrlNow());
+    if (!PH.popWait) phHistSync(); return;
+  }
+  if (PH.hist <= 0) return;                            // nothing of ours left: the browser goes back as it always did
+  PH.hist--; PH.popURL = location.href; phBack(true);
+});
+function phPopHash(e) {                                // the hashchange that comes with a Back through our own entries isn't a link
+  if (!PH.popURL || !e || e.newURL !== PH.popURL) return false;
+  PH.popURL = null; return true;
+}
 function phTab(t) {                                    // a bottom tab: where you left it; tapping the tab you're on goes to its top
   if (!PH_TABS.includes(t)) t = "watch";
+  PH.popURL = null;                                    // a Back's hashchange has come and gone by the time you tap
   phCloseOverlays(); phLeaveChart();
   if (!PH.on) { PH.tab = t; phSave(); return; }
   if (t === PH.tab) { PH.stacks[t] = []; PH.scroll[t] = 0; }
   else PH.scroll[PH.tab] = window.scrollY;
-  PH.tab = t; phSave(); phShow(); phScrollTo(t, PH.scroll[t] || 0);
+  PH.tab = t; phSave(); phHistSync(); phShow(); phScrollTo(t, PH.scroll[t] || 0);
 }
 function phOpen(id) {                                  // a page on the current tab's stack, with the header's back button
   if (!PH.on) return goPage(id);
   if (!PAGE_INFO[id]) return;
-  phCloseOverlays();
+  PH.popURL = null; phCloseOverlays();
   const st = PH.stacks[PH.tab], i = st.indexOf(id);
   if (i >= 0) st.length = i + 1; else st.push(id);    // a page already on the stack: back to it, no loop
-  phShow(); window.scrollTo(0, 0);
+  phHistSync(); phShow(); phTop0();                   // the entry first, so the one below keeps its address
 }
-function phBack() {
-  if (!PH.on || phCloseOverlays()) return;
-  const st = PH.stacks[PH.tab]; if (!st.length) return;
-  st.pop(); phShow(); window.scrollTo(0, 0);
+function phBack(fromPop) {                             // close an overlay, else leave the chart, else the tab's last page; the header's back goes through history
+  if (!PH.on) return;
+  if (!fromPop && PH.hist > 0 && !PH.popWait) { history.back(); return; }   // popstate comes back here: one step, both in step
+  if (phCloseOverlays()) { phHistSync(); return; }
+  if (PH.chart) { phLeaveChart(); phHistSync(); return; }
+  const st = PH.stacks[PH.tab];
+  if (st.length) { st.pop(); phShow(); phTop0(); }
+  phHistSync();
 }
 function phHashGo(h) {                                 // a link (or the address the app opened with): its bottom tab, with the page as that tab's only page
   const r = phHash(h);
@@ -16654,14 +16691,14 @@ function phHashGo(h) {                                 // a link (or the address
   if (r.tab !== PH.tab) PH.scroll[PH.tab] = window.scrollY;
   PH.tab = r.tab; PH.stacks[r.tab] = r.page ? [r.page] : [];
   if (r.sub != null && typeof jnRoute === "function") { PH.routing++; try { jnRoute(r.sub); } finally { PH.routing--; } }   // one trade or the daily journal
-  phSave(); phShow(); window.scrollTo(0, 0);
+  phSave(); phHistSync(); phShow(); phTop0();
   if (r.chart && typeof phChartOpen === "function") phChartOpen();
 }
 function phSync() {                                    // enter or leave phone mode (load, rotation, a resized window across 760 px)
   const want = isPhone(); if (want === PH.on) return;
-  if (want) { PH.on = true; PH.desk = TB.active; mNav(false); document.body.classList.add("phone"); phShow(); if (typeof dkSync === "function") dkSync(); return; }   // desk mode is desktop only
+  if (want) { PH.on = true; PH.desk = TB.active; mNav(false); document.body.classList.add("phone"); phHistSync(); phShow(); if (typeof dkSync === "function") dkSync(); return; }   // desk mode is desktop only
   phCloseOverlays();
-  PH.on = false; PH.chart = null; PH.sheet = null;
+  PH.on = false; PH.chart = null; PH.sheet = null; PH.hist = 0; PH.popWait = 0;   // entries left behind are ordinary ones to the desktop
   [...document.body.classList].filter(c => /^ph/.test(c)).forEach(c => document.body.classList.remove(c));
   tbActivate(PH.desk === "home" || tbFind(PH.desk) ? PH.desk : TB.active);   // the desktop as you left it
 }

@@ -3423,6 +3423,12 @@ function jnSplits(trades, by, days = {}) {                              // Break
   return [...G].map(([label, a]) => { const rs = a.filter(jnRok), tot = jnSum(rs, t => t.R); return { label, n: a.length, winRate: a.filter(jnWin).length / a.length, avgR: rs.length ? tot / rs.length : null, totR: tot }; })
     .sort((x, y) => ord ? ord.indexOf(x.label) - ord.indexOf(y.label) : y.n - x.n);
 }
+function jnPlanDays(trades, rules = JN_RULES_DEF, now = Date.now(), span = 30) {   // Kept the plan: of the trading days with a closed trade in the last `span` days, how many had every closed trade at 100 on plan
+  const byDay = new Map();
+  for (const t of trades || []) { if (!t || !t.closed || t.closed <= now - span * 864e5 || t.closed > now) continue; const k = jnTKey(t); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(t); }
+  let kept = 0; byDay.forEach(a => { if (a.every(t => jnScore(t, rules) === 100)) kept++; });
+  return { kept, of: byDay.size };
+}
 function jnWorking(trades, rules = JN_RULES_DEF) {                      // What's working: up to 4 splits above the overall average, and plan-only against all
   const T = trades || [], rs = T.filter(jnRok), all = rs.length ? jnSum(rs, t => t.R) / rs.length : null, out = [];
   if (all == null) return out;
@@ -14957,7 +14963,7 @@ function goPage(id, keepTab) {
 window.goPage = goPage;
 const tbScrollKey = id => id === "home" ? "home:" + page : id;
 function tbActivate(id, keepTab) {
-  if (CHDLG.on) chDlgEnd(); if ($("dlg").open) $("dlg").close();             // the coin window has the chart: it gives it back first
+  if (CHDLG.on) chDlgEnd(); if ($("dlg").open && !TB.keepDlg) $("dlg").close();   // the coin window has the chart: it gives it back first (keepDlg: a phone rotated with a form open)
   let t = id === "home" ? null : tbFind(id); if (!t) id = "home";
   if (t && t.bell) delete t.bell;
   if (TB.shown && page !== "charts") TB.scroll.set(tbScrollKey(TB.shown), window.scrollY);    // page tabs keep their place
@@ -16686,7 +16692,7 @@ function phRender() {                                  // the tab's own screen (
   let html = "";
   if (locked) html = `<section class="card authcard">${authCardHTML(t === "journal" ? "Your journal is private" : "Your trading is private")}</section>`;
   else { try { html = PH_SCREENS[t] ? PH_SCREENS[t]() : ""; } catch (e) { console.error(e); html = `<p class="meta">Couldn't show this screen. Try again in a moment.</p>`; } }
-  el.innerHTML = html; el.dataset.tab = t;
+  el.innerHTML = html; el.dataset.tab = t; el.onclick = null;   // a screen's own handlers only
   if (!locked && PH_BIND[t]) { try { PH_BIND[t](el); } catch (e) { console.error(e); } }
   const want = PH_AUTH_TABS.includes(t) ? "#" + t : "";                       // a refresh comes back here: Trade and Journal by address, the others by finder-ph
   if (location.hash !== want) history.replaceState(history.state, "", want || location.pathname + location.search);
@@ -16710,10 +16716,10 @@ const PH_BUILTINS = [                                  // overlays the app alrea
   [() => document.body.classList.contains("mnavopen"), () => mNav(false)],
   [() => document.body.classList.contains("pillsopen"), () => pillsOpen(false)]];
 const phBuiltins = () => PH_BUILTINS.reduce((n, [open]) => n + (open() ? 1 : 0), 0);
-function phCloseOverlays() {                           // every overlay (tab switch, a link, a new page); returns how many closed
+function phCloseOverlays(leaving) {                    // every overlay (tab switch, a link, a new page); returns how many closed. Leaving phone mode keeps the ones marked keep (a form being typed in)
   let n = 0;
   PH.layers.splice(0).reverse().forEach(l => { try { if (l.close) l.close(); } catch (e) { console.error(e); } n++; });
-  PH_BUILTINS.forEach(([open, close]) => { try { if (open()) { close(); n++; } } catch (e) { console.error(e); } });
+  PH_BUILTINS.forEach(b => { const [open, close] = b; if (leaving && b.keep) return; try { if (open()) { close(); n++; } } catch (e) { console.error(e); } });
   return n;
 }
 function phLeaveChart() { if (PH.chart) { PH.chart = null; document.body.classList.remove("phchart"); } }   // the full-screen chart gives way to a tab (it fills this in)
@@ -16811,10 +16817,11 @@ function phHashGo(h) {                                 // a link (or the address
 function phSync() {                                    // enter or leave phone mode (load, rotation, a resized window across 760 px)
   const want = isPhone(); if (want === PH.on) return;
   if (want) { PH.on = true; PH.base = phMark(); PH.hist = 0; PH.desk = TB.active; mNav(false); document.body.classList.add("phone"); phHistSync(); phShow(); if (typeof dkSync === "function") dkSync(); return; }   // desk mode is desktop only
-  phCloseOverlays();
+  phCloseOverlays(true);
   PH.on = false; PH.chart = null; PH.layers = []; PH.hist = 0; PH.popTarget = null;   // entries left behind are ordinary ones to the desktop
   [...document.body.classList].filter(c => /^ph/.test(c)).forEach(c => document.body.classList.remove(c));
-  tbActivate(PH.desk === "home" || tbFind(PH.desk) ? PH.desk : TB.active);   // the desktop as you left it
+  TB.keepDlg = $("dlg").open && !CHDLG.on;              // Connect cTrader or Log in stays open, with what you typed (a coin's chart dialog still closes)
+  try { tbActivate(PH.desk === "home" || tbFind(PH.desk) ? PH.desk : TB.active); } finally { TB.keepDlg = false; }   // the desktop as you left it
 }
 $("phBar").addEventListener("click", e => { const b = e.target.closest("[data-phtab]"); if (b) phTab(b.dataset.phtab); });
 $("phBack").onclick = () => phBack();
@@ -17005,7 +17012,8 @@ document.addEventListener("visibilitychange", () => {   // back on screen: one t
 /* ---- Explore, Journal and Menu (spec "Explore", "Journal tab", "Menu"; Settled 4 and 8). Each screen reads the app's own data and opens the existing
    pages through phOpen, so Back returns here. Boards is a sheet over Explore (phBoards, layer "boards"). The app's <dialog id="dlg"> (Connect cTrader,
    Log in, a coin's details) counts as an overlay, so Back closes it. ---- */
-PH_BUILTINS.unshift([() => { const d = $("dlg"); return !!(d && d.open); }, () => $("dlg").close()]);
+{ const d = [() => { const x = $("dlg"); return !!(x && x.open); }, () => $("dlg").close()]; d.keep = true;   // kept when leaving phone mode: Connect cTrader or Log in may be half typed
+  PH_BUILTINS.splice(3, 0, d); }   // under chMenu, chModBg and chPick: with a coin's chart in the dialog they sit inside it, and Back closes them first
 const phIc = (d, n = 24) => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const PH_I = { news: "M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 9h8M8 12h8M8 15h5", cal: "M6 6h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM4 10h16M9 4v4M15 4v4",
   fund: "M4 20h16M7 16V10M12 16V6M17 16v-4", day: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2", book: "M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z",
@@ -17016,11 +17024,19 @@ const PH_I = { news: "M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2
   gear: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1",
   user: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1.5-4 4.5-6 8-6s6.5 2 8 6", next: "M9 6l6 6-6 6", x: "M6 6l12 12M18 6L6 18" };
 function phScrollEl(find, tab) {                       // after a page opens: bring a part of it under the header (it may draw a moment later)
-  let n = 0, seen = 0;
+  let n = 0, k = 0, want = null, user = false;
+  const ev = ["touchstart", "wheel", "keydown", "pointerdown"], mine = () => { user = true; }, stop = () => ev.forEach(e => window.removeEventListener(e, mine, true));
+  ev.forEach(e => window.addEventListener(e, mine, { capture: true, passive: true }));
   const go = () => {
-    if (!PH.on || PH.tab !== tab) return; const el = find();
-    if (el && el.offsetHeight) { window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 64)); if (++seen < 4) setTimeout(go, 300); return; }   // again while what's above it fills in
-    if (++n < 30) setTimeout(go, 150);
+    if (!PH.on || PH.tab !== tab || user) return stop();   // you touched or scrolled: leave it there
+    const el = find();
+    if (el && el.offsetHeight) {
+      const y = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY - 64));
+      if (Math.abs(window.scrollY - y) <= 2 && want === y) return stop();                          // there, and it stayed put
+      want = y; if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);                        // short of it (the page may still be growing below): again
+      if (++k < 8) setTimeout(go, 300); else stop(); return;
+    }
+    if (++n < 30) setTimeout(go, 150); else stop();
   };
   setTimeout(go, 150);
 }
@@ -17107,11 +17123,11 @@ function phBoards() {                                  // the boards, as a sheet
 function phBoardsClose() { const s = $("phBoards"); if (s) s.hidden = true; phLayerOff("boards"); }
 /* Journal: today's P&L, the review streak, the last 30 days' R; the no-note reminder; today's trades; What's working; Daily journal */
 const phJnNoted = t => !!(t.why || t.next || t.notes || (t.mistakes || []).length || (t.moods || []).length || t.stars);   // as jnHabits counts a note
-function phJnData(now = Date.now()) {
-  const k = tdKey(now), R = jnRules(), all = Object.values(JN.trades).filter(t => t && (t.opened || t.closed));
-  const today = all.filter(t => jnTKey(t) === k).sort((a, b) => jnAt(b) - jnAt(a)), shut = all.filter(t => t.closed && tdKey(t.closed) === k);
-  const m30 = all.filter(t => t.closed && t.closed > now - 30 * 864e5);
-  return { R, today, net: shut.some(t => t.net != null && isFinite(t.net)) ? jnSum(shut, t => t.net) : null, s30: jnStats(m30, R), work: jnWorking(m30, R), streak: jnDayStreak(now),
+function phJnData(now = Date.now()) {                  // money, R, plan days and What's working follow the journal's Live/Demo choice (JNV.live); today's list shows both
+  const k = tdKey(now), R = jnRules(), all = Object.values(JN.trades).filter(t => t && (t.opened || t.closed)), mine = jnFilter(all.filter(t => t.closed), { live: JNV.live });
+  const today = all.filter(t => jnTKey(t) === k).sort((a, b) => jnAt(b) - jnAt(a)), shut = mine.filter(t => tdKey(t.closed) === k);
+  const m30 = mine.filter(t => t.closed > now - 30 * 864e5);
+  return { R, today, live: JNV.live, net: shut.some(t => t.net != null && isFinite(t.net)) ? jnSum(shut, t => t.net) : null, s30: jnStats(m30, R), work: jnWorking(m30, R), plan: jnPlanDays(mine, R, now),
     bare: today.filter(t => t.closed && !phJnNoted(t)) };
 }
 function phJnRowHTML(t, R) {
@@ -17126,7 +17142,7 @@ PH_SCREENS.journal = () => {
   const D = phJnData(), n = D.bare.length, pt = D.s30.perTradeR;
   const card = (l, v, cls) => `<div class="phjncard"><div class="phjncl">${l}</div><div class="phjncv ${cls || ""}">${v}</div></div>`;
   return `<div class="phwlhead"><h1 class="phh">Journal</h1><button class="phpill" id="phJnDaily">Daily journal</button></div>
-    <div class="phjncards">${card("Today", D.net == null ? "—" : jnMoney(D.net), jnCls(D.net))}${card("Kept the plan", `${D.streak} day${D.streak === 1 ? "" : "s"}`)}${card("Last 30 days", pt == null ? "—" : `${jnSg(pt)}R<small> a trade</small>`, jnCls(pt))}</div>
+    <div class="phjncards">${card(`Today · ${D.live ? "live" : "demo"}`, D.net == null ? "—" : jnMoney(D.net), jnCls(D.net))}${card("Kept the plan", D.plan.of ? `${D.plan.kept}<small> of ${D.plan.of} day${D.plan.of === 1 ? "" : "s"}</small>` : "—")}${card("Last 30 days", pt == null ? "—" : `${jnSg(pt)}R<small> a trade</small>`, jnCls(pt))}</div>
     ${n ? `<div class="phjnrem" role="status"><span>${n} trade${n === 1 ? "" : "s"} from today ${n === 1 ? "has" : "have"} no note yet</span><button class="chip" data-jnnote="${phEsc(D.bare[0].id)}">Add note</button></div>` : ""}
     <h2 class="phsec">Today</h2><div class="phrds">${D.today.length ? D.today.map(t => phJnRowHTML(t, D.R)).join("") : `<p class="meta">No trades today yet.</p>`}</div>
     <h2 class="phsec">What's working</h2><div class="phjnwork">${D.work.length ? D.work.map(w => `<p><b>${phEsc(w.title)}</b> ${phEsc(w.line)}</p>`).join("") : `<p class="meta">Shows once 5 trades in a group do better than your average (last 30 days).</p>`}</div>

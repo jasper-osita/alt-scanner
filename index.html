@@ -927,7 +927,7 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
 }
 @media (hover:none){.chia{display:inline-flex}.chtools .chtarr{opacity:1}}
 /* ---- phone shell (<script id="phone">): a floating five-tab bar, a header with back, each tab's own screen; only under body.phone ---- */
-.phbar,.phtop,.phscreen,.phmini,.phch{display:none}
+.phbar,.phtop,.phscreen,.phmini,.phch,.phsheet{display:none}
 @media (max-width:760px){
   body.phone{padding-bottom:calc(176px + env(safe-area-inset-bottom,0px))}
   body.phone .mtab,body.phone .mscrim,body.phone .side,body.phone .topbar,body.phone #pageTitle,body.phone .subline{display:none!important}
@@ -1061,6 +1061,43 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
   .phchpill button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:48px;padding:0;border:0;border-radius:24px;background:transparent;color:var(--strong);font:16px var(--font);cursor:pointer;white-space:nowrap}
   .phchpill [data-ph="sym"]{flex:1 1 auto;min-width:0;justify-content:flex-start;padding:0 8px 0 2px}.phchn{overflow:hidden;text-overflow:ellipsis}
   .phchpill [data-ph="tf"]{flex:none;min-width:56px;padding:0 10px}
+  /* bottom sheets on the chart (phSheet): market, timeframe, drawings, chart menu. Over the chart's buttons (z 87), under the Boards sheet, pickers, menus and dialogs */
+  .phsheet{position:fixed;inset:0;z-index:92;display:flex;flex-direction:column;justify-content:flex-end}.phsheet[hidden]{display:none}
+  .phsscrim{position:absolute;inset:0;margin:0;padding:0;border:0;background:rgba(0,0,0,.55);cursor:pointer}
+  .phspanel{position:relative;display:flex;flex-direction:column;max-height:calc(100dvh - 88px - env(safe-area-inset-top,0px));box-sizing:border-box;padding-bottom:env(safe-area-inset-bottom,0px);border-radius:22px 22px 0 0;background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -8px 30px rgba(0,0,0,.5);animation:phsUp .22s ease-out}
+  .phsheet[data-k="sym"] .phspanel,.phsheet[data-k="draw"] .phspanel{height:calc(100dvh - 88px - env(safe-area-inset-top,0px))}
+  @keyframes phsUp{from{transform:translateY(48px);opacity:.5}}
+  @media (prefers-reduced-motion:reduce){.phspanel{animation:none}}
+  .phshead{display:flex;align-items:center;gap:8px;padding:2px 12px 10px 16px}
+  .phshead h2{flex:1 1 auto;min-width:0;margin:0;text-align:center;font:600 18px var(--display);color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .phsx{display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:0;border-radius:22px;background:var(--pill);color:var(--text);cursor:pointer}.phsx.ghost{visibility:hidden}
+  .phsq{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;min-height:46px;padding:0 14px;border-radius:23px;background:var(--pill);color:var(--mute)}
+  .phsq input{flex:1 1 auto;min-width:0;border:0;outline:0;background:transparent;color:var(--strong);font:16px var(--font)}
+  .phsq:focus-within{outline:2px solid var(--accent);outline-offset:-2px}
+  .phsbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 20px}
+  .phsbody .phchips{margin:0 -16px 4px;padding:2px 16px 6px}
+  .phsheet .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .phssec{margin:16px 0 8px;font:700 12px var(--font);color:var(--mute);letter-spacing:.08em;text-transform:uppercase}
+  .phsnote{margin:12px 0 0;font-size:13px;line-height:1.45;color:var(--mute)}
+  .phsrow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:6px 0;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+  .phsrow .pkico{margin:0}.phsrow[aria-current="true"] .phsnm b{color:var(--accent)}
+  .phsnm{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.phsnm b,.phsnm small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .phsnm b{font-size:16px;font-weight:600;color:var(--strong)}.phsnm small{font-size:13px;color:var(--mute)}
+  .phspx{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:15px;color:var(--strong);font-variant-numeric:tabular-nums}.phspx small{font-size:13px;color:var(--mute)}.phspx .up{color:var(--green)}.phspx .dn{color:var(--red)}
+  .phstfs{display:flex;flex-wrap:wrap;gap:8px}
+  .phtf{position:relative;flex:none;min-width:58px;min-height:46px;padding:0 12px;border:0;border-radius:12px;background:var(--pill);color:var(--text);font:16px var(--font);cursor:pointer}
+  .phtf[aria-pressed="true"]{background:var(--strong);color:var(--bg)}
+  .phtf,.phtool{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  .phstar{position:absolute;top:-5px;right:-5px;width:16px;height:16px;color:#f7a600}.phstar svg{display:block;width:16px;height:16px}
+  .phtools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+  .phtool{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:88px;padding:8px 4px;border:0;border-radius:14px;background:var(--pill);color:var(--text);font:13px var(--font);text-align:center;cursor:pointer}
+  .phtool svg{width:24px;height:24px}.phtool .phstar{top:8px;right:8px}
+  .phtool[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:-2px}.phtool:disabled{opacity:.5;cursor:default}
+  .phhub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.phhub .phtool{min-height:84px;font-size:14px}
+  .phst8{position:absolute;top:8px;right:10px;font-size:11px;color:var(--mute)}.phst8.on{color:var(--green)}
+  .phstrade{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:76px;margin-top:4px;border-radius:16px;border:1px solid #2f4f9e;background:#151c33;color:#fff;font:16px var(--font);cursor:pointer}.phstrade svg{color:#8fb0ff}
+  .phsobj .chwh{display:none}.phsobj .chotr button{min-width:44px;min-height:44px}.phsobj .chotr{min-height:44px}
+  .phsx:focus-visible,.phsrow:focus-visible,.phtf:focus-visible,.phtool:focus-visible,.phstrade:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 }
 .riskbar{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:6px 0 12px;background:var(--panel);font-size:13px}.riskbar.elev{border-color:color-mix(in srgb,var(--amber) 55%,transparent);background:color-mix(in srgb,var(--amber) 8%,var(--panel))}
 .riskbar.high{border-color:color-mix(in srgb,var(--red) 60%,transparent);background:color-mix(in srgb,var(--red) 9%,var(--panel))}.riskbar.calm b{color:var(--green)}.riskbar.elev b{color:var(--amber)}.riskbar.high b{color:var(--red)}
@@ -1786,6 +1823,7 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
 <div id="ncToasts" aria-live="polite"></div>
 <nav class="mtab" id="mTab" aria-label="Main sections"><button data-mgo="overview"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Overview</span></button><button data-mgo="playbook"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 9h7M9 13h7M9 17h4"/></svg><span>Playbook</span></button><button data-mgo="charts"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M9 20V4M14 20v-7M19 20V8M3 20h18"/></svg><span>Charts</span></button><button data-mgo="watch"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><span>Watchlist</span></button><button data-mgo="more"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>More</span></button></nav>
 <nav class="phbar" id="phBar" aria-label="Main sections"><button data-phtab="watch"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Watchlist</span></button><button data-phtab="explore"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Explore</span></button><button data-phtab="trade"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15l5-5 4 4 7-7M4 20l5-5 4 4 7-7"/></svg><span>Trade</span></button><button data-phtab="journal"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 10h8M8 14h8M8 18h5"/></svg><span>Journal</span></button><button data-phtab="menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button></nav>
+<div class="phsheet" id="phSheet" hidden><button class="phsscrim" data-shx tabindex="-1" aria-label="Close"></button><div class="phspanel" role="dialog" aria-modal="true" aria-labelledby="phShT"><div class="phgrab" aria-hidden="true"></div><div class="phshead" id="phShHead"></div><div class="phsbody" id="phShBody"></div></div></div>
 <div class="phmini" id="phMini"><button class="phminim" data-phm="open"><span class="phmico"></span><span class="phmt"><span class="phmn"></span><span class="phmc"></span></span><span class="phmsp"></span></button><button class="phmup" data-phm="up" aria-label="Open the chart"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button></div>
 <div class="phch" id="phCh"><button class="phchx" id="phChClose" aria-label="Close the chart"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="phstrip" id="phStrip" role="toolbar" aria-label="Starred drawing tools"><button id="phStripHide" aria-label="Hide drawing tools"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><div class="phstripfav" id="phStripFav"></div><button id="phStripAll" aria-label="All drawing tools"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg></button></div><button class="phstripshow" id="phStripShow" aria-label="Show drawing tools"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><div class="phchbar" id="phChBar"><div class="phchpill phchl"><button data-ph="sym"><span class="phchico"></span><span class="phchn"></span></button><button data-ph="tf" aria-label="Timeframe"></button></div><div class="phchpill"><button data-ph="draw" aria-label="Drawings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16zM14 7l3 3"/></svg></button><button data-ph="trade" aria-label="Place an order"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15l5-5 4 4 7-7M4 20l5-5 4 4 7-7"/></svg></button><button data-ph="hub" aria-label="Chart menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg></button></div></div></div>
 <div class="mscrim" id="mScrim" hidden></div>
@@ -17328,6 +17366,210 @@ $("phChBar").addEventListener("click", e => {
   if (typeof phSheet === "function") { phSheet(k); return; }                                                 // market, timeframe, drawings, chart menu sheets
   if (k === "sym") { e.stopPropagation(); chPickOpen("all"); }                                               // until the sheets exist: the market picker
 });
+/* ---- Chart sheets (spec "Sheets"): phSheet(kind) opens one bottom sheet over the full-screen chart, kind "sym" (market search), "tf" (timeframe and ranges),
+   "draw" (drawing tools) or "hub" (the chart menu); phSheetClose() closes it. One container #phSheet (scrim, grab handle, × and a scrolling body), redrawn per
+   kind; its Back entry is the layer "sheet:<kind>" (PH.sheet). Everything a sheet does is the chart's own call: chSetSym, dkSetTf / dkRange, chPickTool, the
+   favorite tools (CH.toolFav, shown in the strip), and the toolbar's dialogs and switches; anything that opens a dialog or a page closes the sheet first.
+   Holding a timeframe or a tool for 500 ms stars it: timeframes in finder-ph tfFav, tools in CH.toolFav. The chart menu's "Show Sell/Buy" is PH.sbOn
+   (finder-ph sbOn); body.phsbon follows it only once the Sell/Buy bar (#phSB, Task 8) exists. ---- */
+const PH_TF_FAV0 = ["1m", "5m", "15m", "1h", "4h", "1d"];
+const PH_TF_GROUPS = [["Minutes", ["1m", "3m", "5m", "15m", "30m"]], ["Hours", ["1h", "2h", "4h"]], ["Days and up", ["1d", "1w"]]];
+const PH_RANGES = [["1D", "Today"], ["5D", "This week"], ["1M", "1 month"], ["3M", "3 months"]];
+const PH_DTABS = [["Lines", ["lines"], []], ["Fib and shapes", ["fib", "pattern", "shape"], ["amark", "arrow", "aup", "adn"]], ["Trade tools", ["forecast"], [], ["measure"]],
+  ["Text and marks", ["text", "icon"], [], ["amark", "arrow", "aup", "adn"]]];                 // [tab, CH_GROUPS ids, ids left out, ids added]
+const PH_HUB = [["On this chart", [["fc", "Day forecast", "M3 12h4l3-8 4 16 3-8h4"], ["sess", "Sessions", "M4 6h4v12H4zM10 6h4v12h-4zM16 6h4v12h-4z"],
+    ["brief", "Market brief", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8h.01M11 12h1v5h1"], ["news", "News and sit-out", "M5 5h14v14H5zM8 9h8M8 13h5"], ["sb", "Show Sell/Buy", "M4 9h16M4 15h16M8 5v14M16 5v14"]]],
+  ["Tools", [["ind", "Indicators", "M4 20h16M6 16l4-5 3 3 5-7"], ["cmp", "Compare", "M12 5v14M5 12h14"], ["alert", "Alerts", "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"],
+    ["rp", "Bar replay", "M11 6L5 12l6 6M19 6l-6 6 6 6"], ["type", "Chart type", "M8 4v16M8 8h3v6H8M16 4v16M16 10h3v4h-3"], ["obj", "Object tree", "M5 5h6v6H5zM13 13h6v6h-6zM8 11v5h5"]]],
+  ["More", [["ps", "Scripts", "M8 8l-4 4 4 4M16 8l4 4-4 4"], ["snap", "Snapshot", "M4 8h4l2-3h4l2 3h4v11H4zM12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"],
+    ["jn", "Journal this trade", "M5 4h11l3 3v13H5zM8 10h8M8 14h8"], ["set", "Chart settings", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3"]]]];
+const PH_STAR = `<span class="phstar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.5 5.5 21l2-7.5L2 9h7z"/></svg></span>`;
+PH.sh = { cat: "all", q: "", dtab: "Lines", dq: "", view: null, held: false, holdT: 0, xy: null, opener: null };
+const phTfFav = () => { const f = phCfg().tfFav; return (Array.isArray(f) ? f : PH_TF_FAV0).filter(t => CH_IV[t]); };
+function phSheet(kind) {                               // open a sheet over the chart (another one open is replaced)
+  if (!["sym", "tf", "draw", "hub"].includes(kind)) return;
+  if (!PH.on) { if (kind === "sym") chPickOpen("all"); return; }
+  const s = $("phSheet"), ae = document.activeElement;
+  if (!PH.sheet) PH.sh.opener = ae && ae.closest && ae.closest("#phCh [data-ph], #phStripAll") ? ae : null;
+  PH.sh.view = null; PH.sh.q = ""; PH.sh.dq = ""; PH.sh.held = false;
+  s.dataset.k = kind; s.hidden = false; phShDraw(true);
+  PH.sheet = kind;                                     // its Back entry (layer "sheet:<kind>"); Back, a tab or a link calls phSheetClose
+  if (kind === "sym") chQuotesFetch(phShSymList().slice(0, 24).map(m => m.syms[0]));
+}
+function phSheetClose() {                              // close the open sheet (its scrim, ×, Escape, a pick, Back)
+  const s = $("phSheet"); clearTimeout(PH.sh.holdT);
+  if (s && !s.hidden) {
+    const back = PH.sh.opener, ae = document.activeElement; s.hidden = true; PH.sh.opener = null;
+    if (back && back.isConnected && PH.chart && (!ae || ae === document.body || s.contains(ae))) back.focus({ preventScroll: true });
+  }
+  PH.sheet = null;                                     // drops its Back entry when it closed by itself
+}
+function phShDraw(focus) {                             // the open sheet's header and body
+  const k = $("phSheet").dataset.k, H = $("phShHead"), B = $("phShBody"), x = `<button class="phsx" data-shx aria-label="Close">${phIc(PH_I.x, 22)}</button>`;
+  const title = t => `<span class="phsx ghost" aria-hidden="true"></span><h2 id="phShT">${t}</h2>${x}`;
+  if (k === "sym") H.innerHTML = `<label class="phsq">${phIc("M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4.5 4.5", 20)}<span class="sr" id="phShT">Search markets</span><input id="phShQ" type="search" placeholder="Search: gold, nas, eur…" autocomplete="off" enterkeyhint="search" value="${phEsc(PH.sh.q)}"></label>${x}`;
+  else if (k === "hub" && PH.sh.view === "obj") H.innerHTML = `<button class="phsx" data-shback aria-label="Back to the chart menu">${phIc("M15 6l-6 6 6 6", 22)}</button><h2 id="phShT">Object tree</h2>${x}`;
+  else H.innerHTML = title({ tf: "Timeframe", draw: "Drawings", hub: "Chart menu" }[k]);
+  B.scrollTop = 0; phShBody();
+  if (!focus) return;
+  const f = k === "sym" ? $("phShQ") : B.querySelector('[aria-pressed="true"]') || B.querySelector("button") || H.querySelector("[data-shx]");
+  if (f) f.focus({ preventScroll: true });
+}
+function phShBody() {
+  const k = $("phSheet").dataset.k, B = $("phShBody");
+  if (k === "sym") B.innerHTML = phShSymHTML();
+  else if (k === "tf") B.innerHTML = phShTfHTML();
+  else if (k === "draw") B.innerHTML = phShDrawHTML();
+  else if (PH.sh.view === "obj") { B.innerHTML = `<div class="phsobj" id="phShObj"></div>`; phShObj(); }
+  else B.innerHTML = phShHubHTML();
+}
+/* market search: Recent and your watchlist first, then every market (pkMarkets), the picker's group chips; a search ranks like the picker */
+function phPkRank(m, q) {
+  if (!q) return 0; const t = m.syms.map(x => pkTick(x).toLowerCase()), n = m.name.toLowerCase();
+  return t.includes(q) || n === q ? 1 : t.some(x => x.startsWith(q)) ? 2 : n.startsWith(q) ? 3 : t.some(x => x.includes(q)) || m.syms.some(x => x.toLowerCase().includes(q)) ? 4 : n.includes(q) ? 5 : m.desc.toLowerCase().includes(q) ? 6 : 0;
+}
+function phShSymSecs() {                               // [[title, markets]]
+  const q = PH.sh.q.trim().toLowerCase(), cat = PH.sh.cat;
+  if (q || cat !== "all") {
+    const L = pkMarkets(cat).map((m, i) => ({ m, r: phPkRank(m, q), i })).filter(x => !q || x.r).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.m).slice(0, 150);
+    return [[q ? "Results" : (CH_CATS.find(c => c[0] === cat) || [, ""])[1], L]];
+  }
+  const seen = new Set(), keep = L => L.filter(m => !seen.has(m.key) && seen.add(m.key));
+  const rec = keep(pkMarkets("recent").slice(0, 6));
+  const wl = keep(CHW.filter(x => !ctOnlyName(x)).map(x => ({ key: pkKey(x) || x, name: chName(x), desc: pkDesc(x), syms: [x] })));
+  return [["Recent", rec], ["Watchlist", wl], ["All markets", keep(pkMarkets("all")).slice(0, 150)]].filter(([, L]) => L.length);
+}
+const phShSymList = () => phShSymSecs().flatMap(([, L]) => L);
+function phShPx(x) { const qd = chQuote(x), c = qd && qd.chg; return `${qd && qd.price != null ? chFmt(qd.price) : ""}<small class="${c == null ? "" : c >= 0 ? "up" : "dn"}">${c == null ? "" : (c >= 0 ? "+" : "−") + Math.abs(c).toFixed(2) + "%"}</small>`; }
+function phShSymHTML() {
+  const secs = phShSymSecs(), q = PH.sh.q.trim(), cat = PH.sh.cat;
+  const chips = `<div class="phchips" role="group" aria-label="Market groups">${CH_CATS.map(([c, l]) => `<button data-shcat="${c}" aria-pressed="${c === cat}">${l}</button>`).join("")}</div>`;
+  const row = m => { const x = m.syms[0], nm = m.name; return `<button class="phsrow" data-sym="${phEsc(x)}" data-name="${phEsc(nm)}"${m.syms.includes(CH.sym) ? ' aria-current="true"' : ""}>${pkIcon(x)}<span class="phsnm"><b>${phEsc(nm)}</b><small>${phEsc(m.desc)}</small></span><span class="phspx" data-px="${phEsc(x)}">${phShPx(x)}</span></button>`; };
+  const none = q ? `No market matches “${phEsc(q)}”.` : ["fx", "indices", "metals", "bonds"].includes(cat) && CT.state !== "ready" ? "These come from your broker: connect cTrader to see them." : "No markets in this list yet.";
+  return chips + (secs.some(([, L]) => L.length) ? secs.map(([t, L]) => `<div class="phssec">${phEsc(t)}</div>${L.map(row).join("")}`).join("") : `<p class="phsnote">${none}</p>`);
+}
+function phShPxTick() {                                // the prices in the market sheet, in place
+  if (PH.sheet !== "sym") return;
+  document.querySelectorAll("#phShBody [data-px]").forEach(e => { const h = phShPx(e.dataset.px); if (e._h !== h) { e.innerHTML = h; e._h = h; } });
+}
+/* timeframe: the range presets (dkRange), your favorites, then every timeframe the chart has */
+function phShTfHTML() {
+  const P = chBuilt ? chVis()[0] : null, cur = P ? P.tf : CH.tfs[0], fav = phTfFav();
+  const b = tf => `<button class="phtf" data-tf="${tf}" aria-pressed="${tf === cur}" aria-label="${dkTfName(tf)}${fav.includes(tf) ? ", favorite" : ""}">${CH_TFL[tf] || tf}${fav.includes(tf) ? PH_STAR : ""}</button>`;
+  return `<div class="phssec">Show</div><div class="phstfs">${PH_RANGES.map(([k, l]) => `<button class="phtf" data-range="${k}">${l}</button>`).join("")}</div>
+    <p class="phsnote">Hold a timeframe to add it to your favorites.</p>
+    <div class="phssec">Favorites</div><div class="phstfs" data-fav>${fav.length ? fav.map(b).join("") : `<span class="phsnote">None yet.</span>`}</div>
+    ${PH_TF_GROUPS.map(([t, L]) => `<div class="phssec">${t}</div><div class="phstfs">${L.filter(tf => CH_IV[tf]).map(b).join("")}</div>`).join("")}`;
+}
+function phTfStar(tf) {                                // hold: star or unstar a timeframe
+  const f = phTfFav(), on = !f.includes(tf), n = on ? CH_TFS.filter(t => t === tf || f.includes(t)) : f.filter(t => t !== tf);
+  phSave({ tfFav: n }); phShBody();
+  toast(on ? `Added ${phEsc(CH_TFL[tf] || tf)} to your favorite timeframes.` : `Took ${phEsc(CH_TFL[tf] || tf)} off your favorite timeframes.`);
+}
+/* drawings: four tabs over the chart's own tools (CH_GROUPS), a search across them; holding one stars it (CH.toolFav, the strip) */
+function phDTools(tab) {
+  const D = PH_DTABS.find(t => t[0] === tab); if (!D) return [];
+  const ids = CH_GROUPS.filter(g => D[1].includes(g[0])).flatMap(g => g[2].flatMap(([, L]) => L)).filter(id => !D[2].includes(id));
+  return [...new Set([...ids, ...(D[3] || [])])].filter(id => CH_T[id]);
+}
+function phShDrawHTML() {
+  const q = PH.sh.dq.trim().toLowerCase(), fav = CH.toolFav || [];
+  const ids = q ? [...new Set(PH_DTABS.flatMap(t => phDTools(t[0])))].filter(id => chTName(id).toLowerCase().includes(q)) : phDTools(PH.sh.dtab);
+  const tile = id => `<button class="phtool" data-tool="${id}" aria-pressed="${chTool === id}" aria-label="${phEsc(chTName(id))}${fav.includes(id) ? ", starred" : ""}">${chTIco(id)}<span>${phEsc(chTName(id))}</span>${fav.includes(id) ? PH_STAR : ""}</button>`;
+  return `<label class="phsq">${phIc("M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4.5 4.5", 20)}<span class="sr">Search drawings</span><input id="phShDQ" type="search" placeholder="Search" autocomplete="off" value="${phEsc(PH.sh.dq)}"></label>
+    <div class="phchips" role="group" aria-label="Kinds of drawing" style="margin-top:12px">${PH_DTABS.map(([t]) => `<button data-dtab="${t}" aria-pressed="${!q && t === PH.sh.dtab}">${t}</button>`).join("")}</div>
+    <div class="phtools">${ids.map(tile).join("") || `<p class="phsnote">No drawing tool matches “${phEsc(PH.sh.dq.trim())}”.</p>`}</div>
+    <p class="phsnote">Starred tools sit in the strip on the left of the chart. Hold a tool to star it.</p>`;
+}
+function phToolStar(id) {                              // the desktop menus' star: the same favorites list, so the strip (chFavRender) shows it
+  const fav = CH.toolFav || [], on = !fav.includes(id); CH.toolFav = on ? [...fav, id] : fav.filter(x => x !== id); chSave(); chFavRender();
+  const keep = $("phShDQ") && document.activeElement === $("phShDQ"); phShBody(); if (keep) $("phShDQ").focus();
+  toast(on ? `Starred ${phEsc(chTName(id))}: it's in the strip.` : `Took ${phEsc(chTName(id))} out of the strip.`);
+}
+/* chart menu: Trade on …, the switches on this chart, the toolbar's tools and the rest; Object tree draws inside the sheet */
+const phSessOn = () => (CH.ind || []).some(I => I.type === "sess" && !I.hide);
+function phSessSet(on) {                               // the Sessions boxes are an indicator: show, hide or add it
+  const L = (CH.ind || []).filter(I => I.type === "sess");
+  if (on && !L.length) CH.ind = [...(CH.ind || []), indNew("sess")]; else L.forEach(I => { I.hide = !on; });
+  chIndChanged(); chDirty = true;
+}
+function phHubState(k) {                               // [state text, on (a switch) or null, disabled]
+  if (k === "fc") { const on = dfCfg().on; return [on ? "On" : "Off", on]; }
+  if (k === "sess") { const on = phSessOn(); return [on ? "On" : "Off", on]; }
+  if (k === "sb") return [PH.sbOn ? "On" : "Off", PH.sbOn];
+  if (k === "rp") return [RP.on ? "On" : "", null];
+  if (k === "brief") return dkFbMkOf(CH.sym) ? ["", null] : ["None here", null, true];
+  return ["", null];
+}
+function phShHubHTML() {
+  const sym = CH.sym, ct = sym && sym.startsWith("CT:"), mode = ct && CTT.state === "ready" ? (CTT.live ? "live" : "demo") : "";
+  const trade = `<button class="phstrade" data-hub="order">${phIc("M4 15l5-5 4 4 7-7M4 20l5-5 4 4 7-7", 24)}Trade on ${phEsc(ct ? CT.broker || "your broker" : "MEXC")}${mode ? ` (${mode})` : ""}</button>`;
+  return trade + PH_HUB.map(([t, L]) => `<div class="phssec">${t}</div><div class="phhub">${L.map(([k, l, d]) => { const [st, on, off] = phHubState(k);
+    return `<button class="phtool" data-hub="${k}"${on != null ? ` role="switch" aria-checked="${on}"` : ""}${off ? " disabled" : ""}>${phIc(d, 24)}<span class="phtl">${l}</span>${st ? `<span class="phst8${on ? " on" : ""}">${st}</span>` : ""}</button>`; }).join("")}</div>`).join("");
+}
+function phShObj() {                                   // the chart's object tree (chSideRender), in the sheet
+  const el = $("phShObj"); if (!el) return; const s0 = CH.side; CH.side = "obj"; el.dataset.sig = "";
+  try { chSideRender(el); } finally { CH.side = s0; }
+}
+function phHubDo(k, btn) {
+  const anchor = document.querySelector('#phChBar [data-ph="hub"]'), sym = CH.sym;
+  if (k === "fc") { const b = $("chFc"); if (b) b.click(); else dfCfgSet({ on: !dfCfg().on }); phShBody(); return; }   // the chart's own switch (it keeps the band and the chip in step)
+  if (k === "sess") { phSessSet(!phSessOn()); phShBody(); return; }
+  if (k === "sb") { PH.sbOn = !PH.sbOn; phSave(); if ($("phSB")) document.body.classList.toggle("phsbon", PH.sbOn && !!PH.chart); phShBody(); return; }
+  if (k === "obj") { PH.sh.view = "obj"; phShDraw(true); return; }
+  if (k === "news") return phOpen("fund");             // a page: phOpen closes the sheet and the chart, on the tab the chart came from
+  if (k === "jn") return phJnOpen("day");
+  phSheetClose();                                      // the rest open a dialog, a menu or a picker over the chart
+  if (k === "order") window.phOrder(sym, "buy");
+  else if (k === "brief") { const m = dkFbMkOf(sym); if (m) phBrief(m.k, null); }
+  else if (k === "ind") chIndDialog();
+  else if (k === "cmp") chPickOpen("all", chCmpAdd);
+  else if (k === "alert") chaDialog(chActP());
+  else if (k === "rp") { if (RP.on) rpExit(); else rpEnter(); }
+  else if (k === "type") chTypeMenu(anchor);
+  else if (k === "ps") { chIndCat = "Your scripts"; chIndQ = ""; chIndDialog(); }
+  else if (k === "snap") chMenu(anchor, [{ l: "Download image", k: "dl", ico: chIco("M10.5 3v10M6 9l4.5 4.5L15 9M4 17h13", 16) }, { l: "Copy image", k: "cp", ico: chIco("M7 7h10v10H7zM4 14V4h10", 16) }], { onPick: m => chSnap(m) });
+  else if (k === "set") chChartSettings();
+}
+{ const s = $("phSheet"), B = $("phShBody");
+  s.addEventListener("click", e => {
+    e.stopPropagation();                               // the page's own outside-click closers (the market picker for Compare) mustn't see it
+    if (PH.sh.held) { PH.sh.held = false; return; }    // the click after a hold
+    const t = e.target;
+    if (t.closest("[data-shx]")) return phSheetClose();
+    if (t.closest("[data-shback]")) { PH.sh.view = null; phShDraw(true); return; }
+    let b;
+    if ((b = t.closest("[data-shcat]"))) { PH.sh.cat = b.dataset.shcat; phShBody(); B.querySelector(`[data-shcat="${PH.sh.cat}"]`).focus(); chQuotesFetch(phShSymList().slice(0, 24).map(m => m.syms[0])); return; }
+    if ((b = t.closest("[data-sym]"))) { chSetSym(b.dataset.sym); phSheetClose(); return; }
+    if ((b = t.closest("[data-range]"))) { phSheetClose(); dkRange(b.dataset.range); return; }
+    if ((b = t.closest("[data-tf]"))) { phSheetClose(); dkSetTf(b.dataset.tf); phChSync(); return; }
+    if ((b = t.closest("[data-dtab]"))) { PH.sh.dtab = b.dataset.dtab; PH.sh.dq = ""; phShBody(); const n = B.querySelector(`[data-dtab="${PH.sh.dtab}"]`); if (n) n.focus(); return; }
+    if ((b = t.closest("[data-tool]"))) { chPickTool(b.dataset.tool); phSheetClose(); return; }
+    if ((b = t.closest("[data-hub]")) && !b.disabled) { phHubDo(b.dataset.hub, b); return; }
+  });
+  B.addEventListener("click", e => { if (PH.sh.view === "obj" && e.target.closest("#phShObj")) setTimeout(phShObj, 0); }, true);   // the tree's buttons redraw the hidden side panel: redraw ours
+  s.addEventListener("input", e => {
+    const i = e.target, pos = i.selectionStart;
+    if (i.id === "phShQ") { PH.sh.q = i.value; phShBody(); $("phShBody").scrollTop = 0; }
+    else if (i.id === "phShDQ") { PH.sh.dq = i.value; phShBody(); const n = $("phShDQ"); n.focus(); n.setSelectionRange(pos, pos); }
+  });
+  s.addEventListener("keydown", e => {
+    PH.sh.held = false;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); phSheetClose(); }
+    else if (e.key === "Enter" && e.target.id === "phShQ") { const r = B.querySelector("[data-sym]"); if (r) r.click(); }
+  });
+  const stop = () => { clearTimeout(PH.sh.holdT); PH.sh.holdT = 0; };   // holding a timeframe or a tool for 500 ms stars it
+  s.addEventListener("pointerdown", e => {
+    PH.sh.held = false; stop(); const b = e.target.closest && e.target.closest("[data-tf], [data-tool]"); if (!b) return;
+    PH.sh.xy = [e.clientX, e.clientY];
+    PH.sh.holdT = setTimeout(() => { PH.sh.holdT = 0; if (!b.isConnected || $("phSheet").hidden) return; PH.sh.held = true; if (navigator.vibrate) try { navigator.vibrate(15); } catch (x) {}
+      if (b.dataset.tf) phTfStar(b.dataset.tf); else phToolStar(b.dataset.tool); }, 500);
+  });
+  s.addEventListener("pointermove", e => { if (PH.sh.holdT && PH.sh.xy && Math.hypot(e.clientX - PH.sh.xy[0], e.clientY - PH.sh.xy[1]) > 10) stop(); });
+  ["pointerup", "pointercancel"].forEach(ev => s.addEventListener(ev, stop));
+  s.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest("[data-tf], [data-tool]")) e.preventDefault(); });   // a long press isn't the browser's menu
+}
+setInterval(() => { if (PH.on && PH.sheet === "sym" && document.visibilityState === "visible") phShPxTick(); }, 2000);
 (function phBoot() {
   if (!isPhone()) return;
   PH.on = true; PH.base = phMark(); PH.desk = TB.active; mNav(false); document.body.classList.add("phone");   // a reload keeps its old marks: count from here, never drop into them

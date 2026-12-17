@@ -36,7 +36,7 @@ async def main():
         print("   float bar:", await q("() => { const r = document.getElementById('chFloat').getBoundingClientRect(); return Math.round(r.left) + '-' + Math.round(r.right) + ' visible ' + !document.getElementById('chFloat').hidden; }"))
         await pg.tap('#chFloat [data-fl="c"]'); await asyncio.sleep(0.3); await shot("m_color"); await pg.tap('#chColPop [data-pc="#f23645"]'); await q("() => chColorClose()")
         await pg.tap('#chFloat [data-fl="set"]'); await asyncio.sleep(0.3); await shot("m_drawset"); await q("() => chModalClose()")
-        await q("() => chIndDialog()"); await asyncio.sleep(0.4); await shot("m_inddlg")      # the chart menu sheet opens it on phones
+        await pg.tap('#phChBar [data-ph="hub"]'); await asyncio.sleep(0.4); await pg.tap('#phSheet [data-hub="ind"]'); await asyncio.sleep(0.4); await shot("m_inddlg")      # the chart menu sheet (···) → Indicators
         print("6) indicators dialog:", await q("() => { const r = document.querySelector('.chmod').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); }"))
         await q("() => chModalClose()")
         # touch: tap a line to select, drag it with a finger

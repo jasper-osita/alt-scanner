@@ -2417,6 +2417,21 @@ function dayUsed(d, px) {                          // the share of an average da
   if (!d || d.hi == null || !d.adr) return null; const hi = px != null && isFinite(px) ? Math.max(d.hi, px) : d.hi, lo = px != null && isFinite(px) ? Math.min(d.lo, px) : d.lo;
   return { pct: Math.round((hi - lo) / d.adr * 100), hi, lo, adr: d.adr };
 }
+function pxSplit(s) {                              // a price for the phone's price boxes: [head, big two digits, small tail]
+  s = String(s); let tail = s.slice(-1), rest = s.slice(0, -1);
+  if (rest.endsWith(".")) { tail = "." + tail; rest = rest.slice(0, -1); }
+  let n = 0, i = rest.length; while (i > 0 && n < 2) { i--; if (/\d/.test(rest[i])) n++; }
+  return [rest.slice(0, i), rest.slice(i), tail];
+}
+function phOrderLevels(o) {                        // the order page's stop and target from the day forecast (null without one)
+  if (!o || o.open == null || !isFinite(o.open) || !o.move || !isFinite(o.move) || o.move <= 0) return null;
+  const buy = o.side === "buy", d = buy ? 1 : -1, ent = buy ? o.ask : o.bid, op = o.open, M = o.move;
+  const sl = d * (ent - op) > 0 ? op : op - d * M / 2;
+  let tp = null, tpName = null;
+  [["halfway", 0.5], ["edge", 1], ["stretch", 1.5]].some(([nm, k]) => { const p = op + d * k * M; if (d * (p - ent) >= 0.3 * M) { tp = p; tpName = nm; return true; } return false; });
+  const risk = Math.abs(ent - sl);
+  return { sl, tp, tpName, rr: tp != null && risk > 0 ? Math.abs(tp - ent) / risk : null };
+}
 async function analyse(c, maFn) {
   const [k1h, k4h, k1d] = await Promise.all([klines(c.symbol, "1h", 400), klines(c.symbol, "4h", 160), klines(c.symbol, "1d", 130)]);
   if (k1h.c.length < 30) return null;

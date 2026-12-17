@@ -927,9 +927,9 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
 }
 @media (hover:none){.chia{display:inline-flex}.chtools .chtarr{opacity:1}}
 /* ---- phone shell (<script id="phone">): a floating five-tab bar, a header with back, each tab's own screen; only under body.phone ---- */
-.phbar,.phtop,.phscreen{display:none}
+.phbar,.phtop,.phscreen,.phmini,.phch{display:none}
 @media (max-width:760px){
-  body.phone{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+  body.phone{padding-bottom:calc(176px + env(safe-area-inset-bottom,0px))}
   body.phone .mtab,body.phone .mscrim,body.phone .side,body.phone .topbar,body.phone #pageTitle,body.phone .subline{display:none!important}
   body.phone .phbar{display:flex;position:fixed;left:12px;right:12px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:80;gap:4px;padding:6px;border-radius:34px;background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.5)}
   body.phone .phbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:1 1 0;min-width:0;min-height:56px;border:0;border-radius:26px;background:transparent;color:var(--mute);font:11px var(--font);cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
@@ -944,7 +944,7 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
   body.phone.phroot .layout{display:none!important}
   .phscreen .phh{font:700 26px var(--display);color:var(--strong);margin:8px 0 12px}
   body.phone .phscreen .authcard{display:block}
-  body.phone #ncToasts{bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+  body.phone #ncToasts{bottom:calc(160px + env(safe-area-inset-bottom,0px))}
   /* Watchlist (cTrader style): header with the bell and account chip, group chips, rows with Sell / Buy boxes */
   .phwlhead{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
   .phwlhead .phh{flex:1 1 auto;min-width:0;margin:0}
@@ -1022,6 +1022,45 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
   .phbpanel{width:100%;max-height:82vh;overflow-y:auto;box-sizing:border-box;padding:6px 16px calc(16px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0;background:var(--panel);border-top:1px solid var(--line)}
   .phgrab{width:40px;height:5px;margin:4px auto 6px;border-radius:3px;background:var(--pill-b)}
   .phbhead{display:flex;align-items:center;justify-content:space-between}.phbhead h2{margin:0;font:600 18px var(--display);color:var(--strong)}
+  /* mini chart (above the bar) and the full-screen chart (body.phchart): the Charts page itself, fixed to the screen, one pane; the phone's own buttons (#phCh) sit over it.
+     --phchb = the room kept under the chart for the bottom pills; body.phsbon (the Sell/Buy bar, Task 8) adds its row. */
+  body.phone:not(.phchart) .phmini{display:flex;align-items:center;gap:4px;position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:79;min-height:60px;box-sizing:border-box;padding:0 6px 0 8px;border-radius:30px;background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.5)}
+  .phminim{flex:1 1 auto;min-width:0;min-height:52px;display:flex;align-items:center;gap:10px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}
+  .phmico,.phchico{flex:none;display:grid;place-items:center}.phmico .pkico,.phchico .pkico{margin:0}
+  .phmt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .phmn{font-size:15px;color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .phmc{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}.phmc.up,.phmsp.up{color:var(--green)}.phmc.dn,.phmsp.dn{color:var(--red)}
+  .phmsp{flex:none;width:96px;height:38px;color:var(--mute)}.phmsp svg{display:block;width:100%;height:100%}
+  .phmup,.phchx,.phstrip button,.phstripshow{display:grid;place-items:center;width:44px;height:44px;flex:none;border:0;border-radius:22px;background:transparent;color:var(--text);cursor:pointer;padding:0}
+  .phminim:focus-visible,.phmup:focus-visible,.phch button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  body.phone.phchart{--phchb:calc(84px + env(safe-area-inset-bottom,0px));padding-bottom:0;overflow:hidden}
+  body.phone.phchart.phsbon{--phchb:calc(152px + env(safe-area-inset-bottom,0px))}
+  body.phone.phchart .phbar,body.phone.phchart .phtop,body.phone.phchart .phscreen{display:none!important}
+  body.phone.phchart .layout{display:block!important}
+  body.phone.phchart #chPage:not(.chovh):not(.chdlg){position:fixed;left:0;right:0;top:0;bottom:var(--phchb);height:auto;min-height:0;margin:0;padding:env(safe-area-inset-top,0px) 0 0;z-index:85;background:var(--bg)}
+  body.phone.phchart #chPage .chbar{flex-wrap:nowrap;min-height:52px;box-sizing:border-box;padding:4px 60px 4px 8px;gap:6px;overflow-x:auto;scrollbar-width:none}
+  body.phone.phchart #chPage .chbar>:not(.chday):not(.chsitpop):not(.rpctl):not(.chpickw),body.phone.phchart #chPage .chpickw>:not(.chpick){display:none!important}
+  body.phone.phchart #chPage .chbar .chday{min-height:44px;margin:0;padding:0 14px;border-radius:22px;font-size:13px}
+  body.phone.phchart #chPage .chbody{display:flex;flex:1 1 auto;min-height:0;gap:0}
+  body.phone.phchart #chTools,body.phone.phchart #chWL,body.phone.phchart #chPage #trWatch,body.phone.phchart #chPage .chph .chtf,body.phone.phchart #chPage .chph .chpb{display:none!important}
+  body.phone.phchart #chPage .chgrid{flex:1 1 auto;min-width:0}
+  body.phone.phchart #chPage .chgrid .chleaf{flex:1 1 0!important;height:auto!important;min-height:0}
+  body.phone.phchart #chPage .chpane{border-radius:0;border-width:1px 0 0}
+  body.phone.phchart .pkbg{z-index:84}
+  body.phone.phchart #ncToasts{z-index:86;bottom:calc(var(--phchb) + 8px)}
+  body.phone.phchart .phch{display:block}
+  .phchx{position:fixed;right:8px;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:87;background:color-mix(in srgb,var(--panel) 92%,transparent)}
+  .phstrip{position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 120px);max-height:calc(100vh - env(safe-area-inset-top,0px) - 128px - var(--phchb));z-index:87;display:flex;flex-direction:column;align-items:center;overflow-y:auto;scrollbar-width:none;padding:4px 0;border-radius:14px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line)}
+  body.phone.phchart #phStrip .chfavbar:not([hidden]){display:flex!important;flex-direction:column;gap:0;padding:0;border:0}
+  body.phone.phchart #phStrip .chfavbar button{width:44px;height:44px;border-radius:12px}
+  .phstripshow{display:none;position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 120px);z-index:87;background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line)}
+  body.phstripoff .phstrip{display:none}body.phone.phchart.phstripoff .phstripshow{display:grid}
+  .phchbar{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:87;display:flex;gap:10px}
+  .phchpill{flex:none;display:flex;align-items:center;gap:2px;padding:6px;border-radius:30px;background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.4)}
+  .phchpill.phchl{flex:1 1 auto;min-width:0}
+  .phchpill button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:48px;padding:0;border:0;border-radius:24px;background:transparent;color:var(--strong);font:16px var(--font);cursor:pointer;white-space:nowrap}
+  .phchpill [data-ph="sym"]{flex:1 1 auto;min-width:0;justify-content:flex-start;padding:0 8px 0 2px}.phchn{overflow:hidden;text-overflow:ellipsis}
+  .phchpill [data-ph="tf"]{flex:none;min-width:56px;padding:0 10px}
 }
 .riskbar{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:6px 0 12px;background:var(--panel);font-size:13px}.riskbar.elev{border-color:color-mix(in srgb,var(--amber) 55%,transparent);background:color-mix(in srgb,var(--amber) 8%,var(--panel))}
 .riskbar.high{border-color:color-mix(in srgb,var(--red) 60%,transparent);background:color-mix(in srgb,var(--red) 9%,var(--panel))}.riskbar.calm b{color:var(--green)}.riskbar.elev b{color:var(--amber)}.riskbar.high b{color:var(--red)}
@@ -1747,6 +1786,8 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
 <div id="ncToasts" aria-live="polite"></div>
 <nav class="mtab" id="mTab" aria-label="Main sections"><button data-mgo="overview"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Overview</span></button><button data-mgo="playbook"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 9h7M9 13h7M9 17h4"/></svg><span>Playbook</span></button><button data-mgo="charts"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M9 20V4M14 20v-7M19 20V8M3 20h18"/></svg><span>Charts</span></button><button data-mgo="watch"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><span>Watchlist</span></button><button data-mgo="more"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>More</span></button></nav>
 <nav class="phbar" id="phBar" aria-label="Main sections"><button data-phtab="watch"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Watchlist</span></button><button data-phtab="explore"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Explore</span></button><button data-phtab="trade"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15l5-5 4 4 7-7M4 20l5-5 4 4 7-7"/></svg><span>Trade</span></button><button data-phtab="journal"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 10h8M8 14h8M8 18h5"/></svg><span>Journal</span></button><button data-phtab="menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button></nav>
+<div class="phmini" id="phMini"><button class="phminim" data-phm="open"><span class="phmico"></span><span class="phmt"><span class="phmn"></span><span class="phmc"></span></span><span class="phmsp"></span></button><button class="phmup" data-phm="up" aria-label="Open the chart"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button></div>
+<div class="phch" id="phCh"><button class="phchx" id="phChClose" aria-label="Close the chart"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="phstrip" id="phStrip" role="toolbar" aria-label="Starred drawing tools"><button id="phStripHide" aria-label="Hide drawing tools"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><div class="phstripfav" id="phStripFav"></div><button id="phStripAll" aria-label="All drawing tools"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg></button></div><button class="phstripshow" id="phStripShow" aria-label="Show drawing tools"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><div class="phchbar" id="phChBar"><div class="phchpill phchl"><button data-ph="sym"><span class="phchico"></span><span class="phchn"></span></button><button data-ph="tf" aria-label="Timeframe"></button></div><div class="phchpill"><button data-ph="draw" aria-label="Drawings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16zM14 7l3 3"/></svg></button><button data-ph="trade" aria-label="Place an order"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15l5-5 4 4 7-7M4 20l5-5 4 4 7-7"/></svg></button><button data-ph="hub" aria-label="Chart menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg></button></div></div></div>
 <div class="mscrim" id="mScrim" hidden></div>
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 
@@ -16642,9 +16683,10 @@ if (authOn()) jnLoad();
 <script id="phone">/* ===================== Phone layout (≤ 760 px): a floating bar with five tabs, each with its own screen and back stack =====================
    Spec docs/superpowers/specs/2026-12-17-phone-layout-design.md. Layout and navigation only: every page, chart, ticket and trading call is the existing one.
    PH.stacks[tab] = the pages opened from that tab (the last one is on screen); an empty stack shows the tab's own screen, PH_SCREENS[tab]() into #phScreen
-   (PH_BIND[tab](el) after drawing). Trade and Journal show the login card while logged out, whatever their screen. finder-ph keeps tab and sbOn.
+   (PH_BIND[tab](el) after drawing). Trade and Journal show the login card while logged out, whatever their screen. finder-ph keeps tab, sbOn and strip (the chart's tool strip shown).
    Overlays: one API. phLayer(name, close) when a sheet, details sheet or check opens, phLayerOff(name) when it closes by itself; Back, a tab or a link
-   calls close() once. A bottom sheet uses the name "sheet:<kind>" (PH.sheet reads it back). Each open layer has its own Back entry (see phHistSync). */
+   calls close() once. A bottom sheet uses the name "sheet:<kind>" (PH.sheet reads it back). Each open layer has its own Back entry (see phHistSync).
+   The full-screen chart (phChartOpen/phChartClose, PH.chart) sits over the tab it was opened from; see "Full-screen chart" below. */
 const PH_TABS = ["watch", "explore", "trade", "journal", "menu"], PH_AUTH_TABS = ["trade", "journal"], PH_KEY = "finder-ph";
 const PH = { on: false, tab: "watch", stacks: { watch: [], explore: [], trade: [], journal: [], menu: [] }, chart: null, sbOn: true, routing: 0, scroll: {}, desk: null,
   layers: [], hist: 0, base: 0, popTarget: null, popping: false, popURL: null };   // Back: see phHistSync
@@ -16676,7 +16718,7 @@ const phGoPage0 = goPage;                              // the tab router; phones
 function phRoute(id) { PH.routing++; try { phGoPage0(id); } finally { PH.routing--; } }
 goPage = function (id, keepTab) {                      // on a phone a page opens on the bottom tab you're on, so back returns there
   if (!PH.on || PH.routing) return phGoPage0(id, keepTab);
-  if (id === "trade") { if (PH.tab !== "trade") phTab("trade"); return; }      // already there: its stack stays
+  if (id === "trade") { if (PH.tab !== "trade") phTab("trade"); else if (PH.chart) phChartClose(); return; }      // already there: its stack stays
   if (id === "journal") { if (PH.tab !== "journal") phTab("journal"); return phOpen("journal"); }
   if (id === "charts") return typeof phChartOpen === "function" ? phChartOpen() : phOpen("charts");
   if (!PAGE_INFO[id]) { if (PH.tab !== "watch") phTab("watch"); return; }
@@ -16687,7 +16729,7 @@ function phBarSync() {
   document.querySelectorAll("#phBar [data-phtab]").forEach(b => { const on = b.dataset.phtab === PH.tab; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
 }
 function phRender() {                                  // the tab's own screen (only while its stack is empty)
-  if (!PH.on || PH.stacks[PH.tab].length) return;
+  if (!PH.on || PH.chart || PH.stacks[PH.tab].length) return;   // under the chart: drawn when it closes
   const t = PH.tab, el = $("phScreen"), locked = PH_AUTH_TABS.includes(t) && !authOn();
   let html = "";
   if (locked) html = `<section class="card authcard">${authCardHTML(t === "journal" ? "Your journal is private" : "Your trading is private")}</section>`;
@@ -16703,7 +16745,7 @@ function phShow() {                                    // what the current tab h
   document.body.classList.toggle("phroot", !top);
   if (top) { phRoute(top); $("phTitle").textContent = phTitle(top); $("phScan").hidden = !PH_SCAN.includes(page); }
   else phRender();
-  phBarSync();
+  phBarSync(); phMiniSync();
 }
 const phNcOpen = () => $("ncDrawer").classList.contains("open");
 const phShown = id => { const el = $(id); return !!el && !el.hidden; };
@@ -16722,7 +16764,6 @@ function phCloseOverlays(leaving) {                    // every overlay (tab swi
   PH_BUILTINS.forEach(b => { const [open, close] = b; if (leaving && b.keep) return; try { if (open()) { close(); n++; } } catch (e) { console.error(e); } });
   return n;
 }
-function phLeaveChart() { if (PH.chart) { PH.chart = null; document.body.classList.remove("phchart"); } }   // the full-screen chart gives way to a tab (it fills this in)
 function phScrollTo(t, y) { window.scrollTo(0, y); requestAnimationFrame(() => { if (PH.tab === t && Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); }); }
 function phTop0() { window.scrollTo(0, 0); requestAnimationFrame(() => window.scrollTo(0, 0)); }   // after the router's own scroll restore (Home pages) runs
 /* ---- the phone's own Back (Android back, browser Back) takes the same steps as the header's back.
@@ -16786,7 +16827,7 @@ new MutationObserver(() => { if (PH.on && !phSyncT) phSyncT = setTimeout(() => {
 function phTab(t) {                                    // a bottom tab: where you left it; tapping the tab you're on goes to its top
   if (!PH_TABS.includes(t)) t = "watch";
   PH.popURL = null;                                    // a Back's hashchange has come and gone by the time you tap
-  phCloseOverlays(); phLeaveChart();
+  phCloseOverlays(); phLeaveChart(false);
   if (!PH.on) { PH.tab = t; phSave(); return; }
   if (t === PH.tab) { PH.stacks[t] = []; PH.scroll[t] = 0; }
   else PH.scroll[PH.tab] = window.scrollY;
@@ -16795,7 +16836,7 @@ function phTab(t) {                                    // a bottom tab: where yo
 function phOpen(id) {                                  // a page on the current tab's stack, with the header's back button
   if (!PH.on) return goPage(id);
   if (!PAGE_INFO[id]) return;
-  PH.popURL = null; phCloseOverlays();
+  PH.popURL = null; phCloseOverlays(); phLeaveChart(false);   // a page from the chart (its menu) goes on the tab it was opened from
   const st = PH.stacks[PH.tab], i = st.indexOf(id);
   if (i >= 0) st.length = i + 1; else st.push(id);    // a page already on the stack: back to it, no loop
   phHistSync(); phShow(); phTop0();                   // the entry first, so the one below keeps its address
@@ -16807,7 +16848,7 @@ function phBack() {                                    // the header's back: thr
 }
 function phHashGo(h) {                                 // a link (or the address the app opened with): its bottom tab, with the page as that tab's only page
   const r = phHash(h);
-  phCloseOverlays(); phLeaveChart();
+  phCloseOverlays(); phLeaveChart(false);
   if (r.tab !== PH.tab) PH.scroll[PH.tab] = window.scrollY;
   PH.tab = r.tab; PH.stacks[r.tab] = r.page ? [r.page] : [];
   if (r.sub != null && typeof jnRoute === "function") { PH.routing++; try { jnRoute(r.sub); } finally { PH.routing--; } }   // one trade or the daily journal
@@ -16816,12 +16857,13 @@ function phHashGo(h) {                                 // a link (or the address
 }
 function phSync() {                                    // enter or leave phone mode (load, rotation, a resized window across 760 px)
   const want = isPhone(); if (want === PH.on) return;
-  if (want) { PH.on = true; PH.base = phMark(); PH.hist = 0; PH.desk = TB.active; mNav(false); document.body.classList.add("phone"); phHistSync(); phShow(); if (typeof dkSync === "function") dkSync(); return; }   // desk mode is desktop only
-  phCloseOverlays(true);
+  if (want) { PH.on = true; PH.base = phMark(); PH.hist = 0; PH.desk = TB.active; mNav(false); document.body.classList.add("phone"); phHistSync(); phShow(); if (typeof dkSync === "function") dkSync(); phChRelayout(); return; }   // desk mode is desktop only
+  phCloseOverlays(true); phStripPark();                // the favorites bar goes back to the chart's toolbar
   PH.on = false; PH.chart = null; PH.layers = []; PH.hist = 0; PH.popTarget = null;   // entries left behind are ordinary ones to the desktop
   [...document.body.classList].filter(c => /^ph/.test(c)).forEach(c => document.body.classList.remove(c));
   TB.keepDlg = $("dlg").open && !CHDLG.on;              // Connect cTrader or Log in stays open, with what you typed (a coin's chart dialog still closes)
   try { tbActivate(PH.desk === "home" || tbFind(PH.desk) ? PH.desk : TB.active); } finally { TB.keepDlg = false; }   // the desktop as you left it
+  phChRelayout();                                      // the desktop's own layout again (a chart tab already on screen isn't redrawn by tbActivate)
 }
 $("phBar").addEventListener("click", e => { const b = e.target.closest("[data-phtab]"); if (b) phTab(b.dataset.phtab); });
 $("phBack").onclick = () => phBack();
@@ -17197,6 +17239,95 @@ PH_TICK.menu = () => {
   const put = (id, h) => { const n = $(id); if (n && n._h !== h) { n.innerHTML = h; n._h = h; } };
   put("phAcctCard", phAcctCardHTML()); put("phMenuList", phMenuListHTML()); phBellSync();
 };
+/* ---- Full-screen chart and mini chart (spec "Chart (full screen)", "Bottom bar and mini chart"; Settled 5 and 6). The chart is the Charts page itself
+   (the open chart tab) fixed over the screen with body.phchart; PH.chart = { from: { tab, page }, y } is where ⌄ and Back return (phLeaveChart).
+   One pane on phones: chTree() gives the maximized pane (else pane 0) while phone mode is on, so CH.layout, the saved charts and the chart tabs keep the
+   desktop's layout and leaving phone mode shows it again (phChRelayout). The watchlist column, the drawing toolbar and the toolbar row are hidden by CSS
+   (the row keeps the sit-out, forecast and day chips); the favorites bar (#chFavBar, data-ftool → chPickTool) moves into the left strip #phStrip while the
+   chart is open (phStripPlace/phStripPark), hidden with finder-ph strip. #phChBar: sym / tf / draw / hub call phSheet(kind) when it exists, trade calls
+   window.phOrder(CH.sym, "buy"). The mini chart #phMini (phMiniSync, every 2 s) shows the chart's market, price, % today and the pane's last 32 closes. ---- */
+PH.strip = phCfg().strip !== false; PH.favHome = null; PH.miniC = null;
+{ const t0 = chTree; chTree = function () { return PH.on && !OVC.on && !CHDLG.on ? (CH.max != null ? CH.max : 0) : t0(); }; }   // the overview pages keep their own panes
+const phChSym = () => CHDLG.on && CHDLG.prev ? CHDLG.prev.sym : OVC.on && OVC.prev ? OVC.prev.sym : CH.sym;   // the Charts page's own market, even while another view borrows the chart
+function phChRelayout() {                              // the Charts page on screen gets the layout for the mode we're in
+  if (!chBuilt || page !== "charts" || OVC.on || CHDLG.on) return;
+  chApplyLayout(); chHeader();
+}
+function phChartOpen(sym) {                            // the chart, full screen, over the tab you're on (sym: that market; none: the chart's own)
+  if (!PH.on) { if (sym) openInCharts(sym); else phGoPage0("charts"); return; }
+  const want = sym ? ctEquiv(sym) || sym : phChSym(), ae = document.activeElement, kb = !!(ae && ae.closest && ae.closest("#phMini"));
+  PH.popURL = null; phCloseOverlays();
+  if (!PH.chart) { const st = PH.stacks[PH.tab]; PH.chart = { from: { tab: PH.tab, page: st.length ? st[st.length - 1] : null }, y: window.scrollY }; }
+  document.body.classList.add("phchart"); document.body.classList.toggle("phstripoff", !PH.strip);
+  if (CHDLG.on) chDlgEnd();
+  phRoute("charts");                                   // the chart tab you used last (the tab router), as on the desktop
+  if (want && CH.sym !== want) { if (chBuilt) chSetSym(want); else { CH.sym = want; CH.symExact = false; chSave(); } }
+  phChSync(); phHistPush();
+  if (kb) $("phChClose").focus({ preventScroll: true });   // the mini chart had focus (it hides): ⌄ takes it
+  requestAnimationFrame(() => { if (PH.chart && chBuilt) { chResizeAll(); chDirty = true; } });   // it was hidden under a tab: its size again
+}
+function phLeaveChart(show = true) {                   // the chart gives way: show = back to the tab and page it was opened from (Back, ⌄); false = the caller draws what's next
+  if (!PH.chart) return;
+  const c = PH.chart, ae = document.activeElement, kb = !!(ae && ae.closest && ae.closest("#phCh")); PH.chart = null;
+  document.body.classList.remove("phchart"); phStripPark();
+  if (typeof RP !== "undefined" && RP.on) rpExit();    // bar replay blocks orders: it ends with the chart
+  if (!show || !PH.on) return;
+  phShow(); phScrollTo(PH.tab, c.y || 0);
+  if (kb) $("phMini").querySelector(".phminim").focus({ preventScroll: true });   // focus was on the chart's buttons (they hide): back to the mini chart
+}
+function phChartClose() { if (!PH.chart) return; phCloseOverlays(); phLeaveChart(); phHistSync(); }   // the ⌄ button
+function phStripPlace() {                              // the favorites bar into the left strip (it keeps drawing itself: chFavRender)
+  const f = $("chFavBar"), box = $("phStripFav"); if (!f || !box) return;
+  if (f.parentNode !== box) { PH.favHome = [f.parentNode, f.nextSibling]; box.appendChild(f); }
+}
+function phStripPark() {                               // ... and back into the chart's toolbar row
+  const f = $("chFavBar"), h = PH.favHome; PH.favHome = null; if (!f || !h || f.parentNode === h[0]) return;
+  h[0].insertBefore(f, h[1] && h[1].parentNode === h[0] ? h[1] : null);
+}
+function phStripSet(on) {
+  PH.strip = !!on; phSave({ strip: PH.strip }); document.body.classList.toggle("phstripoff", !PH.strip);
+  const b = $(PH.strip ? "phStripHide" : "phStripShow"); if (b) requestAnimationFrame(() => b.focus());
+}
+function phChSync() {                                  // the chart's own buttons: market and timeframe pills, the strip
+  if (!PH.chart) return;
+  phStripPlace();
+  const sym = CH.sym, P = chBuilt ? chVis()[0] : null, tf = P ? P.tf : CH.tfs[0], b = $("phChBar"); if (!b) return;
+  const sb = b.querySelector('[data-ph="sym"]'), tb = b.querySelector('[data-ph="tf"]'), nm = chName(sym);
+  if (sb.dataset.sym !== sym) { sb.dataset.sym = sym; let ic = ""; try { ic = pkIcon(sym); } catch (e) {} sb.querySelector(".phchico").innerHTML = ic; sb.querySelector(".phchn").textContent = nm; sb.setAttribute("aria-label", `Market: ${nm}. Change market`); }
+  const tl = CH_TFL[tf] || tf; if (tb.textContent !== tl) { tb.textContent = tl; tb.setAttribute("aria-label", `Timeframe: ${tl}. Change timeframe`); }
+}
+{ const h0 = chHeader; chHeader = function () { const r = h0.apply(this, arguments); if (PH.chart) phChSync(); return r; }; }   // a new market or timeframe
+function phMiniCloses(sym) {                           // the last 32 closes: the chart's pane, else what it showed last, the background tabs' memory or the scan
+  const P = chBuilt ? CHP[CH.max != null ? CH.max : 0] : null;
+  if (P && !OVC.on && !CHDLG.on && !P.psym && P.sym === sym && P.c.length >= 2) { PH.miniC = { sym, c: P.c.slice(-32) }; return PH.miniC.c; }
+  if (PH.miniC && PH.miniC.sym === sym) return PH.miniC.c;
+  const m = typeof TB !== "undefined" && TB.mem ? TB.mem.get(sym + "|" + CH.tfs[CH.max != null ? CH.max : 0]) : null; if (m && m.c.length >= 2) return m.c.slice(-32);
+  const r = rowOf(sym); return r && r.c1 && r.c1.c ? r.c1.c.slice(-32) : [];
+}
+function phMiniSync() {                                // the mini chart above the bar: market, live price, % today, a small line
+  const el = $("phMini"); if (!el || !PH.on || PH.chart) return;
+  const sym = phChSym(); if (!sym) return;
+  const c = phMiniCloses(sym), q = chQuote(sym), last = c.length ? c[c.length - 1] : null, px = q && q.price != null ? q.price : last, pc = q && q.chg != null ? q.chg : null;
+  const sig = [sym, px, pc, c.length, last, c[0]].join("|"); if (el._sig === sig) return; el._sig = sig;
+  const nm = chName(sym), cls = pc == null ? "" : pc >= 0 ? "up" : "dn", pcT = pc == null ? "" : `${pc >= 0 ? "+" : "−"}${Math.abs(pc).toFixed(2)}% today`;
+  if (el.dataset.sym !== sym) { el.dataset.sym = sym; let ic = ""; try { ic = pkIcon(sym); } catch (e) {} el.querySelector(".phmico").innerHTML = ic; }
+  el.querySelector(".phmn").textContent = `${nm} ${px != null ? chFmt(px) : "—"}`;
+  const pe = el.querySelector(".phmc"); pe.textContent = pcT; pe.className = "phmc " + cls;
+  const sp = el.querySelector(".phmsp"); sp.className = "phmsp " + cls; sp.innerHTML = phSpark(c);
+  el.querySelector(".phminim").setAttribute("aria-label", `${nm} ${px != null ? chFmt(px) : ""} ${pcT}. Open the chart`.replace(/\s+/g, " ").trim());
+}
+setInterval(() => { if (!PH.on || document.visibilityState !== "visible") return; if (PH.chart) phChSync(); else phMiniSync(); }, 2000);
+$("phMini").addEventListener("click", e => { if (e.target.closest("[data-phm]")) phChartOpen(); });
+$("phChClose").onclick = () => phChartClose();
+$("phStripHide").onclick = () => phStripSet(false);
+$("phStripShow").onclick = () => phStripSet(true);
+$("phStripAll").onclick = () => { if (typeof phSheet === "function") phSheet("draw"); };
+$("phChBar").addEventListener("click", e => {
+  const b = e.target.closest("[data-ph]"); if (!b || !PH.chart) return; const k = b.dataset.ph;
+  if (k === "trade") { if (typeof window.phOrder === "function") window.phOrder(CH.sym, "buy"); return; }   // the order page (Task 8), Buy to start
+  if (typeof phSheet === "function") { phSheet(k); return; }                                                 // market, timeframe, drawings, chart menu sheets
+  if (k === "sym") { e.stopPropagation(); chPickOpen("all"); }                                               // until the sheets exist: the market picker
+});
 (function phBoot() {
   if (!isPhone()) return;
   PH.on = true; PH.base = phMark(); PH.desk = TB.active; mNav(false); document.body.classList.add("phone");   // a reload keeps its old marks: count from here, never drop into them

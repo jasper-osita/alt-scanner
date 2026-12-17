@@ -22,12 +22,11 @@ async def main():
         await q("() => openDetail(data.day[0].symbol)"); await asyncio.sleep(2); await shot("m_detail")
         print("3) detail width:", await q("() => { const r = document.getElementById('dlg').getBoundingClientRect(); return Math.round(r.left) + '-' + Math.round(r.right) + ' sw ' + document.documentElement.scrollWidth; }"))
         await q("() => document.getElementById('dlg').close()")
-        # charts on a phone
+        # charts on a phone: full screen (phChartOpen), one pane, the starred tools in the left strip
         await q("() => goPage('charts')"); await asyncio.sleep(3); await shot("m_charts")
         print("4) charts:", await q("() => CH.layout + ' wl ' + CH.wl + ' panes ' + chVis().map(P => P.tf + ' ' + Math.round(P.cv.clientWidth) + 'x' + Math.round(P.cv.clientHeight)).join(',')"))
-        await pg.tap('#chTools [data-garr="lines"]'); await asyncio.sleep(0.3); await shot("m_flyout")
-        print("   flyout:", await q("() => { const r = document.getElementById('chMenu').getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height); }"))
-        await pg.tap('#chMenu [data-mk="trend"]'); await asyncio.sleep(0.2)
+        print("   full screen:", await q("() => document.body.classList.contains('phchart') + ' strip ' + document.querySelectorAll('#phStrip [data-ftool]').length + ' tools'"))
+        await pg.tap('#phStrip [data-ftool="trend"]'); await asyncio.sleep(0.2)
         await q("() => ncClearToasts()")                    # an alert banner arriving now would sit over the chart and take the taps
         bx = await pg.locator(f"#chCv{await q('() => chVis()[0].i')}").bounding_box()
         await pg.touchscreen.tap(bx["x"] + bx["width"] * 0.3, bx["y"] + bx["height"] * 0.5); await asyncio.sleep(0.2)
@@ -37,7 +36,7 @@ async def main():
         print("   float bar:", await q("() => { const r = document.getElementById('chFloat').getBoundingClientRect(); return Math.round(r.left) + '-' + Math.round(r.right) + ' visible ' + !document.getElementById('chFloat').hidden; }"))
         await pg.tap('#chFloat [data-fl="c"]'); await asyncio.sleep(0.3); await shot("m_color"); await pg.tap('#chColPop [data-pc="#f23645"]'); await q("() => chColorClose()")
         await pg.tap('#chFloat [data-fl="set"]'); await asyncio.sleep(0.3); await shot("m_drawset"); await q("() => chModalClose()")
-        await pg.tap("#chIndBtn"); await asyncio.sleep(0.4); await shot("m_inddlg")
+        await q("() => chIndDialog()"); await asyncio.sleep(0.4); await shot("m_inddlg")      # the chart menu sheet opens it on phones
         print("6) indicators dialog:", await q("() => { const r = document.querySelector('.chmod').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); }"))
         await q("() => chModalClose()")
         # touch: tap a line to select, drag it with a finger

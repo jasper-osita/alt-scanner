@@ -819,6 +819,7 @@ async def part8(pg, q):
       window.__sub = []; window.__trs8 = window.trSubmit; window.trSubmit = () => { window.__sub.push([TR.side, TR.type, $('trSize').value]); return Promise.resolve(); };
       const mk = dfMk('CT:US30'); window.__mk8 = mk; window.__df8 = DF.by[mk];
       DF.by[mk] = { mk, key: tdKey(Date.now()), sym: 'CT:US30', o: 47954.6, M: 120, lv: dfLevels(47954.6, 120), at: Date.now(), last: 47988, err: null, name: 'US 30' };
+      window.__dfs8 = DF.by[mk];
       phTab('watch'); trSetSym('CT:US30'); $('trSize').value = '0.50'; return true; }""")
     # OR_FILL: stop at the day open, target the edge, the blue button. The button names the market as the whole app does (chName: CT:US30 is "Dow Jones")
     nm = await q("() => trName('CT:US30')")
@@ -858,12 +859,30 @@ async def part8(pg, q):
     check("OR_SEND: the button calls trSubmit once, on Buy at market with 0.50 lots, and sends nothing itself", r["sub"] == 1 and r["sent"] == 0 and r["on"], [r, await q("() => window.__sub")])
     # the real trSubmit (with cttReq spied): the first tap only asks again, the second sends one 2106
     await q("() => { window.trSubmit = window.__trs8; window.__calls = []; TR.armed = 0; }")
-    await pg.tap("#phOrdGo"); await asyncio.sleep(0.4)
+    await pg.tap("#phOrdGo"); await asyncio.sleep(0.7)            # past the 500 ms double-tap gap (OR_DBLTAP)
     r1 = await q(OR_STATE)
     await pg.tap("#phOrdGo"); await asyncio.sleep(0.6)
     r = await q("() => window.__calls.filter(c => c[0] === 2106)")
     check("OR_SEND: through the Trade page's trSubmit: the first tap asks once more (nothing sent), the second sends exactly one 2106",
           r1["sent"] == 0 and r1["go"] and r1["go"] != f"Buy 0.50 {nm} at market" and len(r) == 1 and r[0][1]["symbolId"] == 42 and r[0][1]["tradeSide"] == 1 and r[0][1]["volume"] == 50, [r1, r])
+    # OR_DBLTAP: a quick double tap (two taps 60 ms apart) only arms; a tap after the gap still confirms
+    await asyncio.sleep(0.6); await q("() => { window.__calls = []; TR.armed = 0; TR.busy = false; phOrdPaint(); }")
+    await q("() => new Promise(res => { const b = document.getElementById('phOrdGo'); b.click(); setTimeout(() => { b.click(); setTimeout(res, 300); }, 60); })")
+    r1 = await q("() => [window.__calls.filter(c => c[0] === 2106).length, TR.armed > Date.now()]")
+    await asyncio.sleep(0.4); await pg.tap("#phOrdGo"); await asyncio.sleep(0.6)
+    r2 = await q("() => window.__calls.filter(c => c[0] === 2106).length")
+    check("OR_DBLTAP: a double tap within 100 ms arms the order but sends no 2106; a tap after the 500 ms gap sends exactly one", r1 == [0, True] and r2 == 1, [r1, r2])
+    # OR_FCLATE: the forecast lands after the order was armed with no stop: it fills the levels and disarms, so the next tap asks again instead of sending
+    await asyncio.sleep(0.6); await q("() => { window.__calls = []; TR.armed = 0; TR.busy = false; delete DF.by[window.__mk8]; DF.tried[window.__mk8] = Date.now() + 3600e3; window.phOrder('CT:US30', 'buy'); }"); await asyncio.sleep(0.4)
+    r0 = await q(OR_STATE)
+    await pg.tap("#phOrdGo"); await asyncio.sleep(0.3)
+    r1 = await q("() => [window.__calls.filter(c => c[0] === 2106).length, TR.armed > Date.now()]")
+    await q("() => { DF.by[window.__mk8] = window.__dfs8; window.__dfs8.at = Date.now(); phOrdPaint(); }")
+    r2 = await q("() => [$('trSL').value, $('trTP').value, TR.armed > Date.now()]")
+    await asyncio.sleep(0.6); await pg.tap("#phOrdGo"); await asyncio.sleep(0.4)
+    r3 = await q("() => [window.__calls.filter(c => c[0] === 2106).length, TR.armed > Date.now()]")
+    check("OR_FCLATE: armed with no stop, then the forecast fills the stop and target: the order is disarmed and the next tap re-arms (no 2106)",
+          r0["sl"] == "" and r1 == [0, True] and r2[0] == "47954.6" and r2[1] == "48074.6" and r2[2] is False and r3 == [0, True], [r0["sl"], r1, r2, r3])
     await q("() => { window.trSubmit = () => { window.__sub.push([TR.side, TR.type, $('trSize').value]); return Promise.resolve(); }; window.__calls = []; window.__sub = []; TR.armed = 0; TR.busy = false; }")
     await asyncio.sleep(0.6)
     # OR_SIT
@@ -958,7 +977,7 @@ async def part8(pg, q):
     await q("() => { phOrdClose(); localStorage.setItem('finder-auth', window.__phAuth8); authApply(); }"); await asyncio.sleep(0.3)
     check("OR_AUTH: logged out, the order page shows the login card and no send button", r == [True, False, True], r)
     calls = await q("() => window.__seen7")
-    check("OR_ONLY: this part never sent a trading call by itself (only the one 2106 the second tap through trSubmit sent)", calls[0].count(2106) == 1 and set(calls[0]) <= {2106} and calls[1] == [], calls)
+    check("OR_ONLY: this part never sent a trading call by itself (only the two 2106 that confirming taps through trSubmit sent: OR_SEND, OR_DBLTAP)", calls[0].count(2106) == 2 and set(calls[0]) <= {2106} and calls[1] == [], calls)
     await q("""() => { const o = window.__t7; CTT.state = o.state; CTT.acct = o.acct; CTT.info = o.info; CTT.positions = o.pos; CTT.orders = o.ord; CTT.pnl = o.pnl; CTT.specs = o.specs; CTT.spots = o.spots; CTT.byId = o.byId; CTT.live = o.live;
       window.cttReq = o.req; window.cttRefresh = o.ref; window.mxtReq = o.mreq; window.mxtRefresh = o.mref; MXT.positions = o.mxp; MXT.orders = o.mxo; window.trSubmit = window.__trs8;
       if (window.__df8) DF.by[window.__mk8] = window.__df8; else delete DF.by[window.__mk8]; delete DF.tried[window.__mk8]; localStorage.removeItem('finder-mexc-trade'); phTab('watch'); }""")

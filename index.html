@@ -18218,8 +18218,9 @@ function phOrdFill(clear) {                            // the stop and target fr
   const o = PH.ord; if (!o) return false;
   const sym = TR.sym, f = phOrdFc(sym), q = trLivePrice(sym), ent = TR.type !== "market" ? trNum("trPrice") : null;
   const lv = f && q && q.bid ? phOrderLevels({ side: TR.side, bid: ent || q.bid, ask: ent || q.ask || q.bid, open: f.o, move: f.M }) : null;
-  if (!lv) { if (clear) { $("trSL").value = ""; $("trTP").value = ""; o.filled = false; try { trPreview(); } catch (e) {} } return false; }
-  $("trSL").value = phOrdRd(sym, lv.sl); $("trTP").value = lv.tp != null ? phOrdRd(sym, lv.tp) : "";
+  const set = (sl, tp) => { if ($("trSL").value !== sl || $("trTP").value !== tp) { $("trSL").value = sl; $("trTP").value = tp; TR.armed = 0; } };   // new levels: an order armed on the old ones must be asked again
+  if (!lv) { if (clear) { set("", ""); o.filled = false; try { trPreview(); } catch (e) {} } return false; }
+  set(phOrdRd(sym, lv.sl), lv.tp != null ? phOrdRd(sym, lv.tp) : "");
   o.filled = true; o.typed = false; try { trPreview(); } catch (e) {}
   return true;
 }
@@ -18324,8 +18325,12 @@ function phOrdAct(k, b) {
   }
   if (k === "go") {                                    // the one way an order leaves this page: the Trade page's own send
     if (!authOn() || !phOrdCan(sym).ok || (typeof RP !== "undefined" && RP.on) || TR.busy) { phOrdPaint(); return; }
+    const was = TR.armed > Date.now();
+    if (was && Date.now() - (o.armAt || 0) < 500) { phOrdPaint(); return; }   // a quick double tap is one tap: the confirm needs a second, deliberate one
     const n = trNum("trSize"); if (n > 0) { const L = Object.entries(phCfg().lots || {}).filter(([s]) => s !== sym).slice(-30); phSave({ lots: Object.fromEntries([...L, [sym, n]]) }); }
-    Promise.resolve().then(() => trSubmit()).catch(e => console.error(e)).finally(() => phOrdPaint());
+    let p; try { p = trSubmit(); } catch (e) { console.error(e); }
+    if (!was && TR.armed > Date.now()) o.armAt = Date.now();                    // this tap armed it (trSubmit arms before its first await)
+    Promise.resolve(p).catch(e => console.error(e)).finally(() => phOrdPaint());
     setTimeout(phOrdPaint, 0); return;
   }
   if (k === "sell" || k === "buy") { if (TR.side !== k) { TR.side = k; TR.armed = 0; trRender(); phOrdFill(o.filled || !o.typed); } phOrdPaint(); return; }

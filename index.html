@@ -16560,10 +16560,14 @@ if (authOn()) jnLoad();
    Spec docs/superpowers/specs/2026-12-17-phone-layout-design.md. Layout and navigation only: every page, chart, ticket and trading call is the existing one.
    PH.stacks[tab] = the pages opened from that tab (the last one is on screen); an empty stack shows the tab's own screen, PH_SCREENS[tab]() into #phScreen
    (PH_BIND[tab](el) after drawing). Trade and Journal show the login card while logged out, whatever their screen. finder-ph keeps tab and sbOn.
-   Overlays (sheets, details, a pending check) push a closer onto PH.closers: it returns true when it closed something; tabs, back and links run them first. */
+   Overlays: one API. phLayer(name, close) when a sheet, details sheet or check opens, phLayerOff(name) when it closes by itself; Back, a tab or a link
+   calls close() once. A bottom sheet uses the name "sheet:<kind>" (PH.sheet reads it back). Each open layer has its own Back entry (see phHistSync). */
 const PH_TABS = ["watch", "explore", "trade", "journal", "menu"], PH_AUTH_TABS = ["trade", "journal"], PH_KEY = "finder-ph";
-const PH = { on: false, tab: "watch", stacks: { watch: [], explore: [], trade: [], journal: [], menu: [] }, chart: null, sheet: null, sbOn: true, routing: 0, scroll: {}, closers: [], desk: null,
-  layers: [], hist: 0, popTarget: null, popping: false, popURL: null };   // Back: see phHistSync
+const PH = { on: false, tab: "watch", stacks: { watch: [], explore: [], trade: [], journal: [], menu: [] }, chart: null, sbOn: true, routing: 0, scroll: {}, desk: null,
+  layers: [], hist: 0, base: 0, popTarget: null, popping: false, popURL: null };   // Back: see phHistSync
+Object.defineProperty(PH, "sheet", { enumerable: true,                                // the open bottom sheet's kind, from its layer
+  get: () => { const l = PH.layers.find(x => x.name.startsWith("sheet:")); return l ? l.name.slice(6) : null; },
+  set: v => { PH.layers.filter(x => x.name.startsWith("sheet:")).forEach(x => phLayerOff(x.name)); if (v) phLayer("sheet:" + v, typeof phSheetClose === "function" ? () => phSheetClose() : null); } });
 const PH_SCREENS = {}, PH_BIND = {};
 const PH_TITLES = { overview: "Crypto overview", momentum: "Momentum", day: "Day trade", swing: "Swing", aots: "Trend starting", playbook: "Playbook", guide: "Model guide",
   macroov: "Forex overview", macromomo: "Forex momentum", macropair: "Pair picker", macro: "Forex, metals and indices", screener: "All coins", filters: "Filters and templates",
@@ -16619,14 +16623,20 @@ function phShow() {                                    // what the current tab h
   phBarSync();
 }
 const phNcOpen = () => $("ncDrawer").classList.contains("open");
-const phBuiltins = () => (document.body.classList.contains("mnavopen") ? 1 : 0) + ($("chMenu") ? 1 : 0) + (phNcOpen() ? 1 : 0);   // overlays the app already has
+const phShown = id => { const el = $(id); return !!el && !el.hidden; };
+const PH_BUILTINS = [                                  // overlays the app already has, top first: [is it open, close it]
+  [() => !!$("chMenu"), () => chMenuClose()],
+  [() => !!$("chModBg"), () => ($("chModBg")._onCancel || chModalClose)()],
+  [() => phShown("chPick"), () => chPickClose()],
+  [() => phShown("chSitPop"), () => { $("chSitPop").hidden = true; }],
+  [() => phNcOpen(), () => ncShow(false)],
+  [() => document.body.classList.contains("mnavopen"), () => mNav(false)],
+  [() => document.body.classList.contains("pillsopen"), () => pillsOpen(false)]];
+const phBuiltins = () => PH_BUILTINS.reduce((n, [open]) => n + (open() ? 1 : 0), 0);
 function phCloseOverlays() {                           // every overlay (tab switch, a link, a new page); returns how many closed
   let n = 0;
   PH.layers.splice(0).reverse().forEach(l => { try { if (l.close) l.close(); } catch (e) { console.error(e); } n++; });
-  PH.closers.slice().forEach(f => { try { if (f()) n++; } catch (e) { console.error(e); } });
-  if (document.body.classList.contains("mnavopen")) { mNav(false); n++; }
-  if (phNcOpen()) { ncShow(false); n++; }
-  if ($("chMenu")) { chMenuClose(); n++; }
+  PH_BUILTINS.forEach(([open, close]) => { try { if (open()) { close(); n++; } } catch (e) { console.error(e); } });
   return n;
 }
 function phLeaveChart() { if (PH.chart) { PH.chart = null; document.body.classList.remove("phchart"); } }   // the full-screen chart gives way to a tab (it fills this in)
@@ -16637,7 +16647,8 @@ function phTop0() { window.scrollTo(0, 0); requestAnimationFrame(() => window.sc
    overlay (the bell drawer, a menu, and the layers later tasks open with phLayer: sheets, details, a check). phHistSync() pushes or drops entries until the
    mark on the current entry equals phDepth(); a drop is one history.go(-n) whose popstate is known by landing on PH.popTarget, however late it comes.
    Back lands one level lower: phBackStep() undoes the top thing until the depth matches. Nothing of ours left (mark 0): the browser goes back as always. ---- */
-const phLv = () => { const st = history.state; return st && typeof st.ph === "number" ? st.ph : 0; };
+const phMark = () => { const st = history.state; return st && typeof st.ph === "number" ? st.ph : 0; };
+const phLv = () => Math.max(0, phMark() - PH.base);      // levels count from the entry phone mode started on (a reload keeps old marks below it)
 const phDepth = () => PH.stacks[PH.tab].length + (PH.chart ? 1 : 0) + PH.layers.length + phBuiltins();
 function phUrlNow() {                                  // the address for what's on screen (a dropped entry can land on an older one)
   if (!PH.stacks[PH.tab].length) return PH_AUTH_TABS.includes(PH.tab) ? "#" + PH.tab : location.pathname + location.search;
@@ -16649,7 +16660,7 @@ function phHistSync() {                                // make the entries match
   const cur = phLv();
   if (PH.popTarget != null) { if (cur !== PH.popTarget) return; PH.popTarget = null; }   // our drop is still on its way: its popstate syncs again
   const want = phDepth();
-  if (want > cur) { for (let k = cur + 1; k <= want; k++) history.pushState({ ph: k }, "", location.href); }
+  if (want > cur) { for (let k = cur + 1; k <= want; k++) history.pushState({ ph: PH.base + k }, "", location.href); }
   else if (want < cur) { PH.popTarget = want; history.go(want - cur); }
   PH.hist = want;
 }
@@ -16662,11 +16673,8 @@ function phLayerOff(name) {                            // it closed by itself (i
   const n = PH.layers.length; PH.layers = PH.layers.filter(l => l.name !== name); if (n !== PH.layers.length) phHistSync();
 }
 function phBackStep() {                                // undo the top thing: an overlay, else the chart, else the tab's last page
-  if (document.body.classList.contains("mnavopen")) { mNav(false); return true; }
-  if ($("chMenu")) { chMenuClose(); return true; }
-  if (phNcOpen()) { ncShow(false); return true; }
+  for (const [open, close] of PH_BUILTINS) if (open()) { try { close(); } catch (e) { console.error(e); } return true; }
   if (PH.layers.length) { const l = PH.layers.pop(); try { if (l.close) l.close(); } catch (e) { console.error(e); } return true; }
-  let n = 0; PH.closers.slice().forEach(f => { try { if (f()) n++; } catch (e) { console.error(e); } }); if (n) return true;
   if (PH.chart) { phLeaveChart(); return true; }
   const st = PH.stacks[PH.tab]; if (st.length) { st.pop(); phShow(); phTop0(); return true; }
   return false;
@@ -16674,11 +16682,11 @@ function phBackStep() {                                // undo the top thing: an
 window.addEventListener("popstate", () => {
   if (!PH.on) return;                                  // the desktop is unchanged
   const lv = phLv();
-  if (PH.popTarget == null && lv === 0 && PH.hist === 0) return;          // nothing of ours: the browser goes back as it always did (a link's address routes as a link)
+  if (PH.popTarget == null && lv === 0 && PH.hist === 0) return;          // nothing of ours (or an entry from before a reload): the browser goes back as always
   PH.popURL = location.href; clearTimeout(PH.popT); PH.popT = setTimeout(() => { PH.popURL = null; }, 150);   // its hashchange, if any, comes right after
   if (PH.popTarget != null && lv === PH.popTarget) { PH.popTarget = null; PH.hist = lv; phUrlFix(); phHistSync(); return; }   // our own drop landed
   PH.popTarget = null;                                 // where the browser is now is what counts
-  if (lv < PH.hist) { PH.popping = true; try { let k = 12; while (phDepth() > lv && k-- > 0 && phBackStep()); } finally { PH.popping = false; } }
+  if (lv < PH.hist) { PH.popping = true; try { let k = 12; while (k-- > 0) { const d = phDepth(); if (d <= lv || !phBackStep() || phDepth() >= d) break; } } finally { PH.popping = false; } }   // one level per step; a step that changes nothing stops
   PH.hist = lv; phUrlFix(); phHistSync();              // forward, or something closed itself without saying: line the entries up again
 });
 function phPopHash(e) {                                // the hashchange that comes with a Back through our own entries isn't a link
@@ -16686,8 +16694,12 @@ function phPopHash(e) {                                // the hashchange that co
   PH.popURL = null; return true;
 }
 { const nc0 = ncShow; ncShow = function (open) { nc0(open); if (PH.on) phHistSync(); }; }   // the bell drawer opens from anywhere (a toast's "+N more")
-document.addEventListener("click", () => { if (PH.on) setTimeout(phHistSync, 0); });       // a menu or overlay opened or closed by a tap
-document.addEventListener("keydown", e => { if (PH.on && e.key === "Escape") setTimeout(phHistSync, 0); });
+{ const c0 = chMenuClose; chMenuClose = function () { c0(); if (PH.on) phHistSync(); }; }
+{ const c0 = chModalClose; chModalClose = function () { c0(); if (PH.on) phHistSync(); }; }
+{ const c0 = chPickClose; chPickClose = function () { c0(); if (PH.on) phHistSync(); }; }
+let phSyncT = 0;                                       // an overlay that opened or closed some other way (a touch outside, Escape, its own code): line up after
+new MutationObserver(() => { if (PH.on && !phSyncT) phSyncT = setTimeout(() => { phSyncT = 0; phHistSync(); }, 0); })
+  .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
 function phTab(t) {                                    // a bottom tab: where you left it; tapping the tab you're on goes to its top
   if (!PH_TABS.includes(t)) t = "watch";
   PH.popURL = null;                                    // a Back's hashchange has come and gone by the time you tap
@@ -16721,9 +16733,9 @@ function phHashGo(h) {                                 // a link (or the address
 }
 function phSync() {                                    // enter or leave phone mode (load, rotation, a resized window across 760 px)
   const want = isPhone(); if (want === PH.on) return;
-  if (want) { PH.on = true; PH.desk = TB.active; mNav(false); document.body.classList.add("phone"); phHistSync(); phShow(); if (typeof dkSync === "function") dkSync(); return; }   // desk mode is desktop only
+  if (want) { PH.on = true; PH.base = phMark(); PH.hist = 0; PH.desk = TB.active; mNav(false); document.body.classList.add("phone"); phHistSync(); phShow(); if (typeof dkSync === "function") dkSync(); return; }   // desk mode is desktop only
   phCloseOverlays();
-  PH.on = false; PH.chart = null; PH.sheet = null; PH.layers = []; PH.hist = 0; PH.popTarget = null;   // entries left behind are ordinary ones to the desktop
+  PH.on = false; PH.chart = null; PH.layers = []; PH.hist = 0; PH.popTarget = null;   // entries left behind are ordinary ones to the desktop
   [...document.body.classList].filter(c => /^ph/.test(c)).forEach(c => document.body.classList.remove(c));
   tbActivate(PH.desk === "home" || tbFind(PH.desk) ? PH.desk : TB.active);   // the desktop as you left it
 }
@@ -16736,7 +16748,7 @@ window.addEventListener("resize", phSync);
 AUTH.hooks.push(() => { if (PH.on && !PH.stacks[PH.tab].length) phRender(); });   // log in or out: Trade and Journal swap the login card
 (function phBoot() {
   if (!isPhone()) return;
-  PH.on = true; PH.desk = TB.active; mNav(false); document.body.classList.add("phone");
+  PH.on = true; PH.base = phMark(); PH.desk = TB.active; mNav(false); document.body.classList.add("phone");   // a reload keeps its old marks: count from here, never drop into them
   const h0 = TB.hash0 != null ? TB.hash0 : location.hash.slice(1);
   if (h0) phHashGo(h0); else phShow();
 })();

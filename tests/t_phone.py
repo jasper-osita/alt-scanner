@@ -219,6 +219,22 @@ async def part3(pg, q):
     await pg.tap("#phScreen .phrow[data-sym=\"CT:XAUUSD\"] .phmore [data-wla=\"order\"]"); await asyncio.sleep(0.2)
     r2 = await q("() => window.__po")
     check("WL_BOX_TAP: Buy opens the order page on that side (phOrder), and so does New order", r1 == ["CT:XAUUSD", "buy"] and r2 == ["CT:XAUUSD", "buy"], [r1, r2])
+    await q("() => { window.__po = null; }")
+    await pg.tap("#phScreen .phrow[data-sym=\"CT:XAUUSD\"] .phsell"); await asyncio.sleep(0.2)
+    r = await q("() => window.__po")
+    check("WL_BOX_TAP: Sell opens the order page on the sell side", r == ["CT:XAUUSD", "sell"], r)
+    r = await q("""() => { const c0 = window.cttConnect; window.__cc = 0; window.cttConnect = () => { window.__cc++; return Promise.resolve(); };
+      const k0 = CTT.scopeOk; CTT.scopeOk = true; CTT.state = 'closed'; PH.ctTry = 0; phTick(); const a = window.__cc; phTick(); phTick(); const b = window.__cc;
+      PH.ctTry = Date.now() - 31e3; phTick(); const c = window.__cc;
+      PH.ctTry = Date.now() - 6e3; document.dispatchEvent(new Event('visibilitychange')); const d = window.__cc;
+      document.dispatchEvent(new Event('visibilitychange')); const e = window.__cc;
+      window.cttConnect = c0; CTT.state = 'ready'; CTT.scopeOk = k0; return [a, b, c, d, e]; }""")
+    check("WL_RECONNECT: after a drop the tick reconnects once, not again within 30 s; coming back on screen tries once more", r == [1, 1, 2, 3, 3], r)
+    r = await q("""() => { const s0 = window.cttSpec, ws0 = CTT.ws, a0 = CTT.acct; window.__cs = []; window.cttSpec = x => { window.__cs.push(x.symbolId); return Promise.reject(new Error('no')); };
+      CTT.ws = {}; delete CTT.specs[9041]; phTick(); phTick(); const a = window.__cs.length;
+      CTT.acct = Object.assign({}, a0, { ctidTraderAccountId: 31337 }); phTick(); const b = window.__cs.length;
+      window.cttSpec = s0; CTT.ws = ws0; CTT.acct = a0; CTT.specs[9041] = { digits: 2, pip: 2 }; return [a, b, window.__cs]; }""")
+    check("WL_SPEC: a symbol's spec is asked once per account (a failure waits), a new account asks again", r == [1, 2, [9041, 9041]], r)
     await pg.tap("#phBell"); await asyncio.sleep(0.4)
     r = await q("() => [document.getElementById('ncDrawer').classList.contains('open'), Math.round(document.getElementById('phBell').getBoundingClientRect().height)]")
     check("WL_BELL: the bell opens the notification drawer", r[0] is True and r[1] >= 44, r)

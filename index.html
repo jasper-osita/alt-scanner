@@ -16792,7 +16792,7 @@ const PH_SEARCH_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="non
 const phEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const phMoney = v => (+v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const phPxFmt = (v, dg) => v == null || !isFinite(v) ? "—" : (+v).toLocaleString("en-US", { minimumFractionDigits: dg, maximumFractionDigits: dg });
-const PH_SPEC_TRIED = new Set();
+const PH_SPEC_AT = new Map();                        // "account:symbolId" → when its spec was last asked for (a failed ask retries after a minute; a new account asks again)
 function phWlPool(chip) {                              // the markets a chip lists, in order
   if (chip === "my") return chWLItems().map(x => x.sym);
   if (chip === "crypto") {
@@ -16920,11 +16920,17 @@ function phRowOpen(sym) {                             // a row's name tapped: op
 function phWlWatch(rows) {                             // live bid/ask for the rows on screen: subscribe (and read the symbol's digits once)
   if (CTT.state !== "ready") return;
   (rows || phWlRows()).forEach(r => { const x = r.x || (chGroup(r.sym) !== "Crypto" && cttSym(r.sym)); if (!x) return;
-    cttWatch(x); if (!CTT.specs[x.symbolId] && !PH_SPEC_TRIED.has(x.symbolId) && CTT.ws) { PH_SPEC_TRIED.add(x.symbolId); cttSpec(x).catch(() => {}); } });
+    cttWatch(x); const k = ((CTT.acct || {}).ctidTraderAccountId || "") + ":" + x.symbolId, now = Date.now();
+    if (!CTT.specs[x.symbolId] && CTT.ws && now - (PH_SPEC_AT.get(k) || 0) >= 60e3) { PH_SPEC_AT.set(k, now); cttSpec(x).catch(() => {}); } });
+}
+function phCtReconnect(gap = 30e3) {                   // the trading socket for live bid/ask: connect when off, and again after a drop (backgrounding, a screen lock), one try per gap
+  if (CTT.state !== "off" && CTT.state !== "closed") return; if (CTT.connecting || !authOn() || !cttMayTrade()) return;
+  const now = Date.now(); if (now - (PH.ctTry || 0) < gap) return;
+  PH.ctTry = now; cttConnect().catch(() => {});
 }
 function phWlTick() {                                  // every 2 s while the Watchlist screen shows: prices, tags and the open row, in place
   const el = $("phWlList"); if (!el) return;
-  if (CTT.state === "off" && authOn() && cttMayTrade()) cttConnect().catch(() => {});
+  phCtReconnect();
   const rows = phWlRows();
   if (el.dataset.sig !== phWlSig(rows)) phWlRedrawList(rows);
   else rows.forEach(r => {
@@ -16948,6 +16954,10 @@ function phTick() {
   try { PH_TICK[PH.tab](); } catch (e) { console.error(e); }
 }
 setInterval(phTick, 2000);
+document.addEventListener("visibilitychange", () => {   // back on screen: one try to reconnect at once (5 s floor) while the Watchlist shows, then a refresh
+  if (document.visibilityState !== "visible" || !PH.on || PH.tab !== "watch" || PH.chart || PH.stacks.watch.length) return;
+  phCtReconnect(5e3); phTick();
+});
 (function phBoot() {
   if (!isPhone()) return;
   PH.on = true; PH.base = phMark(); PH.desk = TB.active; mNav(false); document.body.classList.add("phone");   // a reload keeps its old marks: count from here, never drop into them

@@ -945,6 +945,40 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
   .phscreen .phh{font:700 26px var(--display);color:var(--strong);margin:8px 0 12px}
   body.phone .phscreen .authcard{display:block}
   body.phone #ncToasts{bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+  /* Watchlist (cTrader style): header with the bell and account chip, group chips, rows with Sell / Buy boxes */
+  .phwlhead{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
+  .phwlhead .phh{flex:1 1 auto;min-width:0;margin:0}
+  .phbell{position:relative;display:grid;place-items:center;width:44px;height:44px;flex:none;border:0;border-radius:22px;background:var(--pill);color:var(--text);cursor:pointer;padding:0}
+  .phbell[aria-pressed="true"]{color:var(--accent)}
+  .phbellct{position:absolute;top:4px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--red);color:#fff;font:700 10px/16px var(--font);text-align:center}
+  .phacct{display:flex;align-items:center;gap:6px;flex:none;max-width:52%;min-height:44px;padding:0 12px;border-radius:22px;border:1px solid var(--pill-b);background:var(--pill);color:var(--text);font:13px var(--font);cursor:pointer;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+  .phacct span{overflow:hidden;text-overflow:ellipsis}.phacct .up{color:var(--green)}.phacct .dn{color:var(--red)}
+  .phdot{width:8px;height:8px;border-radius:4px;flex:none;background:var(--mute)}.phdot.demo{background:var(--green)}.phdot.live{background:var(--red)}
+  .phwlq{width:100%;box-sizing:border-box;min-height:44px;margin:0 0 8px;padding:0 12px;border:1px solid var(--pill-b);border-radius:10px;background:var(--bg);color:var(--text);font:15px var(--font)}
+  .phchips{display:flex;gap:8px;overflow-x:auto;margin:0 -12px 6px;padding:2px 12px 6px;scrollbar-width:none}.phchips::-webkit-scrollbar{display:none}
+  .phchips button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--pill-b);background:transparent;color:var(--text);font:14px var(--font);cursor:pointer;white-space:nowrap}
+  .phchips button[aria-pressed="true"]{background:var(--strong);border-color:var(--strong);color:var(--bg)}
+  .phwlcols{display:flex;padding:0 0 4px;font-size:12px;color:var(--mute)}.phwlcols span:first-child{flex:1 1 auto}.phwlcols span+span{width:116px;text-align:center}
+  .phrow{border-bottom:1px solid var(--line)}
+  .phrowt{display:flex;align-items:center;gap:6px;padding:8px 0}
+  .phname{flex:1 1 auto;min-width:0;min-height:52px;display:flex;flex-direction:column;justify-content:center;gap:3px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}
+  .phname b{font-size:16px;font-weight:600;color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .phsub{display:flex;align-items:center;gap:6px;font-size:12px;min-width:0}.phpc{color:var(--mute);font-variant-numeric:tabular-nums}.phpc.up{color:var(--green)}.phpc.dn{color:var(--red)}
+  .phtag{padding:0 6px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--pill);color:var(--mute)}
+  .phtag.sit{background:color-mix(in srgb,var(--red) 20%,transparent);color:var(--red)}.phtag.careful{background:color-mix(in srgb,var(--amber) 20%,transparent);color:var(--amber)}
+  .phtag.opp,.phtag.run{background:color-mix(in srgb,var(--green) 20%,transparent);color:var(--green)}
+  .phsell,.phbuy{display:flex;align-items:center;justify-content:center;flex:none;width:110px;min-height:52px;border:0;border-radius:10px;padding:4px 6px;font:13px var(--font);font-variant-numeric:tabular-nums;cursor:pointer;white-space:nowrap}
+  .phsell{background:#3a1820;color:#ffb3bb}.phbuy{background:#15264d;color:#b3c8ff}
+  .phsell .phbig,.phbuy .phbig{font-size:22px;font-weight:600;color:#fff}.phsell sup,.phbuy sup{font-size:11px}
+  .phsell:focus-visible,.phbuy:focus-visible,.phname:focus-visible,.phchips button:focus-visible,.phacct:focus-visible,.phbell:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .phone1{flex:none;width:226px;text-align:right;padding-right:6px;font:600 18px var(--font);color:var(--strong);font-variant-numeric:tabular-nums}
+  .phmore{display:flex;flex-direction:column;gap:10px;padding:0 0 12px}.phmore[hidden]{display:none}
+  .phlv{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+  .phrng{flex:1 1 auto;height:6px;border-radius:3px;background:var(--pill-b);position:relative}.phrng i{position:absolute;top:-3px;width:4px;height:12px;margin-left:-2px;border-radius:2px;background:var(--strong)}
+  .phst{display:flex;gap:8px;font-size:12px;color:var(--mute)}.phst span:first-child{flex:1 1 auto}
+  .phacts{display:flex;gap:8px}.phacts .chip{flex:1 1 0;min-height:44px;border-radius:22px;border:1px solid var(--pill-b);background:transparent;color:var(--text);font:14px var(--font);cursor:pointer}
+  .phacts .phnew{border-color:#2f4f9e;color:#b3c8ff}
+  .phwlempty{padding:16px 0}
 }
 .riskbar{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:6px 0 12px;background:var(--panel);font-size:13px}.riskbar.elev{border-color:color-mix(in srgb,var(--amber) 55%,transparent);background:color-mix(in srgb,var(--amber) 8%,var(--panel))}
 .riskbar.high{border-color:color-mix(in srgb,var(--red) 60%,transparent);background:color-mix(in srgb,var(--red) 9%,var(--panel))}.riskbar.calm b{color:var(--green)}.riskbar.elev b{color:var(--amber)}.riskbar.high b{color:var(--red)}
@@ -16746,6 +16780,174 @@ $("phMore").onclick = () => mMoreMenu($("phMore"));
 matchMedia("(max-width:760px)").addEventListener("change", phSync);
 window.addEventListener("resize", phSync);
 AUTH.hooks.push(() => { if (PH.on && !PH.stacks[PH.tab].length) phRender(); });   // log in or out: Trade and Journal swap the login card
+/* ---- Watchlist (cTrader style): group chips, rows with Sell (bid) and Buy (ask) boxes, a row opens in place. Spec "Watchlist (cTrader style)".
+   phWlRows(chip) → rows; one price (one: true, last) for crypto and whenever there's no trading connection or no bid/ask yet.
+   A box calls window.phOrder(sym, side) (the order page, Task 8; a no-op until then). phTick redraws the screen on screen every 2 s, in place. ---- */
+const PH_WL_CHIPS = [["my", "My list"], ["fx", "Forex"], ["metals", "Metals & energy"], ["idx", "Indices"], ["crypto", "Crypto"], ["bonds", "Bonds"]];
+const PH_WL_GROUPS = { fx: ["Forex", "Other Forex"], metals: ["Metals", "Energy", "Commodities"], idx: ["Indices"], bonds: ["Bonds"] };
+PH.wl = { chip: PH_WL_CHIPS.some(c => c[0] === phCfg().wlChip) ? phCfg().wlChip : "my", open: null, q: "", search: false };
+if (typeof window.phOrder !== "function") window.phOrder = function (sym, side) {};   // stub: Task 8's order page replaces window.phOrder
+const PH_BELL_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`;
+const PH_SEARCH_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>`;
+const phEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const phMoney = v => (+v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const phPxFmt = (v, dg) => v == null || !isFinite(v) ? "—" : (+v).toLocaleString("en-US", { minimumFractionDigits: dg, maximumFractionDigits: dg });
+const PH_SPEC_TRIED = new Set();
+function phWlPool(chip) {                              // the markets a chip lists, in order
+  if (chip === "my") return chWLItems().map(x => x.sym);
+  if (chip === "crypto") {
+    const mine = chWLItems().map(x => x.sym).filter(s => chGroup(s) === "Crypto");
+    const top = (typeof data !== "undefined" && data && data.all ? data.all.filter(r => !r.macro).sort((a, b) => b.vol24h - a.vol24h).map(r => r.symbol) : []).slice(0, 30);
+    return [...new Set([...mine, ...top])];
+  }
+  const G = PH_WL_GROUPS[chip] || [];
+  return MACRO.rows.filter(r => r.ct && G.includes(r.group)).sort((a, b) => G.indexOf(a.group) - G.indexOf(b.group)).map(r => r.symbol);
+}
+function phWlRow(sym, ctx) {                           // one market: name, % today, tag, bid/ask (or one price), today's low/high and range used
+  const r = rowOf(sym), q = chQuote(sym), crypto = chGroup(sym) === "Crypto", grp = (MACRO.by[sym] || {}).group;
+  let bid = null, ask = null, dg = null, spread = null;
+  const x = !crypto && CTT.state === "ready" ? cttSym(sym) : null;
+  if (x) {
+    const s = CTT.spots[x.symbolId], sp = CTT.specs[x.symbolId];
+    if (s && s.bid > 0 && s.ask > 0) {
+      bid = s.bid; ask = s.ask;
+      dg = sp && sp.digits != null ? +sp.digits : /Forex/.test(grp || "") ? (bid >= 20 ? 3 : 5) : pricePrec(bid);
+      const fx = /Forex/.test(grp || ""), pip = sp && sp.pip != null ? +sp.pip : fx ? (bid >= 20 ? 2 : 4) : null;
+      spread = fx && pip != null ? `${((ask - bid) * 10 ** pip).toFixed(1)} pips` : phPxFmt(ask - bid, dg);
+    }
+  }
+  const one = bid == null, last = one ? (q ? q.price : r ? r.price : null) : (bid + ask) / 2;
+  const u = r && r.day ? dayUsed(r.day, last) : null, pos = u && u.hi > u.lo && last != null ? Math.max(0, Math.min(100, (last - u.lo) / (u.hi - u.lo) * 100)) : null;
+  let tag = "", tagKind = "";
+  try { const s = sitFor({ sym, name: chName(sym) }, ctx.now, ctx.wins); if (s && s.state) { tag = s.short; tagKind = s.state; } } catch (e) {}
+  if (!tag && ctx.run.has(sym)) { tag = "Running"; tagKind = "run"; }
+  return { sym, name: chName(sym), pc: q && q.chg != null ? q.chg : r && r.chg24h != null ? r.chg24h : null, tag, tagKind, bid, ask, one, last, dg, spread,
+    lo: u ? u.lo : null, hi: u ? u.hi : null, pos, used: u ? u.pct : null, x };
+}
+function phWlRows(chip = PH.wl.chip) {
+  const now = Date.now(); let wins = [];
+  try { wins = typeof sitWins === "function" ? sitWins(now) : []; } catch (e) {}
+  const run = new Set(((typeof FC !== "undefined" && FC.live && FC.live.top3) || []).map(i => i.sym || i.symbol));
+  const qy = PH.wl.q.trim().toLowerCase();
+  let pool = qy ? [...new Set(PH_WL_CHIPS.flatMap(c => phWlPool(c[0])))] : phWlPool(chip);
+  if (qy) pool = pool.filter(s => chName(s).toLowerCase().includes(qy) || s.toLowerCase().includes(qy));
+  return pool.map(s => { try { return phWlRow(s, { now, wins, run }); } catch (e) { console.error(e); return null; } }).filter(Boolean);
+}
+function phAcctChip() {                                // [dot, text] for the header's account chip: demo/live, equity and open P&L
+  if (CTT.state === "ready" && CTT.acct) {
+    const pl = (CTT.positions || []).reduce((a, p) => a + (+CTT.pnl[p.positionId] || 0), 0), bal = CTT.info ? CTT.info.balance : null;
+    return [CTT.live ? "live" : "demo", `${CTT.live ? "Live" : "Demo"}${bal != null ? " · " + phMoney(bal + pl) : ""}`, (CTT.positions || []).length ? pl : null];
+  }
+  return ["", !ctConfigured() ? "Link cTrader" : CTT.state === "connecting" ? "Connecting…" : "Not connected", null];
+}
+function phAcctHTML() {
+  const [k, t, pl] = phAcctChip();
+  return `<i class="phdot ${k}"></i><span>${phEsc(t)}</span>${pl != null ? ` <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${phMoney(Math.abs(pl))}</span>` : ""}`;
+}
+function phBellCount() { try { return NC.filter(x => !x.read).length; } catch (e) { return 0; } }
+const phPcHTML = r => r.pc == null ? `<span class="phpc">—</span>` : `<span class="phpc ${r.pc >= 0 ? "up" : "dn"}">${r.pc >= 0 ? "+" : "−"}${Math.abs(r.pc).toFixed(2)}%</span>`;
+const phTagHTML = r => r.tag ? `<span class="phtag ${phEsc(r.tagKind)}">${phEsc(r.tag)}</span>` : "";
+function phBoxHTML(v, dg) { const [a, b, c] = pxSplit(phPxFmt(v, dg)); return `<span class="phpx"><span>${phEsc(a)}</span><span class="phbig">${phEsc(b)}</span><sup>${phEsc(c)}</sup></span>`; }
+function phWlParts(r) {                                // the bits a refresh rewrites in place
+  const f = v => phPxFmt(v, r.dg);
+  return {
+    sub: phPcHTML(r) + phTagHTML(r),
+    sell: r.one ? "" : phBoxHTML(r.bid, r.dg), buy: r.one ? "" : phBoxHTML(r.ask, r.dg),
+    one: r.one ? (r.last != null ? chFmt(r.last) : "—") : "",
+    lv: `<span>Low ${r.lo != null ? (r.one ? chFmt(r.lo) : f(r.lo)) : "—"}</span><span class="phrng" aria-hidden="true">${r.pos != null ? `<i style="left:${r.pos.toFixed(1)}%"></i>` : ""}</span><span>High ${r.hi != null ? (r.one ? chFmt(r.hi) : f(r.hi)) : "—"}</span>`,
+    st: `<span>Spread ${r.spread || "—"}</span><span>Today's range used: ${r.used != null ? r.used + "%" : "—"}</span>`
+  };
+}
+function phWlRowHTML(r) {
+  const p = phWlParts(r), open = PH.wl.open === r.sym, nm = phEsc(r.name), brief = typeof dkFbMkOf === "function" && dkFbMkOf(r.sym);
+  return `<div class="phrow" data-sym="${phEsc(r.sym)}" data-mode="${r.one ? 1 : 2}">
+    <div class="phrowt"><button class="phname" aria-expanded="${open}"><b>${nm}</b><span class="phsub">${p.sub}</span></button>
+    ${r.one ? `<span class="phone1">${p.one}</span>`
+      : `<button class="phsell" data-side="sell" aria-label="Sell ${nm} at ${phEsc(phPxFmt(r.bid, r.dg))}">${p.sell}</button><button class="phbuy" data-side="buy" aria-label="Buy ${nm} at ${phEsc(phPxFmt(r.ask, r.dg))}">${p.buy}</button>`}</div>
+    <div class="phmore"${open ? "" : " hidden"}><div class="phlv">${p.lv}</div><div class="phst">${p.st}</div>
+      <div class="phacts"><button class="chip" data-wla="chart">Chart</button>${brief ? `<button class="chip" data-wla="brief">Market brief</button>` : ""}<button class="chip phnew" data-wla="order">New order</button></div></div></div>`;
+}
+function phWlListHTML(rows) {
+  if (rows.length) return `<div class="phwlcols" aria-hidden="true"><span>Market</span><span>Sell</span><span>Buy</span></div>` + rows.map(phWlRowHTML).join("");
+  if (PH.wl.q.trim()) return `<p class="meta phwlempty">No market matches “${phEsc(PH.wl.q.trim())}”.</p>`;
+  if (PH.wl.chip === "my") return `<p class="meta phwlempty">Your list is empty. Add markets from a chart's watchlist.</p>`;
+  if (PH.wl.chip === "crypto") return `<p class="meta phwlempty">Coins show after the first scan.</p>`;
+  return `<p class="meta phwlempty">${ctConfigured() ? "Loading your broker's markets…" : "Connect cTrader to see forex, metals, indices and bonds."}</p>`;
+}
+const phWlSig = rows => rows.map(r => r.sym + ":" + (r.one ? 1 : 2) + ":" + (r.sym === PH.wl.open ? 1 : 0)).join("|");
+PH_SCREENS.watch = () => {
+  const rows = phWlRows(), n = phBellCount();
+  return `<div class="phwlhead"><button class="phbell" id="phBell" aria-label="${n ? `Notifications, ${n} unread` : "Notifications"}">${PH_BELL_SVG}<span class="phbellct"${n ? "" : " hidden"}>${n > 99 ? "99+" : n}</span></button>
+      <h1 class="phh">Watchlist</h1><button class="phacct" id="phAcct" aria-label="Your account: open Trade">${phAcctHTML()}</button>
+      <button class="phbell" id="phWlFind" aria-label="Search markets" aria-pressed="${PH.wl.search}">${PH_SEARCH_SVG}</button></div>
+    ${PH.wl.search ? `<input class="phwlq" id="phWlQ" type="search" placeholder="Search markets" aria-label="Search markets" autocomplete="off" value="${phEsc(PH.wl.q)}">` : ""}
+    <div class="phchips" role="group" aria-label="Market groups">${PH_WL_CHIPS.map(([k, l]) => `<button data-chip="${k}" aria-pressed="${!PH.wl.q.trim() && PH.wl.chip === k}">${phEsc(l)}</button>`).join("")}</div>
+    <div class="phwl" id="phWlList" data-sig="${phEsc(phWlSig(rows))}">${phWlListHTML(rows)}</div>`;
+};
+function phWlRedrawList(rows = phWlRows()) {           // the whole list (the set of rows changed), keeping the scroll
+  const el = $("phWlList"); if (!el) return; const y = window.scrollY;
+  el.innerHTML = phWlListHTML(rows); el.dataset.sig = phWlSig(rows); window.scrollTo(0, y);
+}
+function phWlAct(sym, k, btn) {
+  if (k === "chart") { if (typeof phChartOpen === "function") phChartOpen(sym); else openInCharts(sym); return; }
+  if (k === "order") { window.phOrder(sym, "buy"); return; }
+  if (k === "brief") {
+    const m = dkFbMkOf(sym); if (!m) return; fbOpen(m.k, btn); const d = $("fbDlg");
+    if (d && d.open) { phLayer("brief", () => fbClose()); if (!d._phw) { d._phw = 1; d.addEventListener("close", () => phLayerOff("brief")); } }
+  }
+}
+PH_BIND.watch = el => {
+  $("phBell").onclick = () => { if (typeof ncClearToasts === "function") ncClearToasts(); ncShow(true); };
+  $("phAcct").onclick = () => phTab("trade");
+  $("phWlFind").onclick = () => { PH.wl.search = !PH.wl.search; if (!PH.wl.search) PH.wl.q = ""; phRender(); if (PH.wl.search && $("phWlQ")) $("phWlQ").focus(); };
+  if ($("phWlQ")) $("phWlQ").oninput = e => { PH.wl.q = e.target.value; phWlRedrawList();
+    el.querySelectorAll(".phchips [data-chip]").forEach(b => b.setAttribute("aria-pressed", String(!PH.wl.q.trim() && PH.wl.chip === b.dataset.chip))); };
+  el.querySelector(".phchips").onclick = e => { const b = e.target.closest("[data-chip]"); if (!b) return;
+    PH.wl.chip = b.dataset.chip; PH.wl.q = ""; PH.wl.search = false; PH.wl.open = null; phSave({ wlChip: PH.wl.chip }); phRender(); };
+  $("phWlList").onclick = e => {
+    const row = e.target.closest(".phrow"); if (!row) return; const sym = row.dataset.sym;
+    const box = e.target.closest("[data-side]"); if (box) { window.phOrder(sym, box.dataset.side); return; }
+    const a = e.target.closest("[data-wla]"); if (a) { phWlAct(sym, a.dataset.wla, a); return; }
+    if (e.target.closest(".phname")) phRowOpen(sym);
+  };
+  phWlWatch();
+};
+function phRowOpen(sym) {                             // a row's name tapped: open it in place (low/high, spread, range used, actions); again closes it
+  PH.wl.open = PH.wl.open === sym ? null : sym; const L = $("phWlList"); if (!L) return;
+  L.querySelectorAll(".phrow").forEach(r => { const on = r.dataset.sym === PH.wl.open; r.querySelector(".phmore").hidden = !on; r.querySelector(".phname").setAttribute("aria-expanded", String(on)); });
+  L.dataset.sig = phWlSig(phWlRows());
+}
+function phWlWatch(rows) {                             // live bid/ask for the rows on screen: subscribe (and read the symbol's digits once)
+  if (CTT.state !== "ready") return;
+  (rows || phWlRows()).forEach(r => { const x = r.x || (chGroup(r.sym) !== "Crypto" && cttSym(r.sym)); if (!x) return;
+    cttWatch(x); if (!CTT.specs[x.symbolId] && !PH_SPEC_TRIED.has(x.symbolId) && CTT.ws) { PH_SPEC_TRIED.add(x.symbolId); cttSpec(x).catch(() => {}); } });
+}
+function phWlTick() {                                  // every 2 s while the Watchlist screen shows: prices, tags and the open row, in place
+  const el = $("phWlList"); if (!el) return;
+  if (CTT.state === "off" && authOn() && cttMayTrade()) cttConnect().catch(() => {});
+  const rows = phWlRows();
+  if (el.dataset.sig !== phWlSig(rows)) phWlRedrawList(rows);
+  else rows.forEach(r => {
+    const node = el.querySelector(`.phrow[data-sym="${CSS.escape(r.sym)}"]`); if (!node) return; const p = phWlParts(r);
+    const put = (sel, html) => { const n = node.querySelector(sel); if (n && n._h !== html) { n.innerHTML = html; n._h = html; } };
+    put(".phsub", p.sub); put(".phone1", p.one); put(".phsell", p.sell); put(".phbuy", p.buy); put(".phlv", p.lv); put(".phst", p.st);
+    if (!r.one) { node.querySelector(".phsell").setAttribute("aria-label", `Sell ${r.name} at ${phPxFmt(r.bid, r.dg)}`); node.querySelector(".phbuy").setAttribute("aria-label", `Buy ${r.name} at ${phPxFmt(r.ask, r.dg)}`); }
+  });
+  const a = $("phAcct"), ah = phAcctHTML(); if (a && a._h !== ah) { a.innerHTML = ah; a._h = ah; }
+  phBellSync(); phWlWatch(rows);
+}
+function phBellSync() {
+  const b = $("phBell"); if (!b) return; const n = phBellCount(), c = b.querySelector(".phbellct");
+  c.hidden = !n; c.textContent = n > 99 ? "99+" : n; b.setAttribute("aria-label", n ? `Notifications, ${n} unread` : "Notifications");
+}
+{ const r0 = ncRenderBell; ncRenderBell = function () { r0(); if (PH.on) phBellSync(); }; }
+const PH_TICK = { watch: phWlTick };                   // a tab's screen refresh, every 2 s while it's the one on screen
+function phTick() {
+  if (!PH.on || PH.chart || PH.stacks[PH.tab].length || document.visibilityState !== "visible") return;
+  const el = $("phScreen"); if (!el || el.dataset.tab !== PH.tab || !PH_TICK[PH.tab]) return;
+  try { PH_TICK[PH.tab](); } catch (e) { console.error(e); }
+}
+setInterval(phTick, 2000);
 (function phBoot() {
   if (!isPhone()) return;
   PH.on = true; PH.base = phMark(); PH.desk = TB.active; mNav(false); document.body.classList.add("phone");   // a reload keeps its old marks: count from here, never drop into them

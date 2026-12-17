@@ -165,7 +165,71 @@ async def part2(pg, q):
     check("PH_DESKTOP: a desktop never shows the phone bar", r == ["object", False, False, [], True] and not e2, [r, e2[:2]])
     await ctx.close()
 
-PARTS = {"part1": part1, "part2": part2}
+async def part3(pg, q):
+    print("3) Watchlist: Sell/Buy prices, chips, a row opened in place")
+    await q("() => { if (typeof ncClearToasts === 'function') ncClearToasts(); }")
+    await q("() => { if (!MACRO.running && !MACRO.rows.some(r => r.ct)) macroScan(true); }")
+    for _ in range(400):
+        if await q("() => !MACRO.running && MACRO.rows.some(r => r.ct) && !CTT.connecting"): break
+        await asyncio.sleep(0.5)
+    print("   (forex rows:", await q("() => MACRO.rows.length"), ")")
+    await q("""() => { window.__ct0 = { state: CTT.state, cttSym: window.cttSym, spots: CTT.spots, specs: CTT.specs, acct: CTT.acct, phOrder: window.phOrder, chw: CHW.slice() };
+      CTT.state = 'ready'; CTT.acct = CTT.acct || { ctidTraderAccountId: 9 };
+      window.cttSym = n => /XAU|Gold/.test(n) ? { symbolId: 9041, symbolName: 'XAUUSD' } : /EURUSD|EUR\\/USD/.test(n) ? { symbolId: 9001, symbolName: 'EURUSD' } : null;
+      CTT.spots = { 9041: { bid: 4318.35, ask: 4318.65, at: Date.now() }, 9001: { bid: 1.07177, ask: 1.07181, at: Date.now() } };
+      CTT.specs = Object.assign({}, CTT.specs, { 9041: { digits: 2, pip: 2 }, 9001: { digits: 5, pip: 4 } });
+      CHW = ['BTCUSDT', 'CT:XAUUSD', 'CT:EURUSD']; PH.wl.chip = 'my'; PH.wl.open = null; PH.wl.q = ''; phTab('watch'); phTab('watch'); }""")
+    await asyncio.sleep(0.4)
+    G = "document.querySelector('#phScreen .phrow[data-sym=\"CT:XAUUSD\"]')"
+    r = await q("() => { const g = " + G + "; if (!g) return null; const t = c => (g.querySelector(c) || {}).textContent || ''; return [t('.phsell').replace(/\\s/g, ''), t('.phbuy').replace(/\\s/g, ''), t('.phsell .phbig'), t('.phbuy .phbig'), !!g.querySelector('.phone1')]; }")
+    check("WL_BOXES: Gold has Sell and Buy boxes with the bid and ask, big digits in .phbig", r == ["4,318.35", "4,318.65", "8.3", "8.6", False], r)
+    r = await q("() => [...document.querySelectorAll('#phScreen .phsell, #phScreen .phbuy')].map(b => [b.tagName, Math.round(b.getBoundingClientRect().height), Math.round(b.getBoundingClientRect().width)])")
+    check("WL_TOUCH: price boxes are buttons ≥ 44 px tall (52 here) and 110 px wide", len(r) >= 4 and all(x[0] == "BUTTON" and x[1] >= 52 and x[2] == 110 for x in r), r)
+    r = await q("() => { const b = document.querySelector('#phScreen .phrow[data-sym=\"BTCUSDT\"]'); return b ? [!!b.querySelector('.phone1'), !!b.querySelector('.phsell, .phbuy')] : null; }")
+    check("WL_ONE: Bitcoin shows one price and no boxes", r == [True, False], r)
+    r = await q("() => phWlRows('my').map(x => [x.sym, !!x.one])")
+    check("WL_ROWS: phWlRows('my') lists your markets, one price only for Bitcoin", r == [["BTCUSDT", True], ["CT:XAUUSD", False], ["CT:EURUSD", False]], r)
+    await q("() => { CTT.state = 'closed'; phTick(); }"); await asyncio.sleep(0.3)
+    r = await q("() => [...document.querySelectorAll('#phScreen .phrow')].map(x => [x.dataset.sym, !!x.querySelector('.phone1'), !!x.querySelector('.phsell')])")
+    check("WL_NOCT: no trading connection, every row shows one price", len(r) == 3 and all(x[1] and not x[2] for x in r), r)
+    await q("() => { CTT.state = 'ready'; phTick(); }"); await asyncio.sleep(0.3)
+    r = await q("() => [...document.querySelectorAll('#phScreen .phchips button')].map(b => [b.textContent.trim(), Math.round(b.getBoundingClientRect().height)])")
+    check("WL_CHIPS: the six chips in order, each ≥ 44 px", [x[0] for x in r] == ["My list", "Forex", "Metals & energy", "Indices", "Crypto", "Bonds"] and all(x[1] >= 44 for x in r), r)
+    await pg.tap('#phScreen .phchips [data-chip="fx"]'); await asyncio.sleep(0.3)
+    r = await q("() => [...document.querySelectorAll('#phScreen .phrow')].map(x => [x.dataset.sym, chGroup(x.dataset.sym), (MACRO.by[x.dataset.sym] || {}).group])")
+    check("WL_CHIPS: Forex lists only forex markets", len(r) >= 20 and all(x[1] == "Forex & CFDs" and x[2] in ("Forex", "Other Forex") for x in r), [len(r), r[:3], [x for x in r if x[2] not in ("Forex", "Other Forex")][:3]])
+    await pg.tap('#phScreen .phchips [data-chip="idx"]'); await asyncio.sleep(0.3)
+    r = await q("() => [...document.querySelectorAll('#phScreen .phrow')].map(x => chGroup(x.dataset.sym))")
+    check("WL_CHIPS: Indices lists only indices", len(r) >= 3 and set(r) == {"Indices"}, r)
+    await pg.tap('#phScreen .phchips [data-chip="my"]'); await asyncio.sleep(0.3)
+    await pg.tap("#phScreen .phrow[data-sym=\"CT:XAUUSD\"] .phname"); await asyncio.sleep(0.3)
+    r = await q("() => { const m = document.querySelector('#phScreen .phrow[data-sym=\"CT:XAUUSD\"] .phmore'); if (!m || m.hidden) return null; return [m.textContent, [...m.querySelectorAll('button')].map(b => b.textContent.trim())]; }")
+    check("WL_EXPAND: the row opens with low/high, spread, range used and Chart / Market brief / New order",
+          r and all(w in r[0] for w in ["Low", "High", "Spread", "range used"]) and r[1] == ["Chart", "Market brief", "New order"], r)
+    await q("() => { window.scrollTo(0, 0); phTick(); phTick(); }"); await asyncio.sleep(0.3)
+    r = await q("() => { const m = document.querySelector('#phScreen .phrow[data-sym=\"CT:XAUUSD\"] .phmore'); return [!!m && !m.hidden, PH.wl.open]; }")
+    check("WL_KEEP: the opened row stays open across refreshes", r == [True, "CT:XAUUSD"], r)
+    await q("() => { CTT.spots[9041] = { bid: 4320.15, ask: 4320.45, at: Date.now() }; window.__wlNode = document.querySelector('#phScreen .phrow[data-sym=\"CT:XAUUSD\"]'); phTick(); }"); await asyncio.sleep(0.2)
+    r = await q("() => { const g = document.querySelector('#phScreen .phrow[data-sym=\"CT:XAUUSD\"]'); return [g === window.__wlNode, g.querySelector('.phsell').textContent.replace(/\\s/g, '')]; }")
+    check("WL_TICK: a new price updates the row in place", r == [True, "4,320.15"], r)
+    await q("() => { window.__po = null; window.phOrder = (s, side) => { window.__po = [s, side]; }; }")
+    await pg.tap("#phScreen .phrow[data-sym=\"CT:XAUUSD\"] .phbuy"); await asyncio.sleep(0.2)
+    r1 = await q("() => window.__po")
+    await q("() => { window.__po = null; }")
+    await pg.tap("#phScreen .phrow[data-sym=\"CT:XAUUSD\"] .phmore [data-wla=\"order\"]"); await asyncio.sleep(0.2)
+    r2 = await q("() => window.__po")
+    check("WL_BOX_TAP: Buy opens the order page on that side (phOrder), and so does New order", r1 == ["CT:XAUUSD", "buy"] and r2 == ["CT:XAUUSD", "buy"], [r1, r2])
+    await pg.tap("#phBell"); await asyncio.sleep(0.4)
+    r = await q("() => [document.getElementById('ncDrawer').classList.contains('open'), Math.round(document.getElementById('phBell').getBoundingClientRect().height)]")
+    check("WL_BELL: the bell opens the notification drawer", r[0] is True and r[1] >= 44, r)
+    await q("() => ncShow(false)"); await asyncio.sleep(0.4)
+    r = await q("() => { const b = document.getElementById('phAcct'); return b ? [b.tagName, Math.round(b.getBoundingClientRect().height), /Demo|Live/.test(b.textContent)] : null; }")
+    await pg.tap("#phAcct"); await asyncio.sleep(0.3)
+    r2 = await q("() => PH.tab")
+    check("WL_ACCT: the account chip shows the account and goes to Trade", r and r[0] == "BUTTON" and r[1] >= 44 and r[2] and r2 == "trade", [r, r2])
+    await q("""() => { const o = window.__ct0; CTT.state = o.state; window.cttSym = o.cttSym; CTT.spots = o.spots; CTT.specs = o.specs; CTT.acct = o.acct; window.phOrder = o.phOrder; CHW = o.chw; phTab('watch'); }""")
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3}
 
 async def phone_page(pw, b=None):
     """A page on an iPhone 13 with the mocks every suite uses; returns (browser, ctx, page, q). Later parts reuse it."""

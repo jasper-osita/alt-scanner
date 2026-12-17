@@ -573,7 +573,195 @@ async def part6(pg, q):
     check("PH_SHEET_TAB: with a sheet open, the Trade tab closes the sheet and leaves the chart", r == [None, False, False, "trade", 0], r)
     await q("() => phTab('watch')"); await asyncio.sleep(0.4)
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6}
+TR_FAKE = r"""() => {                            // two cTrader positions, one pending order and one MEXC position; every trading call goes to a spy, nothing leaves the page
+  window.__t7 = { state: CTT.state, acct: CTT.acct, info: CTT.info, pos: CTT.positions, ord: CTT.orders, pnl: CTT.pnl, specs: CTT.specs, spots: CTT.spots, byId: CTT.byId, live: CTT.live,
+    req: window.cttReq, ref: window.cttRefresh, mreq: window.mxtReq, mref: window.mxtRefresh, mxp: MXT.positions, mxo: MXT.orders, phOrder: window.phOrder, jo: window.phJnOpen };
+  localStorage.setItem('finder-mexc-trade', JSON.stringify({ key: 'mk', secret: 'ms' }));
+  window.__calls = []; window.__mx = [];
+  window.__seen7 = [[], []];                     // every call of the part, for TR_ONLY
+  const READ = [51, 2100, 2102, 2112, 2114, 2116, 2121, 2124, 2127, 2133, 2134, 2137, 2145, 2149, 2187];   // reads other parts of the app may make meanwhile (the journal's deals)
+  window.cttReq = (t, p) => { if (!READ.includes(t)) { window.__calls.push([t, p]); window.__seen7[0].push(t); } return Promise.resolve({}); };
+  window.mxtReq = (m, path, p) => { if (m !== 'GET') { window.__mx.push([m, path, p]); window.__seen7[1].push(path + (p && p.type ? ':' + p.type : '')); } return Promise.resolve({}); };
+  window.cttRefresh = async () => {}; window.mxtRefresh = async () => {};
+  CTT.state = 'ready'; CTT.live = false; CTT.acct = { ctidTraderAccountId: 9, traderLogin: 4417, brokerTitleShort: 'Pepperstone' };
+  CTT.info = { balance: 10374.5, md: 2, ccy: 'USD', at: Date.now() };
+  CTT.byId = Object.assign({}, CTT.byId, { 41: { symbolId: 41, symbolName: 'XAUUSD' }, 42: { symbolId: 42, symbolName: 'US30' } });
+  CTT.specs = Object.assign({}, CTT.specs, { 41: { lotSize: 100, step: 10, min: 10, digits: 2, pip: 2 }, 42: { lotSize: 100, step: 10, min: 10, digits: 1, pip: 0 } });
+  CTT.spots = Object.assign({}, CTT.spots, { 41: { bid: 4318.35, ask: 4318.65, at: Date.now() }, 42: { bid: 47988.0, ask: 47990.0, at: Date.now() } });
+  CTT.positions = [
+    { positionId: 77, price: 47912.0, stopLoss: 47862.0, takeProfit: 48050.5, usedMargin: 41220, moneyDigits: 2, swap: -42, commission: -150, tradeData: { symbolId: 42, tradeSide: 1, volume: 100, openTimestamp: Date.now() - 3600e3 } },
+    { positionId: 78, price: 4322.10, stopLoss: 4331.0, takeProfit: 4301.2, usedMargin: 8640, moneyDigits: 2, swap: 0, commission: -70, tradeData: { symbolId: 41, tradeSide: 2, volume: 10, openTimestamp: Date.now() - 7200e3 } }];
+  CTT.orders = [{ orderId: 501, orderType: 2, limitPrice: 4331.0, tradeData: { symbolId: 41, tradeSide: 2, volume: 10, openTimestamp: Date.now() - 600e3 } }];
+  CTT.pnl = { 77: 38, 78: 34.5 };
+  MXT.positions = [{ positionId: 9001, symbol: 'BTC_USDT', positionType: 1, holdVol: 12, holdAvgPrice: 77000, openType: 1, unrealised: 5.5, createTime: Date.now() - 900e3 }]; MXT.orders = [];
+  PH.tr.seg = 'pos'; phTab('trade'); phTab('trade'); return true; }"""
+TR_SW = r"""([key, dx]) => {                     // a finger dragged across a position row (pointer events, as a touch screen sends them)
+  const row = document.querySelector(`#phTrList .phtrrow[data-key="${key}"]`), f = row.querySelector('.phtrfront'), b = f.getBoundingClientRect(), y = b.top + b.height / 2, x0 = b.left + b.width * 0.85;
+  const ev = (t, x) => f.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: 0 }));
+  ev('pointerdown', x0); for (let i = 1; i <= 8; i++) ev('pointermove', x0 + dx * i / 8); ev('pointerup', x0 + dx); return true; }"""
+CF = VIS + " const cf = document.getElementById('phConf'), cfOn = vis(cf), cfText = cfOn ? cf.querySelector('.phctext').textContent : null;"
+DT = VIS + " const dt = document.getElementById('phDet'), dtOn = vis(dt), btn = k => dt && dt.querySelector(`[data-pd=\"${k}\"]`);"
+async def part7(pg, q):
+    print("7) Trade tab: account box, positions, swipe, details, confirm")
+    await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.3)
+    await q("() => { if (typeof ncClearToasts === 'function') ncClearToasts(); ncShow(false); }")
+    await q(TR_FAKE); await asyncio.sleep(0.4)
+    # rows: both venues, with side, lots and P&L
+    r = await q("() => [...document.querySelectorAll('#phTrList .phtrrow')].map(x => [x.dataset.key, x.querySelector('.phtrsd').textContent.trim(), x.querySelector('.phtrr b').textContent.trim()])")
+    check("TR_ROWS: two cTrader rows and one MEXC row, each with side, lots and P&L", r == [["pos:77", "Buy 1.00", "+38.00"], ["pos:78", "Sell 0.10", "+34.50"], ["mxp:9001", "Long 12 contracts", "+5.50"]], r)
+    r = await q("() => { const b = document.getElementById('phTrBox'); return b ? b.textContent.replace(/\\s+/g, ' ') : ''; }")
+    check("TR_BOX: equity, balance, margin, free and level", all(w in r for w in ["Equity", "10,447.00", "+72.50", "Balance", "10,374.50", "Margin", "498.60", "Free", "9,948.40", "Level", "2,095%"]), r)
+    r = await q("() => [...document.querySelectorAll('#phTrSeg button')].map(b => [b.textContent.trim(), b.getAttribute('aria-pressed'), Math.round(b.getBoundingClientRect().height)])")
+    check("TR_SEG: Positions (3) | Orders (1) | History, each ≥ 44 px", [x[:2] for x in r] == [["Positions (3)", "true"], ["Orders (1)", "false"], ["History", "false"]] and all(x[2] >= 44 for x in r), r)
+    # swipe: past 60 px shows Edit and Close; a full swipe only opens them
+    await q(f"() => ({TR_SW})(['pos:78', -40])"); await asyncio.sleep(0.3)
+    r0 = await q("() => [PH.tr.swiped, document.querySelector('#phTrList .phtrrow[data-key=\"pos:78\"] .phtracts').hidden]")
+    await q(f"() => ({TR_SW})(['pos:78', -360])"); await asyncio.sleep(0.3)
+    r = await q("() => { " + VIS + " const row = document.querySelector('#phTrList .phtrrow[data-key=\"pos:78\"]'); return [PH.tr.swiped, [...row.querySelectorAll('.phtracts button')].filter(vis).map(b => [b.textContent.trim(), Math.round(b.getBoundingClientRect().height) >= 44]), row.querySelector('.phtrfront').style.transform, window.__calls.length, !!document.querySelector('#phConf:not([hidden])')]; }")
+    check("TR_SWIPE: a short drag does nothing; a full swipe shows Edit and Close (≥ 44 px) and closes nothing", r0 == [None, True] and r[0] == "pos:78" and r[1] == [["Edit", True], ["Close", True]] and "-" in r[2] and r[3] == 0 and r[4] is False, [r0, r])
+    await pg.tap('#phTrList .phtrrow[data-key="pos:78"] [data-tra="close"]'); await asyncio.sleep(0.3)
+    r = await q("() => { " + CF + " return [cfOn, cfText, [...cf.querySelectorAll('button:not(.phcscrim)')].map(b => b.textContent.trim()), window.__calls.length]; }")
+    check("TR_SWIPE: Close asks first (Close … Sell 0.10 at about +34.50?) and sends nothing yet", r[0] and "Sell 0.10" in r[1] and "at about +34.50?" in r[1] and r[1].startswith("Close ") and r[2] == ["Cancel", "Close"] and r[3] == 0, r)
+    await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(0.4)
+    r = await q("() => window.__calls")
+    check("TR_SWIPE: confirming sends exactly one 2111 with the full volume", r == [[2111, {"ctidTraderAccountId": 9, "positionId": 78, "volume": 10}]], r)
+    # Close → Cancel sends nothing (from the details sheet)
+    await q("() => { window.__calls = []; }")
+    await pg.tap('#phTrList .phtrrow[data-key="pos:77"] .phtrfront'); await asyncio.sleep(0.4)
+    r = await q("() => { " + DT + " return [dtOn, PH.tr.det, (dt.querySelector('h2') || {}).textContent, [...dt.querySelectorAll('.phdgrid .phdk')].map(x => x.textContent.trim()), (btn('close') || {}).textContent, PH.layers.map(l => l.name)]; }")
+    check("TR_DETAIL: a tap opens the details: the grid and Close position · +38.00", r[0] and r[1] == "pos:77" and "Buy 1.00" in (r[2] or "") and r[3] == ["Entry", "Now", "Points", "Stop", "Target", "Swap", "Commission", "Gross", "Position ID"] and "Close position · +38.00" in (r[4] or "") and r[5] == ["detail"], r)
+    r = await q("() => { " + DT + " return ['edit', 'be', 'half', 'chart', 'close', 'x'].map(k => { const b = btn(k); return b ? [b.tagName, Math.round(b.getBoundingClientRect().height) >= 44] : null; }); }")
+    check("TR_DETAIL_TOUCH: Edit, Move stop to entry, Close half, Open chart, Close and × are buttons ≥ 44 px", all(x == ["BUTTON", True] for x in r), r)
+    await pg.tap('#phDet [data-pd="close"]'); await asyncio.sleep(0.3)
+    r1 = await q("() => { " + CF + " return [cfOn, cfText]; }")
+    await pg.tap('#phConf .phcno'); await asyncio.sleep(0.4)
+    r = await q("() => { " + CF + DT.replace(VIS, "") + " return [cfOn, dtOn, window.__calls.length, PH.layers.map(l => l.name)]; }")
+    check("TR_CANCEL: Close → Cancel sends nothing and the details stay", r1[0] and r == [False, True, 0, ["detail"]], [r1, r])
+    # close half: volume 100, step 10 → 50
+    await pg.tap('#phDet [data-pd="half"]'); await asyncio.sleep(0.3)
+    r1 = await q("() => { " + CF + " return cfText; }")
+    await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(0.4)
+    r = await q("() => window.__calls")
+    check("TR_HALF: Close half asks, then one 2111 with 50 of 100", r1 and "half" in r1.lower() and r == [[2111, {"ctidTraderAccountId": 9, "positionId": 77, "volume": 50}]], [r1, r])
+    # move stop to entry: greyed out until price is past the entry
+    await q("() => { window.__calls = []; CTT.spots[42] = { bid: 47900.0, ask: 47902.0, at: Date.now() }; phTick(); }"); await asyncio.sleep(0.3)
+    r1 = await q("() => { " + DT + " const b = btn('be'); return [b.disabled, b.textContent]; }")
+    await q("() => { CTT.spots[42] = { bid: 47988.0, ask: 47990.0, at: Date.now() }; phTick(); }"); await asyncio.sleep(0.3)
+    r2 = await q("() => { " + DT + " return btn('be').disabled; }")
+    await pg.tap('#phDet [data-pd="be"]'); await asyncio.sleep(0.3)
+    r3 = await q("() => { " + CF + " return cfText; }")
+    await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(0.4)
+    r = await q("() => window.__calls")
+    check("TR_BE: below the entry on a Buy it's greyed out; above, one 2110 with the stop at the entry and the target kept",
+          r1[0] is True and "entry" in r1[1].lower() and r2 is False and r3 and "entry" in r3.lower() and r == [[2110, {"ctidTraderAccountId": 9, "positionId": 77, "stopLoss": 47912.0, "takeProfit": 48050.5}]], [r1, r2, r3, r])
+    # edit stop & target: a stop on the wrong side sends nothing
+    await q("() => { window.__calls = []; }")
+    await pg.tap('#phDet [data-pd="edit"]'); await asyncio.sleep(0.3)
+    r1 = await q("() => [document.getElementById('phDetSl').value, document.getElementById('phDetTp').value]")
+    await pg.fill("#phDetSl", "48000"); await pg.tap('#phDet [data-pd="save"]'); await asyncio.sleep(0.3)
+    r = await q("() => { " + CF + " return [cfOn, (document.getElementById('phDetMsg') || {}).textContent, window.__calls.length]; }")
+    check("TR_EDIT: prefilled; a stop above the price on a Buy shows a plain message and sends nothing", r1 == ["47862.0", "48050.5"] and r[0] is False and "below" in (r[1] or "") and r[2] == 0, [r1, r])
+    await pg.fill("#phDetSl", "47950"); await pg.fill("#phDetTp", "48100"); await pg.tap('#phDet [data-pd="save"]'); await asyncio.sleep(0.3)
+    r1 = await q("() => { " + CF + " return cfText; }")
+    await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(0.4)
+    r = await q("() => window.__calls")
+    check("TR_EDIT: a right-side stop and target ask, then one 2110", r1 and r == [[2110, {"ctidTraderAccountId": 9, "positionId": 77, "stopLoss": 47950.0, "takeProfit": 48100.0}]], [r1, r])
+    # MEXC: no stop or part-close call, so those are greyed out
+    await q("() => { window.__calls = []; phDetail('mxp:9001'); }"); await asyncio.sleep(0.3)
+    r = await q("() => { " + DT + " return ['edit', 'be', 'half'].map(k => [btn(k).disabled, /MEXC/.test(btn(k).textContent)]).concat([[btn('close').disabled, false]]); }")
+    check("TR_MEXC: on a MEXC trade Edit, Move stop to entry and Close half are greyed out and say why; Close works", r == [[True, True], [True, True], [True, True], [False, False]], r)
+    await pg.tap('#phDet [data-pd="close"]'); await asyncio.sleep(0.3); await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(0.4)
+    r = await q("() => [window.__calls.length, window.__mx.map(x => [x[1], x[2].positionId, x[2].vol, x[2].type])]")
+    check("TR_MEXC: Close sends MEXC's own close for the whole position", r == [0, [["/api/v1/private/order/create", 9001, 12, 5]]], r)
+    # close half too small to split
+    await q("() => { window.__mx = []; phDetail('pos:78'); }"); await asyncio.sleep(0.3)
+    r = await q("() => { " + DT + " const b = btn('half'); return [b.disabled, b.textContent]; }")
+    check("TR_HALF: a volume equal to the minimum can't be split (greyed out, says so)", r[0] is True and "too small to split" in r[1].lower(), r)
+    # the position closes elsewhere while its details are open
+    await q("() => { CTT.positions = CTT.positions.filter(p => p.positionId !== 78); phTick(); }"); await asyncio.sleep(0.3)
+    r = await q("() => { " + DT + " return [dtOn, PH.tr.det, PH.layers.map(l => l.name)]; }")
+    check("PH_DETAIL_GONE: the position goes away, its details close", r == [False, None, []], r)
+    await q("() => { window.__p78 = { positionId: 78, price: 4322.10, stopLoss: 4331.0, takeProfit: 4301.2, usedMargin: 8640, moneyDigits: 2, tradeData: { symbolId: 41, tradeSide: 2, volume: 10, openTimestamp: Date.now() - 7200e3 } }; CTT.positions.push(window.__p78); phTick(); phDetail('pos:78'); }"); await asyncio.sleep(0.3)
+    await pg.tap('#phDet [data-pd="close"]'); await asyncio.sleep(0.3)
+    await q("() => { CTT.positions = CTT.positions.filter(p => p.positionId !== 78); phTick(); }"); await asyncio.sleep(0.4)
+    r = await q("() => { " + CF + DT.replace(VIS, "") + " return [cfOn, dtOn, window.__calls.length, PH.layers.map(l => l.name)]; }")
+    check("PH_DETAIL_GONE: with its Close check open, the check and the sheet close and nothing is sent", r == [False, False, 0, []], r)
+    CTT_BACK = "() => { CTT.positions.push(window.__p78); phTick(); }"
+    await q(CTT_BACK); await asyncio.sleep(0.3)
+    await q("() => { phDetail('pos:77'); PH.ctTry = Date.now(); CTT.state = 'closed'; phTick(); }"); await asyncio.sleep(0.3)
+    r = await q("() => { " + DT + " return [dtOn, PH.tr.det, PH.layers.length, document.getElementById('toast').textContent]; }")
+    await q("() => { CTT.state = 'ready'; phTick(); }"); await asyncio.sleep(0.3)
+    check("PH_DETAIL_DROP: the broker connection drops, the details close and say why", r[:3] == [False, None, 0] and "Lost the connection" in r[3], r)
+    # Back: details close; a check closes as Cancel
+    await q("() => phDetail('pos:77')"); await asyncio.sleep(0.4)
+    await pg.go_back(); await asyncio.sleep(0.6)
+    r = await q("() => { " + DT + " return [dtOn, PH.tr.det, PH.layers.length, PH.tab]; }")
+    check("TR_BACK: the phone's Back closes the details and stays on Trade", r == [False, None, 0, "trade"], r)
+    await q("() => phDetail('pos:77')"); await asyncio.sleep(0.4)
+    await pg.tap('#phDet [data-pd="close"]'); await asyncio.sleep(0.4)
+    await pg.go_back(); await asyncio.sleep(0.6)
+    r = await q("() => { " + CF + DT.replace(VIS, "") + " return [cfOn, dtOn, window.__calls.length, PH.layers.map(l => l.name)]; }")
+    check("TR_BACK: Back on the check answers Cancel: nothing sent, the details stay", r == [False, True, 0, ["detail"]], r)
+    await q("() => { window.__cp = phConfirm('Test?', 'Yes'); window.__cr = null; window.__cp.then(v => { window.__cr = v; }); }"); await asyncio.sleep(0.3)
+    await q("() => phTab('watch')"); await asyncio.sleep(0.4)
+    r = await q("() => { " + CF + DT.replace(VIS, "") + " return [window.__cr, cfOn, dtOn, PH.layers.length]; }")
+    check("TR_CONFIRM_TAB: a tab tap answers a pending check with no (false) and closes the sheet", r == [False, False, False, 0], r)
+    await q("() => { PH.tr.seg = 'pos'; phTab('trade'); }"); await asyncio.sleep(0.4)
+    # close all lists every trade
+    await q("() => { window.__calls = []; window.__mx = []; document.querySelector('#phTrList [data-tra=\"all\"]').click(); }"); await asyncio.sleep(0.3)
+    r = await q("() => { " + CF + " return [cfOn, cfText, (document.querySelector('#phConf [data-pc=\"ok\"]') || {}).textContent]; }")
+    lines = (r[1] or "").split("\n")
+    check("TR_ALL: Close all lists every trade first", r[0] and len(lines) == 4 and "Buy 1.00" in lines[1] and "Sell 0.10" in lines[2] and "Long 12 contracts" in lines[3] and "3" in (r[2] or ""), r)
+    await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(0.8)
+    r = await q("() => [window.__calls.map(c => [c[0], c[1].positionId, c[1].volume]), window.__mx.map(x => x[2].positionId)]")
+    check("TR_ALL: confirming closes each one: two 2111 and MEXC's close", r == [[[2111, 77, 100], [2111, 78, 10]], [9001]], r)
+    # orders: Cancel asks, then 2108
+    await q("() => { window.__calls = []; window.__mx = []; }")
+    await pg.tap('#phTrSeg [data-seg="ord"]'); await asyncio.sleep(0.3)
+    r1 = await q("() => [...document.querySelectorAll('#phTrList .phtrrow')].map(x => [x.dataset.key, x.textContent.replace(/\\s+/g, ' ').trim()])")
+    await pg.tap('#phTrList .phtrrow[data-key="ord:501"] [data-tra="cancel"]'); await asyncio.sleep(0.3)
+    r2 = await q("() => { " + CF + " return cfText; }")
+    await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(0.4)
+    r = await q("() => window.__calls")
+    check("TR_ORDERS: the pending order with its distance; Cancel asks, then one 2108", len(r1) == 1 and "Sell limit 0.10" in r1[0][1] and "away" in r1[0][1] and r2 and "Cancel" in r2 and r == [[2108, {"ctidTraderAccountId": 9, "orderId": 501}]], [r1, r2, r])
+    # history from the journal
+    await q("""() => { const now = Date.now(); window.__jn7 = ['t7a', 't7b'];
+      JN.trades.t7a = { id: 't7a', sym: 'CT:XAUUSD', name: 'Gold', dir: 'buy', opened: now - 7200e3, closed: now - 3600e3, net: 12.5, live: false, why: 'Clean break' };
+      JN.trades.t7b = { id: 't7b', sym: 'CT:US30', name: 'US 30', dir: 'sell', opened: now - 5400e3, closed: now - 1800e3, net: -8, live: false };
+      window.__jo = null; window.phJnOpen = id => { window.__jo = id; }; }""")
+    await pg.tap('#phTrSeg [data-seg="hist"]'); await asyncio.sleep(0.3)
+    r = await q("() => [...document.querySelectorAll('#phTrList [data-jt]')].filter(x => ['t7a', 't7b'].includes(x.dataset.jt)).map(x => [x.dataset.jt, x.textContent.replace(/\\s+/g, ' ').trim()])")
+    await q("() => document.querySelector('#phTrList [data-jt=\"t7b\"]').click()"); await asyncio.sleep(0.2)
+    r2 = await q("() => window.__jo")
+    check("TR_HIST: closed trades with P&L and Note added / No note yet; a tap opens its journal trade",
+          len(r) == 2 and r[0][0] == "t7b" and "No note yet" in r[0][1] and "−8.00" in r[0][1] and "Note added" in r[1][1] and "+12.50" in r[1][1] and r2 == "t7b", [r, r2])
+    await q("() => { delete JN.trades.t7a; delete JN.trades.t7b; window.phJnOpen = window.__t7.jo; PH.tr.seg = 'pos'; phTab('trade'); phTab('trade'); }"); await asyncio.sleep(0.3)
+    # the guard line
+    await q("""() => { window.__gd7 = { rules: GD.rules, read: GD.read, state: GD.state };
+      GD.rules = { c7: { id: 'c7', on: true, confirmed: true, acctId: 9, venue: 'ct', start: 10000, target: 1000, daily: { pct: 5 }, max: { amount: 1000, type: 'static' }, lossBuffer: 0 } };
+      GD.state = {}; GD.read = { c7: { at: Date.now(), eq: 10088, bal: 10050, floors: { daily: 9900, max: 9000, dailyAmt: 500 }, targetAt: 11000, fresh: true, dist: { target: 912, daily: 188, max: 1088 }, pct: { target: 8.8, daily: 62.4, max: 0 } } }; phTick(); }""")
+    await asyncio.sleep(0.3)
+    r = await q("() => { const g = document.querySelector('#phTrBox .phtrgd'); return g ? g.textContent.replace(/\\s+/g, ' ').trim() : null; }")
+    await q("() => { GD.rules = { _all: { on: false }, c7: GD.rules.c7 }; phTick(); }"); await asyncio.sleep(0.3)
+    r2 = await q("() => !!document.querySelector('#phTrBox .phtrgd')")
+    await q("() => { const g = window.__gd7; GD.rules = g.rules; GD.read = g.read; GD.state = g.state; phTick(); }")
+    check("TR_GUARD: with the guard on, the guard line shows the loss room; paused, no line", r and "Guard on" in r and "loss room" in r and "188" in r and "500" in r and r2 is False, [r, r2])
+    # only close, amend and cancel were ever sent
+    calls = await q("() => window.__seen7")
+    check("TR_ONLY: every trading call this part sent was 2110, 2111 or 2108 (MEXC: close and cancel only); reads aside", calls is not None and set(calls[0]) <= {2110, 2111, 2108} and set(calls[1]) <= {"/api/v1/private/order/create:5", "/api/v1/private/order/cancel"} and 2110 in calls[0] and 2111 in calls[0] and 2108 in calls[0], calls)
+    # logged out: no call can run
+    await q("() => { window.__calls = []; window.__mx = []; window.__phAuth7 = localStorage.getItem('finder-auth'); localStorage.removeItem('finder-auth'); try { sessionStorage.removeItem('finder-auth'); } catch (e) {} authApply(); }"); await asyncio.sleep(0.3)
+    r = await q("""async () => { """ + VIS + """ const st = CTT.state; CTT.state = 'ready'; const out = [phDetail('pos:77'), await Promise.race([phTrClose('pos:77'), new Promise(r => setTimeout(() => r('hung'), 800))]),
+        await Promise.race([phCloseHalf('pos:77'), new Promise(r => setTimeout(() => r('hung'), 800))]), await Promise.race([phStopToEntry('pos:77'), new Promise(r => setTimeout(() => r('hung'), 800))]),
+        await Promise.race([phCloseAll(), new Promise(r => setTimeout(() => r('hung'), 800))])];
+      const res = [out, vis(document.getElementById('phConf')), window.__calls.length + window.__mx.length, !!document.querySelector('#phScreen .authcard'), document.querySelectorAll('#phScreen .phtrrow').length]; CTT.state = st; return res; }""")
+    check("TR_LOGGEDOUT: logged out, nothing opens or asks and no call is sent; Trade shows the login card", r == [[False, False, False, False, False], False, 0, True, 0], r)
+    await q("() => { localStorage.setItem('finder-auth', window.__phAuth7); authApply(); }"); await asyncio.sleep(0.3)
+    await q("""() => { const o = window.__t7; CTT.state = o.state; CTT.acct = o.acct; CTT.info = o.info; CTT.positions = o.pos; CTT.orders = o.ord; CTT.pnl = o.pnl; CTT.specs = o.specs; CTT.spots = o.spots; CTT.byId = o.byId; CTT.live = o.live;
+      window.cttReq = o.req; window.cttRefresh = o.ref; window.mxtReq = o.mreq; window.mxtRefresh = o.mref; MXT.positions = o.mxp; MXT.orders = o.mxo; window.phOrder = o.phOrder;
+      localStorage.removeItem('finder-mexc-trade'); phTab('watch'); }""")
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7}
 
 async def phone_page(pw, b=None):
     """A page on an iPhone 13 with the mocks every suite uses; returns (browser, ctx, page, q). Later parts reuse it."""

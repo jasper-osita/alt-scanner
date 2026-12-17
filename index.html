@@ -1098,6 +1098,66 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
   .phstrade{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:76px;margin-top:4px;border-radius:16px;border:1px solid #2f4f9e;background:#151c33;color:#fff;font:16px var(--font);cursor:pointer}.phstrade svg{color:#8fb0ff}
   .phsobj .chwh{display:none}.phsobj .chotr button{min-width:44px;min-height:44px}.phsobj .chotr{min-height:44px}
   .phsx:focus-visible,.phsrow:focus-visible,.phtf:focus-visible,.phtool:focus-visible,.phstrade:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  /* Trade tab (cTrader style): account box, Positions | Orders | History, swipe rows; the position details sheet (#phDet), the account sheet, the check (#phConf) */
+  .phtrbox{display:flex;flex-direction:column;gap:10px;margin:4px 0 0;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-variant-numeric:tabular-nums}
+  .phtreq{display:flex;align-items:baseline;gap:8px}.phtreq .phtrk{flex:1 1 auto}.phtreq b{font-size:24px;font-weight:600;color:var(--strong)}.phtreq .up{color:var(--green)}.phtreq .dn{color:var(--red)}
+  .phtrk{font-size:12px;color:var(--mute)}.phtrv{font-size:14px;color:var(--strong)}
+  .phtrgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.phtrgrid>div{min-width:0}.phtrv{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .phtrnc{margin:0}.phtrbox .phpill{align-self:flex-start}
+  .phtrmx{display:flex;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--text)}.phtrmx .up{color:var(--green)}.phtrmx .dn{color:var(--red)}
+  .phtrgd{display:flex;align-items:center;gap:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--text)}.phtrgd svg{flex:none;color:var(--blue)}.phtrgd span:first-of-type{flex:1 1 auto;min-width:0}
+  .phtrgd.dn{color:var(--red)}.phtrgd.dn svg{color:var(--red)}
+  .phtrgdbar{flex:none;width:80px;height:6px;border-radius:3px;background:var(--pill-b);overflow:hidden}.phtrgdbar i{display:block;height:100%;background:var(--blue)}
+  .phseg{display:flex;gap:4px;margin:12px 0 4px;padding:4px;border-radius:12px;background:var(--pill)}
+  .phseg button{flex:1 1 0;min-width:0;min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--mute);font:14px var(--font);cursor:pointer;white-space:nowrap}
+  .phseg button[aria-pressed="true"]{background:var(--pill-b);color:var(--strong)}
+  .phtrrow{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+  .phtracts{position:absolute;top:0;bottom:0;right:0;width:152px;display:flex}.phtracts[hidden]{display:none}
+  .phtracts button{flex:1 1 0;min-height:44px;border:0;background:var(--pill-b);color:var(--strong);font:14px var(--font);cursor:pointer}.phtracts .phtrx{background:#b8263a;color:#fff;font-weight:600}.phtracts button:disabled{opacity:.45;cursor:default}
+  .phtrfront{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:64px;box-sizing:border-box;padding:10px 0;border:0;background:var(--bg);color:inherit;font:inherit;text-align:left;cursor:pointer;touch-action:pan-y;transition:transform .18s ease-out;-webkit-tap-highlight-color:transparent}
+  .phtrfront.phtrdrag{transition:none}.phtrfront.nos{cursor:default}
+  @media (prefers-reduced-motion:reduce){.phtrfront{transition:none}}
+  .phtrbar{width:4px;align-self:stretch;flex:none;border-radius:2px}.phtrbar.buy{background:var(--blue)}.phtrbar.sell{background:var(--red)}
+  .phtrm{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .phtrl1{display:flex;align-items:center;gap:8px;min-width:0}.phtrl1 b{font-size:16px;font-weight:600;color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .phtrsd{flex:none;font-size:13px}.phtrsd.buy{color:var(--blue)}.phtrsd.sell{color:var(--red)}
+  .phtrl2{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}.phtrl3{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+  .phtrr{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-variant-numeric:tabular-nums}.phtrr b{font-size:18px;font-weight:600;color:var(--strong)}.phtrr small{font-size:12px;color:var(--mute)}
+  .phtrr .up{color:var(--green)}.phtrr .dn{color:var(--red)}.phtrr small.warn{color:var(--amber)}
+  .phtrord .phpill{flex:none}
+  .phtrh{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+  .phtrh .phtag{flex:none;font-size:12px}
+  .phtrhint{margin:10px 0}
+  .phtrfoot{display:flex;gap:8px;margin-top:8px}.phtrfoot .phpill{flex:1 1 0}
+  .phtrall{border-color:color-mix(in srgb,var(--red) 45%,transparent);color:var(--red)}.phtrnew{background:var(--blue);border-color:var(--blue);color:#fff}
+  .phtrfront:focus-visible,.phtracts button:focus-visible,.phseg button:focus-visible,.phtrh:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .phdeth{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.phdeth h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phdets{font-size:13px;color:var(--mute)}
+  .phdpl{display:flex;align-items:baseline;gap:10px;margin:6px 0 12px;font-variant-numeric:tabular-nums}.phdpl b{font-size:34px;font-weight:600;color:var(--strong)}.phdpl span{font-size:15px}
+  .phdpl .up{color:var(--green)}.phdpl .dn{color:var(--red)}
+  .phdgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin:0 0 12px}.phdgrid>div{min-width:0}
+  .phdk{font-size:12px;color:var(--mute)}.phdv{font-size:15px;color:var(--strong);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .phdfc{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:var(--pill);font-size:13px;line-height:1.45;color:var(--text)}.phdfc[hidden]{display:none}
+  .phdedit{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:12px;border-radius:12px;border:1px solid var(--line)}.phdedit[hidden]{display:none}
+  .phdf{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text)}.phdf span{flex:1 1 auto}
+  .phdf input{width:150px;min-height:44px;box-sizing:border-box;padding:0 12px;border:1px solid var(--pill-b);border-radius:10px;background:var(--bg);color:var(--strong);font:16px var(--font);font-variant-numeric:tabular-nums}
+  .phdnote{margin:0;font-size:12px;color:var(--mute)}
+  .phdrow{display:flex;gap:8px}.phdrow button{flex:1 1 0;min-height:44px;border-radius:22px;border:1px solid var(--pill-b);background:transparent;color:var(--text);font:15px var(--font);cursor:pointer}
+  .phdrow .phdsave{background:var(--blue);border-color:var(--blue);color:#fff}
+  .phdmsg{margin:0 0 8px;font-size:14px;line-height:1.4;color:var(--amber)}.phdmsg:empty{display:none}
+  .phdbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .phdbtns button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:4px 8px;border-radius:14px;border:1px solid var(--pill-b);background:transparent;color:var(--text);font:15px var(--font);cursor:pointer}
+  .phdbtns button small{font-size:12px;color:var(--mute)}.phdbtns button small:empty{display:none}.phdbtns button:disabled{opacity:.55;cursor:default}
+  .phdclose{display:block;width:100%;min-height:54px;margin:12px 0 0;border:0;border-radius:27px;background:#b8263a;color:#fff;font:600 17px var(--font);cursor:pointer}
+  .phdbtns button:focus-visible,.phdclose:focus-visible,.phdrow button:focus-visible,.phdf input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  body.phone .phtracw .chacctpop{position:static!important;left:auto!important;right:auto!important;top:auto!important;min-width:0;max-width:none;max-height:none;margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+  body.phone .phtracw{margin:4px 0 0}.phtracw .chacctrow{min-height:48px}.phtracw .btn{min-height:44px}
+  .phconf{position:fixed;inset:0;z-index:97;display:flex;align-items:center;justify-content:center;padding:16px}.phconf[hidden]{display:none}
+  .phcscrim{position:absolute;inset:0;margin:0;padding:0;border:0;background:rgba(0,0,0,.6);cursor:pointer}
+  .phcpanel{position:relative;width:100%;max-width:360px;box-sizing:border-box;padding:18px 16px 16px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 40px rgba(0,0,0,.55)}
+  .phctext{margin:0 0 16px;font-size:16px;line-height:1.45;color:var(--strong);white-space:pre-line;max-height:50vh;overflow-y:auto}
+  .phcbtns{display:flex;gap:10px}.phcbtns button{flex:1 1 0;min-height:48px;border-radius:24px;border:1px solid var(--pill-b);background:transparent;color:var(--text);font:16px var(--font);cursor:pointer}
+  .phcbtns .phcok{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}.phcbtns .phcok.danger{background:#b8263a;border-color:#b8263a}
+  .phcbtns button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 }
 .riskbar{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:6px 0 12px;background:var(--panel);font-size:13px}.riskbar.elev{border-color:color-mix(in srgb,var(--amber) 55%,transparent);background:color-mix(in srgb,var(--amber) 8%,var(--panel))}
 .riskbar.high{border-color:color-mix(in srgb,var(--red) 60%,transparent);background:color-mix(in srgb,var(--red) 9%,var(--panel))}.riskbar.calm b{color:var(--green)}.riskbar.elev b{color:var(--amber)}.riskbar.high b{color:var(--red)}
@@ -13642,7 +13702,7 @@ const TW_COLS = {                                // [key, label, value (for sort
 const twCols = tab => { const c = TWS().cols[tab]; return TW_COLS[tab].filter(([k, , , , on]) => c ? c.includes(k) : on); };
 const twVenue = () => trVenue(CH.sym) === "mx" && !String(CH.sym || "").startsWith("CT:") ? "MEXC" : "cTrader";   // the chart's account (as on the account button): only its trades show
 function twSymCell(r) { return trEsc(r.sym) + (r.model ? ` <span class="mute">${typeof MODELS !== "undefined" && MODELS[r.model] ? MODELS[r.model].icon + " " : ""}${trEsc(r.model)}</span>` : ""); }
-function twRows(tab) {
+function twRows(tab, all) {                     // all: both venues (the phone's Trade tab); otherwise only the chart's account
   const rows = [], live = CTT.state === "ready";
   if (tab === "pos") {
     if (live) CTT.positions.forEach(p => { const td = p.tradeData || {}, x = CTT.byId[td.symbolId] || {}, sp = twSpec(td.symbolId), dg = sp && sp.digits != null ? +sp.digits : 5, buy = +td.tradeSide === 1, q = CTT.spots[td.symbolId] || {}, cur = buy ? q.bid : q.ask, md = p.moneyDigits != null ? +p.moneyDigits : (CTT.info || {}).md || 2;
@@ -13659,7 +13719,7 @@ function twRows(tab) {
         price: px, priceS: px ? px.toFixed(dg) : "", dist: now && px ? twPip(sp, Math.abs(px - now)) : null, sl: a.sl, slS: a.sl ? a.sl.toFixed(dg) : "", tp: a.tp, tpS: a.tp ? a.tp.toFixed(dg) : "", created: +td.openTimestamp || +o.utcLastUpdateTimestamp || null, id: String(o.orderId) }); });
     if (mxtOn()) MXT.orders.forEach(o => rows.push({ kind: "mxo", ref: o, venue: "MEXC", sym: o.symbol.replace("_", ""), type: "Limit", dir: [1, 4].includes(+o.side) ? "Buy" : "Sell", qtyN: +o.vol, qty: o.vol + " contracts", price: +o.price, priceS: fmtPrice(+o.price), dist: null, sl: null, slS: "", tp: null, tpS: "", created: +o.createTime || null, id: String(o.orderId) }));
   } else rows.push(...TW.hist);
-  const vn = twVenue(); for (let i = rows.length - 1; i >= 0; i--) if (rows[i].venue !== vn) rows.splice(i, 1);
+  if (!all) { const vn = twVenue(); for (let i = rows.length - 1; i >= 0; i--) if (rows[i].venue !== vn) rows.splice(i, 1); }
   const so = TWS().sort[tab], col = so && TW_COLS[tab].find(c => c[0] === so[0]);
   if (col) rows.sort((a, b) => { const va = col[2](a), vb = col[2](b); return (va == null) - (vb == null) || (va < vb ? -1 : va > vb ? 1 : 0) * so[1]; });
   else if (tab === "hist") rows.sort((a, b) => (b.closed || 0) - (a.closed || 0));
@@ -17570,6 +17630,416 @@ function phHubDo(k, btn) {
   s.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest("[data-tf], [data-tool]")) e.preventDefault(); });   // a long press isn't the browser's menu
 }
 setInterval(() => { if (PH.on && PH.sheet === "sym" && document.visibilityState === "visible") phShPxTick(); }, 2000);
+/* ---- Trade tab (spec "Trade tab (cTrader style)", "Position details (sheet)"; Settled 1 and 7). The rows are the Trade watch's own for both venues
+   (twRows(tab, true)): cTrader "pos"/"ord", MEXC "mxp"/"mxo"; a row's key is kind:id. Nothing sends on a single tap: Close, Close half, Close all, Cancel,
+   Move stop to entry and Edit stop & target each ask once (phConfirm), then read their row again by its key (a trade that closed or changed meanwhile sends
+   nothing) and send one existing call: closes and cancels through trCloseIt (cTrader 2111 / 2108, MEXC's own close and cancel), Close half one 2111 with half
+   the volume rounded down to the symbol's step, the stop and target one 2110 as trRemoveLevel sends it. The app has no MEXC stop or part-close call, so Edit,
+   Move stop to entry and Close half are greyed out on MEXC trades. Logged out nothing opens or asks.
+   PH.tr: seg (pos | ord | hist), swiped (the row showing Edit / Close), det (the details sheet's row), edit (its form open), drag (a swipe under way),
+   refAt (last refresh of positions), acctHome (where #chAcctPop lives while the account sheet borrows it). ---- */
+PH.tr = { seg: "pos", swiped: null, det: null, edit: false, drag: false, refAt: 0, acctHome: null, back: null };
+PH.conf = null;                                        // the open check: { res, key (the row it's about), back (focus) }
+const PH_SW = 152;                                     // how far a swiped row slides: Edit and Close, 76 px each
+const phTrKey = r => r.kind + ":" + r.id;
+const phTrIsPos = r => r.kind === "pos" || r.kind === "mxp";
+const phTrBuy = r => r.dir === "Buy" || r.dir === "Long";
+function phTrRows(tab) { try { return twRows(tab, true); } catch (e) { console.error(e); return []; } }
+function phTrFind(key) { const k = String(key || "").split(":")[0]; return phTrRows(k === "ord" || k === "mxo" ? "ord" : "pos").find(r => phTrKey(r) === key) || null; }
+const phTrSym = r => { const raw = r.venue === "MEXC" ? r.sym : "CT:" + r.sym; return (typeof ctEquiv === "function" && ctEquiv(raw)) || raw; };
+const phTrName = r => r.venue === "MEXC" ? r.sym : trName("CT:" + r.sym);
+const phTrLots = r => r.venue === "MEXC" ? `${r.qtyN} contracts` : / lots$/.test(r.qty) ? (+r.qtyN).toFixed(2) : r.qty;
+const phTrWhat = r => `${phTrName(r)} ${r.dir} ${phTrLots(r)}`;   // "Gold Sell 0.10"
+function phTrDg(r) { const sp = r.venue === "MEXC" ? null : CTT.specs[((r.ref || {}).tradeData || {}).symbolId]; return sp && sp.digits != null ? +sp.digits : 5; }
+const phTrPx = (r, v) => v == null || !isFinite(v) || !+v ? "—" : r.venue === "MEXC" ? fmtPrice(+v) : phPxFmt(+v, phTrDg(r));
+const phTrDist = (r, d) => d == null || !isFinite(d) ? "—" : r.venue === "MEXC" ? fmtPrice(+d) : phPxFmt(+d, phTrDg(r));
+const phSgn = v => v == null || !isFinite(v) ? "—" : `${v >= 0 ? "+" : "−"}${phMoney(Math.abs(v))}`;
+const phUpDn = v => v == null || !isFinite(v) ? "" : v >= 0 ? "up" : "dn";
+function phTrR(r) { const risk = r.sl && r.entry ? Math.abs(r.entry - r.sl) : 0; return risk > 0 && r.cur > 0 ? (r.cur - r.entry) * (phTrBuy(r) ? 1 : -1) / risk : null; }
+const phTrRHTML = R => R == null ? "" : `<small class="${phUpDn(R)}">${R >= 0 ? "+" : "−"}${Math.abs(R).toFixed(2)}R</small>`;
+function phTrSaid(t) { if (PH.tr.det && $("phDetMsg")) { $("phDetMsg").textContent = t; return; } toast(phEsc(t)); }
+/* the account box: equity with today's open P&L, balance, margin, free margin, margin level (cTrader); MEXC's equity; the guard's loss room */
+function phTrAcct() {
+  if (CTT.state !== "ready" || !CTT.acct || !CTT.info) return null;
+  const md = CTT.info.md != null ? +CTT.info.md : 2, P = CTT.positions || [], pl = P.reduce((a, p) => a + (+CTT.pnl[p.positionId] || 0), 0), bal = +CTT.info.balance || 0, eq = bal + pl;
+  const margin = P.reduce((a, p) => a + (+p.usedMargin || 0) / 10 ** (p.moneyDigits != null ? +p.moneyDigits : md), 0);
+  return { bal, eq, pl, n: P.length, margin, free: eq - margin, level: margin > 0 ? eq / margin * 100 : null };
+}
+function phTrPickText() {                              // [dot, text] for the account picker: "Pepperstone demo · 4417"
+  if (CTT.state === "ready" && CTT.acct) return [CTT.live ? "live" : "demo", `${trTitle(CTT.acct.brokerTitleShort || CTT.acct.brokerName || "cTrader")} ${CTT.live ? "live" : "demo"}${CTT.acct.traderLogin ? " · " + CTT.acct.traderLogin : ""}`];
+  const c = phAcctChip(); return [c[0], c[1]];
+}
+const phTrPickHTML = () => { const [k, t] = phTrPickText(); return `<i class="phdot ${k}"></i><span>${phEsc(t)}</span>${phIc("M7 10l5 5 5-5", 16)}`; };
+function phTrGuardHTML() {                             // "Guard on · loss room $312 of $500" when a challenge guard watches this account
+  if (typeof GD === "undefined" || !gdMasterOn()) return "";
+  const id = CTT.acct ? String(CTT.acct.ctidTraderAccountId) : null;
+  const c = gdList().find(x => gdOnOff(x) && (x.venue === "mx" ? mxtOn() : id != null && String(x.acctId) === id)); if (!c) return "";
+  const b = gdBlockOf(c.id); let txt, w = null;
+  if (b) txt = `Guard: new trades blocked · ${GD_WHY[b.why] || b.why}`;
+  else {
+    const r = gdFresh2(c.id), buf = +c.lossBuffer || 0;
+    const L = r ? [[r.eq - (r.floors.daily + buf), (+r.floors.dailyAmt || 0) - buf], [r.eq - (r.floors.max + buf), (+(c.max || {}).amount || 0) - buf]].filter(x => x[1] > 0).sort((a, z) => a[0] - z[0])[0] : null;
+    if (!r) txt = "Guard on · waiting for a reading";
+    else if (!L) txt = "Guard on";
+    else { const room = Math.max(0, L[0]); txt = `Guard on · loss room ${gdWhole(room)} of ${gdWhole(L[1])}`; w = Math.max(0, Math.min(100, room / L[1] * 100)); }
+  }
+  return `<div class="phtrgd${b ? " dn" : ""}">${phIc(PH_I.shield, 18)}<span>${phEsc(txt)}</span>${w != null ? `<span class="phtrgdbar" aria-hidden="true"><i style="width:${w.toFixed(0)}%"></i></span>` : ""}</div>`;
+}
+function phTrBoxHTML() {
+  const a = phTrAcct(); let h;
+  if (a) h = `<div class="phtreq"><span class="phtrk">Equity</span><b>${phMoney(a.eq)}</b>${a.n ? `<span class="${phUpDn(a.pl)}">${phSgn(a.pl)}</span>` : ""}</div>
+    <div class="phtrgrid">${[["Balance", phMoney(a.bal)], ["Margin", phMoney(a.margin)], ["Free", phMoney(a.free)], ["Level", a.level == null ? "—" : Math.round(a.level).toLocaleString("en-US") + "%"]]
+      .map(([k, v]) => `<div><div class="phtrk">${k}</div><div class="phtrv">${v}</div></div>`).join("")}</div>`;
+  else h = `<p class="meta phtrnc">${!ctConfigured() ? "Connect cTrader to trade forex, metals and indices." : CTT.state === "connecting" || CTT.connecting ? "Connecting to your broker…"
+    : CTT.state === "error" && CTT.err ? "Couldn't connect to your broker: " + phEsc(CTT.err) : "Not connected to your broker right now. Trying again…"}</p>${!ctConfigured() ? `<button class="phpill" data-tra="connect">Connect cTrader</button>` : ""}`;
+  if (mxtOn()) { const mx = MXT.asset, pl = MXT.positions.reduce((s, p) => s + (mxtUpnl(p) || 0), 0);
+    h += `<div class="phtrmx"><span>MEXC futures</span><span>${mx ? phMoney(+(mx.equity || mx.availableBalance || 0)) + " USDT" : "—"}${MXT.positions.length ? ` <span class="${phUpDn(pl)}">${phSgn(pl)}</span>` : ""}</span></div>`; }
+  return h + phTrGuardHTML();
+}
+const phTrSegs = () => [["pos", `Positions (${phTrRows("pos").length})`], ["ord", `Orders (${phTrRows("ord").length})`], ["hist", "History"]];
+/* the rows: positions (swipe left for Edit / Close, a tap for details), pending orders (Cancel), closed trades from the journal */
+function phTrParts(r) {                                // the bits of a row a refresh rewrites in place
+  if (!phTrIsPos(r)) { const buy = phTrBuy(r), sid = r.kind === "ord" ? (r.ref.tradeData || {}).symbolId : null, q = (sid != null ? CTT.spots[sid] : mxtPx(r.ref.symbol)) || {}, now = (buy ? q.ask : q.bid) || null;
+    return { l2: `At ${phTrPx(r, r.price)}${now ? ` · now ${phTrPx(r, now)} · ${phTrDist(r, Math.abs(r.price - now))} away` : ""}`, l3: r.sl || r.tp ? `Stop ${r.sl ? phTrPx(r, r.sl) : "none"} · target ${r.tp ? phTrPx(r, r.tp) : "none"}` : "" }; }
+  return { l2: `${phTrPx(r, r.entry)} → ${phTrPx(r, r.cur)}`, l3: r.kind === "mxp" ? "No stop or target shown for MEXC" : `Stop ${r.sl ? phTrPx(r, r.sl) : "none"} · target ${r.tp ? phTrPx(r, r.tp) : "none"}`,
+    rr: `<b class="${phUpDn(r.pnl)}">${phSgn(r.pnl)}</b>${phTrRHTML(phTrR(r))}`, lbl: `${phTrWhat(r)}${r.pnl != null ? ", P&L " + phSgn(r.pnl) : ""}: open the details` };
+}
+function phTrPosHTML(r) {
+  const k = phTrKey(r), p = phTrParts(r), buy = phTrBuy(r), on = PH.tr.swiped === k, nm = phEsc(phTrName(r)), mx = r.kind === "mxp";
+  return `<div class="phtrrow" data-key="${phEsc(k)}"><div class="phtracts"${on ? "" : " hidden"}><button data-tra="edit" aria-label="Edit the stop and target on ${nm}"${mx ? " disabled" : ""}>Edit</button><button class="phtrx" data-tra="close" aria-label="Close ${nm} ${phEsc(r.dir)}">Close</button></div>
+    <button class="phtrfront" data-tra="open" aria-label="${phEsc(p.lbl)}"${on ? ` style="transform:translateX(-${PH_SW}px)"` : ""}><span class="phtrbar ${buy ? "buy" : "sell"}" aria-hidden="true"></span>
+      <span class="phtrm"><span class="phtrl1"><b>${nm}</b><span class="phtrsd ${buy ? "buy" : "sell"}">${phEsc(r.dir + " " + phTrLots(r))}</span></span><span class="phtrl2">${p.l2}</span><span class="phtrl3">${p.l3}</span></span>
+      <span class="phtrr">${p.rr}</span></button></div>`;
+}
+function phTrOrdHTML(r) {
+  const p = phTrParts(r), buy = phTrBuy(r), nm = phEsc(phTrName(r));
+  return `<div class="phtrrow phtrord" data-key="${phEsc(phTrKey(r))}"><div class="phtrfront nos"><span class="phtrbar ${buy ? "buy" : "sell"}" aria-hidden="true"></span>
+    <span class="phtrm"><span class="phtrl1"><b>${nm}</b><span class="phtrsd ${buy ? "buy" : "sell"}">${phEsc(`${r.dir} ${String(r.type).toLowerCase()} ${phTrLots(r)}`)}</span></span><span class="phtrl2">${p.l2}</span><span class="phtrl3"${p.l3 ? "" : " hidden"}>${p.l3}</span></span>
+    <button class="phpill" data-tra="cancel" aria-label="Cancel the ${nm} order">Cancel</button></div></div>`;
+}
+function phTrHist(now = Date.now()) { return Object.values((typeof JN !== "undefined" && JN.trades) || {}).filter(t => t && t.closed && now - t.closed < 7 * 864e5).sort((a, b) => b.closed - a.closed).slice(0, 40); }
+function phTrHistHTML(t) {
+  const buy = t.dir === "buy", noted = phJnNoted(t), net = t.net != null && isFinite(t.net) ? +t.net : null;
+  let when = ""; try { when = new Date(t.closed).toLocaleString("en-US", { timeZone: "Asia/Manila", weekday: "short", hour: "numeric", minute: "2-digit" }); } catch (e) {}
+  return `<button class="phtrh" data-jt="${phEsc(t.id)}"><span class="phtrm"><span class="phtrl1"><b>${phEsc(t.name || t.sym || "")}</b><span class="phtrsd ${buy ? "buy" : "sell"}">${buy ? "Buy" : "Sell"}</span>${t.live ? "" : `<span class="phtag">Demo</span>`}</span><span class="phtrl3">Closed ${phEsc(when)}</span></span>
+    <span class="phtrr"><b class="${phUpDn(net)}">${phSgn(net)}</b><small class="${noted ? "" : "warn"}">${noted ? "Note added" : "No note yet"}</small></span></button>`;
+}
+function phTrListHTML() {
+  const seg = PH.tr.seg;
+  if (seg === "hist") { const L = phTrHist(); return (L.length ? L.map(phTrHistHTML).join("") : `<p class="meta phwlempty">No closed trades in the last 7 days.</p>`) + `<button class="phpill phwide" data-tra="journal">All trades in the journal</button>`; }
+  const L = phTrRows(seg);
+  if (seg === "ord") return L.length ? L.map(phTrOrdHTML).join("") : `<p class="meta phwlempty">No pending orders.</p>`;
+  return (L.length ? L.map(phTrPosHTML).join("") + `<p class="meta phtrhint">Swipe a position left to edit or close it. Tap it for the details.</p>` : `<p class="meta phwlempty">No open positions.</p>`)
+    + `<div class="phtrfoot">${L.length ? `<button class="phpill phtrall" data-tra="all">Close all (${L.length})</button>` : ""}<button class="phpill phtrnew" data-tra="new">New order</button></div>`;
+}
+const phTrSig = () => PH.tr.seg + "|" + (PH.tr.seg === "hist" ? phTrHist().map(t => t.id + ":" + (phJnNoted(t) ? 1 : 0) + ":" + t.net + ":" + (t.name || t.sym)).join(",") : phTrRows(PH.tr.seg).map(phTrKey).join(","));
+PH_SCREENS.trade = () => { const [, t] = phTrPickText();
+  return `<div class="phwlhead"><h1 class="phh">Trade</h1><button class="phacct phtrpick" id="phTrPick" aria-haspopup="dialog" aria-label="Trading account: ${phEsc(t)}. Change it">${phTrPickHTML()}</button></div>
+    <section class="phtrbox" id="phTrBox" aria-label="Your account">${phTrBoxHTML()}</section>
+    <div class="phseg" id="phTrSeg" role="group" aria-label="Show">${phTrSegs().map(([k, l]) => `<button data-seg="${k}" aria-pressed="${PH.tr.seg === k}">${l}</button>`).join("")}</div>
+    <div id="phTrList" data-sig="${phEsc(phTrSig())}">${phTrListHTML()}</div>`; };
+PH_BIND.trade = el => {
+  el.onclick = e => {
+    const t = e.target;
+    if (t.closest("#phTrPick")) { e.stopPropagation(); phTrAcctOpen(); return; }   // the account list's own outside-click closer mustn't see it
+    const sg = t.closest("[data-seg]"); if (sg) { if (PH.tr.seg !== sg.dataset.seg) { PH.tr.seg = sg.dataset.seg; PH.tr.swiped = null; phRender(); } return; }
+    const jt = t.closest("[data-jt]"); if (jt) { phJnOpen(jt.dataset.jt); return; }
+    const b = t.closest("[data-tra]"); if (!b || b.disabled) return;
+    const k = b.dataset.tra, row = b.closest(".phtrrow"), key = row ? row.dataset.key : null;
+    if (k === "connect") openCTSettings();
+    else if (k === "new") window.phOrder(phChSym(), "buy");
+    else if (k === "journal") phJnOpen("");
+    else if (k === "all") phCloseAll();
+    else if (k === "close" || k === "cancel") phTrClose(key);
+    else if (k === "edit") { phSwipeSet(null); phDetail(key, true); }
+    else if (k === "open") { if (row._phmoved && Date.now() - row._phmoved < 400) return; if (PH.tr.swiped) { phSwipeSet(null); return; } phDetail(key); }
+  };
+  el.querySelectorAll("#phTrList .phtrrow:not(.phtrord)").forEach(phSwipe);
+  if (PH.tr.seg === "hist") phTrJnLoad();
+};
+function phTrJnLoad() { try { const need = jnRangeMonths("month").filter(m => !JN.loaded.has(m) && !JNA.asked.has(m)); if (need.length) { need.forEach(m => JNA.asked.add(m)); jnLoad(need); } } catch (e) {} }
+function phTrListRedraw(sig) {                         // the set of rows changed: the whole list, keeping the scroll and the swiped row
+  const L = $("phTrList"); if (!L) return; const y = window.scrollY;
+  if (PH.tr.swiped && !phTrFind(PH.tr.swiped)) PH.tr.swiped = null;
+  L.innerHTML = phTrListHTML(); L.dataset.sig = sig || phTrSig(); L.querySelectorAll(".phtrrow:not(.phtrord)").forEach(phSwipe); window.scrollTo(0, y);
+}
+function phTrPaint() {                                 // the screen's live parts, in place (every 2 s, and after anything changes)
+  const put = (el, html) => { if (el && el._h !== html) { el.innerHTML = html; el._h = html; } };
+  if (PH.conf && PH.conf.key && !phTrFind(PH.conf.key)) phConfirmEnd(false);   // the trade a check asks about has gone: the check goes too
+  if (PH.tr.det) { const r = phTrFind(PH.tr.det); if (r) phDetPaint(r); else phDetGone(); }
+  const P = $("phTrPick"); if (!P) return;
+  put(P, phTrPickHTML()); P.setAttribute("aria-label", `Trading account: ${phTrPickText()[1]}. Change it`); put($("phTrBox"), phTrBoxHTML());
+  phTrSegs().forEach(([k, l]) => { const b = document.querySelector(`#phTrSeg [data-seg="${k}"]`); if (b && b.textContent !== l) b.textContent = l; });
+  const L = $("phTrList"); if (!L || PH.tr.drag) return;
+  const sig = phTrSig(); if (L.dataset.sig !== sig) return phTrListRedraw(sig);
+  if (PH.tr.seg === "hist") return;
+  phTrRows(PH.tr.seg).forEach(r => {
+    const n = L.querySelector(`.phtrrow[data-key="${CSS.escape(phTrKey(r))}"]`); if (!n) return; const p = phTrParts(r);
+    put(n.querySelector(".phtrl2"), p.l2); const l3 = n.querySelector(".phtrl3"); put(l3, p.l3); if (l3) l3.hidden = !p.l3;
+    if (p.rr != null) put(n.querySelector(".phtrr"), p.rr);
+    if (p.lbl) { const f = n.querySelector(".phtrfront"); if (f.getAttribute("aria-label") !== p.lbl) f.setAttribute("aria-label", p.lbl); }
+  });
+}
+function phTrTick() {                                  // every 2 s while the Trade screen shows: reconnect after a drop, fresh positions every 5 s, then paint
+  if (!$("phTrPick")) return;
+  phCtReconnect();
+  const now = Date.now();
+  if (now - PH.tr.refAt >= 5e3 && authOn()) { PH.tr.refAt = now;
+    if (CTT.state === "ready") Promise.resolve(cttRefresh()).catch(() => {}); if (mxtOn()) Promise.resolve(mxtRefresh()).catch(() => {}); }
+  phTrPaint();
+}
+PH_TICK.trade = phTrTick;
+window.addEventListener("jn-change", () => { if (PH.on && PH.tab === "trade" && !PH.stacks.trade.length && !PH.chart && PH.tr.seg === "hist") phTrPaint(); });
+AUTH.hooks.push(() => { if (authOn()) return; phConfirmEnd(false); if (PH.tr.det) phDetailClose(); if ($("phTrAcct") && !$("phTrAcct").hidden) phTrAcctClose(); });   // logged out: an open check answers no, the details and the account list close
+/* swipe: a left swipe past 60 px leaves Edit and Close showing; the row never slides past them, so a full swipe closes nothing */
+function phSwipe(row) {
+  if (!row || row._phsw) return; const f = row.querySelector(".phtrfront"), A = row.querySelector(".phtracts"); if (!f || !A) return; row._phsw = 1;
+  let s = null;
+  f.addEventListener("pointerdown", e => { if (e.button > 0) return; s = { x: e.clientX, y: e.clientY, x0: PH.tr.swiped === row.dataset.key ? -PH_SW : 0, dx: 0, on: false }; });
+  f.addEventListener("pointermove", e => {
+    if (!s) return; const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { s = null; return; }   // a scroll, not a swipe
+      if (Math.abs(dx) < 8) return;
+      s.on = true; PH.tr.drag = true; if (PH.tr.swiped && PH.tr.swiped !== row.dataset.key) phSwipeSet(null);
+      A.hidden = false; f.classList.add("phtrdrag"); try { f.setPointerCapture(e.pointerId); } catch (x) {}
+    }
+    s.dx = dx; f.style.transform = `translateX(${Math.max(-PH_SW, Math.min(0, s.x0 + dx))}px)`; if (e.cancelable) e.preventDefault();
+  });
+  const end = () => { const w = s; s = null; if (!w || !w.on) return; PH.tr.drag = false; f.classList.remove("phtrdrag"); row._phmoved = Date.now();
+    phSwipeSet(Math.max(-PH_SW, Math.min(0, w.x0 + w.dx)) <= -60 ? row.dataset.key : null); };
+  f.addEventListener("pointerup", end); f.addEventListener("pointercancel", end);
+}
+function phSwipeSet(key) {                             // the row showing Edit and Close (null: none)
+  PH.tr.swiped = key || null;
+  document.querySelectorAll("#phTrList .phtrrow[data-key]").forEach(n => { const f = n.querySelector(".phtrfront"), A = n.querySelector(".phtracts"); if (!f || !A) return;
+    const on = n.dataset.key === PH.tr.swiped; f.style.transform = on ? `translateX(-${PH_SW}px)` : ""; A.hidden = !on; });
+}
+/* the check: a small modal, one at a time. Resolves true only on its OK button; Cancel, the scrim, Escape, Back, a tab or a link resolve false */
+function phConfirm(text, okLabel = "OK", o = {}) {
+  if (!PH.on) return Promise.resolve(false);
+  phConfirmEnd(false);
+  let s = $("phConf");
+  if (!s) {
+    s = document.createElement("div"); s.id = "phConf"; s.className = "phconf"; s.hidden = true; document.body.appendChild(s);
+    s.addEventListener("click", e => { e.stopPropagation(); const b = e.target.closest("[data-pc]"); if (b) phConfirmEnd(b.dataset.pc === "ok"); });
+    s.addEventListener("keydown", e => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); phConfirmEnd(false); return; }
+      if (e.key === "Tab") { const B = [...s.querySelectorAll(".phcbtns button")], i = B.indexOf(document.activeElement); e.preventDefault(); B[(i + (e.shiftKey ? B.length - 1 : 1)) % B.length].focus(); }
+    });
+  }
+  const no = o.no || "Cancel";
+  s.innerHTML = `<button class="phcscrim" data-pc="no" tabindex="-1" aria-label="${phEsc(no)}"></button><div class="phcpanel" role="alertdialog" aria-modal="true" aria-labelledby="phConfT">
+    <p class="phctext" id="phConfT">${phEsc(text)}</p><div class="phcbtns"><button class="phcno" data-pc="no">${phEsc(no)}</button><button class="phcok${o.danger ? " danger" : ""}" data-pc="ok">${phEsc(okLabel)}</button></div></div>`;
+  s.hidden = false;
+  return new Promise(res => {
+    PH.conf = { res, key: o.key || null, back: document.activeElement };
+    phLayer("confirm", () => phConfirmEnd(false));
+    s.querySelector(".phcno").focus({ preventScroll: true });   // the safe answer has the focus
+  });
+}
+function phConfirmEnd(v) {
+  const c = PH.conf; if (!c) return; PH.conf = null;
+  const s = $("phConf"), ae = document.activeElement; if (s) s.hidden = true; phLayerOff("confirm");
+  if (c.back && c.back.isConnected && (!ae || ae === document.body || (s && s.contains(ae)))) try { c.back.focus({ preventScroll: true }); } catch (e) {}
+  c.res(!!v);
+}
+/* position details: P&L and R, the grid, a line on today's forecast, Edit stop & target, Move stop to entry, Close half, Open chart, Close position */
+function phHalf(r) {                                   // → { vol, lots } or { why }: half the volume, rounded down to the symbol's step
+  if (r.kind !== "pos") return { why: "Not for MEXC trades" };
+  const sp = twSpec((r.ref.tradeData || {}).symbolId); if (!sp) return { why: "Loading the market's details…" };
+  const step = +(sp.step != null ? sp.step : sp.stepVolume) || 1, min = +(sp.min != null ? sp.min : sp.minVolume) || step, v = +r.ref.tradeData.volume || 0, h = Math.floor(v / 2 / step + 1e-9) * step;
+  if (!(h >= min)) return { why: "Too small to split" };
+  return { vol: h, lots: sp.lotSize ? h / sp.lotSize : null };
+}
+function phBe(r) {                                     // → { ok } or { why }: the stop can go to the entry once price is past it in the trade's favour
+  if (r.kind !== "pos") return { why: "Not for MEXC trades" };
+  const cur = +r.cur, e = +r.entry, buy = phTrBuy(r);
+  if (!(cur > 0) || !(e > 0)) return { why: "Waiting for a price" };
+  if (!(buy ? cur > e : cur < e)) return { why: "Price isn't past the entry yet" };
+  if (r.sl && Math.abs(r.sl - e) < 10 ** -phTrDg(r) / 2) return { why: "The stop is at the entry already" };
+  return { ok: true };
+}
+function phDetFc(r) {                                  // one line on today's forecast: the next level in the trade's direction, and the ones already passed
+  try {
+    const sym = phTrSym(r), mk = dfMk(sym); if (!mk) return "";
+    const f = DF.by[mk]; if (!dfToday(f)) { dfWant(sym); return ""; }
+    const px = +r.cur > 0 ? +r.cur : dfPrice(f), buy = phTrBuy(r), L = f.lv.filter(l => l.id !== "o"); if (!(px > 0)) return "";
+    const ahead = L.filter(l => buy ? l.p > px : l.p < px).sort((a, z) => buy ? a.p - z.p : z.p - a.p)[0];
+    const passed = L.filter(l => buy ? l.p <= px && l.p > f.o : l.p >= px && l.p < f.o).map(l => l.name.toLowerCase());
+    const was = passed.length ? ` Already passed: ${passed.join(", ")}.` : "";
+    return ahead ? `Next on today's forecast: ${ahead.name.toLowerCase()} at ${phTrPx(r, ahead.p)} (${phTrDist(r, Math.abs(ahead.p - px))} away).${was}` : `Price is past every forecast line in this direction: think about trailing the stop.${was}`;
+  } catch (e) { return ""; }
+}
+function phDetail(key, edit) {                         // the details sheet for a position (edit: with the stop and target form open)
+  if (!PH.on || !authOn()) return false;
+  const r = phTrFind(key); if (!r || !phTrIsPos(r)) return false;
+  let s = $("phDet");
+  if (!s) {
+    s = document.createElement("div"); s.id = "phDet"; s.className = "phbsheet phdet"; s.hidden = true; document.body.appendChild(s);
+    s.addEventListener("click", e => { if (e.target === s) { phDetailClose(); return; } const b = e.target.closest("[data-pd]"); if (b && !b.disabled) phDetAct(b.dataset.pd); });
+    s.addEventListener("keydown", e => {
+      if (e.key === "Escape") { e.preventDefault(); phDetailClose(); }
+      else if (e.key === "Enter" && e.target.closest("#phDetEdit input")) { e.preventDefault(); phDetAct("save"); }
+    });
+  }
+  if (!PH.tr.det) PH.tr.back = document.activeElement;
+  PH.tr.det = key; PH.tr.edit = !!edit && r.kind === "pos"; phSwipeSet(null);
+  const nm = phEsc(phTrName(r)); let op = "";
+  try { op = r.opened ? new Date(r.opened).toLocaleString("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""; } catch (e) {}
+  const sub = [op ? "Opened " + op : "", r.venue === "MEXC" ? "MEXC futures" : `cTrader ${CTT.live ? "live" : "demo"}`].filter(Boolean).join(" · ");
+  const btn = (k, l) => `<button data-pd="${k}"><span>${l}</span><small></small></button>`;
+  s.innerHTML = `<div class="phbpanel" role="dialog" aria-modal="true" aria-labelledby="phDetT"><div class="phgrab" aria-hidden="true"></div>
+    <div class="phbhead"><span class="phdeth"><h2 id="phDetT">${nm} · ${phEsc(r.dir + " " + phTrLots(r))}</h2><span class="phdets">${phEsc(sub)}</span></span><button class="phbell" data-pd="x" aria-label="Close the details">${phIc(PH_I.x, 22)}</button></div>
+    <div class="phdpl" id="phDetPl"></div><div class="phdgrid" id="phDetGrid"></div><p class="phdfc" id="phDetFc" hidden></p>
+    <div class="phdedit" id="phDetEdit" hidden></div><p class="phdmsg" id="phDetMsg" role="status"></p>
+    <div class="phdbtns">${btn("edit", "Edit stop &amp; target")}${btn("be", "Move stop to entry")}${btn("half", "Close half")}${btn("chart", "Open chart")}</div>
+    <button class="phdclose" data-pd="close" id="phDetClose"></button></div>`;
+  s.hidden = false; phDetPaint(r); phDetEditDraw();
+  phLayer("detail", () => phDetailClose());              // Back, a tab or a link closes it
+  if (!PH.tr.edit) s.querySelector('[data-pd="x"]').focus({ preventScroll: true });
+  return true;
+}
+function phDetailClose() {
+  const s = $("phDet"), ae = document.activeElement, mine = !!(s && ae && s.contains(ae));
+  if (s && !s.hidden) { s.hidden = true; s.innerHTML = ""; }
+  PH.tr.det = null; PH.tr.edit = false; phLayerOff("detail");
+  const b = PH.tr.back; PH.tr.back = null; if (mine && b && b.isConnected) try { b.focus({ preventScroll: true }); } catch (e) {}
+}
+function phDetGone() {                                 // the position closed somewhere else (the broker, another device, the guard): its sheet and any check on it close
+  const k = PH.tr.det, off = k && (k.startsWith("pos:") ? CTT.state !== "ready" : !mxtOn() || !authOn());   // or the connection dropped: nothing can be sent on it either way
+  if (PH.conf && PH.conf.key === k) phConfirmEnd(false);
+  phDetailClose(); toast(off ? "Lost the connection to your broker, so the details closed. Nothing was sent." : "That position has closed.");
+}
+function phDetPaint(r) {                               // the sheet's live parts, in place (the form being typed in stays)
+  const put = (id, html) => { const n = $(id); if (n && n._h !== html) { n.innerHTML = html; n._h = html; } };
+  const R = phTrR(r), pts = r.cur > 0 && r.entry ? (r.cur - r.entry) * (phTrBuy(r) ? 1 : -1) : null, mx = r.venue === "MEXC";
+  const gross = !mx && r.pnl != null ? r.pnl - (r.swap || 0) - (r.comm || 0) : null;
+  put("phDetPl", `<b class="${phUpDn(r.pnl)}">${phSgn(r.pnl)}</b>${R != null ? `<span class="${phUpDn(R)}">${R >= 0 ? "+" : "−"}${Math.abs(R).toFixed(2)}R</span>` : ""}`);
+  put("phDetGrid", [["Entry", phTrPx(r, r.entry)], ["Now", phTrPx(r, r.cur)], ["Points", pts == null ? "—" : (pts >= 0 ? "+" : "−") + phTrDist(r, Math.abs(pts))], ["Stop", mx ? "—" : r.sl ? phTrPx(r, r.sl) : "None"],
+    ["Target", mx ? "—" : r.tp ? phTrPx(r, r.tp) : "None"], ["Swap", phSgn(r.swap)], ["Commission", phSgn(r.comm)], ["Gross", phSgn(gross)], ["Position ID", phEsc(r.id)]]
+    .map(([k, v]) => `<div><div class="phdk">${k}</div><div class="phdv">${v}</div></div>`).join(""));
+  const fc = phDetFc(r), F = $("phDetFc"); if (F) { F.hidden = !fc; if (F.textContent !== fc) F.textContent = fc; }
+  [["edit", r.kind === "pos" ? "" : "Not for MEXC trades"], ["be", phBe(r).why || ""], ["half", phHalf(r).why || ""]].forEach(([k, why]) => {
+    const b = document.querySelector(`#phDet [data-pd="${k}"]`); if (!b) return; b.disabled = !!why; const sm = b.querySelector("small"); if (sm.textContent !== why) sm.textContent = why; });
+  const c = $("phDetClose"), t = `Close position · ${phSgn(r.pnl)}`; if (c && c.textContent !== t) c.textContent = t;
+}
+function phDetEditDraw() {                             // the stop and target form, prefilled from the position
+  const E = $("phDetEdit"), r = PH.tr.det && phTrFind(PH.tr.det); if (!E) return;
+  if (!PH.tr.edit || !r) { E.hidden = true; E.innerHTML = ""; return; }
+  const dg = phTrDg(r), v = x => x ? (+x).toFixed(dg) : "";
+  E.innerHTML = `<label class="phdf"><span>Stop loss</span><input id="phDetSl" inputmode="decimal" autocomplete="off" value="${v(r.sl)}"></label>
+    <label class="phdf"><span>Take profit</span><input id="phDetTp" inputmode="decimal" autocomplete="off" value="${v(r.tp)}"></label>
+    <p class="phdnote">Leave a box empty for none. Nothing is sent until you say yes.</p>
+    <div class="phdrow"><button data-pd="editx">Cancel</button><button class="phdsave" data-pd="save">Save</button></div>`;
+  E.hidden = false; const m = $("phDetMsg"); if (m) m.textContent = ""; $("phDetSl").focus({ preventScroll: true });
+}
+function phDetAct(k) {
+  const key = PH.tr.det; if (!key) return;
+  if (k === "x") phDetailClose();
+  else if (k === "chart") { const r = phTrFind(key); if (r) phChartOpen(phTrSym(r)); }   // the chart closes the sheet
+  else if (k === "close") phTrClose(key);
+  else if (k === "half") phCloseHalf(key);
+  else if (k === "be") phStopToEntry(key);
+  else if (k === "edit") { PH.tr.edit = !PH.tr.edit; phDetEditDraw(); }
+  else if (k === "editx") { PH.tr.edit = false; phDetEditDraw(); }
+  else if (k === "save") { const a = $("phDetSl"), b = $("phDetTp"); if (a && b) phEditSave(key, a.value, b.value); }
+}
+const phRowKey = x => typeof x === "string" ? x : x ? (x.dataset && x.dataset.key) || phTrKey(x) : null;   // a key, a twRows row or a row's element
+/* the actions: each asks once, then reads its row again; nothing on a trade that closed or changed meanwhile */
+async function phTrClose(x) {                          // Close a position (cTrader 2111 with its whole volume, or MEXC's close) or Cancel a pending order (2108 / MEXC's cancel)
+  if (!PH.on || !authOn()) return false;
+  const key = phRowKey(x), r = phTrFind(key); if (!r) return false;
+  const pos = phTrIsPos(r), nm = phTrName(r);
+  const ok = pos ? await phConfirm(`Close ${phTrWhat(r)} at about ${phSgn(r.pnl)}?`, "Close", { key, danger: true })
+    : await phConfirm(`Cancel the ${nm} ${r.dir.toLowerCase()} ${String(r.type).toLowerCase()} order (${phTrLots(r)}) at ${phTrPx(r, r.price)}?`, "Cancel order", { key, no: "Keep it", danger: true });
+  if (!ok) return false;
+  const r2 = phTrFind(key); if (!r2 || !authOn()) { phTrSaid("That trade has closed already, so nothing was sent."); return false; }
+  try { await trCloseIt(r2.kind, r2.ref); }
+  catch (e) { phTrSaid(`Not done: ${e.message}`); trLog(`Couldn't close: ${e.message}`, true); return false; }
+  if (PH.tr.det === key) phDetailClose(); phSwipeSet(null);
+  toast(phEsc(pos ? `Closing ${phTrWhat(r2)}.` : `Cancelling the ${nm} order.`)); return true;
+}
+async function phCloseHalf(x) {                        // one 2111 with half the volume, rounded down to the step; greyed out when that's under the minimum
+  if (!PH.on || !authOn()) return false;
+  const key = phRowKey(x), r = phTrFind(key); if (!r) return false; const h = phHalf(r); if (!h.vol) return false;
+  const lots = h.lots != null ? `${(+h.lots).toFixed(2)} lots` : `${h.vol} units`;
+  if (!await phConfirm(`Close half of ${phTrWhat(r)}: ${lots}${r.pnl != null ? `, about ${phSgn(r.pnl / 2)}` : ""}?`, "Close half", { key, danger: true })) return false;
+  const r2 = phTrFind(key), h2 = r2 ? phHalf(r2) : {};
+  if (!r2 || !authOn() || CTT.state !== "ready" || h2.vol !== h.vol) { phTrSaid("That trade changed or closed, so nothing was sent."); return false; }
+  try { await cttReq(2111, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, positionId: r2.ref.positionId, volume: h2.vol }); trLog(`cTrader: closing half of ${r2.sym}`); setTimeout(() => cttRefresh(), 400); }
+  catch (e) { phTrSaid(`Not closed: ${e.message}`); trLog(`Couldn't close half: ${e.message}`, true); return false; }
+  phTrSaid(`Closing half (${lots}).`); return true;
+}
+async function phStopToEntry(x) {                      // one 2110: the stop at the entry, the target kept; only once price is past the entry in the trade's favour
+  if (!PH.on || !authOn()) return false;
+  const key = phRowKey(x), r = phTrFind(key); if (!r || !phBe(r).ok) return false; const dg = phTrDg(r);
+  if (!await phConfirm(`Move the stop on ${phTrWhat(r)} to the entry, ${phPxFmt(r.entry, dg)}? From there the trade can't lose, apart from costs.`, "Move stop", { key })) return false;
+  const r2 = phTrFind(key); if (!r2 || !authOn() || CTT.state !== "ready" || !phBe(r2).ok) { phTrSaid("Price went back or the trade closed, so nothing was sent."); return false; }
+  try { await cttReq(2110, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, positionId: r2.ref.positionId, stopLoss: cttRound(+r2.entry, dg), ...(r2.tp ? { takeProfit: cttRound(+r2.tp, dg) } : {}) });
+    trLog(`cTrader: ${r2.sym} stop moved to the entry`); setTimeout(() => cttRefresh(), 400); }
+  catch (e) { phTrSaid(`Not moved: ${e.message}`); trLog(`Couldn't move the stop: ${e.message}`, true); return false; }
+  phTrSaid("Stop moved to the entry."); return true;
+}
+function phEditWhy(r, sl, tp) {                        // "" when the stop sits on the losing side and the target on the winning side of the price now
+  if (Number.isNaN(sl) || Number.isNaN(tp)) return "Type a price, or leave the box empty for none. Nothing was sent.";
+  const cur = +r.cur, buy = phTrBuy(r), dg = phTrDg(r), f = v => phPxFmt(v, dg), side = buy ? "buy" : "sell";
+  if (!(cur > 0)) return "No live price yet to check against. Try again in a moment.";
+  if (sl != null && (buy ? sl >= cur : sl <= cur)) return `The stop has to be ${buy ? "below" : "above"} the price now (${f(cur)}) on a ${side}, or it would close the trade at once. Nothing was sent.`;
+  if (tp != null && (buy ? tp <= cur : tp >= cur)) return `The target has to be ${buy ? "above" : "below"} the price now (${f(cur)}) on a ${side}. Nothing was sent.`;
+  const same = (a, b) => a == null ? !b : !!b && Math.abs(a - b) < 10 ** -dg / 2;
+  if (same(sl, r.sl) && same(tp, r.tp)) return "That's the stop and target it has already.";
+  return "";
+}
+async function phEditSave(key, slS, tpS) {             // Edit stop & target: check, ask, then one 2110
+  if (!PH.on || !authOn()) return false;
+  const r = phTrFind(key); if (!r || r.kind !== "pos") return false;
+  const num = s => { s = String(s == null ? "" : s).replace(/[,\s]/g, ""); return s === "" ? null : isFinite(+s) && +s > 0 ? +s : NaN; };
+  const sl = num(slS), tp = num(tpS), dg = phTrDg(r), f = v => v == null ? "none" : phPxFmt(v, dg); let why = phEditWhy(r, sl, tp);
+  if (why) { phTrSaid(why); return false; }
+  phTrSaid("");
+  if (!await phConfirm(`Set the stop to ${f(sl)} and the target to ${f(tp)} on ${phTrWhat(r)}?`, "Save", { key })) return false;
+  const r2 = phTrFind(key); if (!r2 || !authOn() || CTT.state !== "ready") { phTrSaid("That trade has closed, so nothing was sent."); return false; }
+  if ((why = phEditWhy(r2, sl, tp))) { phTrSaid(why); return false; }   // price moved while you read the check
+  try { await cttReq(2110, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, positionId: r2.ref.positionId, ...(sl != null ? { stopLoss: cttRound(sl, dg) } : {}), ...(tp != null ? { takeProfit: cttRound(tp, dg) } : {}) });
+    trLog(`cTrader: ${r2.sym} stop ${f(sl)}, target ${f(tp)}`); setTimeout(() => cttRefresh(), 400); }
+  catch (e) { phTrSaid(`Not changed: ${e.message}`); trLog(`Couldn't change the stop and target: ${e.message}`, true); return false; }
+  PH.tr.edit = false; phDetEditDraw(); phTrSaid("Stop and target sent."); return true;
+}
+async function phCloseAll() {                          // lists every open trade in the check, then closes each one still open (trCloseIt)
+  if (!PH.on || !authOn()) return false;
+  const L = phTrRows("pos"); if (!L.length) return false;
+  if (!await phConfirm(`Close all ${L.length} trade${L.length === 1 ? "" : "s"}?\n` + L.map(r => `${phTrWhat(r)} · ${phSgn(r.pnl)}`).join("\n"), `Close all (${L.length})`, { danger: true })) return false;
+  let n = 0; const bad = [];
+  for (const r0 of L) { const r = phTrFind(phTrKey(r0)); if (!r || !authOn()) continue;
+    try { await trCloseIt(r.kind, r.ref); n++; } catch (e) { bad.push(`${phTrName(r)}: ${e.message}`); trLog(`Couldn't close: ${e.message}`, true); } }
+  phSwipeSet(null); toast(phEsc(`Closing ${n} trade${n === 1 ? "" : "s"}.${bad.length ? " Not closed: " + bad.join("; ") : ""}`)); return bad.length === 0;
+}
+/* the account picker: the chart's own list (trAcctPop, #chAcctPop) borrowed into a bottom sheet, and put back when it closes */
+function phTrAcctOpen() {
+  if (!ctConfigured() && !mxtOn()) { openCTSettings(); return; }
+  const p = $("chAcctPop"); if (!p) return;
+  let s = $("phTrAcct");
+  if (!s) {
+    s = document.createElement("div"); s.id = "phTrAcct"; s.className = "phbsheet"; s.hidden = true; document.body.appendChild(s);
+    s.innerHTML = `<div class="phbpanel" role="dialog" aria-modal="true" aria-labelledby="phTrAcctT"><div class="phgrab" aria-hidden="true"></div>
+      <div class="phbhead"><h2 id="phTrAcctT">Trading account</h2><button class="phbell" data-tacx aria-label="Close">${phIc(PH_I.x, 22)}</button></div><div class="chacctw phtracw" id="phTrAcctHost"></div></div>`;
+    s.addEventListener("click", e => {
+      if (e.target === s || e.target.closest("[data-tacx]")) { phTrAcctClose(); return; }
+      const pick = !!e.target.closest("[data-acct]");
+      setTimeout(() => { const q = $("chAcctPop"); if (!s.hidden && (pick || (q && q.hidden))) phTrAcctClose(); }, 0);   // an account picked, or the list sent you to a dialog
+    });
+    s.addEventListener("keydown", e => { if (e.key === "Escape") phTrAcctClose(); });
+  }
+  const host = $("phTrAcctHost"); if (p.parentNode !== host) { PH.tr.acctHome = p.parentNode; host.appendChild(p); }
+  p.hidden = false; trAcctPop(); s.hidden = false; phLayer("acct", () => phTrAcctClose());
+  s.querySelector("[data-tacx]").focus({ preventScroll: true });
+}
+function phTrAcctClose() {
+  const s = $("phTrAcct"), p = $("chAcctPop"); if (s) s.hidden = true;
+  if (p && PH.tr.acctHome && p.parentNode !== PH.tr.acctHome) { p.hidden = true; PH.tr.acctHome.appendChild(p); }
+  phLayerOff("acct"); phTick();
+}
 (function phBoot() {
   if (!isPhone()) return;
   PH.on = true; PH.base = phMark(); PH.desk = TB.active; mNav(false); document.body.classList.add("phone");   // a reload keeps its old marks: count from here, never drop into them

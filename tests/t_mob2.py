@@ -11,11 +11,11 @@ async def main():
         await pg.goto("http://localhost:8765/"); await pg.evaluate("() => localStorage.clear()"); await pg.reload(); await ready(pg)
         q = lambda js: pg.evaluate(js); shot = lambda n: pg.screenshot(path=f"{OUT}/{n}.png")
         await q("() => { ncClearToasts(); }")
-        # More sheet, ⋯ menu, scan settings
-        await pg.tap('#mTab [data-mgo="more"]'); await asyncio.sleep(0.3); await shot("m_more")
-        print("1) more sheet open:", await q("() => document.body.classList.contains('mnavopen')"), "| items:", await q("() => document.querySelectorAll('#side .nav').length"))
-        await pg.tap('#side [data-go="momentum"]'); await asyncio.sleep(0.4); print("   went to:", await q("() => page"), "| sheet closed:", await q("() => !document.body.classList.contains('mnavopen')"))
-        await pg.tap("#mMore"); await asyncio.sleep(0.3); await shot("m_menu"); print("2) ⋯ menu:", await q("() => [...document.querySelectorAll('#chMenu [data-mk] .ml')].map(e => e.textContent).join(' | ')"))
+        # the phone bar (it replaced #mTab and the More sheet), the page header's ⋯ menu, scan settings
+        await pg.tap('#phBar [data-phtab="explore"]'); await asyncio.sleep(0.3); await shot("m_more")
+        print("1) phone bar:", await q("() => PH.tab + ' | tabs: ' + document.querySelectorAll('#phBar button').length"))
+        await q("() => phOpen('momentum')"); await asyncio.sleep(0.4); print("   went to:", await q("() => page"), "| back button:", await q("() => getComputedStyle(document.getElementById('phTop')).display !== 'none'"))
+        await pg.tap("#phMore"); await asyncio.sleep(0.3); await shot("m_menu"); print("2) ⋯ menu:", await q("() => [...document.querySelectorAll('#chMenu [data-mk] .ml')].map(e => e.textContent).join(' | ')"))
         await pg.tap('#chMenu [data-mk="settings"]'); await asyncio.sleep(0.3); await shot("m_settings"); print("   settings open:", await q("() => document.body.classList.contains('pillsopen')"))
         await pg.tap("#pillSum")
         # coin panel
@@ -23,7 +23,7 @@ async def main():
         print("3) detail width:", await q("() => { const r = document.getElementById('dlg').getBoundingClientRect(); return Math.round(r.left) + '-' + Math.round(r.right) + ' sw ' + document.documentElement.scrollWidth; }"))
         await q("() => document.getElementById('dlg').close()")
         # charts on a phone
-        await pg.tap('#mTab [data-mgo="charts"]'); await asyncio.sleep(3); await shot("m_charts")
+        await q("() => goPage('charts')"); await asyncio.sleep(3); await shot("m_charts")
         print("4) charts:", await q("() => CH.layout + ' wl ' + CH.wl + ' panes ' + chVis().map(P => P.tf + ' ' + Math.round(P.cv.clientWidth) + 'x' + Math.round(P.cv.clientHeight)).join(',')"))
         await pg.tap('#chTools [data-garr="lines"]'); await asyncio.sleep(0.3); await shot("m_flyout")
         print("   flyout:", await q("() => { const r = document.getElementById('chMenu').getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height); }"))

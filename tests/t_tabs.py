@@ -44,7 +44,7 @@ async def part2(pg, q):
     await pg.keyboard.press("Escape"); await pg.keyboard.press("Alt+1")
     check("Alt+1 is the first tab after Home", await q("() => TB.active === TB.list[0].id"))
     await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.3)
-    check("phone: bottom bar, no tab row", await q("() => getComputedStyle(document.getElementById('mTab')).display !== 'none' && getComputedStyle(document.getElementById('tabRow')).display === 'none'"))
+    check("phone: the phone bar, no tab row", await q("() => getComputedStyle(document.getElementById('phBar')).display !== 'none' && getComputedStyle(document.getElementById('mTab')).display === 'none' && getComputedStyle(document.getElementById('tabRow')).display === 'none'"))   # the phone shell replaced #mTab
     await pg.set_viewport_size({"width": 1440, "height": 900})
 
 async def part3(pg, q):

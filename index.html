@@ -1158,6 +1158,51 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
   .phcbtns{display:flex;gap:10px}.phcbtns button{flex:1 1 0;min-height:48px;border-radius:24px;border:1px solid var(--pill-b);background:transparent;color:var(--text);font:16px var(--font);cursor:pointer}
   .phcbtns .phcok{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}.phcbtns .phcok.danger{background:#b8263a;border-color:#b8263a}
   .phcbtns button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  /* New order page (phOrder): full screen over the tab or chart it came from; the Trade page's ticket fields sit in its slots. The chart's Sell/Buy bar (#phSB) */
+  body.phone.phord .phbar,body.phone.phord .phmini{display:none!important}
+  body.phone #qtBox{display:none!important}
+  .phord{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:var(--bg);color:var(--text)}.phord[hidden]{display:none}
+  .phordh{display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top,0px) + 4px) 12px 6px 4px;border-bottom:1px solid var(--line)}
+  .phordx{display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:0;border-radius:22px;background:transparent;color:var(--text);cursor:pointer}
+  .phordht{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}.phordht h2{margin:0;font:600 18px var(--display);color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .phordht span{font-size:12px;color:var(--mute)}
+  .phordbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 16px}
+  .phordno{padding:24px 4px;text-align:center}.phordno h3{margin:0 0 6px;font:600 18px var(--display);color:var(--strong)}.phordno p{margin:0 0 14px}.phordno .authcard{display:block}
+  .phordsides{display:flex;align-items:stretch;gap:6px}
+  .phord .phordsides .phsell,.phord .phordsides .phbuy{flex:1 1 0;width:auto;min-height:76px;flex-direction:column;gap:2px;border:2px solid transparent;border-radius:12px}
+  .phordsides .phsell[aria-pressed="true"]{border-color:#ff8e98}.phordsides .phbuy[aria-pressed="true"]{border-color:#8fb0ff}
+  .phordsl{font-size:13px}
+  .phordspr{align-self:center;flex:none;width:48px;text-align:center;font-size:12px;line-height:1.3;color:var(--mute);font-variant-numeric:tabular-nums}
+  #phOrder #trType{display:flex;gap:4px;margin:12px 0;padding:4px;border-radius:12px;background:var(--pill);border:0}
+  #phOrder #trType button{flex:1 1 0;min-height:44px;margin:0;border:0;border-radius:9px;background:transparent;color:var(--text);font:15px var(--font);cursor:pointer}
+  #phOrder #trType button.on{background:var(--panel);color:var(--strong);font-weight:600}#phOrder #trType button[hidden]{display:none}
+  #phOrder label.trrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;font-size:15px;color:var(--text)}
+  #phOrder label.trrow:has(#trPrice:disabled){display:none}
+  #phOrder #trPrice,#phOrder #trSL,#phOrder #trTP,#phOrder #trSize{width:136px;min-height:44px;box-sizing:border-box;margin:0;padding:0 10px;border:1px solid var(--pill-b);border-radius:10px;background:var(--bg);color:var(--strong);font:16px var(--font);text-align:right;font-variant-numeric:tabular-nums}
+  #phOrder #trSize{width:84px;text-align:center}
+  .phordcard{border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+  .phordrow{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 14px;border-bottom:1px solid var(--line)}.phordrow:last-child{border-bottom:0}
+  .phordl{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.phordl label{font-size:15px;color:var(--text)}.phordl small{font-size:12px;color:var(--mute)}
+  .phordv{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-variant-numeric:tabular-nums}.phordv small{font-size:12px;color:var(--mute)}.phordv small:empty{display:none}
+  .phordpm{display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:0;border-radius:22px;background:var(--pill);color:var(--strong);font:22px var(--font);cursor:pointer}
+  .phordrisk{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0 14px 10px;border-bottom:1px solid var(--line)}.phordrisk[hidden]{display:none}.phordrisk small{font-size:12px;color:var(--mute)}
+  #phOrder #trMx{margin:0;padding:10px 14px;border-bottom:1px solid var(--line)}#phOrder #trMx[hidden],#phOrder #trLevNote[hidden]{display:none}
+  #phOrder #trMx input,#phOrder #trMx select,#phOrder #trMx button{min-height:44px}#phOrder #trLevNote{padding:6px 14px;border-bottom:1px solid var(--line)}
+  .phordchips{display:flex;align-items:center;gap:8px;padding:10px 0 0;overflow-x:auto;scrollbar-width:none}.phordchips:empty{display:none}.phordck{flex:none;font-size:13px;color:var(--mute)}
+  .phordchips button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--pill-b);background:transparent;color:var(--text);font:14px var(--font);white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums}
+  .phordchips button[aria-pressed="true"]{background:var(--strong);border-color:var(--strong);color:var(--bg)}
+  .phordchk{display:flex;flex-direction:column;gap:6px;margin:12px 0 0;padding:10px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:13px;line-height:1.4;color:var(--text)}
+  .phordchk .dn{color:var(--red)}.phordchk .warn{color:var(--amber)}.phordchk .up{color:var(--green)}.phordchk small{margin-top:-4px;padding-left:10px;font-size:12px;color:var(--mute)}
+  #phOrder #trWarn{margin:10px 0 0;font-size:14px;line-height:1.4;white-space:pre-line}#phOrder #trWarn:empty{display:none}
+  .phordlog{margin:8px 0 0;font-size:13px;color:var(--mute)}.phordlog:empty{display:none}.phordlog.dn{color:var(--red)}
+  .phordfoot{flex:none;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--bg)}.phordoff .phordfoot{display:none}
+  .phordgo{display:block;width:100%;min-height:56px;padding:0 16px;border:0;border-radius:28px;background:#2f6fed;color:#fff;font:600 17px var(--font);cursor:pointer}.phordgo.sell{background:#b8263a}
+  .phordgo:disabled{opacity:.6;cursor:default}.phordgo[hidden]{display:none}
+  .phordx:focus-visible,.phordpm:focus-visible,.phordchips button:focus-visible,.phordgo:focus-visible,#phOrder #trType button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .phsb{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:87;display:flex;align-items:center;gap:8px}.phsb[hidden]{display:none}
+  .phsb .phsell,.phsb .phbuy{flex:1 1 0;width:auto;min-height:56px;flex-direction:column;gap:0;border-radius:12px}.phsb .phordsl{font-size:11px}
+  .phsblots{flex:none;min-width:64px;min-height:56px;padding:0 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--strong);font:15px var(--font);cursor:pointer;font-variant-numeric:tabular-nums}
+  .phsblots:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 }
 .riskbar{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:6px 0 12px;background:var(--panel);font-size:13px}.riskbar.elev{border-color:color-mix(in srgb,var(--amber) 55%,transparent);background:color-mix(in srgb,var(--amber) 8%,var(--panel))}
 .riskbar.high{border-color:color-mix(in srgb,var(--red) 60%,transparent);background:color-mix(in srgb,var(--red) 9%,var(--panel))}.riskbar.calm b{color:var(--green)}.riskbar.elev b{color:var(--amber)}.riskbar.high b{color:var(--red)}
@@ -12888,7 +12933,7 @@ const TR_KEY = "finder-trade", MXT_KEY = "finder-mexc-trade";
 const trCfg = () => ({ live: false, acct: null, confirm: true, risk: 0.5, levAuto: true, levCap: 20, levBuf: 3, ...(lsGet(TR_KEY, {}) || {}) });
 const trSave = c => { try { localStorage.setItem(TR_KEY, JSON.stringify(c)); } catch (e) {} };
 const TR = { sym: null, side: "buy", type: "market", armed: 0, log: [], busy: false, poll: null };
-const trLive = () => page === "trade" || (typeof DK !== "undefined" && DK.ticketIn);   // the ticket is on screen: the Trade page, or beside a chart tab (desk: dkTicketHost)
+const trLive = () => page === "trade" || (typeof DK !== "undefined" && DK.ticketIn) || (typeof phOrdLive === "function" && phOrdLive());   // the ticket is on screen: the Trade page, beside a chart tab (desk: dkTicketHost) or on the phone's order page
 const trEsc = v => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function trLog(msg, bad) { TR.log.unshift({ at: Date.now(), msg, bad: !!bad }); TR.log = TR.log.slice(0, 30); if (page === "trade") trRenderLog(); if (typeof dkTkLog === "function") dkTkLog(); }   // dkTkLog: the ticket beside the chart
 function sitGate(sym) {                         // News sit-out: a new order on a market that is in a sit-out or careful window needs one more click → null | { f, text, ask, note }; never throws, so it can't block an order
@@ -13468,7 +13513,7 @@ const trNowPx = (it, entry) => { const q = (it.x && CTT.spots[it.x.symbolId]) ||
 const QT_KEY = "finder-qt";
 const QT = { side: "buy", lv: {}, armed: null, full: null, sz: null, timer: 0, ...{ size: 0.5, sizeBy: "lots", risk: 0.5, sl: true, tp: true, rr: 2, rrC: 2.5, atr: 1, drag: true, cfDemo: false, cfLive: true, lev: 10 }, ...(lsGet(QT_KEY, {}) || {}) };
 const qtSave = () => { const { size, sizeBy, risk, sl, tp, rr, rrC, atr, drag, cfDemo, cfLive, lev } = QT; try { localStorage.setItem(QT_KEY, JSON.stringify({ size, sizeBy, risk, sl, tp, rr, rrC, atr, drag, cfDemo, cfLive, lev })); } catch (e) {} };
-const qtOn = () => !!(typeof CH !== "undefined" && CH.qt) && !!$("qtBox") && !CHDLG.on;
+const qtOn = () => !!(typeof CH !== "undefined" && CH.qt) && !!$("qtBox") && !CHDLG.on && !document.body.classList.contains("phone");   // phones: the Sell/Buy bar and the order page instead
 const qtRR = () => QT.rr === "c" ? +QT.rrC || 0 : +QT.rr || 0;
 function qtTick(sym) {
   if (trVenue(sym) === "ct") { const x = cttSym(sym); if (x) return 10 ** -trDig(x); }
@@ -17393,6 +17438,7 @@ function phChSync() {                                  // the chart's own button
   const sb = b.querySelector('[data-ph="sym"]'), tb = b.querySelector('[data-ph="tf"]'), nm = chName(sym);
   if (sb.dataset.sym !== sym) { sb.dataset.sym = sym; let ic = ""; try { ic = pkIcon(sym); } catch (e) {} sb.querySelector(".phchico").innerHTML = ic; sb.querySelector(".phchn").textContent = nm; sb.setAttribute("aria-label", `Market: ${nm}. Change market`); }
   const tl = CH_TFL[tf] || tf; if (tb.textContent !== tl) { tb.textContent = tl; tb.setAttribute("aria-label", `Timeframe: ${tl}. Change timeframe`); }
+  phSbSync();                                          // the Sell/Buy bar follows the market
 }
 { const h0 = chHeader; chHeader = function () { const r = h0.apply(this, arguments); if (PH.chart) phChSync(); return r; }; }   // a new market or timeframe
 function phMiniCloses(sym) {                           // the last 32 closes: the chart's pane, else what it showed last, the background tabs' memory or the scan
@@ -17431,7 +17477,7 @@ $("phChBar").addEventListener("click", e => {
    kind; its Back entry is the layer "sheet:<kind>" (PH.sheet). Everything a sheet does is the chart's own call: chSetSym, dkSetTf / dkRange, chPickTool, the
    favorite tools (CH.toolFav, shown in the strip), and the toolbar's dialogs and switches; anything that opens a dialog or a page closes the sheet first.
    Holding a timeframe or a tool for 500 ms stars it: timeframes in finder-ph tfFav, tools in CH.toolFav. The chart menu's "Show Sell/Buy" is PH.sbOn
-   (finder-ph sbOn); body.phsbon follows it only once the Sell/Buy bar (#phSB, Task 8) exists. ---- */
+   (finder-ph sbOn); phSbSync shows or hides the Sell/Buy bar (#phSB) and body.phsbon with it. ---- */
 const PH_TF_FAV0 = ["1m", "5m", "15m", "1h", "4h", "1d"];
 const PH_TF_GROUPS = [["Minutes", ["1m", "3m", "5m", "15m", "30m"]], ["Hours", ["1h", "2h", "4h"]], ["Days and up", ["1d", "1w"]]];
 const PH_RANGES = [["1D", "Today"], ["5D", "This week"], ["1M", "1 month"], ["3M", "3 months"]];
@@ -17575,7 +17621,7 @@ function phHubDo(k, btn) {
   const anchor = document.querySelector('#phChBar [data-ph="hub"]'), sym = CH.sym;
   if (k === "fc") { const b = $("chFc"); if (b) b.click(); else dfCfgSet({ on: !dfCfg().on }); phShBody(); return; }   // the chart's own switch (it keeps the band and the chip in step)
   if (k === "sess") { phSessSet(!phSessOn()); phShBody(); return; }
-  if (k === "sb") { PH.sbOn = !PH.sbOn; phSave(); if ($("phSB")) document.body.classList.toggle("phsbon", PH.sbOn && !!PH.chart); phShBody(); return; }
+  if (k === "sb") { PH.sbOn = !PH.sbOn; phSave(); phSbSync(); phShBody(); return; }
   if (k === "obj") { PH.sh.view = "obj"; phShDraw(true); return; }
   if (k === "news") return phOpen("fund");             // a page: phOpen closes the sheet and the chart, on the tab the chart came from
   if (k === "jn") return phJnOpen("day");
@@ -17682,19 +17728,22 @@ function phTrPickText() {                              // [dot, text] for the ac
   const c = phAcctChip(); return [c[0], c[1]];
 }
 const phTrPickHTML = () => { const [k, t] = phTrPickText(); return `<i class="phdot ${k}"></i><span>${phEsc(t)}</span>${phIc("M7 10l5 5 5-5", 16)}`; };
-function phTrGuardHTML() {                             // "Guard on · loss room $312 of $500" when a challenge guard watches this account
-  if (typeof GD === "undefined" || !gdMasterOn()) return "";
+function phGdRoom(v) {                                 // the challenge guard on this account (v: "ct" or "mx" only that venue's) → null | { c, b: its block, r: a fresh reading, room, total }
+  if (typeof GD === "undefined" || !gdMasterOn()) return null;
   const id = CTT.acct ? String(CTT.acct.ctidTraderAccountId) : null;
-  const c = gdList().find(x => gdOnOff(x) && (x.venue === "mx" ? mxtOn() : id != null && String(x.acctId) === id)); if (!c) return "";
-  const b = gdBlockOf(c.id); let txt, w = null;
+  const c = gdList().find(x => gdOnOff(x) && (x.venue === "mx" ? v !== "ct" && mxtOn() : v !== "mx" && id != null && String(x.acctId) === id)); if (!c) return null;
+  const b = gdBlockOf(c.id); if (b) return { c, b, r: null, room: null, total: null };
+  const r = gdFresh2(c.id), buf = +c.lossBuffer || 0, ma = r ? (+(c.max || {}).amount > 0 ? +c.max.amount : (+c.start || 0) - r.floors.max) : 0;   // max as a percentage: start − its floor
+  const L = r ? [[r.eq - (r.floors.daily + buf), (+r.floors.dailyAmt || 0) - buf], [r.eq - (r.floors.max + buf), ma - buf]].filter(x => x[1] > 0).sort((a, z) => a[0] - z[0])[0] : null;
+  return { c, b: null, r, room: L ? Math.max(0, L[0]) : null, total: L ? L[1] : null };
+}
+function phTrGuardHTML() {                             // "Guard on · loss room $312 of $500" when a challenge guard watches this account
+  const g = phGdRoom(); if (!g) return "";
+  const b = g.b; let txt, w = null;
   if (b) txt = `Guard: new trades blocked · ${GD_WHY[b.why] || b.why}`;
-  else {
-    const r = gdFresh2(c.id), buf = +c.lossBuffer || 0, ma = r ? (+(c.max || {}).amount > 0 ? +c.max.amount : (+c.start || 0) - r.floors.max) : 0;   // max as a percentage: start − its floor
-    const L = r ? [[r.eq - (r.floors.daily + buf), (+r.floors.dailyAmt || 0) - buf], [r.eq - (r.floors.max + buf), ma - buf]].filter(x => x[1] > 0).sort((a, z) => a[0] - z[0])[0] : null;
-    if (!r) txt = "Guard on · waiting for a reading";
-    else if (!L) txt = "Guard on";
-    else { const room = Math.max(0, L[0]); txt = `Guard on · loss room ${gdWhole(room)} of ${gdWhole(L[1])}`; w = Math.max(0, Math.min(100, room / L[1] * 100)); }
-  }
+  else if (!g.r) txt = "Guard on · waiting for a reading";
+  else if (g.room == null) txt = "Guard on";
+  else { txt = `Guard on · loss room ${gdWhole(g.room)} of ${gdWhole(g.total)}`; w = Math.max(0, Math.min(100, g.room / g.total * 100)); }
   return `<div class="phtrgd${b ? " dn" : ""}">${phIc(PH_I.shield, 18)}<span>${phEsc(txt)}</span>${w != null ? `<span class="phtrgdbar" aria-hidden="true"><i style="width:${w.toFixed(0)}%"></i></span>` : ""}</div>`;
 }
 function phTrBoxHTML() {
@@ -18087,6 +18136,263 @@ function phTrAcctClose() {
   if (p && PH.tr.acctHome && p.parentNode !== PH.tr.acctHome) { p.hidden = true; PH.tr.acctHome.appendChild(p); }
   phLayerOff("acct"); phTick();
 }
+/* ---- New order page (spec "New order page", "Trading rules on the phone"; Settled 1, 3, 6). phOrder(sym, side) opens #phOrder, a full-screen layer
+   ("order") over whatever it was opened from (a Watchlist box or row, the chart's Sell/Buy bar or trade pill, the Trade tab, the chart menu); Back, its ←,
+   Escape, a tab or a link close it (phOrdClose) and that screen is under it as it was. It is the Trade page's own ticket: its type switch, price row, stop,
+   target and size fields, MEXC leverage and message line (PH_ORD_MOVE) are moved in (a comment marks each one's place) and parked back on close, so
+   trRender / trPreview / trCheck work on them as ever (trLive() is true while it shows: phOrdLive). The phone's own parts: the Sell and Buy price boxes
+   (TR.side), lots − / + (the symbol's volume step), the stop and target lines (points, money, R), the Halfway / Edge / Stretch chips (today's forecast,
+   DF.by: phOrderLevels fills the stop and target on open and on a side switch; no forecast = both empty), the checks box (sitFor, ruleGate read only, the
+   guard's loss room) and the button, which only calls the Trade page's trSubmit(): its confirm, the ruleGate / sitGate asks, guardGate (in cttPlace and
+   mxtPlace), the live-account check and bar replay (RP) all stay its own. Logged out: the login card; a market it can't trade now (phOrdCan: no cTrader
+   trading connection, a market the account doesn't have, crypto without MEXC keys): "Connect … to trade" and a Connect button; either way no send button.
+   phOrdPaint redraws it every second while it shows (a dropped connection shows within a second).
+   The chart's Sell/Buy bar #phSB (phSbSync: with the chart, every second): Sell (bid) · lots · Buy (ask) while PH.sbOn and the market can be traded now;
+   body.phsbon keeps its row clear of the chart. Each part opens the order page, nothing more. Quick trade (QT) is off in phone mode (qtOn, CSS). ---- */
+PH.ord = null; PH.ordT = 0;                            // PH.ord = { sym, home: [[mark, node]], back, at, filled, typed, risk, riskP } while the page shows
+const PH_ORD_MOVE = ["trType", "trPrice", "trSL", "trTP", "trSize", "trMx", "trLevNote", "trWarn"];
+function phOrdLive() { return !!(PH.on && PH.ord); }
+function phOrdEl() {
+  let s = $("phOrder"); if (s) return s;
+  s = document.createElement("div"); s.id = "phOrder"; s.className = "phord"; s.hidden = true;
+  s.setAttribute("role", "dialog"); s.setAttribute("aria-modal", "true"); s.setAttribute("aria-labelledby", "phOrdT");
+  s.innerHTML = `<header class="phordh"><button class="phordx" data-po="back" aria-label="Back">${phIc("M15 5l-7 7 7 7")}</button><span class="phordht"><h2 id="phOrdT"></h2><span id="phOrdAcct"></span></span></header>
+    <div class="phordbody"><div class="phordno" id="phOrdNo" hidden></div>
+    <div id="phOrdMain"><div class="phordsides"><button class="phsell" data-po="sell"></button><span class="phordspr" id="phOrdSpr"></span><button class="phbuy" data-po="buy"></button></div>
+      <div class="phordslot" data-slot="trType"></div><div class="phordslot" data-slot="trPrice"></div>
+      <div class="phordcard">
+        <div class="phordrow"><span class="phordl"><label for="trSize">Volume</label><small id="phOrdVolS"></small></span><button class="phordpm" data-po="minus" aria-label="Less">−</button><span class="phordslot" data-slot="trSize"></span><button class="phordpm" data-po="plus" aria-label="More">+</button></div>
+        <div class="phordrisk" id="phOrdRisk" hidden></div>
+        <div class="phordslot" data-slot="trMx"></div><div class="phordslot" data-slot="trLevNote"></div>
+        <div class="phordrow"><span class="phordl"><label for="trSL">Stop loss</label><small id="phOrdSlS"></small></span><span class="phordv"><span class="phordslot" data-slot="trSL"></span><small id="phOrdSlM"></small></span></div>
+        <div class="phordrow"><span class="phordl"><label for="trTP">Take profit</label><small id="phOrdTpS"></small></span><span class="phordv"><span class="phordslot" data-slot="trTP"></span><small id="phOrdTpM"></small></span></div>
+      </div>
+      <div class="phordchips" id="phOrdChips" role="group" aria-label="Target"></div>
+      <div class="phordchk" id="phOrdChecks" aria-live="polite"></div>
+      <div class="phordslot" data-slot="trWarn"></div><p class="phordlog" id="phOrdLog" role="status"></p></div></div>
+    <div class="phordfoot"><button class="phordgo" id="phOrdGo" data-po="go"></button></div>`;
+  document.body.appendChild(s);
+  s.addEventListener("click", e => { const b = e.target.closest("[data-po]"); if (b && !b.disabled) phOrdAct(b.dataset.po, b); else if (e.target.closest("#trType")) phOrdPaint(); });
+  s.addEventListener("input", e => { const o = PH.ord; if (!o) return; if (e.target.id === "trSL" || e.target.id === "trTP") o.typed = true; phOrdPaint(); });
+  s.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); phOrdClose(); } });
+  return s;
+}
+function phOrdHost(s) {                                // the ticket's own controls into the page; a comment keeps each one's place
+  const o = PH.ord; if (!o || o.home.length) return;
+  PH_ORD_MOVE.forEach(id => {
+    let n = $(id); if (!n) return; if (id === "trPrice") n = n.closest("label") || n;
+    const slot = s.querySelector(`[data-slot="${id}"]`); if (!slot) return;
+    const m = document.createComment("phOrder: " + id); n.before(m); slot.appendChild(n); o.home.push([m, n]);
+  });
+}
+function phOrdPark() {                                 // ... and each back exactly where it was on the Trade page
+  const o = PH.ord; if (!o) return;
+  o.home.splice(0).reverse().forEach(([m, n]) => { if (m.parentNode) m.replaceWith(n); else { const t = document.querySelector("#tradePage .trticket"); if (t) t.appendChild(n); } });
+}
+const phOrdX = sym => trVenue(sym) === "ct" && CTT.state === "ready" ? cttSym(sym) : null;
+function phOrdDg(sym) {                                // the market's price digits
+  const x = phOrdX(sym), sp = x && CTT.specs[x.symbolId]; if (sp && sp.digits != null) return +sp.digits;
+  const q = trLivePrice(sym); return q && q.bid ? pricePrec(q.bid) : 2;
+}
+const phOrdRd = (sym, p) => { const x = phOrdX(sym); return String(x ? cttRound(p, trDig(x)) : +(+p).toPrecision(7)); };
+function phOrdStep(sym) {                              // [step, minimum, decimals] for − / +
+  if (trVenue(sym) === "mx") { const d = (MXT.detail || {})[mxF(sym)] || {}, st = +d.volUnit || 1; return [st, +d.minVol || st, 0]; }
+  const x = phOrdX(sym), sp = x && CTT.specs[x.symbolId];
+  if (sp && sp.lotSize && sp.step) { const st = sp.step / sp.lotSize; return [st, Math.max(st, (+sp.min || sp.step) / sp.lotSize), 2]; }
+  return [0.01, 0.01, 2];
+}
+function phOrdLotsDef(sym) {                           // lots when the ticket has none: what you used last on this market, else its smallest
+  const m = +(phCfg().lots || {})[sym]; if (m > 0) return m;
+  return phOrdStep(sym)[1];
+}
+function phOrdLotsTxt(sym) {
+  const n = (TR.sym === sym ? trNum("trSize") : null) || phOrdLotsDef(sym), mx = trVenue(sym) === "mx";
+  return mx ? String(n) : (+n).toFixed(2);
+}
+function phOrdFc(sym) {                                // today's forecast made for this market (asked for when it isn't fresh)
+  const mk = sym ? dfMk(sym) : null, f = mk ? DF.by[mk] : null; if (!mk) return null;
+  if (!dfFresh(f, sym)) dfWant(sym);
+  return dfToday(f) && f.sym === sym && f.o != null && f.M > 0 ? f : null;
+}
+function phOrdFill(clear) {                            // the stop and target from today's forecast (phOrderLevels); without one: both empty when clear
+  const o = PH.ord; if (!o) return false;
+  const sym = TR.sym, f = phOrdFc(sym), q = trLivePrice(sym), ent = TR.type !== "market" ? trNum("trPrice") : null;
+  const lv = f && q && q.bid ? phOrderLevels({ side: TR.side, bid: ent || q.bid, ask: ent || q.ask || q.bid, open: f.o, move: f.M }) : null;
+  if (!lv) { if (clear) { $("trSL").value = ""; $("trTP").value = ""; o.filled = false; try { trPreview(); } catch (e) {} } return false; }
+  $("trSL").value = phOrdRd(sym, lv.sl); $("trTP").value = lv.tp != null ? phOrdRd(sym, lv.tp) : "";
+  o.filled = true; o.typed = false; try { trPreview(); } catch (e) {}
+  return true;
+}
+function phOrdCan(sym) {                               // can this market be traded from here now? → { ok } | { html } (what to show instead, with its Connect button)
+  const box = (h, p, v, b) => `<h3>${phEsc(h)}</h3><p class="meta">${phEsc(p)}</p>${b ? `<button class="phpill phordcon" data-po="connect" data-v="${v}">${phEsc(b)}</button>` : ""}`;
+  if (!authOn()) return { html: `<section class="card authcard">${authCardHTML()}</section>` };
+  if (!sym) return { html: box("Pick a market", "Open a market from the Watchlist or the chart.") };
+  const nm = trName(sym);
+  if (trVenue(sym) === "mx") return mxtOn() ? { ok: true } : { html: box("Connect MEXC to trade", `${nm} trades on MEXC futures. Add your MEXC API key in Trade settings to place orders here.`, "mx", "Add your MEXC key") };
+  if (CTT.state === "ready") return cttSym(sym) ? { ok: true } : { html: box(`${nm} isn't on this trading account`, "Pick another market, or another account in the Trade tab.") };
+  const ing = CTT.state === "connecting" || !!CTT.connecting;
+  if (!ctConfigured()) return { html: box("Connect cTrader to trade", "Sign in to your broker's cTrader account to place orders.", "ct", "Connect cTrader") };
+  if (CTT.scopeOk === false) return { html: box("Connect cTrader to trade", "Your cTrader sign-in only reads prices.", "ct", "Sign in with trading access") };
+  return { html: box("Connect cTrader to trade", ing ? "Connecting to your broker…" : CTT.state === "error" && CTT.err ? "Couldn't connect to your broker: " + CTT.err : "Not connected to your broker right now.", "ct", ing ? "" : "Connect") };
+}
+function phOrdMoney(sym, buy, e, p, lots) {            // profit or loss at price p → { v, ccy } or null
+  if (!(e > 0) || !(p > 0) || !(lots > 0)) return null;
+  if (trVenue(sym) === "ct") { const x = phOrdX(sym), sp = x && CTT.specs[x.symbolId]; return sp && sp.lotSize ? trValueAt(x, buy, e, p, lots * sp.lotSize) : null; }
+  const d = (MXT.detail || {})[mxF(sym)]; return d ? { v: (p - e) * (buy ? 1 : -1) * lots * (+d.contractSize || 1), ccy: "USDT" } : null;
+}
+function phOrdGoText() {                               // "Buy 0.50 US 30 at market", "Sell limit 0.50 US 30 at 47,900.0"
+  const sym = TR.sym, mx = trVenue(sym) === "mx", n = trNum("trSize"), sd = TR.side === "buy" ? "Buy" : "Sell", p = trNum("trPrice");
+  return `${TR.type === "market" ? sd : sd + " " + TR.type} ${n ? (mx ? String(n) : n.toFixed(2)) : "—"}${mx ? " contracts" : ""} ${trName(sym)} ${TR.type === "market" ? "at market" : p ? "at " + phPxFmt(p, phOrdDg(sym)) : "at your price"}`;
+}
+function phOrdChecks(sym, e, sl, lots, slM) {          // [class, text] lines: the news sit-out, your rules, the guard
+  const L = [], now = Date.now(), v = trVenue(sym);
+  let f = null; try { f = sitFor({ sym, name: trName(sym) }, now, sitWins(now)); } catch (x) {}
+  if (f && f.state === "sit") L.push(["dn", `Sit out: ${f.msg}`]);
+  else if (f && f.state === "careful") L.push(["warn", `Careful: ${f.msg}`]);
+  else if (f && f.state === "opp") L.push(["up", f.msg]);
+  else L.push(["", "News: no sit-out or careful window now"]);
+  let g = null; try { g = ruleGate(sym, { side: TR.side, lots, contracts: lots, price: e, sl }); } catch (x) {}
+  const rs = g ? g.rules.filter(r => r.k !== "news") : [];
+  let R = null; try { R = jnRules(); } catch (x) {}
+  const none = !R || (!(R.pairRisk > 0) && !(R.maxOpen > 0) && !(Array.isArray(R.sessions) && R.sessions.length));
+  if (rs.length) { L.push(["warn", `Your rules: ${rs.length} broken`]); rs.forEach(r => L.push(["sub", r.text])); }
+  else L.push(["", none ? "Your rules: none set" : "Your rules: all met"]);
+  let gg = null; try { gg = guardGate(v === "mx" ? "mexc" : CTT.acct && CTT.acct.ctidTraderAccountId, v === "mx" ? { contracts: lots, sym } : { lots, sym: (phOrdX(sym) || {}).symbolName || trName(sym) }); } catch (x) {}
+  if (gg) L.push(["dn", gg.text]);
+  else { const gr = phGdRoom(v === "mx" ? "mx" : "ct");
+    if (gr && gr.b) L.push(["dn", `Guard: new trades blocked · ${GD_WHY[gr.b.why] || gr.b.why}`]);
+    else if (gr && gr.room != null) { const m = slM ? Math.abs(Math.min(0, slM.v)) : null;
+      L.push(m == null ? ["", `Guard: ${gdWhole(gr.room)} of loss room left`] : m > gr.room ? ["dn", `Guard: this stop would lose ${gdWhole(m)}, more than the ${gdWhole(gr.room)} loss room left`] : ["", `Guard: this stop uses ${gdWhole(m)} of the ${gdWhole(gr.room)} loss room left`]); }
+    else if (gr) L.push(["", "Guard on · waiting for a reading"]); }
+  return L;
+}
+function phOrdRisk(sym, e, sl) {                       // the lots your risk % gives at this stop (trSizeCalc), in the background; at most every 15 s for the same order
+  const o = PH.ord, risk = trNum("trRisk") || trCfg().risk; if (!o) return;
+  if (!e || !sl || !(risk > 0)) { o.risk = null; return; }
+  const key = [sym, TR.side, TR.type, TR.type === "market" ? "" : e, sl, risk].join("|");
+  if (o.riskP || (o.risk && o.risk.key === key && Date.now() - o.risk.at < 15e3)) return;
+  o.riskP = trSizeCalc(sym, e, sl, risk).then(r => { if (PH.ord === o) o.risk = { key, at: Date.now(), r, risk }; }, x => { if (PH.ord === o) o.risk = { key, at: Date.now(), err: x.message, risk }; })
+    .finally(() => { o.riskP = null; if (PH.ord === o) phOrdPaint(); });
+}
+function phOrdPaint() {                                // the page's live parts, in place (what you're typing stays)
+  const s = $("phOrder"), o = PH.ord; if (!s || !o || s.hidden) return;
+  const put = (id, h) => { const n = $(id); if (n && n._h !== h) { n.innerHTML = h; n._h = h; } };
+  const sym = TR.sym || o.sym, v = trVenue(sym), buy = TR.side === "buy";
+  put("phOrdT", phEsc(`New order · ${trName(sym)}`)); put("phOrdAcct", phEsc(v === "mx" ? "MEXC futures" : phTrPickText()[1]));
+  const can = phOrdCan(sym), main = $("phOrdMain"), no = $("phOrdNo"), go = $("phOrdGo");
+  main.hidden = !can.ok; no.hidden = !!can.ok; go.hidden = !can.ok; s.classList.toggle("phordoff", !can.ok);
+  if (!can.ok) { put("phOrdNo", can.html); return; }
+  if (!o.filled && !o.typed) phOrdFill(false);           // the forecast came after the page opened
+  const q = trLivePrice(sym), dg = phOrdDg(sym);
+  ["sell", "buy"].forEach(k => { const b = s.querySelector(`[data-po="${k}"]`), px = q ? (k === "buy" ? q.ask || q.bid : q.bid) : null, on = TR.side === k, w = k === "buy" ? "Buy" : "Sell";
+    const h = `<span class="phordsl">${w}</span>${px ? phBoxHTML(px, dg) : `<span class="phpx">—</span>`}`; if (b._h !== h) { b.innerHTML = h; b._h = h; }
+    b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", `${w}${px ? " at " + phPxFmt(px, dg) : ""}`); });
+  put("phOrdSpr", q && q.bid && q.ask ? `Spread<br>${phEsc(phPxFmt(q.ask - q.bid, dg))}` : "");
+  const e = trEntry(), sl = trNum("trSL"), tp = trNum("trTP"), lots = trNum("trSize"), f = phOrdFc(sym), tick = 10 ** -dg / 2;
+  const lvName = p => { if (!f || !p) return ""; const l = f.lv.find(z => Math.abs(z.p - p) < tick); return l ? l.name.toLowerCase() : ""; };
+  const pts = p => phPxFmt(Math.abs(p - e), dg);
+  const slM = phOrdMoney(sym, buy, e, sl, lots), tpM = phOrdMoney(sym, buy, e, tp, lots), rr = e && sl && tp && Math.abs(e - sl) > 0 ? Math.abs(tp - e) / Math.abs(e - sl) : null;
+  put("phOrdVolS", phEsc(v === "mx" ? "contracts" : "lots"));
+  put("phOrdSlS", phEsc(sl && e ? [pts(sl) + " points", lvName(sl)].filter(Boolean).join(" · ") : "None"));
+  put("phOrdTpS", phEsc(tp && e ? [pts(tp) + " points", lvName(tp)].filter(Boolean).join(" · ") : "None"));
+  put("phOrdSlM", slM ? `<span class="${phUpDn(slM.v)}">${phSgn(slM.v)}</span>` : "");
+  put("phOrdTpM", tpM || rr ? `<span class="${tpM ? phUpDn(tpM.v) : ""}">${[tpM ? phSgn(tpM.v) : "", rr ? rr.toFixed(2) + "R" : ""].filter(Boolean).join(" · ")}</span>` : "");
+  const d = buy ? 1 : -1;
+  put("phOrdChips", f ? `<span class="phordck">Target</span>` + [["h", "Halfway", 0.5], ["e", "Edge", 1], ["s", "Stretch", 1.5]].map(([k, l, m]) => { const p = f.o + d * m * f.M;
+    return `<button data-po="tp" data-k="${k}" aria-pressed="${!!tp && Math.abs(tp - p) < tick}">${l} ${phEsc(phPxFmt(p, dg))}</button>`; }).join("") : "");
+  phOrdRisk(sym, e, sl);
+  const rk = o.risk, R = $("phOrdRisk");
+  const rh = rk && rk.r && rk.r.qty > 0 ? `<button class="phpill" data-po="risk" data-q="${rk.r.unit === "lots" ? rk.r.qty.toFixed(2) : rk.r.qty}">Use ${phEsc(rk.r.txt)} (${phEsc(String(rk.risk))}% risk)</button>${rk.r.below ? `<small>Below the smallest size</small>` : ""}`
+    : rk && rk.err ? `<small>Lots from your risk: ${phEsc(rk.err)}</small>` : "";
+  put("phOrdRisk", rh); R.hidden = !rh;
+  put("phOrdChecks", phOrdChecks(sym, e, sl, lots, slM).map(([c, t]) => c === "sub" ? `<small>${phEsc(t)}</small>` : `<span class="${c}">${phEsc(t)}</span>`).join(""));
+  const lg = TR.log[0]; put("phOrdLog", lg && lg.at >= o.at ? phEsc(lg.msg) : ""); $("phOrdLog").classList.toggle("dn", !!(lg && lg.bad));
+  const rp = typeof RP !== "undefined" && RP.on, armed = TR.armed > Date.now(), sg = armed ? rgNow("tr", sym) : null, err = trCheck();
+  const t = rp ? "Leave bar replay to place orders" : TR.busy ? "Sending…" : sg ? sg.ask : armed ? "Confirm: " + phOrdGoText() : phOrdGoText();
+  if (go.textContent !== t) go.textContent = t;
+  go.classList.toggle("sell", !buy); go.disabled = rp || TR.busy || !!err;
+}
+function phOrdAct(k, b) {
+  const o = PH.ord; if (!o) return;
+  if (k === "back") { phOrdClose(); return; }
+  const sym = TR.sym;
+  if (k === "connect") {
+    if (b.dataset.v === "mx") { trSettings(); return; }
+    if (!ctConfigured()) openCTSettings(); else if (CTT.scopeOk === false) ctSignIn("trading");
+    else if (!CTT.connecting && CTT.state !== "ready") cttConnect().catch(() => {}).finally(() => phOrdPaint());
+    phOrdPaint(); return;
+  }
+  if (k === "go") {                                    // the one way an order leaves this page: the Trade page's own send
+    if (!authOn() || !phOrdCan(sym).ok || (typeof RP !== "undefined" && RP.on) || TR.busy) { phOrdPaint(); return; }
+    const n = trNum("trSize"); if (n > 0) { const L = Object.entries(phCfg().lots || {}).filter(([s]) => s !== sym).slice(-30); phSave({ lots: Object.fromEntries([...L, [sym, n]]) }); }
+    Promise.resolve().then(() => trSubmit()).catch(e => console.error(e)).finally(() => phOrdPaint());
+    setTimeout(phOrdPaint, 0); return;
+  }
+  if (k === "sell" || k === "buy") { if (TR.side !== k) { TR.side = k; TR.armed = 0; trRender(); phOrdFill(o.filled || !o.typed); } phOrdPaint(); return; }
+  if (k === "minus" || k === "plus") {
+    const [st, mn, dc] = phOrdStep(sym), cur = trNum("trSize") || 0, nx = Math.max(mn, Math.round((cur + (k === "plus" ? st : -st)) / st) * st);
+    $("trSize").value = nx.toFixed(dc); $("trSize").dispatchEvent(new Event("input", { bubbles: true })); return;
+  }
+  if (k === "risk") { $("trSize").value = b.dataset.q; $("trSize").dispatchEvent(new Event("input", { bubbles: true })); return; }
+  if (k === "tp") { const f = phOrdFc(sym), m = { h: 0.5, e: 1, s: 1.5 }[b.dataset.k]; if (!f || !m) return;
+    $("trTP").value = phOrdRd(sym, f.o + (TR.side === "buy" ? 1 : -1) * m * f.M); TR.armed = 0; try { trPreview(); } catch (e) {} phOrdPaint(); }
+}
+function phOrder(sym, side) {                          // the New order page for a market, on Buy or Sell (no order from this call: only its button sends)
+  sym = sym ? (typeof ctEquiv === "function" && ctEquiv(sym)) || sym : TR.sym || phChSym();
+  if (!PH.on) { if (sym) openTrade(sym); TR.side = side === "sell" ? "sell" : "buy"; if (trLive()) trRender(); return; }
+  if (!sym) return;
+  const back = document.activeElement;
+  phCloseOverlays();                                   // the sheet it came from goes (and an order page already open is parked first)
+  const s = phOrdEl();
+  PH.ord = { sym, home: [], back, at: Date.now(), filled: false, typed: false, risk: null, riskP: null };
+  TR.side = side === "sell" ? "sell" : "buy"; TR.type = "market"; TR.armed = 0;
+  phOrdHost(s);
+  if (TR.sym !== sym) trSetSym(sym);                   // a new market clears a half-typed order, as on the Trade page
+  if (!trNum("trSize")) { const [, , dc] = phOrdStep(sym); $("trSize").value = (+phOrdLotsDef(sym)).toFixed(dc); }
+  trStart();                                           // live prices, the connection and the Trade page's 4 s refresh (trLive is true now)
+  phOrdFill(true);
+  s.hidden = false; document.body.classList.add("phord");
+  phLayer("order", () => phOrdClose());                // Back, a tab or a link closes it
+  phOrdPaint(); s.querySelector(".phordbody").scrollTop = 0;
+  s.querySelector('[data-po="back"]').focus({ preventScroll: true });
+  clearInterval(PH.ordT); PH.ordT = setInterval(() => { if (document.visibilityState === "visible") phOrdPaint(); }, 1000);
+}
+window.phOrder = phOrder;
+function phOrdClose() {
+  const s = $("phOrder"), o = PH.ord; clearInterval(PH.ordT); PH.ordT = 0;
+  const ae = document.activeElement, mine = !!(s && ae && s.contains(ae));
+  if (o) { TR.armed = 0; phOrdPark(); PH.ord = null; }
+  if (s) s.hidden = true; document.body.classList.remove("phord"); phLayerOff("order");
+  if (mine && o && o.back && o.back.isConnected && o.back.getClientRects().length) try { o.back.focus({ preventScroll: true }); } catch (e) {}
+  if (PH.chart) phSbSync();
+}
+/* the chart's Sell/Buy bar */
+function phSbEl() {
+  let el = $("phSB"); if (el) return el;
+  el = document.createElement("div"); el.id = "phSB"; el.className = "phsb"; el.hidden = true; el.setAttribute("role", "group"); el.setAttribute("aria-label", "Sell or buy");
+  el.innerHTML = `<button class="phsell" data-sb="sell"></button><button class="phsblots" data-sb="lots"></button><button class="phbuy" data-sb="buy"></button>`;
+  $("phCh").appendChild(el);
+  el.addEventListener("click", e => { const b = e.target.closest("[data-sb]"); if (!b || !PH.chart) return; const k = b.dataset.sb;
+    window.phOrder(CH.sym, k === "lots" ? (TR.sym === CH.sym ? TR.side : "buy") : k); });
+  return el;
+}
+function phSbSync() {
+  const el = PH.on ? phSbEl() : $("phSB"); if (!el) return;
+  const sym = CH.sym, on = !!(PH.on && PH.chart && PH.sbOn && sym && !(typeof RP !== "undefined" && RP.on) && phOrdCan(sym).ok);
+  if (el.hidden === on) el.hidden = !on;
+  if (document.body.classList.contains("phsbon") !== on) {
+    document.body.classList.toggle("phsbon", on);
+    requestAnimationFrame(() => { if (PH.chart && chBuilt) { chResizeAll(); chDirty = true; } });   // the chart's bottom moved
+  }
+  if (!on) return;
+  const q = trLivePrice(sym), dg = phOrdDg(sym), nm = chName(sym), lots = phOrdLotsTxt(sym), unit = trVenue(sym) === "mx" ? "contracts" : "lots";
+  const sig = [sym, q && q.bid, q && q.ask, dg, lots].join("|"); if (el._sig === sig) return; el._sig = sig;
+  const box = (k, w, px) => { const b = el.querySelector(`[data-sb="${k}"]`); b.innerHTML = `<span class="phordsl">${w}</span>${px ? phBoxHTML(px, dg) : `<span class="phpx">—</span>`}`;
+    b.setAttribute("aria-label", `${w} ${nm}${px ? " at " + phPxFmt(px, dg) : ""}. Opens the order page`); };
+  box("sell", "Sell", q && q.bid); box("buy", "Buy", q && (q.ask || q.bid));
+  const l = el.querySelector('[data-sb="lots"]'); l.textContent = lots; l.setAttribute("aria-label", `${lots} ${unit}. Opens the order page`);
+}
+setInterval(() => { if (PH.on && PH.chart && document.visibilityState === "visible") phSbSync(); }, 1000);
 (function phBoot() {
   if (!isPhone()) return;
   PH.on = true; PH.base = phMark(); PH.desk = TB.active; mNav(false); document.body.classList.add("phone");   // a reload keeps its old marks: count from here, never drop into them

@@ -982,12 +982,106 @@ async def part8(pg, q):
       window.cttReq = o.req; window.cttRefresh = o.ref; window.mxtReq = o.mreq; window.mxtRefresh = o.mref; MXT.positions = o.mxp; MXT.orders = o.mxo; window.trSubmit = window.__trs8;
       if (window.__df8) DF.by[window.__mk8] = window.__df8; else delete DF.by[window.__mk8]; delete DF.tried[window.__mk8]; localStorage.removeItem('finder-mexc-trade'); phTab('watch'); }""")
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8}
+DR_SET = r"""async () => {                       // the US 30 buy (position 77) moved to where the open chart is: entry mid-chart, stop below, target above (again until the chart has settled)
+  CTT.symbols = Object.assign({}, CTT.symbols, { [ctNorm('US30')]: { symbolId: 42, symbolName: 'US30' } });
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  for (let k = 0; k < 20; k++) {
+    const P = chVis()[0]; if (!P || !P.t.length || !P.cs || !chPt(P, 100, 100, false)) { await wait(250); continue; }
+    const h = chPlotH(P), off = Math.min(120, h / 6), at = y => +(+chPt(P, 100, y, false).p).toFixed(1), en = at(h / 2);
+    const p = CTT.positions.find(p => p.positionId === 77); p.price = en; p.stopLoss = at(h / 2 + off); p.takeProfit = at(h / 2 - off);
+    CTT.spots[42] = { bid: en + 0.5, ask: en + 1.5, at: Date.now() };
+    window.__sl9 = p.stopLoss; window.__tp9 = p.takeProfit; chDirty = true; await wait(400);
+    if ((P.bk || []).some(b => b.key === 'pos:77:sl')) return [chPS(P), P.bk.map(b => b.key)];
+  }
+  const P = chVis()[0]; return [P && chPS(P), ((P && P.bk) || []).map(b => b.key)]; }"""
+DR_DRAG = r"""(dy) => {                             // a finger on the stop line, moved dy px down in two steps, then let go (trLineUp not awaited: it may be asking)
+  const P = chVis()[0], b = (P.bk || []).find(b => b.key === 'pos:77:sl'); if (!b) return null; const x = b.pr[0] + 6, y0 = b.y;
+  if (!trLineDown(P, { x, y: y0 })) return 'no drag';
+  trLineMove(P, { x, y: y0 + dy / 2 }); trLineMove(P, { x, y: y0 + dy });
+  const want = cttRound(+chPt(P, x, y0 + dy, false).p, 1), moved = TW.drag ? TW.drag.p : null; window.__up9 = trLineUp(); return { y0, want, moved, p: TW.drag ? TW.drag.p : null }; }"""
+DR_STATE = "() => { " + VIS + """ const cf = document.getElementById('phConf'), on = vis(cf), P = chVis()[0], b = (P.bk || []).find(b => b.key === 'pos:77:sl');
+  return { conf: on, text: on ? cf.querySelector('.phctext').textContent : null, ok: on ? cf.querySelector('.phcok').textContent.trim() : null, calls: window.__calls.slice(), drag: !!TW.drag, p: TW.drag ? TW.drag.p : null,
+    y: b ? b.y : null, line: (trChartOrders(chPS(P)).find(l => l.key === 'pos:77:sl') || {}).p, layers: PH.layers.map(l => l.name) }; }"""
+async def part9(pg, q):
+    print("9) a dragged stop or target asks before it moves")
+    await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.3)
+    await q("() => { if (typeof ncClearToasts === 'function') ncClearToasts(); ncShow(false); }")
+    await pg.wait_for_function("() => CT.state === 'ready'", timeout=30000)
+    await q(TR_FAKE); await asyncio.sleep(0.3)
+    await q("() => { CTT.symbols = Object.assign({}, CTT.symbols, { [ctNorm('US30')]: { symbolId: 42, symbolName: 'US30' } }); phChartOpen('CT:US30'); }"); await asyncio.sleep(2.5)
+    r = await q(DR_SET)
+    check("DR_SETUP: the phone chart shows the position's stop line", r and "pos:77:sl" in r[1], r)
+    fmt = lambda v: f"{v:,.1f}"
+    # DR_ASK: 40 px down → asks with the new price and the money at risk; nothing sent until Move; the price is frozen while it asks
+    d = await q("() => (" + DR_DRAG + ")(40)"); await asyncio.sleep(0.3)
+    r = await q(DR_STATE)
+    risk = await q(f"() => {{ const m = trValueAt(cttSym('CT:US30'), true, CTT.positions.find(p => p.positionId === 77).price, {d['want'] if d else 0}, 100); return trMoney(-m.v, m.ccy); }}")
+    check("DR_ASK: the check shows 'Move stop to <new price>? Risk becomes <money>' with Move / Cancel, and nothing is sent yet",
+          d and r["conf"] and r["text"] == f"Move stop to {fmt(d['want'])}? Risk becomes {risk}" and r["ok"] == "Move" and r["calls"] == [] and r["drag"] and "confirm" in r["layers"], [d, r, risk])
+    await q("() => { const P = chVis()[0]; trLineMove(P, { x: 40, y: 20 }); trLineUp(); }"); await asyncio.sleep(0.2)
+    r2 = await q(DR_STATE)
+    check("DR_ASK: a stray move or let-go while it asks changes nothing (price frozen, still asking, nothing sent)", d and r2["p"] == d["p"] and r2["conf"] and r2["calls"] == [], [d, r2])
+    await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(0.5)
+    r = await q(DR_STATE)
+    check("DR_ASK: Move sends exactly one 2110 with the new stop (the asked price) and keeps the target",
+          d and r["calls"] == [[2110, {"ctidTraderAccountId": 9, "positionId": 77, "stopLoss": d["want"], "takeProfit": await q("() => window.__tp9")}]] and not r["conf"] and not r["drag"], [d, r])
+    # DR_CANCEL
+    await q("() => { window.__calls = []; const p = CTT.positions.find(p => p.positionId === 77); p.stopLoss = window.__sl9; chDirty = true; }"); await asyncio.sleep(0.4)
+    y_old = (await q(DR_STATE))["y"]
+    d = await q("() => (" + DR_DRAG + ")(40)"); await asyncio.sleep(0.3)
+    r1 = await q(DR_STATE)
+    await pg.tap('#phConf .phcno'); await asyncio.sleep(0.5)
+    r = await q(DR_STATE)
+    check("DR_CANCEL: Cancel sends nothing and the line is back at the old price",
+          d and r1["conf"] and r1["line"] == d["p"] and r["calls"] == [] and not r["conf"] and not r["drag"] and r["line"] == await q("() => window.__sl9") and r["y"] is not None and abs(r["y"] - y_old) < 0.5 and r["layers"] == [], [d, r1, r, y_old])
+    # DR_SMALL: a 5 px move is a tap
+    d = await q("() => (" + DR_DRAG + ")(5)"); await asyncio.sleep(0.4)
+    r = await q(DR_STATE)
+    check("DR_SMALL: a 5 px move asks nothing and sends nothing", d and d["moved"] is not None and d["moved"] != await q("() => window.__sl9") and not r["conf"] and r["calls"] == [] and not r["drag"] and r["line"] == await q("() => window.__sl9"), [d, r])
+    # PH_DRAG_TAB: a tab while it asks
+    d = await q("() => (" + DR_DRAG + ")(40)"); await asyncio.sleep(0.3)
+    r1 = await q(DR_STATE)
+    await q("() => phTab('trade')"); await asyncio.sleep(0.6)
+    r = await q("() => { " + VIS + " return [vis(document.getElementById('phConf')), PH.conf, !!TW.drag, window.__calls.slice(), PH.tab, document.body.classList.contains('phchart'), PH.layers.map(l => l.name)]; }")
+    check("PH_DRAG_TAB: the Trade tab while the check shows closes it and sends nothing", d and r1["conf"] and r == [False, None, False, [], "trade", False, []], [d, r1, r])
+    # DR_WORDS: a target asks with the profit at target; a pending order's entry only with its price
+    await q("() => { phTab('watch'); phChartOpen('CT:US30'); }"); await asyncio.sleep(1.5); await q(DR_SET)
+    r = await q("""() => { const P = chVis()[0], b = P.bk.find(b => b.key === 'pos:77:tp'), x = b.pr[0] + 6; trLineDown(P, { x, y: b.y }); trLineMove(P, { x, y: b.y - 40 }); trLineUp();
+      const t = document.querySelector('#phConf .phctext').textContent, it = b.l.it, m = trValueAt(it.x, true, +it.ref.price, cttRound(TW.drag.p, 1), 100); phConfirmEnd(false);
+      const o = CTT.orders[0], x2 = cttSym('CT:XAUUSD') || { symbolId: 41, symbolName: 'XAUUSD' }; phDragCheck({ p: 4335.256, l: { role: 'entry', it: { kind: 'ord', ref: o, buy: false, x: x2, dg: 2, px: 4331, ot: 2 } } });
+      const t2 = document.querySelector('#phConf .phctext').textContent; phConfirmEnd(false); return [t, trMoney(m.v, m.ccy), t2, window.__calls.length]; }""")
+    await asyncio.sleep(0.3)
+    check("DR_WORDS: 'Move target to <price>? Profit at target <money>' and 'Move order to <price>?', and Cancel sends nothing",
+          r[0].startswith("Move target to ") and r[0].endswith(f"? Profit at target {r[1]}") and r[2] == "Move order to 4,335.26?" and r[3] == 0 and not await q("() => !!TW.drag"), r)
+    # DR_GONE: the position closes while the check shows: Move sends nothing
+    d = await q("() => (" + DR_DRAG + ")(40)"); await asyncio.sleep(0.3)
+    r1 = await q("() => { window.__p77 = CTT.positions.find(p => p.positionId === 77); CTT.positions = CTT.positions.filter(p => p !== window.__p77); return !!document.querySelector('#phConf:not([hidden])'); }")
+    if r1: await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(0.5)
+    r = await q("() => { const n = window.__calls.length, dr = !!TW.drag; CTT.positions = [window.__p77, ...CTT.positions]; return [n, dr]; }")
+    check("DR_GONE: the position closed while it asked: Move sends nothing", d and r1 and r == [0, False], [d, r1, r])
+    calls = await q("() => window.__seen7")
+    check("DR_ONLY: the only trading call this part sent was the one Move (2110)", calls[0] == [2110] and calls[1] == [], calls)
+    await q("""() => { const o = window.__t7; CTT.state = o.state; CTT.acct = o.acct; CTT.info = o.info; CTT.positions = o.pos; CTT.orders = o.ord; CTT.pnl = o.pnl; CTT.specs = o.specs; CTT.spots = o.spots; CTT.byId = o.byId; CTT.live = o.live;
+      window.cttReq = o.req; window.cttRefresh = o.ref; window.mxtReq = o.mreq; window.mxtRefresh = o.mref; MXT.positions = o.mxp; MXT.orders = o.mxo; localStorage.removeItem('finder-mexc-trade'); phTab('watch'); }""")
+    # DR_DESKTOP: a 1400 px context: the drop sends 2110 straight away, as today
+    b, ctx, dp, dq, derrs = await phone_page(None, pg.context.browser, {"viewport": {"width": 1400, "height": 900}})
+    await dp.bring_to_front(); await dp.wait_for_function("() => CT.state === 'ready'", timeout=30000)
+    await dq(TR_FAKE.replace("PH.tr.seg = 'pos'; phTab('trade'); phTab('trade');", ""))
+    await dq("() => { CTT.symbols = Object.assign({}, CTT.symbols, { [ctNorm('US30')]: { symbolId: 42, symbolName: 'US30' } }); openInCharts('CT:US30'); }"); await asyncio.sleep(2.5)
+    r0 = await dq(DR_SET)
+    d = await dq("() => (" + DR_DRAG + ")(40)"); await asyncio.sleep(0.6)
+    r = await dq("() => [PH.on, !!document.querySelector('#phConf:not([hidden])'), window.__calls.slice(), !!TW.drag]")
+    check("DR_DESKTOP: on a 1400 px screen the drop sends one 2110 with the new stop and asks nothing",
+          r0 and "pos:77:sl" in r0[1] and d and r[0] is False and r[1] is False and len(r[2]) == 1 and r[2][0][0] == 2110 and r[2][0][1]["stopLoss"] == d["want"] and not r[3], [r0, d, r])
+    if derrs: check("DR_DESKTOP: no page errors", False, derrs[:3])
+    await ctx.close()
 
-async def phone_page(pw, b=None):
-    """A page on an iPhone 13 with the mocks every suite uses; returns (browser, ctx, page, q). Later parts reuse it."""
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9}
+
+async def phone_page(pw, b=None, opts=None):
+    """A page on an iPhone 13 (opts: other context options, e.g. a desktop viewport) with the mocks every suite uses; returns (browser, ctx, page, q, errors). Later parts reuse it."""
     b = b or await pw.chromium.launch()
-    ctx = await b.new_context(**pw.devices["iPhone 13"], color_scheme="dark")
+    ctx = await b.new_context(**(opts or pw.devices["iPhone 13"]), color_scheme="dark")
     await setup(ctx); await setup_mexc(ctx); await setup_extra(ctx); await setup_fund(ctx)
     pg = await ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     await pg.route_web_socket("wss://fstream.binance.com/stream", lambda ws: None)

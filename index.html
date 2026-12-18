@@ -13481,15 +13481,25 @@ function trHover(P, m) {                         // the hovered line shows its �
   if (k !== cur || (!k && TW.hover)) { TW.hover = k ? { P, key: k } : null; chDirty = true; } return h;
 }
 function trLineDown(P, m) {
+  if (TW.drag && TW.drag.ask) return true;                 // phones: a line is waiting on its check
   const h = trLineHit(P, m); if (!h || h.on === "hover") return false;
   if (h.on === "x") { trLineX(h.b.l); return true; }
-  TW.drag = { P, key: h.b.key, p: h.b.l.p, p0: h.b.l.p, l: h.b.l }; chDirty = true; return true;
+  TW.drag = { P, key: h.b.key, p: h.b.l.p, p0: h.b.l.p, l: h.b.l }; if (typeof phOn === "function" && phOn()) TW.drag.y0 = m.y;   // phones: where the finger went down (trLineUp)
+  chDirty = true; return true;
 }
-function trLineMove(P, m) { const pt = chPt(P, m.x, m.y, false); if (!pt || !TW.drag || TW.drag.busy) return; const dg = TW.drag.l.it.dg || 5; TW.drag.p = +(+pt.p).toFixed(dg); chDirty = true; }
+function trLineMove(P, m) { if (TW.drag && TW.drag.ask) return; if (TW.drag && TW.drag.y0 != null) TW.drag.y = m.y;   // phones: frozen while it asks
+  const pt = chPt(P, m.x, m.y, false); if (!pt || !TW.drag || TW.drag.busy) return; const dg = TW.drag.l.it.dg || 5; TW.drag.p = +(+pt.p).toFixed(dg); chDirty = true; }
 async function trLineUp() {
-  const d = TW.drag; if (!d || d.busy) return; const l = d.l, it = l.it;
+  const d = TW.drag; if (!d || d.busy || d.ask) return; const l = d.l; let it = l.it;
   if (it.kind === "qt") { if (d.p !== d.p0) qtDrop(l.role, d.p); TW.drag = null; chDirty = true; return; }   // the quick trade's own lines: nothing is sent
   if (Math.abs(d.p - d.p0) < 10 ** -(it.dg || 5) / 2) { TW.drag = null; chDirty = true; return; }   // a click, not a drag
+  if (d.y0 != null && typeof phOn === "function" && phOn()) {   // phones: a finger that moved under 8 px is a tap; a drag asks first and sends exactly the price it asked about
+    if (Math.abs((d.y ?? d.y0) - d.y0) < 8) { TW.drag = null; chDirty = true; return; }
+    d.ask = true; chDirty = true; const ref = await phDragCheck(d); d.ask = false;
+    if (TW.drag !== d) return;
+    if (!ref) { TW.drag = null; chDirty = true; return; }   // Cancel, a tab, Back, or the trade or account went meanwhile: nothing is sent
+    it = { ...it, ref };                                     // the trade as it is now (its other level kept as it stands)
+  }
   d.busy = true; chDirty = true;
   try {
     const id = CTT.acct.ctidTraderAccountId, R = v => v ? cttRound(+v, it.dg) : undefined;
@@ -17905,6 +17915,18 @@ function phConfirmEnd(v) {
   const s = $("phConf"), ae = document.activeElement; if (s) s.hidden = true; phLayerOff("confirm");
   if (c.back && c.back.isConnected && (!ae || ae === document.body || (s && s.contains(ae)))) try { c.back.focus({ preventScroll: true }); } catch (e) {}
   c.res(!!v);
+}
+/* a dragged trade line (trLineUp): ask before a stop, target or pending order moves. → the trade as it is now on Move; null on Cancel, or when it or the account went meanwhile */
+async function phDragCheck(d) {
+  const l = d.l, it = l.it, dg = it.dg || 5, px = cttRound(d.p, dg), at = phPxFmt(px, dg), acct = phCtId(), pos = it.kind === "pos", id = pos ? it.ref.positionId : it.ref.orderId;
+  const role = pos && l.role === "entry" ? trEntryRole(it, d.p) : l.role, en = pos ? +it.ref.price : it.px, vol = it.ref.tradeData && +it.ref.tradeData.volume;
+  const m = role !== "entry" && it.x && en > 0 && vol ? trValueAt(it.x, it.buy, en, px, vol) : null, money = m && isFinite(m.v);   // the same sum as the line's own tag (trLevelParts)
+  const text = role === "entry" ? `Move order to ${at}?`
+    : role === "sl" ? `Move stop to ${at}?` + (!money ? "" : m.v <= 0 ? ` Risk becomes ${trMoney(-m.v, m.ccy)}` : ` Risk becomes none: it locks in ${trMoney(m.v, m.ccy)}`)
+    : `Move target to ${at}?` + (money ? ` Profit at target ${trMoney(m.v, m.ccy)}` : "");
+  if (!await phConfirm(text, "Move", { key: it.kind + ":" + id })) return null;
+  if (CTT.state !== "ready" || phCtId() !== acct) return null;
+  return (pos ? CTT.positions.find(p => +p.positionId === +id) : CTT.orders.find(o => +o.orderId === +id)) || null;
 }
 /* position details: P&L and R, the grid, a line on today's forecast, Edit stop & target, Move stop to entry, Close half, Open chart, Close position */
 function phHalf(r) {                                   // → { vol, lots } or { why }: half the volume, rounded down to the symbol's step

@@ -17925,8 +17925,10 @@ async function phDragCheck(d) {
     : role === "sl" ? `Move stop to ${at}?` + (!money ? "" : m.v <= 0 ? ` Risk becomes ${trMoney(-m.v, m.ccy)}` : ` Risk becomes none: it locks in ${trMoney(m.v, m.ccy)}`)
     : `Move target to ${at}?` + (money ? ` Profit at target ${trMoney(m.v, m.ccy)}` : "");
   if (!await phConfirm(text, "Move", { key: it.kind + ":" + id })) return null;
-  if (CTT.state !== "ready" || phCtId() !== acct) return null;
-  return (pos ? CTT.positions.find(p => +p.positionId === +id) : CTT.orders.find(o => +o.orderId === +id)) || null;
+  const no = why => { toast(`Not changed: ${why}`); return null; };   // you said Move, so say why nothing was sent
+  if (CTT.state !== "ready") return no("lost the connection to your broker.");
+  if (phCtId() !== acct) return no("the trading account changed.");
+  return (pos ? CTT.positions.find(p => +p.positionId === +id) : CTT.orders.find(o => +o.orderId === +id)) || no(pos ? "the trade has closed." : "the order is gone.");
 }
 /* position details: P&L and R, the grid, a line on today's forecast, Edit stop & target, Move stop to entry, Close half, Open chart, Close position */
 function phHalf(r) {                                   // → { vol, lots } or { why }: half the volume, rounded down to the symbol's step

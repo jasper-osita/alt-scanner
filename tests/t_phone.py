@@ -243,6 +243,12 @@ async def part3(pg, q):
     await pg.tap("#phAcct"); await asyncio.sleep(0.3)
     r2 = await q("() => PH.tab")
     check("WL_ACCT: the account chip shows the account and goes to Trade", r and r[0] == "BUTTON" and r[1] >= 44 and r[2] and r2 == "trade", [r, r2])
+    r = await q("""() => { const o = { info: CTT.info, pos: CTT.positions, pnl: CTT.pnl };
+      CTT.info = { balance: 10374.5, md: 2, ccy: 'USD', at: Date.now() }; CTT.positions = [{ positionId: 1, tradeData: { symbolId: 9041, tradeSide: 1, volume: 10 } }]; CTT.pnl = { 1: 72.5 }; phTab('watch'); phTab('watch');
+      const h = document.querySelector('#phScreen .phwlhead h1'), a = document.getElementById('phAcct'), s = document.getElementById('phWlFind'), hr = h.getBoundingClientRect(), ar = a.getBoundingClientRect(), sr = s.getBoundingClientRect();
+      const out = [h.scrollWidth <= h.clientWidth, hr.right <= ar.left, ar.right <= sr.left, [...a.querySelectorAll('span')].every(x => x.scrollWidth <= x.clientWidth), a.innerText.replace(/\\s+/g, ' ').trim()];
+      CTT.info = o.info; CTT.positions = o.pos; CTT.pnl = o.pnl; phTab('watch'); return out; }""")
+    check("WL_HEAD_FIT: at 390 px the title, account chip (equity and open P&L, both whole) and search sit side by side, nothing covered", r[:4] == [True, True, True, True] and "10,447.00" in r[4] and "+72.50" in r[4], r)
     await q("""() => { const o = window.__ct0; CTT.state = o.state; window.cttSym = o.cttSym; CTT.spots = o.spots; CTT.specs = o.specs; CTT.acct = o.acct; window.phOrder = o.phOrder; CHW = o.chw; phTab('watch'); }""")
 
 async def part4(pg, q):

@@ -1053,11 +1053,12 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
   body.phone.phchart #ncToasts{z-index:86;bottom:calc(var(--phchb) + 8px)}
   body.phone.phchart .phch{display:block}
   .phchx{position:fixed;right:8px;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:87;background:color-mix(in srgb,var(--panel) 92%,transparent)}
-  .phstrip{position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 120px);max-height:calc(100vh - env(safe-area-inset-top,0px) - 128px - var(--phchb));z-index:87;display:flex;flex-direction:column;align-items:center;overflow-y:auto;scrollbar-width:none;padding:4px 0;border-radius:14px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line)}
+  .phstrip{position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 120px);max-height:calc(100vh - env(safe-area-inset-top,0px) - 128px - var(--phchb));max-height:calc(100dvh - env(safe-area-inset-top,0px) - 128px - var(--phchb));z-index:87;display:flex;flex-direction:column;align-items:center;overflow-y:auto;scrollbar-width:none;padding:4px 0;border-radius:14px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line)}
   body.phone.phchart #phStrip .chfavbar:not([hidden]){display:flex!important;flex-direction:column;gap:0;padding:0;border:0}
   body.phone.phchart #phStrip .chfavbar button{width:44px;height:44px;border-radius:12px}
   .phstripshow{display:none;position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 120px);z-index:87;background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line)}
   body.phstripoff .phstrip{display:none}body.phone.phchart.phstripoff .phstripshow{display:grid}
+  #phSheet [data-tf],#phSheet [data-tool]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}   /* held 500 ms to star: no callout or text selection */
   .phchbar{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:87;display:flex;gap:10px}
   .phchpill{flex:none;display:flex;align-items:center;gap:2px;padding:6px;border-radius:30px;background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.4)}
   .phchpill.phchl{flex:1 1 auto;min-width:0}
@@ -2713,10 +2714,11 @@ function pxSplit(s) {                              // a price for the phone's pr
 function phOrderLevels(o) {                        // the order page's stop and target from the day forecast (null without one)
   if (!o || o.open == null || !isFinite(o.open) || !o.move || !isFinite(o.move) || o.move <= 0) return null;
   const buy = o.side === "buy", d = buy ? 1 : -1, ent = buy ? o.ask : o.bid, op = o.open, M = o.move;
-  const sl = d * (ent - op) > 0 ? op : op - d * M / 2;
+  let sl = d * (ent - op) > 0 ? op : op - d * M / 2;
+  if (!(d * (ent - sl) > 0)) sl = [1, 1.5].map(k => op - d * k * M).find(p => d * (ent - p) > 0) ?? null;   // price already past halfway on the losing side: the next line beyond it (edge, stretch), else none
   let tp = null, tpName = null;
   [["halfway", 0.5], ["edge", 1], ["stretch", 1.5]].some(([nm, k]) => { const p = op + d * k * M; if (d * (p - ent) >= 0.3 * M) { tp = p; tpName = nm; return true; } return false; });
-  const risk = Math.abs(ent - sl);
+  const risk = sl != null ? Math.abs(ent - sl) : 0;
   return { sl, tp, tpName, rr: tp != null && risk > 0 ? Math.abs(tp - ent) / risk : null };
 }
 async function analyse(c, maFn) {
@@ -13450,7 +13452,7 @@ function trChartLines(P, g, W, H, axis) {
     const armed = TW.arm && TW.arm.key === l.key && TW.arm.until > Date.now(), hov = l.show || armed || (TW.hover && TW.hover.P === P && TW.hover.key === l.key);
     g.strokeStyle = chHexA(l.col, 0.85); g.lineWidth = 1; g.setLineDash(l.dash === 2 ? [5, 4] : l.dash ? [2, 3] : []); g.beginPath(); g.moveTo(0, yy); g.lineTo(W, yy); g.stroke(); g.setLineDash([]);
     const x0 = l.it && l.it.kind === "qt" ? Math.round(W * 0.5) : 26, w = trPill(g, l, x0, y, hov); let xb = null;   // quick-trade tags sit mid-chart, clear of the quick trade box
-    if (l.x && S.trX && hov && l.key !== "ghost") {                  // the × shows when you hover the line (cTrader style)
+    if (l.x && S.trX && hov && l.key !== "ghost" && !(typeof phOn === "function" && phOn())) {   // the × shows when you hover the line (cTrader style); phones close through the Trade tab's checked flow
       const t = armed ? (l.role === "entry" ? (l.it.kind === "pos" || l.it.kind === "mxp" ? "Close?" : "Cancel?") : `Remove ${l.role.toUpperCase()}?`) : "×"; g.font = "11px " + chFont();
       const bw = armed ? g.measureText(t).width + 12 : 18; xb = [x0 + w + 4, x0 + w + 4 + bw];
       trRound(g, xb[0] + .5, Math.round(y - 9) + .5, bw - 1, 18, 3); g.fillStyle = "#f23645"; g.fill();
@@ -13498,10 +13500,12 @@ async function trLineUp() {
   if (Math.abs(d.p - d.p0) < 10 ** -(it.dg || 5) / 2) { TW.drag = null; chDirty = true; return; }   // a click, not a drag
   if (d.y0 != null && typeof phOn === "function" && phOn()) {   // phones: a finger that moved under 8 px is a tap; a drag asks first and sends exactly the price it asked about
     if (Math.abs((d.y ?? d.y0) - d.y0) < 8) { TW.drag = null; chDirty = true; return; }
-    d.ask = true; chDirty = true; const ref = await phDragCheck(d); d.ask = false;
+    d.ask = true; chDirty = true; let ref = null;
+    try { ref = await phDragCheck(d); } catch (e) { console.error(e); ref = null; } finally { d.ask = false; }   // a throw in the check must not leave the chart waiting on it
     if (TW.drag !== d) return;
     if (!ref) { TW.drag = null; chDirty = true; return; }   // Cancel, a tab, Back, or the trade or account went meanwhile: nothing is sent
     it = { ...it, ref };                                     // the trade as it is now (its other level kept as it stands)
+    if (it.kind === "ord") { const ot = +ref.orderType; it.ot = ot; it.px = +(ot === 3 || ot === 6 ? ref.stopPrice || ref.limitPrice : ref.limitPrice || ref.stopPrice) || it.px; }   // its entry as it is now (trChartOrders' own sum): an entry moved elsewhere isn't sent back
   }
   d.busy = true; chDirty = true;
   try {
@@ -13723,8 +13727,9 @@ async function trCloseIt(kind, r) {              // shared by the chart's × and
     await mxtReq("POST", "/api/v1/private/order/create", { symbol: r.symbol, price: q.bid || 0, vol: +r.holdVol, side: long ? 4 : 2, type: 5, openType: +r.openType || 1, positionId: +r.positionId }); trLog(`MEXC: close ${r.symbol} sent`); setTimeout(() => mxtRefresh().then(() => { chDirty = true; }), 800); }
   else if (kind === "mxo") { await mxtReq("POST", "/api/v1/private/order/cancel", [String(r.orderId)]); trLog("MEXC: order cancelled"); setTimeout(() => mxtRefresh().then(() => { chDirty = true; }), 800); }
 }
+function chOnScreen() { return page === "charts" && !(typeof PH !== "undefined" && PH.on && !PH.chart); }   // phones: the Charts page stays "charts" under a tab's own screen after ⌄
 setInterval(() => {                              // keep the lines, P&L and the trade watch fresh while you're on Charts
-  if (page !== "charts" || document.visibilityState !== "visible" || TW.drag) return; const open = TWS().open && chCS().trWatch;
+  if (!chOnScreen() || document.visibilityState !== "visible" || TW.drag) return; const open = TWS().open && chCS().trWatch;
   if (CTT.state === "ready" && (trVenue(CH.sym) === "ct" || open)) cttRefresh();
   if (mxtOn() && (!String(CH.sym || "").startsWith("CT:") || open)) mxtRefresh().then(() => { chDirty = true; }, () => {});
 }, 5000);
@@ -13881,7 +13886,7 @@ function twShow(r, tab) {                        // a row clicked: the chart jum
     stop: null, target: null, pnl: hist ? r.net : null, r: null, reason: "Closed", open: !hist }] };
   chStudyGo();
 }
-setInterval(() => { if (page !== "charts" || document.visibilityState !== "visible") return; const el = twMount(), a = document.activeElement; if (el && !(TW.arm && TW.arm.until > Date.now()) && !(a && el.contains(a) && a.closest(".trwtabs, #twBody"))) twRender(); }, 1000);   // focus on a button it doesn't rebuild (hide/show, Columns, Reload) no longer freezes the P&L
+setInterval(() => { if (!chOnScreen() || document.visibilityState !== "visible") return; const el = twMount(), a = document.activeElement; if (el && !(TW.arm && TW.arm.until > Date.now()) && !(a && el.contains(a) && a.closest(".trwtabs, #twBody"))) twRender(); }, 1000);   // focus on a button it doesn't rebuild (hide/show, Columns, Reload) no longer freezes the P&L
 function trPosAcct(d) {                         // for the settings box: where the account size comes from right now
   const c = TPS.get(d.id) || {}, v = c.val;
   return v ? `${fmtNum(v.bal)} ${v.bccy} · ${v.src === "manual" ? "typed" : v.src}` : c.err ? `Not synced: ${c.err}` : "Reading your account…";
@@ -16910,6 +16915,7 @@ const PH_BUILTINS = [                                  // overlays the app alrea
   [() => !!$("chModBg"), () => ($("chModBg")._onCancel || chModalClose)()],
   [() => phShown("chPick"), () => chPickClose()],
   [() => phShown("chSitPop"), () => { $("chSitPop").hidden = true; }],
+  [() => { const d = $("fbDlg"); return !!(d && d.open && !FB.closing); }, () => fbClose()],   // a market brief (a modal <dialog>: over the bell drawer and the page), however it opened
   [() => phNcOpen(), () => ncShow(false)],
   [() => document.body.classList.contains("mnavopen"), () => mNav(false)],
   [() => document.body.classList.contains("pillsopen"), () => pillsOpen(false)]];
@@ -17020,6 +17026,7 @@ function phSync() {                                    // enter or leave phone m
   TB.keepDlg = $("dlg").open && !CHDLG.on;              // Connect cTrader or Log in stays open, with what you typed (a coin's chart dialog still closes)
   try { tbActivate(PH.desk === "home" || tbFind(PH.desk) ? PH.desk : TB.active); } finally { TB.keepDlg = false; }   // the desktop as you left it
   phChRelayout();                                      // the desktop's own layout again (a chart tab already on screen isn't redrawn by tbActivate)
+  phChWake();                                          // a chart closed with ⌄ slept under the tab: the desktop shows it again
 }
 $("phBar").addEventListener("click", e => { const b = e.target.closest("[data-phtab]"); if (b) phTab(b.dataset.phtab); });
 $("phBack").onclick = () => phBack();
@@ -17141,9 +17148,8 @@ function phWlAct(sym, k, btn) {
   if (k === "order") { window.phOrder(sym, "buy"); return; }
   if (k === "brief") { const m = dkFbMkOf(sym); if (m) phBrief(m.k, btn); }
 }
-function phBrief(k, btn) {                             // a market's brief (fbOpen), with a Back entry
-  fbOpen(k, btn); const d = $("fbDlg");
-  if (d && d.open) { phLayer("brief", () => fbClose()); if (!d._phw) { d._phw = 1; d.addEventListener("close", () => phLayerOff("brief")); } }
+function phBrief(k, btn) {                             // a market's brief (fbOpen); its Back entry is #fbDlg's in PH_BUILTINS (so a brief opened by page code has one too)
+  fbOpen(k, btn); phHistSync();
 }
 PH_BIND.watch = el => {
   $("phBell").onclick = () => { if (typeof ncClearToasts === "function") ncClearToasts(); ncShow(true); };
@@ -17255,7 +17261,7 @@ function phMktsHTML() {
     const r = typeof fRow === "function" ? fRow(names) : null, q = r ? chQuote(r.symbol) : null, px = q ? q.price : r ? r.price : null, pc = q && q.chg != null ? q.chg : r ? r.chg24h : null;
     const cls = pc == null ? "" : pc >= 0 ? "up" : "dn";
     return `<button class="phmk ${cls}" data-sym="${phEsc(r ? r.symbol : "")}"${r ? ` aria-label="${phEsc(label)}: open the chart"` : " disabled"}><span class="phmkn">${phEsc(label)}</span>
-      <span class="phmkp">${px != null ? chFmt(px) : "—"}</span><span class="phmkc">${pc == null ? "Waiting for prices" : `${pc >= 0 ? "+" : "−"}${Math.abs(pc).toFixed(2)}% today`}</span>${phSpark(r && r.c1 ? r.c1.c.slice(-24) : null)}</button>`;
+      <span class="phmkp">${px != null ? chFmt(px) : "—"}</span><span class="phmkc">${pc == null ? "Waiting for prices" : `${pc >= 0 ? "+" : "−"}${Math.abs(pc).toFixed(2)}% 24h`}</span>${phSpark(r && r.c1 ? r.c1.c.slice(-24) : null)}</button>`;
   }).join("");
 }
 function phReadHTML() {                                // Today's read: the first 3 of Fundamentals' cards (lean and the top reason)
@@ -17401,7 +17407,7 @@ PH_TICK.menu = () => {
    desktop's layout and leaving phone mode shows it again (phChRelayout). The watchlist column, the drawing toolbar and the toolbar row are hidden by CSS
    (the row keeps the sit-out, forecast and day chips); the favorites bar (#chFavBar, data-ftool → chPickTool) moves into the left strip #phStrip while the
    chart is open (phStripPlace/phStripPark), hidden with finder-ph strip. #phChBar: sym / tf / draw / hub call phSheet(kind) when it exists, trade calls
-   window.phOrder(CH.sym, "buy"). The mini chart #phMini (phMiniSync, every 2 s) shows the chart's market, price, % today and the pane's last 32 closes. ---- */
+   window.phOrder(CH.sym, "buy"). The mini chart #phMini (phMiniSync, every 2 s) shows the chart's market, price, the 24h change and the pane's last 32 closes. ---- */
 PH.strip = phCfg().strip !== false; PH.favHome = null; PH.miniC = null;
 { const t0 = chTree; chTree = function () { return PH.on && !OVC.on && !CHDLG.on ? (CH.max != null ? CH.max : 0) : t0(); }; }   // the overview pages keep their own panes
 const phChSym = () => CHDLG.on && CHDLG.prev ? CHDLG.prev.sym : OVC.on && OVC.prev ? OVC.prev.sym : CH.sym;   // the Charts page's own market, even while another view borrows the chart
@@ -17417,6 +17423,7 @@ function phChartOpen(sym) {                            // the chart, full screen
   document.body.classList.add("phchart"); document.body.classList.toggle("phstripoff", !PH.strip);
   if (CHDLG.on) chDlgEnd();
   phRoute("charts");                                   // the chart tab you used last (the tab router), as on the desktop
+  phChWake();                                          // the router leaves a chart tab that's already "on screen" alone: wake the chart that ⌄ put to sleep
   if (want && CH.sym !== want) { if (chBuilt) chSetSym(want); else { CH.sym = want; CH.symExact = false; chSave(); } }
   phChSync(); phHistPush();
   if (kb) $("phChClose").focus({ preventScroll: true });   // the mini chart had focus (it hides): ⌄ takes it
@@ -17427,9 +17434,14 @@ function phLeaveChart(show = true) {                   // the chart gives way: s
   const c = PH.chart, ae = document.activeElement, kb = !!(ae && ae.closest && ae.closest("#phCh")); PH.chart = null;
   document.body.classList.remove("phchart"); phStripPark();
   if (typeof RP !== "undefined" && RP.on) rpExit();    // bar replay blocks orders: it ends with the chart
+  if (chOn && page === "charts" && !Object.values(PH.stacks).some(st => st.includes("charts"))) { chOn = false; if (typeof liveSync === "function") liveSync(); }   // hidden under the tab: no painting, streams or polls (a page routed next sets its own)
   if (!show || !PH.on) return;
   phShow(); phScrollTo(PH.tab, c.y || 0);
   if (kb) $("phMini").querySelector(".phminim").focus({ preventScroll: true });   // focus was on the chart's buttons (they hide): back to the mini chart
+}
+function phChWake() {                                  // the Charts page shows again (the chart reopens, or the desktop comes back): paint, stream and poll again
+  if (page !== "charts" || !chBuilt || OVC.on || CHDLG.on || chOn) return;
+  chOn = true; chDirty = true; if (typeof liveSync === "function") liveSync();
 }
 function phChartClose() { if (!PH.chart) return; phCloseOverlays(); phLeaveChart(); phHistSync(); }   // the ⌄ button
 function phStripPlace() {                              // the favorites bar into the left strip (it keeps drawing itself: chFavRender)
@@ -17461,12 +17473,12 @@ function phMiniCloses(sym) {                           // the last 32 closes: th
   const m = typeof TB !== "undefined" && TB.mem ? TB.mem.get(sym + "|" + CH.tfs[CH.max != null ? CH.max : 0]) : null; if (m && m.c.length >= 2) return m.c.slice(-32);
   const r = rowOf(sym); return r && r.c1 && r.c1.c ? r.c1.c.slice(-32) : [];
 }
-function phMiniSync() {                                // the mini chart above the bar: market, live price, % today, a small line
+function phMiniSync() {                                // the mini chart above the bar: market, live price, the 24h change, a small line
   const el = $("phMini"); if (!el || !PH.on || PH.chart) return;
   const sym = phChSym(); if (!sym) return;
   const c = phMiniCloses(sym), q = chQuote(sym), last = c.length ? c[c.length - 1] : null, px = q && q.price != null ? q.price : last, pc = q && q.chg != null ? q.chg : null;
   const sig = [sym, px, pc, c.length, last, c[0]].join("|"); if (el._sig === sig) return; el._sig = sig;
-  const nm = chName(sym), cls = pc == null ? "" : pc >= 0 ? "up" : "dn", pcT = pc == null ? "" : `${pc >= 0 ? "+" : "−"}${Math.abs(pc).toFixed(2)}% today`;
+  const nm = chName(sym), cls = pc == null ? "" : pc >= 0 ? "up" : "dn", pcT = pc == null ? "" : `${pc >= 0 ? "+" : "−"}${Math.abs(pc).toFixed(2)}% 24h`;
   if (el.dataset.sym !== sym) { el.dataset.sym = sym; let ic = ""; try { ic = pkIcon(sym); } catch (e) {} el.querySelector(".phmico").innerHTML = ic; }
   el.querySelector(".phmn").textContent = `${nm} ${px != null ? chFmt(px) : "—"}`;
   const pe = el.querySelector(".phmc"); pe.textContent = pcT; pe.className = "phmc " + cls;
@@ -17623,12 +17635,17 @@ function phHubState(k) {                               // [state text, on (a swi
 function phShHubHTML() {
   const sym = CH.sym, ct = sym && sym.startsWith("CT:"), mode = ct && CTT.state === "ready" ? (CTT.live ? "live" : "demo") : "";
   const trade = `<button class="phstrade" data-hub="order">${phIc("M4 15l5-5 4 4 7-7M4 20l5-5 4 4 7-7", 24)}Trade on ${phEsc(ct ? CT.broker || "your broker" : "MEXC")}${mode ? ` (${mode})` : ""}</button>`;
-  return trade + PH_HUB.map(([t, L]) => `<div class="phssec">${t}</div><div class="phhub">${L.map(([k, l, d]) => { const [st, on, off] = phHubState(k);
+  return trade + PH_HUB.map(([t, L]) =>   // (Journal this trade only logged in: the journal is private)
+    `<div class="phssec">${t}</div><div class="phhub">${L.filter(([k]) => k !== "jn" || authOn()).map(([k, l, d]) => { const [st, on, off] = phHubState(k);
     return `<button class="phtool" data-hub="${k}"${on != null ? ` role="switch" aria-checked="${on}"` : ""}${off ? " disabled" : ""}>${phIc(d, 24)}<span class="phtl">${l}</span>${st ? `<span class="phst8${on ? " on" : ""}">${st}</span>` : ""}</button>`; }).join("")}</div>`).join("");
 }
 function phShObj() {                                   // the chart's object tree (chSideRender), in the sheet
   const el = $("phShObj"); if (!el) return; const s0 = CH.side; CH.side = "obj"; el.dataset.sig = "";
   try { chSideRender(el); } finally { CH.side = s0; }
+}
+function phJnTradeOf(sym) {                             // the journal id of your latest open trade on this market, when the journal has it (else null)
+  try { const L = jnPositions().filter(p => { const raw = p.venue === "ct" ? "CT:" + p.sym : p.sym; return ((typeof ctEquiv === "function" && ctEquiv(raw)) || raw) === sym && (JN.open[p.id] || JN.trades[p.id]); });
+    L.sort((a, z) => z.opened - a.opened); return L.length ? L[0].id : null; } catch (e) { return null; }
 }
 function phHubDo(k, btn) {
   const anchor = document.querySelector('#phChBar [data-ph="hub"]'), sym = CH.sym;
@@ -17637,7 +17654,7 @@ function phHubDo(k, btn) {
   if (k === "sb") { PH.sbOn = !PH.sbOn; phSave(); phSbSync(); phShBody(); return; }
   if (k === "obj") { PH.sh.view = "obj"; phShDraw(true); return; }
   if (k === "news") return phOpen("fund");             // a page: phOpen closes the sheet and the chart, on the tab the chart came from
-  if (k === "jn") return phJnOpen("day");
+  if (k === "jn") { if (!authOn()) return; return phJnOpen(phJnTradeOf(sym) || "day"); }   // this market's open trade in the journal, else the daily journal
   phSheetClose();                                      // the rest open a dialog, a menu or a picker over the chart
   if (k === "order") window.phOrder(sym, "buy");
   else if (k === "brief") { const m = dkFbMkOf(sym); if (m) phBrief(m.k, null); }
@@ -17697,7 +17714,7 @@ setInterval(() => { if (PH.on && PH.sheet === "sym" && document.visibilityState 
    Move stop to entry and Close half are greyed out on MEXC trades. Logged out nothing opens or asks.
    PH.tr: seg (pos | ord | hist), swiped (the row showing Edit / Close), det (the details sheet's row), edit (its form open), drag (a swipe under way),
    refAt (last refresh of positions), acctHome (where #chAcctPop lives while the account sheet borrows it). ---- */
-PH.tr = { seg: "pos", swiped: null, det: null, edit: false, drag: false, refAt: 0, acctHome: null, back: null, busy: {} };   // busy: trade key → a call on its way
+PH.tr = { seg: "pos", swiped: null, det: null, edit: false, drag: false, refAt: 0, acctHome: null, back: null, busy: {}, wait: 15e3 };   // busy: trade key → a call on its way; wait: how long a MEXC call may hold it
 PH.conf = null;                                        // the open check: { res, key (the row it's about), ct, acct (the cTrader account it was asked on), back (focus) }
 const PH_SW = 152;                                     // how far a swiped row slides: Edit and Close, 76 px each
 const phTrKey = r => r.kind + ":" + r.id;
@@ -17721,8 +17738,13 @@ const phTrBusy = key => !!PH.tr.busy[key];
 const PH_BUSY = "Sending… wait a moment";
 async function phTrRun(key, fn) {                      // one call on a trade: its actions grey out until the call settles and fresh positions land (≤ 8 s), so nothing reads its old volume
   PH.tr.busy[key] = Date.now(); phTrPaint();
-  try { await fn(); } catch (e) { delete PH.tr.busy[key]; phTrPaint(); throw e; }
-  const mx = /^mx/.test(key);
+  const mx = /^mx/.test(key), late = {}; let tm = 0;   // MEXC calls have no time limit of their own (cTrader's cttReq gives up after 20 s)
+  try { const p = Promise.resolve(fn()); if (mx) p.catch(() => {});        // (a late answer or error after the time limit is dropped)
+    if (await (mx ? Promise.race([p, new Promise(r => { tm = setTimeout(() => r(late), PH.tr.wait); })]) : p) === late) {
+      delete PH.tr.busy[key]; phTrPaint(); const say = "No answer from MEXC yet. Check the trade before trying again."; toast(say);
+      const e = new Error(say); e.quiet = true; throw e; } }   // the caller says nothing more (the toast said it)
+  catch (e) { if (!e || !e.quiet) { delete PH.tr.busy[key]; phTrPaint(); } throw e; }
+  finally { clearTimeout(tm); }
   setTimeout(() => Promise.race([Promise.resolve().then(() => mx ? mxtRefresh() : cttRefresh()).catch(() => {}), new Promise(r => setTimeout(r, 8e3))])
     .then(() => { delete PH.tr.busy[key]; phTrPaint(); }), mx ? 800 : 300);
 }
@@ -17852,7 +17874,7 @@ function phTrPaint() {                                 // the screen's live part
     put(n.querySelector(".phtrl2"), p.l2); const l3 = n.querySelector(".phtrl3"); put(l3, p.l3); if (l3) l3.hidden = !p.l3;
     if (p.rr != null) put(n.querySelector(".phtrr"), p.rr);
     if (p.lbl) { const f = n.querySelector(".phtrfront"); if (f.getAttribute("aria-label") !== p.lbl) f.setAttribute("aria-label", p.lbl); }
-    const bz = phTrBusy(phTrKey(r)); n.querySelectorAll("button[data-tra]").forEach(b => { const d = bz || (b.dataset.tra === "edit" && r.kind === "mxp"); if (b.disabled !== d) b.disabled = d; });
+    const bz = phTrBusy(phTrKey(r)); n.querySelectorAll("button[data-tra]").forEach(b => { if (b.dataset.tra === "open") return; const d = bz || (b.dataset.tra === "edit" && r.kind === "mxp"); if (b.disabled !== d) b.disabled = d; });
   });
 }
 function phTrTick() {                                  // every 2 s while the Trade screen shows: reconnect after a drop, fresh positions every 5 s, then paint
@@ -18060,7 +18082,7 @@ async function phTrClose(x) {                          // Close a position (cTra
   if (!ok) return false;
   const r2 = phTrStill(key, acct0); if (!r2) return false;
   try { await phTrRun(key, () => trCloseIt(r2.kind, r2.ref)); }
-  catch (e) { phTrSaid(`Not done: ${e.message}`); trLog(`Couldn't close: ${e.message}`, true); return false; }
+  catch (e) { if (!e.quiet) phTrSaid(`Not done: ${e.message}`); trLog(`Couldn't close: ${e.message}`, true); return false; }
   if (PH.tr.det === key) phDetailClose(); phSwipeSet(null);
   toast(phEsc(pos ? `Closing ${phTrWhat(r2)}.` : `Cancelling the ${nm} order.`)); return true;
 }
@@ -18133,7 +18155,8 @@ async function phCloseAll() {                          // lists every open trade
   const ct = L.some(r => r.kind === "pos"), acct0 = phCtId();
   if (!await phConfirm(`Close all ${L.length} trade${L.length === 1 ? "" : "s"}?\n` + L.map(r => `${phTrWhat(r)} · ${phSgn(r.pnl)}`).join("\n"), `Close all (${L.length})`, { danger: true, ct })) return false;
   let n = 0; const bad = [];
-  for (const r0 of L) { const k = phTrKey(r0), r = phTrFind(k); if (!r || !authOn() || phTrBusy(k)) continue;
+  for (const r0 of L) { const k = phTrKey(r0), r = phTrFind(k); if (!r || !authOn()) continue;
+    if (phTrBusy(k)) { bad.push(`${phTrName(r)}: still sending`); continue; }
     if (r.kind === "pos" && (CTT.state !== "ready" || phCtId() !== acct0)) { bad.push(`${phTrName(r)}: your trading account changed`); continue; }
     try { await phTrRun(k, () => trCloseIt(r.kind, r.ref)); n++; } catch (e) { bad.push(`${phTrName(r)}: ${e.message}`); trLog(`Couldn't close: ${e.message}`, true); } }
   phSwipeSet(null); toast(phEsc(`Closing ${n} trade${n === 1 ? "" : "s"}.${bad.length ? " Not closed: " + bad.join("; ") : ""}`)); return bad.length === 0;
@@ -18247,7 +18270,7 @@ function phOrdFill(clear) {                            // the stop and target fr
   const lv = f && q && q.bid ? phOrderLevels({ side: TR.side, bid: ent || q.bid, ask: ent || q.ask || q.bid, open: f.o, move: f.M }) : null;
   const set = (sl, tp) => { if ($("trSL").value !== sl || $("trTP").value !== tp) { $("trSL").value = sl; $("trTP").value = tp; TR.armed = 0; } };   // new levels: an order armed on the old ones must be asked again
   if (!lv) { if (clear) { set("", ""); o.filled = false; try { trPreview(); } catch (e) {} } return false; }
-  set(phOrdRd(sym, lv.sl), lv.tp != null ? phOrdRd(sym, lv.tp) : "");
+  set(lv.sl != null ? phOrdRd(sym, lv.sl) : "", lv.tp != null ? phOrdRd(sym, lv.tp) : "");
   o.filled = true; o.typed = false; try { trPreview(); } catch (e) {}
   return true;
 }
@@ -18352,6 +18375,7 @@ function phOrdAct(k, b) {
   }
   if (k === "go") {                                    // the one way an order leaves this page: the Trade page's own send
     if (!authOn() || !phOrdCan(sym).ok || (typeof RP !== "undefined" && RP.on) || TR.busy) { phOrdPaint(); return; }
+    if (Date.now() - (o.at || 0) < 600) { phOrdPaint(); return; }             // a tap right after the page opened is the tap that opened it (the chart's trade pill sits over this button)
     const was = TR.armed > Date.now();
     if (was && Date.now() - (o.armAt || 0) < 500) { phOrdPaint(); return; }   // a quick double tap is one tap: the confirm needs a second, deliberate one
     const n = trNum("trSize"); if (n > 0) { const L = Object.entries(phCfg().lots || {}).filter(([s]) => s !== sym).slice(-30); phSave({ lots: Object.fromEntries([...L, [sym, n]]) }); }

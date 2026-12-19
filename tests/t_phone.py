@@ -1088,7 +1088,143 @@ async def part9(pg, q):
     if derrs: check("DR_DESKTOP: no page errors", False, derrs[:3])
     await ctx.close()
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9}
+async def part10(pg, q):
+    print("10) final review fixes: open tap, hidden chart idle, drag check throw and fresh price, MEXC time limit, stop side, 24h, journal entry, close all, brief Back")
+    await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.3)
+    await q("() => { if (typeof ncClearToasts === 'function') ncClearToasts(); ncShow(false); }")
+    await pg.wait_for_function("() => CT.state === 'ready'", timeout=30000)
+    await q(TR_FAKE); await asyncio.sleep(0.3)
+    # F6 (core): the default stop is on the losing side of the entry, or empty
+    r = await q("""() => [phOrderLevels({ side: 'buy', bid: 47878, ask: 47880, open: 47954.6, move: 120 }), phOrderLevels({ side: 'buy', bid: 47698, ask: 47700, open: 47954.6, move: 120 }),
+      phOrderLevels({ side: 'sell', bid: 48030, ask: 48032, open: 47954.6, move: 120 }), phOrderLevels({ side: 'sell', bid: 48300, ask: 48302, open: 47954.6, move: 120 })]""")
+    check("PH_LEVELS_FAR: a buy already below halfway gets the edge as its stop (47834.6), below the stretch none; a sell above halfway the edge above (48074.6), above the stretch none",
+          r[0] and near(r[0]["sl"], 47834.6) and r[1] and r[1]["sl"] is None and r[1]["rr"] is None and r[2] and near(r[2]["sl"], 48074.6) and r[3] and r[3]["sl"] is None, r)
+    # the order page with a buy far below halfway: the stop starts on the losing side, the button isn't greyed out
+    await q("""() => { CTT.symbols = Object.assign({}, CTT.symbols, { [ctNorm('US30')]: { symbolId: 42, symbolName: 'US30' } });
+      CTT.spots[42] = { bid: 47985.8, ask: 47990.2, at: Date.now() };
+      window.__sub = []; window.__trs10 = window.trSubmit; window.trSubmit = () => { window.__sub.push([TR.side, TR.type, $('trSize').value]); return Promise.resolve(); };
+      const mk = dfMk('CT:US30'); window.__mk10 = mk; window.__df10 = DF.by[mk];
+      DF.by[mk] = { mk, key: tdKey(Date.now()), sym: 'CT:US30', o: 47954.6, M: 120, lv: dfLevels(47954.6, 120), at: Date.now(), last: 47988, err: null, name: 'US 30' };
+      window.__tc10 = localStorage.getItem(TR_KEY); localStorage.setItem(TR_KEY, JSON.stringify(Object.assign({}, trCfg(), { confirm: false })));
+      phTab('watch'); trSetSym('CT:US30'); $('trSize').value = '0.50'; return true; }""")
+    await q("() => { CTT.spots[42] = { bid: 47878, ask: 47880, at: Date.now() }; window.phOrder('CT:US30', 'buy'); }"); await asyncio.sleep(0.4)
+    r = await q(OR_STATE)
+    check("OR_FAR: the order page opens with the stop at the edge below the entry (47834.6) and the button usable", near(float(r["sl"] or 0), 47834.6) and r["dis"] is False, r)
+    await q("() => { phOrdClose(); CTT.spots[42] = { bid: 47985.8, ask: 47990.2, at: Date.now() }; }"); await asyncio.sleep(0.3)
+    # F1 OR_OPENTAP: confirm off; a double tap on the chart's trade pill opens the page but sends nothing; a deliberate tap after 700 ms sends once
+    await q("() => phChartOpen('CT:US30')"); await asyncio.sleep(1.2)
+    xy = await q("() => { const r = document.querySelector('#phChBar [data-ph=\"trade\"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+    await pg.touchscreen.tap(xy[0], xy[1]); await asyncio.sleep(0.12); await pg.touchscreen.tap(xy[0], xy[1]); await asyncio.sleep(0.4)
+    r = await q(OR_STATE)
+    under = await q(f"() => {{ const e = document.elementFromPoint({xy[0]}, {xy[1]}); return e ? (e.id || e.className) : null; }}")
+    r1 = await q("() => window.__sub.length")
+    await asyncio.sleep(0.7); await pg.tap("#phOrdGo"); await asyncio.sleep(0.4)
+    r2 = await q("() => window.__sub.length")
+    check("OR_OPENTAP: with confirm off, two taps 120 ms apart on the trade pill (the second lands on the send button) open the page and send nothing; a tap after 700 ms sends once",
+          r["on"] and under == "phOrdGo" and r1 == 0 and r2 == 1, [r["on"], under, r1, r2])
+    await q("() => phOrdClose()"); await asyncio.sleep(0.3)
+    # F2 PH_CHART_IDLE: after ⌄ the hidden chart, the trade watch and the 5 s refresh stop; reopening paints and refreshes again
+    await q("() => { phTab('watch'); phChartOpen('CT:US30'); }"); await asyncio.sleep(1.5)
+    await q("""() => { window.__n10 = { tw: 0, ref: 0, paint: 0 }; const tw = window.twRender, rf = window.cttRefresh, cp = window.chPaint; window.__sp10 = { tw, rf, cp };
+      window.twRender = function () { window.__n10.tw++; return tw.apply(this, arguments); }; window.cttRefresh = function () { window.__n10.ref++; return rf.apply(this, arguments); };
+      window.chPaint = function () { window.__n10.paint++; return cp.apply(this, arguments); }; }""")
+    await asyncio.sleep(1.2)
+    r0 = await q("() => Object.assign({}, window.__n10)")
+    await q("() => phChartClose()"); await asyncio.sleep(0.5)
+    await q("() => { window.__n10 = { tw: 0, ref: 0, paint: 0 }; }"); await asyncio.sleep(6)
+    r = await q("() => [Object.assign({}, window.__n10), chOn, page, !!PH.chart]")
+    check("PH_CHART_IDLE: on the chart it paints and rebuilds the trade watch; after ⌄, 6 s on the Watchlist: no twRender, no cttRefresh, no chart paint", r0["tw"] > 0 and r0["paint"] > 0 and r[0] == {"tw": 0, "ref": 0, "paint": 0} and r[1] is False and r[3] is False, [r0, r])
+    await q("() => { window.__n10 = { tw: 0, ref: 0, paint: 0 }; phChartOpen(); }"); await asyncio.sleep(0.6)
+    ra = await q("() => [Object.assign({}, window.__n10), chOn]")
+    await asyncio.sleep(5.5)
+    r = await q("() => Object.assign({}, window.__n10)")
+    await q("() => { const s = window.__sp10; window.twRender = s.tw; window.cttRefresh = s.rf; window.chPaint = s.cp; }")
+    check("PH_CHART_IDLE: reopened, the chart paints at once and the trade watch and refresh run again", ra[0]["paint"] > 0 and ra[1] is True and r["tw"] > 0 and r["ref"] > 0, [ra, r])
+    # F3 DR_THROW: a throw inside the check leaves no stuck drag; the next press on a line works
+    r = await q(DR_SET)
+    r = await q(r"""async () => { const P = chVis()[0], b = (P.bk || []).find(b => b.key === 'pos:77:sl'); if (!b) return 'no line'; const x = b.pr[0] + 6, y0 = b.y;
+      if (!trLineDown(P, { x, y: y0 })) return 'no drag'; trLineMove(P, { x, y: y0 + 20 }); trLineMove(P, { x, y: y0 + 40 });
+      const tv = window.trValueAt; window.trValueAt = () => { throw new Error('boom'); }; let pr; try { pr = trLineUp(); } finally { window.trValueAt = tv; }
+      const res = await Promise.race([pr.then(() => 'done', e => 'threw: ' + e.message), new Promise(r => setTimeout(() => r('pending'), 600))]);
+      const out = [res, !!TW.drag, window.__calls.slice(), !!document.querySelector('#phConf:not([hidden])')];
+      if (TW.drag) { TW.drag.ask = false; TW.drag = null; }        // (unstick it, for the next checks)
+      return out; }""")
+    await asyncio.sleep(0.5)
+    r2 = await q(r"""() => { const P = chVis()[0], b = (P.bk || []).find(b => b.key === 'pos:77:sl'); if (!b) return 'no line'; const ok = trLineDown(P, { x: b.pr[0] + 6, y: b.y }); const dr = !!TW.drag; TW.drag = null; chDirty = true; return [ok, dr]; }""")
+    check("DR_THROW: a throw in the check sends nothing and leaves no drag; a fresh press on the line starts a drag again", r == ["done", False, [], False] and r2 == [True, True], [r, r2])
+    # F4 DR_PXFRESH: a pending limit's stop dragged; the order's price changes on another device while it asks; Move sends the new price
+    await q(r"""async () => { window.__p10 = CTT.positions; CTT.positions = []; const P = chVis()[0], h = chPlotH(P), off = Math.min(120, h / 6), at = y => +(+chPt(P, 100, y, false).p).toFixed(1);
+      const o = { orderId: 601, orderType: 2, limitPrice: at(h / 2 + off / 2), stopLoss: at(h / 2 + off), tradeData: { symbolId: 42, tradeSide: 1, volume: 50, openTimestamp: Date.now() - 600e3 } };
+      window.__o10 = o; CTT.orders = [o, ...window.__t7.ord.filter(x => x.orderId !== 601)]; window.__calls = []; chDirty = true; }""")
+    await asyncio.sleep(0.6)
+    d = await q(r"""() => { const P = chVis()[0], b = (P.bk || []).find(b => b.key === 'ord:601:sl'); if (!b) return null; const x = b.pr[0] + 6, y0 = b.y;
+      if (!trLineDown(P, { x, y: y0 })) return 'no drag'; trLineMove(P, { x, y: y0 + 20 }); trLineMove(P, { x, y: y0 + 40 }); window.__up10 = trLineUp(); return { want: cttRound(TW.drag ? TW.drag.p : 0, 1), lim: window.__o10.limitPrice }; }""")
+    await asyncio.sleep(0.3)
+    r1 = await q("() => { const o = window.__o10, nw = +(o.limitPrice - 1).toFixed(1); CTT.orders = CTT.orders.map(x => x.orderId === 601 ? Object.assign({}, x, { limitPrice: nw }) : x); return [nw, !!document.querySelector('#phConf:not([hidden])')]; }")
+    if r1[1]: await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(0.5)
+    r = await q("() => window.__calls.filter(c => c[0] === 2109)")
+    await q("() => { CTT.positions = window.__p10; CTT.orders = window.__t7.ord; TW.drag = null; chDirty = true; }")
+    check("DR_PXFRESH: the order moved to a new price while the check showed: Move sends one 2109 with the new limit price and the asked stop",
+          isinstance(d, dict) and r1[1] and len(r) == 1 and r[0][1]["limitPrice"] == r1[0] and r[0][1]["stopLoss"] == d["want"], [d, r1, r])
+    # F8 JN_HUB: logged out, the chart menu has no Journal this trade; logged in it opens this market's open trade in the journal, else the daily journal
+    await q("() => { window.__phAuth10 = localStorage.getItem('finder-auth'); localStorage.removeItem('finder-auth'); try { sessionStorage.removeItem('finder-auth'); } catch (e) {} authApply(); phSheet('hub'); }"); await asyncio.sleep(0.4)
+    r0 = await q("() => [!!document.querySelector('#phSheet [data-hub=\"jn\"]'), !!document.querySelector('#phSheet [data-hub=\"sb\"]')]")
+    await q("() => { phSheetClose(); localStorage.setItem('finder-auth', window.__phAuth10); authApply(); }"); await asyncio.sleep(0.4)
+    await q("() => { phChartOpen('CT:US30'); }"); await asyncio.sleep(0.6)
+    r = await q("""() => { window.__jo10 = window.phJnOpen; window.__jn10 = []; window.phJnOpen = s => window.__jn10.push(s);
+      const id = jnTradeId('ct', CTT.live, CTT.acct.ctidTraderAccountId, 77), keep = [JN.open[id], JN.trades[id]]; delete JN.open[id]; delete JN.trades[id];   // (the trade watcher may know it already)
+      phSheet('hub'); const has = !!document.querySelector('#phSheet [data-hub="jn"]'); document.querySelector('#phSheet [data-hub="jn"]').click();
+      JN.open[id] = keep[0] || { sym: 'CT:US30' };
+      phSheet('hub'); document.querySelector('#phSheet [data-hub="jn"]').click(); if (keep[0]) JN.open[id] = keep[0]; else delete JN.open[id]; if (keep[1]) JN.trades[id] = keep[1];
+      window.phJnOpen = window.__jo10; phSheetClose(); return [has, window.__jn10, id]; }""")
+    check("JN_HUB: logged out the chart menu has no Journal this trade; logged in it opens the daily journal, and the trade's own page (#journal/<id>) once the journal has the open trade",
+          r0 == [False, True] and r[0] and r[1] == ["day", r[2]], [r0, r])
+    await q("() => phChartClose()"); await asyncio.sleep(0.4)
+    # F7 PCT_24H: the 24h change says 24h on the Explore cards and the mini chart
+    r = await q("""() => { const cq = window.chQuote, rows = MACRO.rows; window.chQuote = s => ({ price: 100, chg: 0.47 });   // (the mocks have no 24h change: a quote with one)
+      MACRO.rows = PH_MKTS.map(([l, n]) => ({ name: n[0], symbol: 'CT:US30', price: 100, chg24h: 0.47 })); let h = '';
+      try { h = phMktsHTML(); } finally { MACRO.rows = rows; window.chQuote = cq; } const b = document.createElement('div'); b.innerHTML = h; return [...b.querySelectorAll('.phmkc')].map(e => e.textContent.trim()); }""")
+    await q("() => { window.__cq10 = window.chQuote; window.chQuote = s => ({ price: 100, chg: 0.47 }); phTab('watch'); const m = document.getElementById('phMini'); m._sig = null; phMiniSync(); }"); await asyncio.sleep(0.3)
+    r2 = await q("() => { const t = document.querySelector('#phMini .phmc').textContent.trim(); window.chQuote = window.__cq10; return t; }")
+    check("PCT_24H: Explore's market cards and the mini chart say '24h', not 'today'", len(r) > 0 and all(t == "+0.47% 24h" for t in r) and r2 == "+0.47% 24h" and "today" not in " ".join(r) + r2, [r, r2])
+    # F9 CA_BUSY: a trade that turns busy while Close all asks is named in "Not closed" as still sending
+    await q("() => { PH.tr.seg = 'pos'; phTab('trade'); }"); await asyncio.sleep(0.6)
+    nm = await q("() => phTrName(phTrFind('pos:78'))")
+    await q("() => { window.__calls = []; window.__mx = []; window.__ca10 = phCloseAll(); }"); await asyncio.sleep(0.4)
+    await q("() => { PH.tr.busy['pos:78'] = Date.now(); }")
+    await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(0.8)
+    r = await q("async () => [await window.__ca10, document.getElementById('toast').textContent, window.__calls.filter(c => c[0] === 2111).map(c => c[1].positionId), window.__mx.length]")
+    await asyncio.sleep(1.5); await q("() => { PH.tr.busy = {}; phTrPaint(); }")
+    check(f"CA_BUSY: Close all closes the other two and says 'Not closed: {nm}: still sending'", r[0] is False and f"Not closed: {nm}: still sending" in r[1] and r[2] == [77] and r[3] == 1, r)
+    # F5 TR_MXTIMEOUT: a MEXC close that never answers: after the time limit the trade isn't busy any more and the toast says so; details stay open-able while busy
+    await q("() => { toast(''); window.__w10 = PH.tr.wait; PH.tr.wait = 600; window.__mq10 = window.mxtReq; window.mxtReq = (m, path, p) => m === 'GET' ? Promise.resolve({}) : new Promise(() => {}); window.__cl10 = phTrClose('mxp:9001'); }"); await asyncio.sleep(0.4)
+    await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(0.2)
+    r1 = await q("() => { const n = document.querySelector('#phTrList .phtrrow[data-key=\"mxp:9001\"]'); return [phTrBusy('mxp:9001'), n.querySelector('[data-tra=\"close\"]').disabled, n.querySelector('[data-tra=\"open\"]').disabled]; }")
+    await asyncio.sleep(0.8)
+    r = await q("async () => { const n = document.querySelector('#phTrList .phtrrow[data-key=\"mxp:9001\"]'); return [phTrBusy('mxp:9001'), n.querySelector('[data-tra=\"close\"]').disabled, document.getElementById('toast').textContent, await Promise.race([window.__cl10, new Promise(r => setTimeout(() => r('pending'), 100))])]; }")
+    await q("() => { PH.tr.wait = window.__w10; window.mxtReq = window.__mq10; PH.tr.busy = {}; phTrPaint(); }")
+    check("TR_MXTIMEOUT: while sending, Close is greyed out but the row still opens its details; with no answer in time the trade isn't busy, Close works again and the toast says 'No answer from MEXC yet. Check the trade before trying again.'",
+          r1 == [True, True, False] and r == [False, False, "No answer from MEXC yet. Check the trade before trying again.", False], [r1, r])
+    # F10 BR_BACK: a brief opened by page code (fbOpen) has its own Back entry: Back closes it and the page stays
+    await q("() => { phTab('explore'); phTab('explore'); phOpen('fund'); }"); await asyncio.sleep(0.8)
+    await q("() => fbOpen('Gold')"); await asyncio.sleep(0.8)
+    r1 = await q("() => [!!($('fbDlg') && $('fbDlg').open), PH.hist, page]")
+    await pg.go_back(); await asyncio.sleep(1.0)
+    r = await q("() => [!!($('fbDlg') && $('fbDlg').open), page, PH.stacks.explore.slice(), PH.hist]")
+    await q("() => phBrief('Gold')"); await asyncio.sleep(0.8)
+    r3 = await q("() => [!!$('fbDlg').open, PH.hist, PH.layers.map(l => l.name)]")
+    await pg.go_back(); await asyncio.sleep(1.0)
+    r4 = await q("() => [!!$('fbDlg').open, page, PH.stacks.explore.slice(), PH.hist]")
+    check("BR_BACK: a brief opened with fbOpen on Fundamentals: Back closes the brief and Fundamentals stays; the Explore brief (phBrief) takes one Back too",
+          r1 == [True, 2, "fund"] and r == [False, "fund", ["fund"], 1] and r3 == [True, 2, []] and r4 == [False, "fund", ["fund"], 1], [r1, r, r3, r4])
+    calls = await q("() => window.__seen7")
+    check("FX_ONLY: the trading calls this part made: the two closes of Close all (2111, MEXC close), the Move (2109) and the timed-out MEXC close's spy saw nothing", sorted(calls[0]) == [2109, 2111] and len(calls[1]) == 1, calls)
+    await q("""() => { const o = window.__t7; CTT.state = o.state; CTT.acct = o.acct; CTT.info = o.info; CTT.positions = o.pos; CTT.orders = o.ord; CTT.pnl = o.pnl; CTT.specs = o.specs; CTT.spots = o.spots; CTT.byId = o.byId; CTT.live = o.live;
+      window.cttReq = o.req; window.cttRefresh = o.ref; window.mxtReq = o.mreq; window.mxtRefresh = o.mref; MXT.positions = o.mxp; MXT.orders = o.mxo; window.trSubmit = window.__trs10;
+      if (window.__tc10 == null) localStorage.removeItem(TR_KEY); else localStorage.setItem(TR_KEY, window.__tc10);
+      if (window.__df10) DF.by[window.__mk10] = window.__df10; else delete DF.by[window.__mk10]; localStorage.removeItem('finder-mexc-trade'); phTab('watch'); }""")
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9, "part10": part10}
 
 async def phone_page(pw, b=None, opts=None):
     """A page on an iPhone 13 (opts: other context options, e.g. a desktop viewport) with the mocks every suite uses; returns (browser, ctx, page, q, errors). Later parts reuse it."""

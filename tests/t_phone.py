@@ -879,7 +879,7 @@ async def part8(pg, q):
     r2 = await q("() => window.__calls.filter(c => c[0] === 2106).length")
     check("OR_DBLTAP: a double tap within 100 ms arms the order but sends no 2106; a tap after the 500 ms gap sends exactly one", r1 == [0, True] and r2 == 1, [r1, r2])
     # OR_FCLATE: the forecast lands after the order was armed with no stop: it fills the levels and disarms, so the next tap asks again instead of sending
-    await asyncio.sleep(0.6); await q("() => { window.__calls = []; TR.armed = 0; TR.busy = false; delete DF.by[window.__mk8]; DF.tried[window.__mk8] = Date.now() + 3600e3; window.phOrder('CT:US30', 'buy'); }"); await asyncio.sleep(0.4)
+    await asyncio.sleep(0.6); await q("() => { window.__calls = []; TR.armed = 0; TR.busy = false; delete DF.by[window.__mk8]; DF.tried[window.__mk8] = Date.now() + 3600e3; window.phOrder('CT:US30', 'buy'); }"); await asyncio.sleep(0.7)   # past the 600 ms after opening (OR_OPENTAP)
     r0 = await q(OR_STATE)
     await pg.tap("#phOrdGo"); await asyncio.sleep(0.3)
     r1 = await q("() => [window.__calls.filter(c => c[0] === 2106).length, TR.armed > Date.now()]")

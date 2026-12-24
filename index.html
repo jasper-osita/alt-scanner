@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.24.1608">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.24.2211">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -953,9 +953,9 @@ textarea.chtxt{resize:none;width:220px;line-height:1.35}
   .phbellct{position:absolute;top:4px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--red);color:#fff;font:700 10px/16px var(--font);text-align:center}
   .phacct{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;max-width:52%;min-height:44px;padding:0 12px;border-radius:22px;border:1px solid var(--pill-b);background:var(--pill);color:var(--text);font:13px var(--font);cursor:pointer;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
   .phacct span{overflow:hidden;text-overflow:ellipsis}.phacct .up{color:var(--green)}.phacct .dn{color:var(--red)}
-  /* the Watchlist chip sits beside the bell, title and search: equity over open P&L so the title is never covered at 390 px */
-  #phAcct{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:5px;align-content:center;padding:0 8px;font-size:12px;line-height:15px;text-align:left}
-  #phAcct .phdot{grid-row:1 / span 2}
+  /* the Watchlist chip (as the mockup: one line, 14 px, blue tint) sits beside the bell, title and search; phAcctFit drops the P&L, then the word, when it would wrap */
+  #phAcct{gap:6px;padding:0 10px;font-size:14px;background:color-mix(in srgb,var(--blue) 14%,var(--bg));border-color:color-mix(in srgb,var(--blue) 40%,var(--line))}
+  #phAcct .phat,#phAcct .phpl{flex:none;overflow:visible}#phAcct.phanopl .phpl,#phAcct.phanow .phaw{display:none}
   .phdot{width:8px;height:8px;border-radius:4px;flex:none;background:var(--mute)}.phdot.demo{background:var(--green)}.phdot.live{background:var(--red)}
   .phwlq{width:100%;box-sizing:border-box;min-height:44px;margin:0 0 8px;padding:0 12px;border:1px solid var(--pill-b);border-radius:10px;background:var(--bg);color:var(--text);font:15px var(--font)}
   .phchips{display:flex;gap:8px;overflow-x:auto;margin:0 -12px 6px;padding:2px 12px 6px;scrollbar-width:none}.phchips::-webkit-scrollbar{display:none}
@@ -5774,7 +5774,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.24.1608";
+const APP_VERSION = "2026.12.24.2211";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -11454,6 +11454,11 @@ async function dfLoad(sym, force) {                    // one market's forecast 
     let K1 = null, K15 = null; const gid = DF_GAUGE[mk];
     try { K1 = await tdHist(sym); } catch (e) {}
     try { K15 = await klines(sym, "15m", 110); } catch (e) {}
+    if (CT_SYMS.has(sym) && !(K15 && K15.t && K15.t.some(t => tdKey(t) === key))) {      // the day's first 15 minutes: no closed candle yet, so the forming one gives the open
+      try { const F = await ctKlines(sym, "15m", 4, true), j = F && F.t ? F.t.findIndex(t => tdKey(t) === key) : -1;
+        if (j >= 0) { const b = K15 && K15.t ? K15 : { t: [], o: [], h: [], l: [], c: [], qv: [] }; K15 = {}; ["t", "o", "h", "l", "c", "qv"].forEach(f => K15[f] = (b[f] || []).concat((F[f] || []).slice(j))); }
+      } catch (e) {}
+    }
     const g = gid ? await dfGauge(gid) : null;
     return dfStore(sym, mk, K1, g, K15, key);
   })();
@@ -13019,7 +13024,7 @@ async function cttOpen(live) {
   ws.onmessage = ev => {
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
     const p = m.payload || {};
-    if (m.payloadType === 2131) { const x = CTT.byId[p.symbolId] || CTT.byId[+p.symbolId]; if (x) { const d = 10 ** 5; CTT.spots[p.symbolId] = { bid: p.bid != null ? p.bid / d : (CTT.spots[p.symbolId] || {}).bid, ask: p.ask != null ? p.ask / d : (CTT.spots[p.symbolId] || {}).ask, at: Date.now() }; if (trLive()) trQuote(); } return; }
+    if (m.payloadType === 2131) { const x = CTT.byId[p.symbolId] || CTT.byId[+p.symbolId]; if (x && !(CTT.off && CTT.off.has(+p.symbolId))) { const d = 10 ** 5; CTT.spots[p.symbolId] = { bid: p.bid != null ? p.bid / d : (CTT.spots[p.symbolId] || {}).bid, ask: p.ask != null ? p.ask / d : (CTT.spots[p.symbolId] || {}).ask, at: Date.now() }; if (trLive()) trQuote(); } return; }
     if (m.payloadType !== 2114 && m.payloadType !== 2117) cttNum(p);
     const pend = m.clientMsgId && CTT.pending.get(m.clientMsgId);
     if (pend) { CTT.pending.delete(m.clientMsgId); clearTimeout(pend.t);
@@ -13056,7 +13061,7 @@ async function cttConnect() {
         if (!!a.isLive !== live) { live = !!a.isLive; continue; }
         await cttReq(2102, { ctidTraderAccountId: a.ctidTraderAccountId, accessToken: c.accessToken });
         const list = (await cttReq(2114, { ctidTraderAccountId: a.ctidTraderAccountId })).symbol || [];
-        CTT.symbols = {}; CTT.byId = {}; CTT.specs = {}; CTT.spots = {};
+        CTT.symbols = {}; CTT.byId = {}; CTT.specs = {}; CTT.spots = {}; CTT.off = null; if (typeof PH !== "undefined" && PH.wlSubs) PH.wlSubs.clear();
         list.forEach(x => { if (x.enabled === false) return; const k = ctNorm(x.symbolName); if (!CTT.symbols[k]) CTT.symbols[k] = x; CTT.byId[x.symbolId] = x; });
         CTT.assets = Object.fromEntries(((await cttReq(2112, { ctidTraderAccountId: a.ctidTraderAccountId }).catch(() => ({}))).asset || []).map(z => [z.assetId, z.name || z.displayName]));
         CTT.acct = a; CTT.live = live; CTT.state = "ready"; await cttRefresh(); return CTT;
@@ -13076,7 +13081,7 @@ async function cttSpec(x) {
   const s = ((await cttReq(2116, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, symbolId: [x.symbolId] })).symbol || [])[0] || {};
   return CTT.specs[x.symbolId] = { lotSize: +(s.lotSize || 10000000), step: +(s.stepVolume || 1000), min: +(s.minVolume || 1000), max: +(s.maxVolume || 0), digits: s.digits != null ? +s.digits : 5, pip: s.pipPosition != null ? +s.pipPosition : null, base: "", quote: "" };
 }
-async function cttWatch(x) { if (!x || CTT.spots[x.symbolId] || CTT.state !== "ready") return; CTT.spots[x.symbolId] = {}; try { await cttReq(2127, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, symbolId: [x.symbolId] }); } catch (e) {} }
+async function cttWatch(x) { if (!x || CTT.spots[x.symbolId] || CTT.state !== "ready") return; if (CTT.off) CTT.off.delete(+x.symbolId); CTT.spots[x.symbolId] = {}; try { await cttReq(2127, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, symbolId: [x.symbolId] }); } catch (e) {} }
 async function cttRefresh() {
   if (CTT.state !== "ready") return; const id = CTT.acct.ctidTraderAccountId;
   try {
@@ -17104,9 +17109,19 @@ function phAcctChip() {                                // [dot, text] for the he
   }
   return ["", !ctConfigured() ? "Link cTrader" : CTT.state === "connecting" ? "Connecting…" : "Not connected", null];
 }
-function phAcctHTML() {
-  const [k, t, pl] = phAcctChip();
-  return `<i class="phdot ${k}"></i><span>${phEsc(t)}</span>${pl != null ? ` <span class="${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${phMoney(Math.abs(pl))}</span>` : ""}`;
+function phAcctHTML() {                               // one line: the dot, Demo/Live and the equity in whole units, then today's open P&L while the header has room (phAcctFit)
+  const [k, t, pl] = phAcctChip(), eq = CTT.state === "ready" && CTT.acct && CTT.info ? CTT.info.balance + (pl || 0) : null;
+  const w = eq == null ? phEsc(t) : `<span class="phaw">${CTT.live ? "Live" : "Demo"} </span>${Math.round(eq).toLocaleString("en-US")}`;
+  return `<i class="phdot ${k}"></i><span class="phat">${w}</span>${pl != null ? `<span class="phpl ${pl >= 0 ? "up" : "dn"}">${pl >= 0 ? "+" : "−"}${phMoney(Math.abs(pl))}</span>` : ""}`;
+}
+function phAcctLabel() {                               // what the chip says, in full, for a screen reader
+  const [, t, pl] = phAcctChip();
+  return `${t}${pl != null ? `, open profit ${pl >= 0 ? "+" : "−"}${phMoney(Math.abs(pl))}` : ""}. Open Trade`;
+}
+function phAcctFit() {                                 // narrow header: drop the P&L first, then the word Demo/Live (the dot's colour and the label still say it)
+  const a = $("phAcct"); if (!a) return; a.classList.remove("phanopl", "phanow");
+  if (a.scrollWidth > a.clientWidth + 1) a.classList.add("phanopl");
+  if (a.scrollWidth > a.clientWidth + 1) a.classList.add("phanow");
 }
 function phBellCount() { try { return NC.filter(x => !x.read).length; } catch (e) { return 0; } }
 const phPcHTML = r => r.pc == null ? `<span class="phpc">—</span>` : `<span class="phpc ${r.pc >= 0 ? "up" : "dn"}">${r.pc >= 0 ? "+" : "−"}${Math.abs(r.pc).toFixed(2)}%</span>`;
@@ -17142,7 +17157,7 @@ const phWlSig = rows => rows.map(r => r.sym + ":" + (r.one ? 1 : 2) + ":" + (r.s
 PH_SCREENS.watch = () => {
   const rows = phWlRows(), n = phBellCount();
   return `<div class="phwlhead"><button class="phbell" id="phBell" aria-label="${n ? `Notifications, ${n} unread` : "Notifications"}">${PH_BELL_SVG}<span class="phbellct"${n ? "" : " hidden"}>${n > 99 ? "99+" : n}</span></button>
-      <h1 class="phh">Watchlist</h1><button class="phacct" id="phAcct" aria-label="Your account: open Trade">${phAcctHTML()}</button>
+      <h1 class="phh">Watchlist</h1><button class="phacct" id="phAcct" aria-label="${phEsc(phAcctLabel())}">${phAcctHTML()}</button>
       <button class="phbell" id="phWlFind" aria-label="Search markets" aria-pressed="${PH.wl.search}">${PH_SEARCH_SVG}</button></div>
     ${PH.wl.search ? `<input class="phwlq" id="phWlQ" type="search" placeholder="Search markets" aria-label="Search markets" autocomplete="off" value="${phEsc(PH.wl.q)}">` : ""}
     <div class="phchips" role="group" aria-label="Market groups">${PH_WL_CHIPS.map(([k, l]) => `<button data-chip="${k}" aria-pressed="${!PH.wl.q.trim() && PH.wl.chip === k}">${phEsc(l)}</button>`).join("")}</div>
@@ -17162,7 +17177,7 @@ function phBrief(k, btn) {                             // a market's brief (fbOp
 }
 PH_BIND.watch = el => {
   $("phBell").onclick = () => { if (typeof ncClearToasts === "function") ncClearToasts(); ncShow(true); };
-  $("phAcct").onclick = () => phTab("trade");
+  $("phAcct").onclick = () => phTab("trade"); phAcctFit();
   $("phWlFind").onclick = () => { PH.wl.search = !PH.wl.search; if (!PH.wl.search) PH.wl.q = ""; phRender(); if (PH.wl.search && $("phWlQ")) $("phWlQ").focus(); };
   if ($("phWlQ")) $("phWlQ").oninput = e => { PH.wl.q = e.target.value; phWlRedrawList();
     el.querySelectorAll(".phchips [data-chip]").forEach(b => b.setAttribute("aria-pressed", String(!PH.wl.q.trim() && PH.wl.chip === b.dataset.chip))); };
@@ -17181,12 +17196,38 @@ function phRowOpen(sym) {                             // a row's name tapped: op
   L.querySelectorAll(".phrow").forEach(r => { const on = r.dataset.sym === PH.wl.open; r.querySelector(".phmore").hidden = !on; r.querySelector(".phname").setAttribute("aria-expanded", String(on)); });
   L.dataset.sig = phWlSig(phWlRows());
 }
+PH.wlSubs = new Map();                                 // live-price subscriptions the Watchlist started itself: symbolId → last time a row showed it
 function phWlWatch(rows) {                             // live bid/ask for the rows on screen: subscribe (and read the symbol's digits once)
   if (CTT.state !== "ready") return;
   (rows || phWlRows()).forEach(r => { const x = r.x || (chGroup(r.sym) !== "Crypto" && cttSym(r.sym)); if (!x) return;
+    const id = +x.symbolId; if (!CTT.spots[x.symbolId] || PH.wlSubs.has(id)) PH.wlSubs.set(id, Date.now());
     cttWatch(x); const k = ((CTT.acct || {}).ctidTraderAccountId || "") + ":" + x.symbolId, now = Date.now();
     if (!CTT.specs[x.symbolId] && CTT.ws && now - (PH_SPEC_AT.get(k) || 0) >= 60e3) { PH_SPEC_AT.set(k, now); cttSpec(x).catch(() => {}); } });
 }
+function phSpotPrune(now = Date.now()) {               // stop the Watchlist's own live prices it hasn't shown for 2 minutes, unless a trade, an order, the ticket or a chart uses that market
+  if (CTT.state !== "ready" || !CTT.acct || !PH.wlSubs.size) return [];
+  const keep = new Set([...(CTT.positions || []), ...(CTT.orders || [])].map(o => +(o.tradeData || {}).symbolId));
+  let syms = [TR.sym, PH.ord && PH.ord.sym, CH.sym]; try { if (chBuilt) syms = syms.concat(chVis().map(P => chPS(P))); } catch (e) {}
+  syms.forEach(x => { try { const c = x && trVenue(x) === "ct" && cttSym(x); if (c) keep.add(+c.symbolId); } catch (e) {} });
+  const drop = [...PH.wlSubs].filter(([id, t]) => now - t >= 120e3 && !keep.has(id)).map(([id]) => id); if (!drop.length) return [];
+  drop.forEach(id => { PH.wlSubs.delete(id); delete CTT.spots[id]; CTT.off = CTT.off || new Set(); CTT.off.add(id); });
+  cttReq(2129, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, symbolId: drop }, 10000).catch(() => {});
+  return drop;
+}
+setInterval(() => { if (PH.on) phSpotPrune(); }, 60e3);
+function phTopModal() {                                // the phone's top open dialog (sheet, order page, details, a check), by stacking order
+  let best = null, bz = -1;
+  document.querySelectorAll('[aria-modal="true"]').forEach(m => { if (!m.getClientRects().length) return; let z = 0;
+    for (let e = m; e && e !== document.body; e = e.parentElement) { const v = parseInt(getComputedStyle(e).zIndex, 10); if (v > z) z = v; }
+    if (z >= bz) { bz = z; best = m; } });
+  return best;
+}
+document.addEventListener("keydown", e => {            // Tab and Shift+Tab stay inside the open phone dialog
+  if (e.key !== "Tab" || !PH.on) return; const m = phTopModal(); if (!m) return;
+  const F = [...m.querySelectorAll('button, [href], input, select, textarea, [tabindex]')].filter(x => x.tabIndex >= 0 && !x.disabled && x.getClientRects().length && !x.closest("[hidden]"));
+  if (!F.length) return; const i = F.indexOf(document.activeElement);
+  if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === F.length - 1)) { e.preventDefault(); F[e.shiftKey ? F.length - 1 : 0].focus(); }
+}, true);
 function phCtReconnect(gap = 30e3) {                   // the trading socket for live bid/ask: connect when off, and again after a drop (backgrounding, a screen lock), one try per gap
   if (CTT.state !== "off" && CTT.state !== "closed") return; if (CTT.connecting || !authOn() || !cttMayTrade()) return;
   const now = Date.now(); if (now - (PH.ctTry || 0) < gap) return;
@@ -17203,7 +17244,7 @@ function phWlTick() {                                  // every 2 s while the Wa
     put(".phsub", p.sub); put(".phone1", p.one); put(".phsell", p.sell); put(".phbuy", p.buy); put(".phlv", p.lv); put(".phst", p.st);
     if (!r.one) { node.querySelector(".phsell").setAttribute("aria-label", `Sell ${r.name} at ${phPxFmt(r.bid, r.dg)}`); node.querySelector(".phbuy").setAttribute("aria-label", `Buy ${r.name} at ${phPxFmt(r.ask, r.dg)}`); }
   });
-  const a = $("phAcct"), ah = phAcctHTML(); if (a && a._h !== ah) { a.innerHTML = ah; a._h = ah; }
+  const a = $("phAcct"), ah = phAcctHTML(); if (a && a._h !== ah) { a.innerHTML = ah; a._h = ah; a.setAttribute("aria-label", phAcctLabel()); phAcctFit(); }
   phBellSync(); phWlWatch(rows);
 }
 function phBellSync() {
@@ -17475,9 +17516,16 @@ function phStripSet(on) {
   PH.strip = !!on; phSave({ strip: PH.strip }); document.body.classList.toggle("phstripoff", !PH.strip);
   const b = $(PH.strip ? "phStripHide" : "phStripShow"); if (b) requestAnimationFrame(() => b.focus());
 }
+function phStripFit() {                                // the strip ends above the chart's date row (the lowest pane's time axis), scrolling if it has to
+  const s = $("phStrip"); if (!s) return;
+  let lim = null; try { if (PH.chart && chBuilt) chVis().forEach(P => { if (!P.chart || !P.cv) return; const r = P.cv.getBoundingClientRect(), t = r.bottom - P.chart.timeScale().height(); if (r.height > 0 && (lim == null || t > lim)) lim = t; }); } catch (e) {}
+  const top = s.getBoundingClientRect().top, h = lim != null && top > 0 ? Math.max(88, Math.floor(lim - top - 6)) + "px" : "";
+  if (s.style.maxHeight !== h) s.style.maxHeight = h;
+}
+window.addEventListener("resize", () => { if (!PH.on) return; requestAnimationFrame(() => { if (PH.chart) phStripFit(); phAcctFit(); }); });
 function phChSync() {                                  // the chart's own buttons: market and timeframe pills, the strip
   if (!PH.chart) return;
-  phStripPlace();
+  phStripPlace(); phStripFit();
   const sym = CH.sym, P = chBuilt ? chVis()[0] : null, tf = P ? P.tf : CH.tfs[0], b = $("phChBar"); if (!b) return;
   const sb = b.querySelector('[data-ph="sym"]'), tb = b.querySelector('[data-ph="tf"]'), nm = chName(sym);
   if (sb.dataset.sym !== sym) { sb.dataset.sym = sym; let ic = ""; try { ic = pkIcon(sym); } catch (e) {} sb.querySelector(".phchico").innerHTML = ic; sb.querySelector(".phchn").textContent = nm; sb.setAttribute("aria-label", `Market: ${nm}. Change market`); }
@@ -17544,8 +17592,20 @@ function phSheet(kind) {                               // open a sheet over the 
   PH.sh.view = null; PH.sh.q = ""; PH.sh.dq = ""; PH.sh.held = false;
   s.dataset.k = kind; s.hidden = false; phShDraw(true);
   PH.sheet = kind;                                     // its Back entry (layer "sheet:<kind>"); Back, a tab or a link calls phSheetClose
-  if (kind === "sym") chQuotesFetch(phShSymList().slice(0, 24).map(m => m.syms[0]));
+  if (kind === "sym") phShQuotes();
 }
+PH.shAsk = new Map();                                  // market sheet: symbol → when its price was last asked for
+function phShQuotes() {                                // prices for the crypto rows in view and just below it (broker rows are live already); each asked at most once a minute
+  const B = $("phShBody"), S = $("phSheet"); if (!B || !S || S.hidden || S.dataset.k !== "sym") return [];
+  const box = B.getBoundingClientRect(), now = Date.now(), want = [];
+  B.querySelectorAll(".phsrow[data-sym]").forEach(r => { const b = r.getBoundingClientRect(), x = r.dataset.sym;
+    if (b.bottom < box.top - 40 || b.top > box.bottom + 400 || /^CT:/.test(x) || now - (PH.shAsk.get(x) || 0) < 60e3) return;
+    const qd = chQuote(x); if (!(qd && qd.price != null)) want.push(x); });
+  const L = [...new Set(want)].slice(0, 20); if (!L.length) return [];
+  if (PH.shAsk.size > 600) PH.shAsk.clear();
+  L.forEach(x => PH.shAsk.set(x, now)); chQuotesFetch(L); return L;
+}
+const phShQuotesSoon = () => { clearTimeout(PH.shQT); PH.shQT = setTimeout(phShQuotes, 300); };
 function phSheetClose() {                              // close the open sheet (its scrim, ×, Escape, a pick, Back)
   const s = $("phSheet"); clearTimeout(PH.sh.holdT);
   if (s && !s.hidden) {
@@ -17695,7 +17755,7 @@ function phHubDo(k, btn) {
     if (t.closest("[data-shx]")) return phSheetClose();
     if (t.closest("[data-shback]")) { PH.sh.view = null; phShDraw(true); return; }
     let b;
-    if ((b = t.closest("[data-shcat]"))) { PH.sh.cat = b.dataset.shcat; phShBody(); B.querySelector(`[data-shcat="${PH.sh.cat}"]`).focus(); chQuotesFetch(phShSymList().slice(0, 24).map(m => m.syms[0])); return; }
+    if ((b = t.closest("[data-shcat]"))) { PH.sh.cat = b.dataset.shcat; phShBody(); B.querySelector(`[data-shcat="${PH.sh.cat}"]`).focus(); phShQuotesSoon(); return; }
     if ((b = t.closest("[data-sym]"))) { chSetSym(b.dataset.sym); phSheetClose(); return; }
     if ((b = t.closest("[data-range]"))) { phSheetClose(); dkRange(b.dataset.range); return; }
     if ((b = t.closest("[data-tf]"))) { phSheetClose(); dkSetTf(b.dataset.tf); phChSync(); return; }
@@ -17704,9 +17764,10 @@ function phHubDo(k, btn) {
     if ((b = t.closest("[data-hub]")) && !b.disabled) { phHubDo(b.dataset.hub, b); return; }
   });
   B.addEventListener("click", e => { if (PH.sh.view === "obj" && e.target.closest("#phShObj")) setTimeout(phShObj, 0); }, true);   // the tree's buttons redraw the hidden side panel: redraw ours
+  B.addEventListener("scroll", () => { if ($("phSheet").dataset.k === "sym") phShQuotesSoon(); }, { passive: true });   // the market list asks for the prices of rows scrolled into view
   s.addEventListener("input", e => {
     const i = e.target, pos = i.selectionStart;
-    if (i.id === "phShQ") { PH.sh.q = i.value; phShBody(); $("phShBody").scrollTop = 0; }
+    if (i.id === "phShQ") { PH.sh.q = i.value; phShBody(); $("phShBody").scrollTop = 0; phShQuotesSoon(); }
     else if (i.id === "phShDQ") { PH.sh.dq = i.value; phShBody(); const n = $("phShDQ"); n.focus(); n.setSelectionRange(pos, pos); }
   });
   s.addEventListener("keydown", e => {
@@ -18321,12 +18382,28 @@ function phOrdMoney(sym, buy, e, p, lots) {            // profit or loss at pric
   if (trVenue(sym) === "ct") { const x = phOrdX(sym), sp = x && CTT.specs[x.symbolId]; return sp && sp.lotSize ? trValueAt(x, buy, e, p, lots * sp.lotSize) : null; }
   const d = (MXT.detail || {})[mxF(sym)]; return d ? { v: (p - e) * (buy ? 1 : -1) * lots * (+d.contractSize || 1), ccy: "USDT" } : null;
 }
+PH.mg = new Map();                                     // the broker's margin for one volume (2139 expected margin): "acct|symbol|volume" → { at, r: { b, s }, busy }
+function phOrdMargin(sym, buy, lots) {                 // → { v, ccy }: the margin cTrader would take for this order; null while it loads (asked at most once a minute per volume)
+  const x = phOrdX(sym), sp = x && CTT.specs[x.symbolId]; if (!x || !sp || !sp.lotSize || !(lots > 0) || !CTT.acct) return null;
+  const vol = Math.round(lots * sp.lotSize), k = `${CTT.acct.ctidTraderAccountId}|${x.symbolId}|${vol}`, c = PH.mg.get(k), now = Date.now();
+  if (!c || (!c.busy && now - c.at >= 60e3)) {
+    if (PH.mg.size > 40) PH.mg.clear();
+    const n = { at: now, r: c ? c.r : null, busy: true }; PH.mg.set(k, n);
+    cttReq(2139, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, symbolId: x.symbolId, volume: [vol] }, 8000).then(res => {
+      const m = ((res && res.margin) || [])[0], md = res && res.moneyDigits != null ? +res.moneyDigits : CTT.info && CTT.info.md != null ? +CTT.info.md : 2;
+      n.r = m && (m.buyMargin != null || m.sellMargin != null) ? { b: +m.buyMargin / 10 ** md, s: +m.sellMargin / 10 ** md } : null;
+    }, () => {}).finally(() => { n.busy = false; n.at = Date.now(); if (PH.ord) phOrdPaint(); });
+  }
+  const r = c && c.r, v = r ? (buy ? r.b : r.s) : null;
+  return v != null && isFinite(v) ? { v, ccy: (CTT.info || {}).ccy || "" } : null;
+}
 function phOrdGoText() {                               // "Buy 0.50 US 30 at market", "Sell limit 0.50 US 30 at 47,900.0"
   const sym = TR.sym, mx = trVenue(sym) === "mx", n = trNum("trSize"), sd = TR.side === "buy" ? "Buy" : "Sell", p = trNum("trPrice");
   return `${TR.type === "market" ? sd : sd + " " + TR.type} ${n ? (mx ? String(n) : n.toFixed(2)) : "—"}${mx ? " contracts" : ""} ${trName(sym)} ${TR.type === "market" ? "at market" : p ? "at " + phPxFmt(p, phOrdDg(sym)) : "at your price"}`;
 }
-function phOrdChecks(sym, e, sl, lots, slM) {          // [class, text] lines: the news sit-out, your rules, the guard
+function phOrdChecks(sym, e, sl, lots, slM, mg) {      // [class, text] lines: the margin, the news sit-out, your rules, the guard
   const L = [], now = Date.now(), v = trVenue(sym);
+  if (mg) { const a = phTrAcct(); if (a && a.free != null && mg.v > a.free) L.push(["dn", `This needs ${phMoney(mg.v)} margin and ${phMoney(Math.max(0, a.free))} is free: lower the volume`]); }
   let f = null; try { f = sitFor({ sym, name: trName(sym) }, now, sitWins(now)); } catch (x) {}
   let R = null; try { R = jnRules(); } catch (x) {}
   if (f && R && R.sitOut === false && (f.state === "sit" || f.state === "careful")) L.push(["warn", `News: ${f.msg} (your sit-out rule is off, so no extra ask)`]);
@@ -18375,7 +18452,8 @@ function phOrdPaint() {                                // the page's live parts,
   const lvName = p => { if (!f || !p) return ""; const l = f.lv.find(z => Math.abs(z.p - p) < tick); return l ? l.name.toLowerCase() : ""; };
   const pts = p => phPxFmt(Math.abs(p - e), dg);
   const slM = phOrdMoney(sym, buy, e, sl, lots), tpM = phOrdMoney(sym, buy, e, tp, lots), rr = e && sl && tp && Math.abs(e - sl) > 0 ? Math.abs(tp - e) / Math.abs(e - sl) : null;
-  put("phOrdVolS", phEsc(v === "mx" ? "contracts" : "lots"));
+  const mg = v === "ct" ? phOrdMargin(sym, buy, lots) : null;
+  put("phOrdVolS", phEsc(v === "mx" ? "contracts" : mg ? `lots · margin ${phMoney(mg.v)}` : "lots"));
   put("phOrdSlS", phEsc(sl && e ? [pts(sl) + " points", lvName(sl)].filter(Boolean).join(" · ") : "None"));
   put("phOrdTpS", phEsc(tp && e ? [pts(tp) + " points", lvName(tp)].filter(Boolean).join(" · ") : "None"));
   put("phOrdSlM", slM ? `<span class="${phUpDn(slM.v)}">${phSgn(slM.v)}</span>` : "");
@@ -18388,7 +18466,7 @@ function phOrdPaint() {                                // the page's live parts,
   const rh = rk && rk.r && rk.r.qty > 0 ? `<button class="phpill" data-po="risk" data-q="${rk.r.unit === "lots" ? rk.r.qty.toFixed(2) : rk.r.qty}">Use ${phEsc(rk.r.txt)} (${phEsc(String(rk.risk))}% risk)</button>${rk.r.below ? `<small>Below the smallest size</small>` : ""}`
     : rk && rk.err ? `<small>Lots from your risk: ${phEsc(rk.err)}</small>` : "";
   put("phOrdRisk", rh); R.hidden = !rh;
-  put("phOrdChecks", phOrdChecks(sym, e, sl, lots, slM).map(([c, t]) => c === "sub" ? `<small>${phEsc(t)}</small>` : `<span class="${c}">${phEsc(t)}</span>`).join(""));
+  put("phOrdChecks", phOrdChecks(sym, e, sl, lots, slM, mg).map(([c, t]) => c === "sub" ? `<small>${phEsc(t)}</small>` : `<span class="${c}">${phEsc(t)}</span>`).join(""));
   const lg = TR.log[0]; put("phOrdLog", lg && lg.at >= o.at ? phEsc(lg.msg) : ""); $("phOrdLog").classList.toggle("dn", !!(lg && lg.bad));
   const rp = typeof RP !== "undefined" && RP.on, armed = TR.armed > Date.now(), sg = armed ? rgNow("tr", sym) : null, err = trCheck();
   const t = rp ? "Leave bar replay to place orders" : TR.busy ? "Sending…" : sg ? sg.ask : armed ? "Confirm: " + phOrdGoText() : phOrdGoText();

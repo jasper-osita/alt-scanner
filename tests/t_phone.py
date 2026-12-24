@@ -246,9 +246,9 @@ async def part3(pg, q):
     r = await q("""() => { const o = { info: CTT.info, pos: CTT.positions, pnl: CTT.pnl };
       CTT.info = { balance: 10374.5, md: 2, ccy: 'USD', at: Date.now() }; CTT.positions = [{ positionId: 1, tradeData: { symbolId: 9041, tradeSide: 1, volume: 10 } }]; CTT.pnl = { 1: 72.5 }; phTab('watch'); phTab('watch');
       const h = document.querySelector('#phScreen .phwlhead h1'), a = document.getElementById('phAcct'), s = document.getElementById('phWlFind'), hr = h.getBoundingClientRect(), ar = a.getBoundingClientRect(), sr = s.getBoundingClientRect();
-      const out = [h.scrollWidth <= h.clientWidth, hr.right <= ar.left, ar.right <= sr.left, [...a.querySelectorAll('span')].every(x => x.scrollWidth <= x.clientWidth), a.innerText.replace(/\\s+/g, ' ').trim()];
+      const out = [h.scrollWidth <= h.clientWidth, hr.right <= ar.left, ar.right <= sr.left, [...a.querySelectorAll('span')].every(x => x.scrollWidth <= x.clientWidth), a.innerText.replace(/\\s+/g, ' ').trim(), a.getAttribute('aria-label')];
       CTT.info = o.info; CTT.positions = o.pos; CTT.pnl = o.pnl; phTab('watch'); return out; }""")
-    check("WL_HEAD_FIT: at 390 px the title, account chip (equity and open P&L, both whole) and search sit side by side, nothing covered", r[:4] == [True, True, True, True] and "10,447.00" in r[4] and "+72.50" in r[4], r)
+    check("WL_HEAD_FIT: at 390 px the title, the one-line account chip (equity in whole units; its label has the cents and the open P&L) and search sit side by side, nothing covered", r[:4] == [True, True, True, True] and "10,447" in r[4] and "10,447.00" in (r[5] or "") and "+72.50" in (r[5] or ""), r)
     await q("""() => { const o = window.__ct0; CTT.state = o.state; window.cttSym = o.cttSym; CTT.spots = o.spots; CTT.specs = o.specs; CTT.acct = o.acct; window.phOrder = o.phOrder; CHW = o.chw; phTab('watch'); }""")
 
 async def part4(pg, q):
@@ -585,7 +585,7 @@ TR_FAKE = r"""() => {                            // two cTrader positions, one p
   localStorage.setItem('finder-mexc-trade', JSON.stringify({ key: 'mk', secret: 'ms' }));
   window.__calls = []; window.__mx = [];
   window.__seen7 = [[], []];                     // every call of the part, for TR_ONLY
-  const READ = [51, 2100, 2102, 2112, 2114, 2116, 2121, 2124, 2127, 2133, 2134, 2137, 2145, 2149, 2187];   // reads other parts of the app may make meanwhile (the journal's deals)
+  const READ = [51, 2100, 2102, 2112, 2114, 2116, 2121, 2124, 2127, 2129, 2133, 2134, 2137, 2139, 2145, 2149, 2187];   // reads other parts of the app may make meanwhile (the journal's deals)
   window.cttReq = (t, p) => { if (!READ.includes(t)) { window.__calls.push([t, p]); window.__seen7[0].push(t); } return Promise.resolve({}); };
   window.mxtReq = (m, path, p) => { if (m !== 'GET') { window.__mx.push([m, path, p]); window.__seen7[1].push(path + (p && p.type ? ':' + p.type : '')); } return Promise.resolve({}); };
   window.cttRefresh = async () => {}; window.mxtRefresh = async () => {};
@@ -1320,7 +1320,69 @@ async def part11(pg, q):
       window.cttReq = o.req; window.cttRefresh = o.ref; window.mxtReq = o.mreq; window.mxtRefresh = o.mref; MXT.positions = o.mxp; MXT.orders = o.mxo; window.trSubmit = window.__trs11;
       if (window.__df11) DF.by[window.__mk11] = window.__df11; else delete DF.by[window.__mk11]; localStorage.removeItem('finder-mexc-trade'); phTab('watch'); }""")
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9, "part10": part10, "part11": part11}
+async def part12(pg, q):
+    print("12) polish: margin on the order page, the strip above the dates, a one-line account chip, sheet prices, focus kept in a dialog, unused price feeds stopped")
+    await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.3)
+    await q("() => { if (typeof ncClearToasts === 'function') ncClearToasts(); ncShow(false); phTab('watch'); }")
+    await pg.wait_for_function("() => CT.state === 'ready'", timeout=30000)
+    await q(TR_FAKE); await asyncio.sleep(0.3)
+    # OR_MARGIN: the Volume row shows the margin cTrader quotes for this volume (2139), and warns when it's more than the free margin
+    await q("""() => { CTT.symbols = Object.assign({}, CTT.symbols, { [ctNorm('US30')]: { symbolId: 42, symbolName: 'US30' } }); CTT.spots[42] = { bid: 47985.8, ask: 47990.2, at: Date.now() };
+      const f = window.cttReq; window.__mg12 = []; window.__big12 = false;
+      window.cttReq = (t, p) => { if (t !== 2139) return f(t, p); window.__mg12.push(p); const v = window.__big12 ? 2000000 : 24000; return Promise.resolve({ moneyDigits: 2, margin: [{ volume: p.volume[0], buyMargin: v, sellMargin: v - 100 }] }); };
+      window.__trs12 = window.trSubmit; window.trSubmit = () => Promise.resolve();
+      if (typeof PH.mg !== 'undefined') PH.mg.clear(); trSetSym('CT:US30'); $('trSize').value = '0.50'; window.phOrder('CT:US30', 'buy'); }""")
+    try: await pg.wait_for_function("() => { if (PH.ord) phOrdPaint(); return /margin/.test(($('phOrdVolS') || {}).textContent || ''); }", timeout=8000, polling=300)
+    except Exception: pass
+    r0 = await q("() => [$('phOrdVolS').textContent, (window.__mg12 || []).map(p => [p.symbolId, p.volume[0]]), !!PH.ord, $('phOrder') && $('phOrder').hidden, TR.sym, trNum('trSize')]")
+    await q("() => { window.__big12 = true; PH.mg && PH.mg.clear(); $('trSize').value = '0.60'; $('trSize').dispatchEvent(new Event('input', { bubbles: true })); phOrdPaint(); }")
+    try: await pg.wait_for_function("() => { phOrdPaint(); return /This needs/.test($('phOrdChecks').textContent); }", timeout=8000, polling=300)
+    except Exception: pass
+    r1 = await q("() => [$('phOrdVolS').textContent, $('phOrdChecks').textContent]")
+    await q("() => { phOrdClose(); window.trSubmit = window.__trs12; }")
+    check("OR_MARGIN: Volume shows 'margin 240.00' from cTrader's own figure for 0.50 lots (volume 50); more than the free margin gets a warning", "margin 240.00" in r0[0] and [42, 50] in r0[1] and "margin 20,000.00" in r1[0] and "This needs 20,000.00 margin" in r1[1], [r0, r1])
+    # STRIP_AXIS: the drawing strip ends above the chart's date row
+    await q("() => { window.__fav12 = CH.toolFav; CH.toolFav = Object.keys(CH_T).slice(0, 14); chFavRender(); window.__sb12 = PH.sbOn; PH.sbOn = false; phSbSync(); phTab('watch'); phChartOpen('CT:US30'); }")   # a tall strip, no Sell/Buy bar: the strip reaches the bottom
+    await pg.wait_for_function("() => chBuilt && chVis()[0] && chVis()[0].t.length > 20", timeout=20000); await asyncio.sleep(2.5)
+    r = await q("""() => { const s = $('phStrip').getBoundingClientRect(), P = chVis()[0], c = P.cv.getBoundingClientRect(); return [Math.round(s.bottom), Math.round(c.bottom - P.chart.timeScale().height()), $('phStrip').scrollHeight > $('phStrip').clientHeight]; }""")
+    await q("() => { CH.toolFav = window.__fav12; chFavRender(); PH.sbOn = window.__sb12; phSbSync(); }")
+    check("STRIP_AXIS: the strip's bottom is above the top of the date row (it scrolls when it has to)", r[0] <= r[1] and r[2], r)
+    # FOCUS_TRAP: Tab and Shift+Tab stay inside the open sheet
+    await q("() => phSheet('tf')"); await asyncio.sleep(0.4)
+    await q("() => { const F = [...document.querySelectorAll('#phSheet .phspanel button')].filter(b => b.getClientRects().length); F.at(-1).focus(); }")
+    await pg.keyboard.press("Tab"); a = await q("() => !!document.activeElement.closest('#phSheet .phspanel')")
+    await pg.keyboard.press("Shift+Tab"); b = await q("() => !!document.activeElement.closest('#phSheet .phspanel')")
+    await pg.keyboard.press("Shift+Tab"); c = await q("() => !!document.activeElement.closest('#phSheet .phspanel')")
+    check("FOCUS_TRAP: from the sheet's last button Tab wraps to its first, Shift+Tab back to its last, and focus never reaches the chart behind", [a, b, c] == [True, True, True], [a, b, c])
+    await q("() => phSheetClose()")
+    # SHEET_QUOTES: scrolled down past the first 24 markets, the rows in view get their prices asked for; so do search results
+    await q("""() => { window.__cq = window.chQuotesFetch; window.__qa = []; window.chQuotesFetch = L => { window.__qa.push(...(L || [])); return Promise.resolve(); };
+      window.__cqq = window.chQuote; window.chQuote = x => /^CT:/.test(x) ? window.__cqq(x) : null; PH.shAsk && PH.shAsk.clear(); phSheet('sym'); }""")
+    await asyncio.sleep(0.6)
+    await q("() => { window.__qa = []; const B = $('phShBody'); B.scrollTop = B.scrollHeight; B.dispatchEvent(new Event('scroll')); }"); await asyncio.sleep(0.7)
+    r0 = await q("() => { const L = phShSymList().map(m => m.syms[0]); return [window.__qa.length, window.__qa.some(x => L.indexOf(x) >= 24), window.__qa.every(x => !/^CT:/.test(x))]; }")
+    await q("() => { window.__qa = []; PH.shAsk && PH.shAsk.clear(); const i = $('phShQ'); i.value = 'doge'; i.dispatchEvent(new Event('input', { bubbles: true })); }"); await asyncio.sleep(0.7)
+    r1 = await q("() => window.__qa.slice(0, 5)")
+    await q("() => { phSheetClose(); window.chQuotesFetch = window.__cq; window.chQuote = window.__cqq; }")
+    check("SHEET_QUOTES: rows past the first 24 get prices when scrolled into view (crypto only: broker rows are live); a search asks for its results", r0[0] > 0 and r0[1] and r0[2] and any("DOGE" in x for x in r1), [r0, r1])
+    await q("() => phChartClose()"); await asyncio.sleep(0.4)
+    # ACCT_LINE: the Watchlist's account chip is one line at 14 px and fits beside the bell, title and search; the full figures are in its label
+    await q("() => { phTab('watch'); phTab('watch'); }"); await asyncio.sleep(0.8)
+    r = await q("""() => { const a = $('phAcct'), h = a.parentNode, w = [...h.children].reduce((s, c) => s + c.getBoundingClientRect().width, 0) + 8 * (h.children.length - 1);
+      return [getComputedStyle(a).fontSize, a.innerText.includes('\\n'), a.scrollWidth <= a.clientWidth + 1, Math.round(w) <= Math.round(h.clientWidth) + 1, a.getAttribute('aria-label'), /Demo|^[\\d,]+$/.test(a.innerText.trim())]; }""")
+    check("ACCT_LINE: 14 px, one line, nothing cut off, the header fits; the label still says Demo, the equity and the open P&L", r[0] == "14px" and r[1] is False and r[2] and r[3] and "Demo · 10,447.00" in (r[4] or "") and "+72.50" in (r[4] or "") and r[5], r)
+    # SPOT_PRUNE: a market the Watchlist subscribed and hasn't shown for 2 minutes is unsubscribed (2129); one with an open trade stays; a late tick doesn't bring it back
+    r = await q("""() => { const f = window.cttReq, seen = []; window.cttReq = (t, p) => { if (t === 2129) seen.push(p.symbolId); return f(t, p); };
+      CTT.byId[7] = CTT.byId[7] || { symbolId: 7, symbolName: 'EURGBP' }; CTT.spots[7] = { bid: 0.85, ask: 0.8501, at: Date.now() }; CTT.spots[42] = CTT.spots[42] || { bid: 47988, ask: 47990 };
+      let d = null; try { PH.wlSubs.set(7, Date.now() - 180e3); PH.wlSubs.set(42, Date.now() - 180e3); d = phSpotPrune(); } catch (e) { d = 'err ' + e.message; }
+      window.cttReq = f; return [d, seen, !!CTT.spots[7], !!CTT.spots[42], !!(PH.wlSubs && PH.wlSubs.has(42)), !!(CTT.off && CTT.off.has(7))]; }""")
+    check("SPOT_PRUNE: the unused market (7) is unsubscribed and forgotten; US 30, with an open trade, keeps its prices", r[0] == [7] and r[1] == [[7]] and r[2] is False and r[3] is True and r[4] is True and r[5] is True, r)
+    calls = await q("() => window.__seen7")
+    check("FX_ONLY12: no trading call at all in this part", calls == [[], []], calls)
+    await q("""() => { const o = window.__t7; CTT.state = o.state; CTT.acct = o.acct; CTT.info = o.info; CTT.positions = o.pos; CTT.orders = o.ord; CTT.pnl = o.pnl; CTT.specs = o.specs; CTT.spots = o.spots; CTT.byId = o.byId; CTT.live = o.live;
+      window.cttReq = o.req; window.cttRefresh = o.ref; window.mxtReq = o.mreq; window.mxtRefresh = o.mref; MXT.positions = o.mxp; MXT.orders = o.mxo; localStorage.removeItem('finder-mexc-trade'); PH.wlSubs && PH.wlSubs.clear(); CTT.off = null; phTab('watch'); }""")
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9, "part10": part10, "part11": part11, "part12": part12}
 
 async def phone_page(pw, b=None, opts=None):
     """A page on an iPhone 13 (opts: other context options, e.g. a desktop viewport) with the mocks every suite uses; returns (browser, ctx, page, q, errors). Later parts reuse it."""

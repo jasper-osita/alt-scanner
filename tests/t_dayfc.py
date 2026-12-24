@@ -268,7 +268,21 @@ async def part8(pg, q):
     r = await q("() => { const s = document.getElementById('dfSel'); const t = s ? s.querySelector('h4').textContent : null; CHW.splice(0, CHW.length, ...window.__had); return [TD_SEL, t]; }")
     check("DF_BTC_TD_PICK: clicking Bitcoin there shows its card", r == ["BTC", "Bitcoin"], r)
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8}
+async def part9(pg, q):
+    print("9) the day's first 15 minutes: no closed candle yet")
+    await q(HELP)
+    if await q(WEEKEND): check("DF_FIRST15 (a weekend: skipped)", True); return
+    r = await q(r"""async () => { const key = tdKey(Date.now()), ks = []; for (let k = key - 1; ks.length < 200; k--) if (!tdWeekend(k)) ks.unshift(k);
+      let c = 4300; const days = ks.map((k, i) => { const o = c; c = o * (i % 2 ? 1.004 : 1 / 1.004); return dfPath(k, [[0, o], [12, o * 1.003], [24, c]]); });
+      const K = dfK(days), open = +(c * 1.001).toFixed(2), t0 = tdStart(key);           // history ends yesterday; today has only its forming candle
+      const th = window.tdHist, kl = window.klines, ck = window.ctKlines, asked = [];
+      window.tdHist = async () => K; window.klines = async () => K;
+      window.ctKlines = async (sym, tf, n, keep) => { asked.push([tf, !!keep]); return keep ? { t: [t0 - 900e3, t0], o: [c, open], h: [c, open + 1], l: [c, open - 1], c: [c, open + 0.5], qv: [1, 1] } : K; };
+      try { const r = await dfLoad('CT:XAUUSD', true); return [r && r.err, r && r.o, open, r && r.lv.length, asked]; }
+      finally { window.tdHist = th; window.klines = kl; window.ctKlines = ck; delete DF.by.Gold; } }""")
+    check("DF_FIRST15: in the first 15 minutes the band starts from the forming candle's open (7 levels), not 'No candles for today yet'", r[0] is None and r[1] == r[2] and r[3] == 7 and ["15m", True] in r[4], r)
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9}
 async def main():
     serve()
     want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

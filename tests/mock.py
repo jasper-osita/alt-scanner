@@ -139,6 +139,8 @@ async def route_all(route):
 async def setup(ctx, start="overview"):
     for pat in ["**/*binance*/**", "**/api.coingecko.com/**", "**/api.alternative.me/**"]: await ctx.route(pat, route_all)
     await ctx.route("**/s3-symbol-logo.tradingview.com/**", lambda r: r.abort())
+    # MEXC's live-price socket for every suite (a page's own route_web_socket still wins), so nothing reaches the real contract.mexc.com
+    await ctx.route_web_socket(re.compile(r"wss://contract\.mexc\.com/.*"), lambda ws: mx_ws_handler(ws))
     # The app opens on Charts; most tests were written for Overview, so a plain address starts there unless the test asks (start=None)
     if start: await ctx.add_init_script("if (location.pathname === '/' && !location.hash) history.replaceState(null, '', '#%s');" % start)
     # Every suite runs on a logged-in device (the trading UI and cTrader need the login): a fake token is put in once per browser
@@ -278,6 +280,10 @@ def ct_handler(opts):
                     out.append({"symbolId": sid, "digits": 2 if n.startswith("XAU") or not n.isupper() or n in ("US500","NAS100","US30","GER40","JPN225","HK50","UK100") else 5,
                                 "lotSize": 10000 if n == "XAUUSD" else 100 if n in ("US500","NAS100","US30","GER40","JPN225","HK50","UK100") else 10000000, "stepVolume": 100 if n in ("US500","NAS100","US30") else 1000, "minVolume": 100 if n in ("US500","NAS100","US30") else 1000, "pipPosition": 1 if n.startswith("XAU") else 2 if "JPY" in n else 4, **({"holiday": CT_HOL[n]} if n in CT_HOL else {})})
                 return reply(2117, {"ctidTraderAccountId": 4242, "symbol": out})
+            if t == 2139:                        # expected margin: units × price ÷ the account's 1:500, in cents
+                sid = p["symbolId"]; px = candles(CT_LIST[sid - 1], "1h")[-1][4]
+                return reply(2140, {"ctidTraderAccountId": p.get("ctidTraderAccountId", 4242), "moneyDigits": 2, "margin": [{"volume": v, "buyMargin": round(v / 100 * px / 500 * 100), "sellMargin": round(v / 100 * px / 500 * 100)} for v in p.get("volume", [])]})
+            if t == 2129: CT_LOG.append(("unsub", tuple(p.get("symbolId", [])))); return reply(2130, {})
             if t == 2127:
                 reply(2128, {})
                 for sid in (p.get("symbolId") or [1])[:40]:

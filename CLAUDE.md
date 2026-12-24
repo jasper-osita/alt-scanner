@@ -83,7 +83,7 @@ Never compare session times with plain PHT: use the session clock in core (`sess
   `tbActivate`, tab row `tbRender` (`#tabRow`), + menu `tbPlusMenu` (`#tbMenu`, "New chart" → `tbNewChart`), Alt+1…9; Home (`body.homeon`, rail `#homeNav`/`tbHomeRender`, `data-owntab`).
   Chart tabs share the one chart: `tbShowChart`/`tbSnapChart`/`tbLeaveChart`, `chSave` → `tbSyncActiveChart`, views back via `tbViewHook`; hidden tabs live in `TB.mem` (`tbBgTick` every 15 s,
   one fetch per market and timeframe, `tbMerge`, `tbMemFor`), labels `tbLabel`, 🔔 `tbBell`. Board Chart buttons `openChart` ("Open charts in", `#chartMode`); sync `SYNC_PARTS.tabs`
-  (`tbSyncGet`/`tbSyncSet`, `finder-tabs-in`, quiet on phones). Phones keep the bottom bar and More sheet (no new tabs). Test `t_tabs`.
+  (`tbSyncGet`/`tbSyncSet`, `finder-tabs-in`, quiet on phones). Phones use the phone shell (`<script id="phone">`). Test `t_tabs`.
 - Desk (a chart tab as a workstation; `<script id="desk">`, spec `docs/superpowers/specs/2026-11-28-chart-tab-layout-a-design.md`): state `DK` (`panel`, `w` 240–600 `dkW`, `board`; `finder-desk`, per device, not synced),
   `body.desk` only while `dkOn()` (desktop, Charts, not `OVC.on`/`CHDLG.on`), `dkSync`; icon strip `#dkStrip`, grip `#dkGrip`; panels `DK_PANELS` in the old watchlist column `#chWL`: `dkOpen(k|null)`,
   `dkPanelRender` (keeps scroll and focus), `dkOwnsPanel`, a panel = `DK_RENDER[k]` + `DK_BIND[k]` (its clicks), `DK_TICK` redrawn every 15 s by `dkPanelTick`, `dkFollow` (the chart's market), `dkRefresh`.
@@ -91,6 +91,12 @@ Never compare session times with plain PHT: use the session clock in core (`sess
   `dkPick` (Ctrl: new tab); Scanner hits in the Trade watch `dkHits`; "Show beside a chart instead" `dkBeside`. Order ticket = the Trade page's own, moved: `dkTicketHost`/`dkTicketPark` (a new market → `trSetSym`), `trLive()`.
   Header timeframes `#dkTf`/`dkSetTf`; bar under the chart `#dkBar`: `dkRange`/`dkRangeStart` (`P.rangeHold`/`dkHeld`: no scroll-back loading while the view is the range's; `P.rbSet`), `dkSessText`, % / log / auto `chScaleSet`.
   Sell/Buy always on: `dkQtWant`/`dkQtSync` (`CH.qtHide`, `finder-qt-cfdemo-v1`). Test `t_desk`.
+- Phone layout (≤ 760 px, `body.phone`; `<script id="phone">` after journal + CSS in the 760 px media query; spec `docs/superpowers/specs/2026-12-17-phone-layout-design.md`): layout and navigation only, every page, chart, ticket and trading call is the existing one.
+  State `PH` (`finder-ph`: tab, `sbOn`, strip), `phOn`/`phSync` (leaving phone mode puts the desktop chrome back); bar Watchlist · Explore · Trade · Journal · Menu: `phTab`/`phOpen`/`phBack`, `phHash`/`phHashGo` (back stack per tab), overlays `phLayer`/`phLayerOff` (Back or a tab closes them), screens `PH_SCREENS`/`PH_BIND`, `phTick`/`PH_TICK`.
+  Watchlist `phWlRows` (price boxes, core `pxSplit`), Explore boards `phBoards`; full-screen chart `phChartOpen`/`phChartClose` with bottom sheets `phSheet`; Trade tab `phTrRun`, details `phDetail`, `phConfirm` (Close and Close half ask once: `phCloseHalf`; `phStopToEntry`).
+  Order page `phOrder` (the Trade page's ticket hosted, parked on close; sends only via `trSubmit()`; stop/target from core `phOrderLevels`; a 500 ms double-tap gap `PH.ord.armAt`); chart Sell/Buy bar `#phSB` only opens it.
+  A dragged line asks first: `phDragCheck` in `trLineUp` (< 8 px = a click; "Not changed: …" toasts). Journal: core `jnPlanDays`, hub "Journal this trade" `phJnTradeOf` (hidden when logged out).
+  A closed chart sleeps: `chOnScreen` (trade watch and 5 s refresh only while it shows), `phChWake` on reopen (catches up candles like `tbShowChart`). Test `t_phone` (part1–part10).
 - Trading day page (`tday`, Home › Trading day; spec `docs/superpowers/specs/2026-11-27-trading-day-design.md`, piece 1 built): core `tdKey`/`tdBin`/`tdStart`
   (session-clock day from 8:00, so 3 AM PHT is still yesterday), holiday rules `holRules`/`HOL_TABLE` (HK, KR 2026–2027 only), `holEntries`, broker list
   `ctHolidays`/`brokerHolidays` (`finder-hol`); profiles `tdDays`/`tdProfile`/`tdFx`/`tdDow`/`tdSeries`; forecast and calls `TD_CENTRES`/`tdMk`/`tdForecast`/`tdCall`

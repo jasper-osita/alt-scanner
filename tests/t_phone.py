@@ -1134,10 +1134,15 @@ async def part10(pg, q):
     await q("() => { window.__n10 = { tw: 0, ref: 0, paint: 0 }; }"); await asyncio.sleep(6)
     r = await q("() => [Object.assign({}, window.__n10), chOn, page, !!PH.chart]")
     check("PH_CHART_IDLE: on the chart it paints and rebuilds the trade watch; after ⌄, 6 s on the Watchlist: no twRender, no cttRefresh, no chart paint", r0["tw"] > 0 and r0["paint"] > 0 and r[0] == {"tw": 0, "ref": 0, "paint": 0} and r[1] is False and r[3] is False, [r0, r])
+    # while it slept, 5 candles closed: the pane misses its last 5 (as if they had closed unseen)
+    gap = await q("""() => { const P = chVis()[0], n = P.t.length; window.__keep10 = P.t.slice(-6); window.__n0_10 = n;
+      ['t', 'o', 'h', 'l', 'c', 'v'].forEach(k => { if (Array.isArray(P[k]) && P[k].length === n) P[k].length = n - 5; }); chSetData(P); return [n, P.t.length, chOn]; }""")
     await q("() => { window.__n10 = { tw: 0, ref: 0, paint: 0 }; phChartOpen(); }"); await asyncio.sleep(0.6)
     ra = await q("() => [Object.assign({}, window.__n10), chOn]")
     await asyncio.sleep(5.5)
     r = await q("() => Object.assign({}, window.__n10)")
+    rg = await q("() => { const P = chVis()[0]; return [P.t.length, window.__n0_10, window.__keep10.every(t => P.t.includes(t))]; }")
+    check("PH_CHART_WAKE: candles that closed while the chart slept are back after it reopens (reloaded or topped up, no gap)", gap[2] is False and rg[0] >= rg[1] and rg[2] is True, [gap, rg])
     await q("() => { const s = window.__sp10; window.twRender = s.tw; window.cttRefresh = s.rf; window.chPaint = s.cp; }")
     check("PH_CHART_IDLE: reopened, the chart paints at once and the trade watch and refresh run again", ra[0]["paint"] > 0 and ra[1] is True and r["tw"] > 0 and r["ref"] > 0, [ra, r])
     # F3 DR_THROW: a throw inside the check leaves no stuck drag; the next press on a line works

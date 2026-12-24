@@ -856,8 +856,8 @@ async def part8(pg, q):
     await pg.tap('#phOrder #trType [data-type="limit"]'); await asyncio.sleep(0.2)
     await pg.fill("#trPrice", "47900"); await asyncio.sleep(0.2)
     r = await q(OR_STATE)
-    check("OR_TYPE: − / + step the lots (0.60, 0.50); Limit adds the price and the button says Buy limit … at the price (greyed out: the day-open stop is above a 47,900 entry)",
-          r1 == "0.60" and r2 == "0.50" and r["go"] == f"Buy limit 0.50 {nm} at 47,900.0" and r["dis"] is True and r["sent"] == 0, [r1, r2, r])
+    check("OR_TYPE: − / + step the lots (0.60, 0.50); Limit adds the price and the button says Buy limit … at the price (the stop moves below the 47,900 entry, so the button is usable)",
+          r1 == "0.60" and r2 == "0.50" and r["go"] == f"Buy limit 0.50 {nm} at 47,900.0" and r["dis"] is False and 0 < float(r["sl"] or 0) < 47900 and r["sent"] == 0, [r1, r2, r])
     await pg.tap('#phOrder #trType [data-type="market"]'); await asyncio.sleep(0.2)
     # OR_SEND: the button calls trSubmit once
     await pg.tap("#phOrdGo"); await asyncio.sleep(0.3)
@@ -1229,7 +1229,98 @@ async def part10(pg, q):
       if (window.__tc10 == null) localStorage.removeItem(TR_KEY); else localStorage.setItem(TR_KEY, window.__tc10);
       if (window.__df10) DF.by[window.__mk10] = window.__df10; else delete DF.by[window.__mk10]; localStorage.removeItem('finder-mexc-trade'); phTab('watch'); }""")
 
-PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9, "part10": part10}
+async def part11(pg, q):
+    print("11) leftovers: broker markets first, order page refill, sit-out rule off, pending stop words, chart sleep, mini line, Close all no answer, check on a gone trade, Back after leaving")
+    await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.3)
+    await q("() => { if (typeof ncClearToasts === 'function') ncClearToasts(); ncShow(false); phTab('watch'); }")
+    await pg.wait_for_function("() => CT.state === 'ready'", timeout=30000)
+    await q(TR_FAKE); await asyncio.sleep(0.3)
+    # ALL_MKTS_BROKER: the market sheet's "All markets" lists every broker (cTrader) market before any crypto one, none cut off
+    r = await q("""() => { PH.sh.q = ''; PH.sh.cat = 'all'; const ct = m => m.syms.some(x => /^CT:/.test(x)), secs = phShSymSecs(), all = (secs.find(x => x[0] === 'All markets') || [, []])[1];
+      const shown = new Set(secs.flatMap(([, L]) => L).filter(ct).map(m => m.key)), want = pkMarkets('all').filter(ct).map(m => m.key);
+      const fn = all.findIndex(m => !ct(m)), lc = all.map(ct).lastIndexOf(true); return [want.length, want.filter(k => !shown.has(k)).length, fn, lc]; }""")
+    check("ALL_MKTS_BROKER: every broker market is in the list, and all of them come before the first crypto market", r[0] > 0 and r[1] == 0 and (r[2] == -1 or r[3] < r[2]), r)
+    # OR_LIMIT_REFILL: a buy opened at market gets the forecast's stop; switching to Limit at 47,800 moves stop and target to that entry; a stop you typed stays
+    await q("""() => { CTT.symbols = Object.assign({}, CTT.symbols, { [ctNorm('US30')]: { symbolId: 42, symbolName: 'US30' } }); CTT.spots[42] = { bid: 47985.8, ask: 47990.2, at: Date.now() };
+      window.__sub = []; window.__trs11 = window.trSubmit; window.trSubmit = () => { window.__sub.push(1); return Promise.resolve(); };
+      const mk = dfMk('CT:US30'); window.__mk11 = mk; window.__df11 = DF.by[mk];
+      DF.by[mk] = { mk, key: tdKey(Date.now()), sym: 'CT:US30', o: 47954.6, M: 120, lv: dfLevels(47954.6, 120), at: Date.now(), last: 47988, err: null, name: 'US 30' };
+      trSetSym('CT:US30'); $('trSize').value = '0.50'; window.phOrder('CT:US30', 'buy'); }""")
+    await asyncio.sleep(0.5)
+    r0 = await q("() => [$('trSL').value, $('trTP').value]")
+    await q("() => { document.querySelector('#trType [data-type=\"limit\"]').click(); $('trPrice').value = '47800'; $('trPrice').dispatchEvent(new Event('input', { bubbles: true })); phOrdPaint(); }"); await asyncio.sleep(0.3)
+    r1 = await q("() => { const lv = phOrderLevels({ side: 'buy', bid: 47800, ask: 47800, open: 47954.6, move: 120 }); return [$('trSL').value, $('trTP').value, lv.sl != null ? phOrdRd('CT:US30', lv.sl) : '', lv.tp != null ? phOrdRd('CT:US30', lv.tp) : '']; }")
+    await q("() => { $('trSL').value = '47700'; $('trSL').dispatchEvent(new Event('input', { bubbles: true })); $('trPrice').value = '47750'; $('trPrice').dispatchEvent(new Event('input', { bubbles: true })); phOrdPaint(); }"); await asyncio.sleep(0.3)
+    r2 = await q("() => $('trSL').value")
+    check("OR_LIMIT_REFILL: Limit at 47,800 takes the forecast's stop and target for that entry (not the market ones); a stop you typed isn't replaced", r0[0] != "" and r1[0] == r1[2] and r1[1] == r1[3] and r1[0] != r0[0] and r2 == "47700", [r0, r1, r2])
+    # OR_SITOFF: with your sit-out rule off, a sit-out window shows as plain news, not as "Sit out:" (no ask will come)
+    r = await q("""() => { const sf = window.sitFor, jr = JN.settings.rules; window.sitFor = () => ({ state: 'sit', msg: 'Fed decision at 2:00 AM' }); let a, b;
+      try { JN.settings.rules = Object.assign({}, jr || {}, { sitOut: false }); a = phOrdChecks('CT:US30', 47990, 47900, 0.5, null).map(x => x[1]).join(' | ');
+        JN.settings.rules = Object.assign({}, jr || {}, { sitOut: true }); b = phOrdChecks('CT:US30', 47990, 47900, 0.5, null).map(x => x[1]).join(' | '); }
+      finally { window.sitFor = sf; if (jr === undefined) delete JN.settings.rules; else JN.settings.rules = jr; } return [a, b]; }""")
+    check("OR_SITOFF: rule off: no 'Sit out:' line, it says the rule is off; rule on: 'Sit out: Fed decision at 2:00 AM'", "Sit out:" not in r[0] and "Fed decision" in r[0] and "rule is off" in r[0] and "Sit out: Fed decision at 2:00 AM" in r[1], r)
+    await q("() => { phOrdClose(); }"); await asyncio.sleep(0.3)
+    # DR_ORD_WORDS: a pending order's stop past its price doesn't say it "locks in" a profit; a position's does
+    r = await q("() => [phDragText('sl', '47,900.0', { v: 25, ccy: 'USD' }, false), phDragText('sl', '47,900.0', { v: 25, ccy: 'USD' }, true), phDragText('sl', '47,900.0', { v: -25, ccy: 'USD' }, false)]")
+    check("DR_ORD_WORDS: an order's stop past its price says so (no 'locks in'); a position's says it locks in $25; a normal stop says the risk", "locks in" not in r[0] and "past" in r[0] and "locks in" in r[1] and "Risk becomes" in r[2], r)
+    # CHART_SLEEP_ENTRY: on a wide screen on Charts, then narrowed to a phone: the chart is under the tab, so it sleeps; opening it wakes it
+    await pg.set_viewport_size({"width": 1440, "height": 900}); await asyncio.sleep(0.8)
+    await q("() => { const t = tbOpenChart('CT:US30', { reuse: true }); tbActivate(t.id); }"); await asyncio.sleep(1.2)
+    await q("() => { const P = chVis()[0]; if (P.tf !== '15m') { P.tf = CH.tfs[P.i] = '15m'; chSave(); chLoad(P); } }")   # (the mocks serve 15m for US 30)
+    try: await pg.wait_for_function("() => chVis()[0].sym === 'CT:US30'", timeout=20000)
+    except Exception: pass
+    r0 = await q("() => [PH.on, page, chOn, chVis()[0].sym]")
+    await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(1.0)
+    r1 = await q("() => [PH.on, page, chOn, !!PH.chart]")
+    await q("() => phChartOpen()"); await asyncio.sleep(0.8)
+    r2 = await q("() => [chOn, !!PH.chart]")
+    check("CHART_SLEEP_ENTRY: a chart tab left on screen when the phone layout starts sleeps under the tab; opening the chart wakes it", r0 == [False, "charts", True, "CT:US30"] and r1 == [True, "charts", False, False] and r2 == [True, True], [r0, r1, r2])
+    # DLG_SLEEP: a coin's chart dialog closing doesn't wake the hidden chart
+    await q("() => phChartClose()"); await asyncio.sleep(0.4)
+    # MINI_LIVE: while the chart sleeps, the mini chart's line ends at the live price
+    r = await q("""() => { const sp = window.phSpark, cq = window.chQuote; let got = null; window.phSpark = c => { got = c.slice(); return sp(c); };
+      window.chQuote = s => ({ price: 12345.6, chg: 0.1 }); try { const m = $('phMini'); m._sig = null; phMiniSync(); } finally { window.phSpark = sp; window.chQuote = cq; }
+      return got ? [got.length, got[got.length - 1]] : null; }""")
+    check("MINI_LIVE: the sleeping chart's mini line ends at the live price (12345.6)", r is not None and r[0] >= 2 and r[1] == 12345.6, r)
+    r = await q("""async () => { const h = document.createElement('div'); h.style.cssText = 'width:300px;height:200px'; document.body.appendChild(h); const a = chOn;
+      try { await chDlgStart(h, 'BTCUSDT', '15m'); } catch (e) { return 'start: ' + e.message; } chDlgEnd(); h.remove(); return [a, chOn, page]; }""")
+    await q("() => phChartOpen()"); await asyncio.sleep(1.5)
+    r2 = await q("() => { const P = chVis()[0]; return [chOn, P.sym, P.t.length > 1]; }")
+    await q("() => phChartClose()"); await asyncio.sleep(0.4)
+    check("DLG_SLEEP: a chart dialog that closes leaves the hidden chart asleep; reopened, it shows its own market again", r == [False, False, "charts"] and r2 == [True, "CT:US30", True], [r, r2])
+    # CA_NOANSWER: Close all where MEXC never answers: the MEXC trade is named as 'no answer yet' (check it), not as 'Not closed'
+    await q("() => { PH.tr.seg = 'pos'; phTab('trade'); }"); await asyncio.sleep(0.6)
+    nm = await q("() => phTrName(phTrFind('mxp:9001'))")
+    await q("() => { toast(''); window.__calls = []; window.__w11 = PH.tr.wait; PH.tr.wait = 600; window.__mq11 = window.mxtReq; window.mxtReq = (m, path, p) => m === 'GET' ? Promise.resolve({}) : new Promise(() => {}); window.__ca11 = phCloseAll(); }"); await asyncio.sleep(0.4)
+    await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(1.6)
+    r = await q("async () => [await Promise.race([window.__ca11, new Promise(r => setTimeout(() => r('pending'), 300))]), document.getElementById('toast').textContent]")
+    await q("() => { PH.tr.wait = window.__w11; window.mxtReq = window.__mq11; PH.tr.busy = {}; phTrPaint(); }")
+    check(f"CA_NOANSWER: the toast names {nm} as 'No answer yet' and not under 'Not closed'", r[0] is False and f"No answer yet: {nm}" in r[1] and f"Not closed: {nm}" not in r[1], r)
+    # CONF_GONE_CHART: a check about a trade, open over the chart; the trade closes elsewhere: the check goes, even off the Trade tab
+    await q("() => { phTab('watch'); phChartOpen('CT:US30'); }"); await asyncio.sleep(0.8)
+    await q("() => { window.__cf11 = phConfirm('Close US 30?', 'Close', { key: 'pos:78' }); }"); await asyncio.sleep(0.3)
+    r0 = await q("() => !!document.querySelector('#phConf:not([hidden])')")
+    await q("() => { window.__p11 = CTT.positions; CTT.positions = CTT.positions.filter(p => p.positionId !== 78); }"); await asyncio.sleep(2.2)
+    r = await q("async () => [!!document.querySelector('#phConf:not([hidden])'), await Promise.race([window.__cf11, new Promise(r => setTimeout(() => r('pending'), 100))])]")
+    await q("() => { CTT.positions = window.__p11; phChartClose(); }")
+    check("CONF_GONE_CHART: the check closes (answering no) within 2 s of its trade going, on the chart", r0 is True and r == [False, False], [r0, r])
+    # BACK_LEAVE: two Back levels open on the phone; the window widens to the desktop: our entries are gone (the desktop's Back isn't wasted) and the page stays
+    await q("() => { phTab('explore'); phTab('explore'); phOpen('fund'); }"); await asyncio.sleep(0.6)
+    await q("() => phSheet('tf')"); await asyncio.sleep(0.4)
+    r0 = await q("() => [phLv(), PH.base]")
+    await pg.set_viewport_size({"width": 1440, "height": 900}); await asyncio.sleep(1.5)
+    r1 = await q("() => [PH.on, history.state && history.state.ph, page, location.hash, PH.obsOn]")
+    await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(1.0)
+    r2 = await q("() => [PH.on, PH.obsOn]")
+    check("BACK_LEAVE: after leaving phone mode no phone entry above where it started is left; the desktop's own chart tab stays (no old #fund link reopens); the overlay watcher runs only on the phone",
+          r0[0] >= 2 and r1[0] is False and (r1[1] is None or r1[1] <= r0[1]) and r1[2] == "charts" and r1[3] == "#charts" and r1[4] is False and r2 == [True, True], [r0, r1, r2])
+    calls = await q("() => window.__seen7")
+    check("FX_ONLY11: the only trading calls were Close all's two cTrader closes (2111) and no MEXC call got through", sorted(set(calls[0])) <= [2111] , calls)
+    await q("""() => { const o = window.__t7; CTT.state = o.state; CTT.acct = o.acct; CTT.info = o.info; CTT.positions = o.pos; CTT.orders = o.ord; CTT.pnl = o.pnl; CTT.specs = o.specs; CTT.spots = o.spots; CTT.byId = o.byId; CTT.live = o.live;
+      window.cttReq = o.req; window.cttRefresh = o.ref; window.mxtReq = o.mreq; window.mxtRefresh = o.mref; MXT.positions = o.mxp; MXT.orders = o.mxo; window.trSubmit = window.__trs11;
+      if (window.__df11) DF.by[window.__mk11] = window.__df11; else delete DF.by[window.__mk11]; localStorage.removeItem('finder-mexc-trade'); phTab('watch'); }""")
+
+PARTS = {"part1": part1, "part2": part2, "part3": part3, "part4": part4, "part5": part5, "part6": part6, "part7": part7, "part8": part8, "part9": part9, "part10": part10, "part11": part11}
 
 async def phone_page(pw, b=None, opts=None):
     """A page on an iPhone 13 (opts: other context options, e.g. a desktop viewport) with the mocks every suite uses; returns (browser, ctx, page, q, errors). Later parts reuse it."""

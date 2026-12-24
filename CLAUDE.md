@@ -96,7 +96,7 @@ Never compare session times with plain PHT: use the session clock in core (`sess
   Watchlist `phWlRows` (price boxes, core `pxSplit`), Explore boards `phBoards`; full-screen chart `phChartOpen`/`phChartClose` with bottom sheets `phSheet`; Trade tab `phTrRun`, details `phDetail`, `phConfirm` (Close and Close half ask once: `phCloseHalf`; `phStopToEntry`).
   Order page `phOrder` (the Trade page's ticket hosted, parked on close; sends only via `trSubmit()`; stop/target from core `phOrderLevels`; a 500 ms double-tap gap `PH.ord.armAt`); chart Sell/Buy bar `#phSB` only opens it.
   A dragged line asks first: `phDragCheck` in `trLineUp` (< 8 px = a click; "Not changed: …" toasts). Journal: core `jnPlanDays`, hub "Journal this trade" `phJnTradeOf` (hidden when logged out).
-  A closed chart sleeps: `chOnScreen` (trade watch and 5 s refresh only while it shows), `phChWake` on reopen (catches up candles like `tbShowChart`). Test `t_phone` (part1–part10).
+  A closed chart sleeps: `chOnScreen` (trade watch and 5 s refresh only while it shows), `phChWake` on reopen (catches up candles like `tbShowChart`), `phChSleep` (also when phone mode starts on a chart tab, or a chart dialog closes); `phObsSet` (overlay watcher, phone only). Test `t_phone` (part1–part11).
 - Trading day page (`tday`, Home › Trading day; spec `docs/superpowers/specs/2026-11-27-trading-day-design.md`, piece 1 built): core `tdKey`/`tdBin`/`tdStart`
   (session-clock day from 8:00, so 3 AM PHT is still yesterday), holiday rules `holRules`/`HOL_TABLE` (HK, KR 2026–2027 only), `holEntries`, broker list
   `ctHolidays`/`brokerHolidays` (`finder-hol`); profiles `tdDays`/`tdProfile`/`tdFx`/`tdDow`/`tdSeries`; forecast and calls `TD_CENTRES`/`tdMk`/`tdForecast`/`tdCall`

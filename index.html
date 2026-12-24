@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.24.1537">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.24.1608">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -5774,7 +5774,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.24.1537";
+const APP_VERSION = "2026.12.24.1608";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -9340,6 +9340,7 @@ function chDlgEnd(nextSym) {
   el.classList.remove("chdlg");
   const [par, nx] = CHDLG.home || []; if (par) par.insertBefore(el, nx && nx.parentNode === par ? nx : null);
   chOn = page === "charts";
+  if (chOn && typeof phChSleep === "function" && phChSleep()) PH.chRedo = true;   // on a phone the Charts page may be under a tab: it stays asleep, and rebuilds when it wakes
   if (chOn) { chIndicators(); chApplyLayout(); chHeader(); chWLRender(); }
   if (typeof liveSync === "function") liveSync();
   { const m = OVC.resume; OVC.resume = null; if (m && page === OVC_PAGE[m]) ovcHost(m); }
@@ -16966,6 +16967,7 @@ function phBackStep() {                                // undo the top thing: an
   return false;
 }
 window.addEventListener("popstate", () => {
+  if (PH.leave && !PH.on) { const u = PH.leave; PH.leave = null; history.replaceState(history.state, "", u); return; }   // the drop when phone mode ended: the desktop's address stays
   if (!PH.on) return;                                  // the desktop is unchanged
   const lv = phLv();
   if (PH.popTarget == null && lv === 0 && PH.hist === 0) return;          // nothing of ours (or an entry from before a reload): the browser goes back as always
@@ -16984,8 +16986,13 @@ function phPopHash(e) {                                // the hashchange that co
 { const c0 = chModalClose; chModalClose = function () { c0(); if (PH.on) phHistSync(); }; }
 { const c0 = chPickClose; chPickClose = function () { c0(); if (PH.on) phHistSync(); }; }
 let phSyncT = 0;                                       // an overlay that opened or closed some other way (a touch outside, Escape, its own code): line up after
-new MutationObserver(() => { if (PH.on && !phSyncT) phSyncT = setTimeout(() => { phSyncT = 0; phHistSync(); }, 0); })
-  .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class", "open"] });   // "open": the app's <dialog>s
+const phObs = new MutationObserver(() => { if (PH.on && !phSyncT) phSyncT = setTimeout(() => { phSyncT = 0; phHistSync(); }, 0); });
+PH.obsOn = false;
+function phObsSet(on) {                                // watched only in phone mode (the desktop re-renders boards all the time)
+  if (on === PH.obsOn) return; PH.obsOn = on;
+  if (on) phObs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class", "open"] });   // "open": the app's <dialog>s
+  else phObs.disconnect();
+}
 function phTab(t) {                                    // a bottom tab: where you left it; tapping the tab you're on goes to its top
   if (!PH_TABS.includes(t)) t = "watch";
   PH.popURL = null;                                    // a Back's hashchange has come and gone by the time you tap
@@ -17019,14 +17026,16 @@ function phHashGo(h) {                                 // a link (or the address
 }
 function phSync() {                                    // enter or leave phone mode (load, rotation, a resized window across 760 px)
   const want = isPhone(); if (want === PH.on) return;
-  if (want) { PH.on = true; PH.base = phMark(); PH.hist = 0; PH.desk = TB.active; mNav(false); document.body.classList.add("phone"); phHistSync(); phShow(); if (typeof dkSync === "function") dkSync(); phChRelayout(); return; }   // desk mode is desktop only
+  if (want) { PH.on = true; PH.leave = null; PH.base = phMark(); PH.hist = 0; PH.desk = TB.active; mNav(false); document.body.classList.add("phone"); phObsSet(true); phHistSync(); phShow(); if (typeof dkSync === "function") dkSync(); phChRelayout(); phChSleep(); return; }   // desk mode is desktop only
   phCloseOverlays(true); phStripPark();                // the favorites bar goes back to the chart's toolbar
+  const lv = phLv(); phObsSet(false);
   PH.on = false; PH.chart = null; PH.layers = []; PH.hist = 0; PH.popTarget = null;   // entries left behind are ordinary ones to the desktop
   [...document.body.classList].filter(c => /^ph/.test(c)).forEach(c => document.body.classList.remove(c));
   TB.keepDlg = $("dlg").open && !CHDLG.on;              // Connect cTrader or Log in stays open, with what you typed (a coin's chart dialog still closes)
   try { tbActivate(PH.desk === "home" || tbFind(PH.desk) ? PH.desk : TB.active); } finally { TB.keepDlg = false; }   // the desktop as you left it
   phChRelayout();                                      // the desktop's own layout again (a chart tab already on screen isn't redrawn by tbActivate)
   phChWake();                                          // a chart closed with ⌄ slept under the tab: the desktop shows it again
+  if (lv > 0) { PH.leave = location.href; history.go(-lv); }   // our Back entries go, so the desktop's Back isn't spent on them; the address comes back on landing
 }
 $("phBar").addEventListener("click", e => { const b = e.target.closest("[data-phtab]"); if (b) phTab(b.dataset.phtab); });
 $("phBack").onclick = () => phBack();
@@ -17434,15 +17443,22 @@ function phLeaveChart(show = true) {                   // the chart gives way: s
   const c = PH.chart, ae = document.activeElement, kb = !!(ae && ae.closest && ae.closest("#phCh")); PH.chart = null;
   document.body.classList.remove("phchart"); phStripPark();
   if (typeof RP !== "undefined" && RP.on) rpExit();    // bar replay blocks orders: it ends with the chart
-  if (chOn && page === "charts" && !Object.values(PH.stacks).some(st => st.includes("charts"))) { chOn = false; if (typeof liveSync === "function") liveSync(); }   // hidden under the tab: no painting, streams or polls (a page routed next sets its own)
+  phChSleep();                                         // hidden under the tab: no painting, streams or polls (a page routed next sets its own)
   if (!show || !PH.on) return;
   phShow(); phScrollTo(PH.tab, c.y || 0);
   if (kb) $("phMini").querySelector(".phminim").focus({ preventScroll: true });   // focus was on the chart's buttons (they hide): back to the mini chart
 }
+function phChSleep() {                                 // the Charts page is under a phone tab (⌄, the phone layout starting on a chart tab, a chart dialog closing): it sleeps
+  if (!PH.on || PH.chart || !chOn || page !== "charts" || Object.values(PH.stacks).some(st => st.includes("charts"))) return false;
+  chOn = false; if (typeof liveSync === "function") liveSync(); return true;
+}
 function phChWake() {                                  // the Charts page shows again (the chart reopens, or the desktop comes back): paint, stream and poll again
   if (page !== "charts" || !chBuilt || OVC.on || CHDLG.on || chOn) return;
-  chOn = true; chDirty = true; if (typeof liveSync === "function") liveSync();
-  chVis().forEach(P => { const sym = chPS(P); if (P.sym !== sym || !P.t.length) return;   // candles that closed while it slept: tbShowChart's own check (memory's newer candles, else a reload once 2 bars old)
+  chOn = true; chDirty = true;
+  const redo = PH.chRedo; if (redo) { PH.chRedo = false; chIndicators(); chApplyLayout(); chHeader(); chWLRender(); }   // what a chart dialog's close left for later (chApplyLayout loads its panes again)
+  if (typeof liveSync === "function") liveSync();
+  chVis().forEach(P => { const sym = chPS(P); if (P.sym !== sym || !P.t.length) { if (!redo) chLoad(P); return; }   // a load cut short while it slept: load again
+    // candles that closed while it slept: tbShowChart's own check (memory's newer candles, else a reload once 2 bars old)
     const m = typeof tbMemFor === "function" ? tbMemFor(sym, P.tf) : null;
     if (m ? !tbTopUp(P, m) : Date.now() - P.t[P.t.length - 1] > 2 * (CH_IV[P.tf] || 0)) { P.sym = null; chLoad(P); } });
 }
@@ -17479,7 +17495,7 @@ function phMiniCloses(sym) {                           // the last 32 closes: th
 function phMiniSync() {                                // the mini chart above the bar: market, live price, the 24h change, a small line
   const el = $("phMini"); if (!el || !PH.on || PH.chart) return;
   const sym = phChSym(); if (!sym) return;
-  const c = phMiniCloses(sym), q = chQuote(sym), last = c.length ? c[c.length - 1] : null, px = q && q.price != null ? q.price : last, pc = q && q.chg != null ? q.chg : null;
+  const q = chQuote(sym), c0 = phMiniCloses(sym), c = q && q.price != null && c0.length >= 2 ? [...c0.slice(0, -1), q.price] : c0, last = c.length ? c[c.length - 1] : null, px = q && q.price != null ? q.price : last, pc = q && q.chg != null ? q.chg : null;
   const sig = [sym, px, pc, c.length, last, c[0]].join("|"); if (el._sig === sig) return; el._sig = sig;
   const nm = chName(sym), cls = pc == null ? "" : pc >= 0 ? "up" : "dn", pcT = pc == null ? "" : `${pc >= 0 ? "+" : "−"}${Math.abs(pc).toFixed(2)}% 24h`;
   if (el.dataset.sym !== sym) { el.dataset.sym = sym; let ic = ""; try { ic = pkIcon(sym); } catch (e) {} el.querySelector(".phmico").innerHTML = ic; }
@@ -17571,7 +17587,8 @@ function phShSymSecs() {                               // [[title, markets]]
   const seen = new Set(), keep = L => L.filter(m => !seen.has(m.key) && seen.add(m.key));
   const rec = keep(pkMarkets("recent").slice(0, 6));
   const wl = keep(CHW.filter(x => !ctOnlyName(x)).map(x => ({ key: pkKey(x) || x, name: chName(x), desc: pkDesc(x), syms: [x] })));
-  return [["Recent", rec], ["Watchlist", wl], ["All markets", keep(pkMarkets("all")).slice(0, 150)]].filter(([, L]) => L.length);
+  const all = keep(pkMarkets("all")), ct = m => m.syms.some(x => /^CT:/.test(x)), brk = all.filter(ct);   // your broker's markets first, every one of them; then crypto up to 150
+  return [["Recent", rec], ["Watchlist", wl], ["All markets", [...brk, ...all.filter(m => !ct(m)).slice(0, 150)]]].filter(([, L]) => L.length);
 }
 const phShSymList = () => phShSymSecs().flatMap(([, L]) => L);
 function phShPx(x) { const qd = chQuote(x), c = qd && qd.chg; return `${qd && qd.price != null ? chFmt(qd.price) : ""}<small class="${c == null ? "" : c >= 0 ? "up" : "dn"}">${c == null ? "" : (c >= 0 ? "+" : "−") + Math.abs(c).toFixed(2) + "%"}</small>`; }
@@ -17862,9 +17879,13 @@ function phTrListRedraw(sig) {                         // the set of rows change
   if (PH.tr.swiped && !phTrFind(PH.tr.swiped)) PH.tr.swiped = null;
   L.innerHTML = phTrListHTML(); L.dataset.sig = sig || phTrSig(); L.querySelectorAll(".phtrrow:not(.phtrord)").forEach(phSwipe); window.scrollTo(0, y);
 }
+function phConfGone() {                                // the trade a check asks about has gone, or the account changed: the check goes too
+  if (PH.conf && ((PH.conf.key && !phTrFind(PH.conf.key)) || (PH.conf.ct && PH.conf.acct !== phCtId()))) phConfirmEnd(false);
+}
+setInterval(() => { if (PH.on && PH.conf) phConfGone(); }, 1000);   // off the Trade tab too (a line dragged on the chart)
 function phTrPaint() {                                 // the screen's live parts, in place (every 2 s, and after anything changes)
   const put = (el, html) => { if (el && el._h !== html) { el.innerHTML = html; el._h = html; } };
-  if (PH.conf && ((PH.conf.key && !phTrFind(PH.conf.key)) || (PH.conf.ct && PH.conf.acct !== phCtId()))) phConfirmEnd(false);   // the trade a check asks about has gone, or the account changed: the check goes too
+  phConfGone();
   if (PH.tr.det) { const r = phTrFind(PH.tr.det); if (r) phDetPaint(r); else phDetGone(); }
   const P = $("phTrPick"); if (!P) return;
   put(P, phTrPickHTML()); P.setAttribute("aria-label", `Trading account: ${phTrPickText()[1]}. Change it`); put($("phTrBox"), phTrBoxHTML());
@@ -17944,14 +17965,17 @@ function phConfirmEnd(v) {
   if (c.back && c.back.isConnected && (!ae || ae === document.body || (s && s.contains(ae)))) try { c.back.focus({ preventScroll: true }); } catch (e) {}
   c.res(!!v);
 }
+function phDragText(role, at, m, pos) {                // the check's words; m = the money at the new price ({ v, ccy }) or null
+  if (role === "entry") return `Move order to ${at}?`;
+  if (role !== "sl") return `Move target to ${at}?` + (m ? ` Profit at target ${trMoney(m.v, m.ccy)}` : "");
+  return `Move stop to ${at}?` + (!m ? "" : m.v <= 0 ? ` Risk becomes ${trMoney(-m.v, m.ccy)}` : pos ? ` Risk becomes none: it locks in ${trMoney(m.v, m.ccy)}` : " That's past the order's own price: your broker may refuse it.");
+}
 /* a dragged trade line (trLineUp): ask before a stop, target or pending order moves. → the trade as it is now on Move; null on Cancel, or when it or the account went meanwhile */
 async function phDragCheck(d) {
   const l = d.l, it = l.it, dg = it.dg || 5, px = cttRound(d.p, dg), at = phPxFmt(px, dg), acct = phCtId(), pos = it.kind === "pos", id = pos ? it.ref.positionId : it.ref.orderId;
   const role = pos && l.role === "entry" ? trEntryRole(it, d.p) : l.role, en = pos ? +it.ref.price : it.px, vol = it.ref.tradeData && +it.ref.tradeData.volume;
   const m = role !== "entry" && it.x && en > 0 && vol ? trValueAt(it.x, it.buy, en, px, vol) : null, money = m && isFinite(m.v);   // the same sum as the line's own tag (trLevelParts)
-  const text = role === "entry" ? `Move order to ${at}?`
-    : role === "sl" ? `Move stop to ${at}?` + (!money ? "" : m.v <= 0 ? ` Risk becomes ${trMoney(-m.v, m.ccy)}` : ` Risk becomes none: it locks in ${trMoney(m.v, m.ccy)}`)
-    : `Move target to ${at}?` + (money ? ` Profit at target ${trMoney(m.v, m.ccy)}` : "");
+  const text = phDragText(role, at, money ? m : null, pos);
   if (!await phConfirm(text, "Move", { key: it.kind + ":" + id })) return null;
   const no = why => { toast(`Not changed: ${why}`); return null; };   // you said Move, so say why nothing was sent
   if (CTT.state !== "ready") return no("lost the connection to your broker.");
@@ -18157,12 +18181,14 @@ async function phCloseAll() {                          // lists every open trade
   if (L.some(r => phTrBusy(phTrKey(r)))) { toast(phEsc(PH_BUSY_SAY.replace("this trade", "a trade"))); return false; }
   const ct = L.some(r => r.kind === "pos"), acct0 = phCtId();
   if (!await phConfirm(`Close all ${L.length} trade${L.length === 1 ? "" : "s"}?\n` + L.map(r => `${phTrWhat(r)} · ${phSgn(r.pnl)}`).join("\n"), `Close all (${L.length})`, { danger: true, ct })) return false;
-  let n = 0; const bad = [];
+  let n = 0; const bad = [], unsure = [];
   for (const r0 of L) { const k = phTrKey(r0), r = phTrFind(k); if (!r || !authOn()) continue;
     if (phTrBusy(k)) { bad.push(`${phTrName(r)}: still sending`); continue; }
     if (r.kind === "pos" && (CTT.state !== "ready" || phCtId() !== acct0)) { bad.push(`${phTrName(r)}: your trading account changed`); continue; }
-    try { await phTrRun(k, () => trCloseIt(r.kind, r.ref)); n++; } catch (e) { bad.push(`${phTrName(r)}: ${e.message}`); trLog(`Couldn't close: ${e.message}`, true); } }
-  phSwipeSet(null); toast(phEsc(`Closing ${n} trade${n === 1 ? "" : "s"}.${bad.length ? " Not closed: " + bad.join("; ") : ""}`)); return bad.length === 0;
+    try { await phTrRun(k, () => trCloseIt(r.kind, r.ref)); n++; } catch (e) { if (e && e.quiet) { unsure.push(phTrName(r)); continue; }   // sent, no answer in time: it may have closed
+      bad.push(`${phTrName(r)}: ${e.message}`); trLog(`Couldn't close: ${e.message}`, true); } }
+  phSwipeSet(null); toast(phEsc(`Closing ${n} trade${n === 1 ? "" : "s"}.${unsure.length ? " No answer yet: " + unsure.join(", ") + " (check it before trying again)." : ""}${bad.length ? " Not closed: " + bad.join("; ") : ""}`));
+  return bad.length === 0 && unsure.length === 0;
 }
 /* the account picker: the chart's own list (trAcctPop, #chAcctPop) borrowed into a bottom sheet, and put back when it closes */
 function phTrAcctOpen() {
@@ -18267,8 +18293,9 @@ function phOrdFc(sym) {                                // today's forecast made 
   if (!dfFresh(f, sym)) dfWant(sym);
   return dfToday(f) && f.sym === sym && f.o != null && f.M > 0 ? f : null;
 }
+const phOrdFk = () => [TR.sym, TR.side, TR.type, TR.type !== "market" ? trNum("trPrice") : ""].join("|");   // what the stop and target were worked out for
 function phOrdFill(clear) {                            // the stop and target from today's forecast (phOrderLevels); without one: both empty when clear
-  const o = PH.ord; if (!o) return false;
+  const o = PH.ord; if (!o) return false; o.fk = phOrdFk();
   const sym = TR.sym, f = phOrdFc(sym), q = trLivePrice(sym), ent = TR.type !== "market" ? trNum("trPrice") : null;
   const lv = f && q && q.bid ? phOrderLevels({ side: TR.side, bid: ent || q.bid, ask: ent || q.ask || q.bid, open: f.o, move: f.M }) : null;
   const set = (sl, tp) => { if ($("trSL").value !== sl || $("trTP").value !== tp) { $("trSL").value = sl; $("trTP").value = tp; TR.armed = 0; } };   // new levels: an order armed on the old ones must be asked again
@@ -18301,13 +18328,14 @@ function phOrdGoText() {                               // "Buy 0.50 US 30 at mar
 function phOrdChecks(sym, e, sl, lots, slM) {          // [class, text] lines: the news sit-out, your rules, the guard
   const L = [], now = Date.now(), v = trVenue(sym);
   let f = null; try { f = sitFor({ sym, name: trName(sym) }, now, sitWins(now)); } catch (x) {}
-  if (f && f.state === "sit") L.push(["dn", `Sit out: ${f.msg}`]);
+  let R = null; try { R = jnRules(); } catch (x) {}
+  if (f && R && R.sitOut === false && (f.state === "sit" || f.state === "careful")) L.push(["warn", `News: ${f.msg} (your sit-out rule is off, so no extra ask)`]);
+  else if (f && f.state === "sit") L.push(["dn", `Sit out: ${f.msg}`]);
   else if (f && f.state === "careful") L.push(["warn", `Careful: ${f.msg}`]);
   else if (f && f.state === "opp") L.push(["up", f.msg]);
   else L.push(["", "News: no sit-out or careful window now"]);
   let g = null; try { g = ruleGate(sym, { side: TR.side, lots, contracts: lots, price: e, sl }); } catch (x) {}
   const rs = g ? g.rules.filter(r => r.k !== "news") : [];
-  let R = null; try { R = jnRules(); } catch (x) {}
   const none = !R || (!(R.pairRisk > 0) && !(R.maxOpen > 0) && !(Array.isArray(R.sessions) && R.sessions.length));
   if (rs.length) { L.push(["warn", `Your rules: ${rs.length} broken`]); rs.forEach(r => L.push(["sub", r.text])); }
   else L.push(["", none ? "Your rules: none set" : "Your rules: all met"]);
@@ -18337,6 +18365,7 @@ function phOrdPaint() {                                // the page's live parts,
   main.hidden = !can.ok; no.hidden = !!can.ok; go.hidden = !can.ok; s.classList.toggle("phordoff", !can.ok);
   if (!can.ok) { put("phOrdNo", can.html); return; }
   if (!o.filled && !o.typed) phOrdFill(false);           // the forecast came after the page opened
+  else if (o.filled && !o.typed && o.fk !== phOrdFk()) phOrdFill(true);   // Limit or Stop, or a new entry price: the levels for that entry (a stop you typed stays)
   const q = trLivePrice(sym), dg = phOrdDg(sym);
   ["sell", "buy"].forEach(k => { const b = s.querySelector(`[data-po="${k}"]`), px = q ? (k === "buy" ? q.ask || q.bid : q.bid) : null, on = TR.side === k, w = k === "buy" ? "Buy" : "Sell";
     const h = `<span class="phordsl">${w}</span>${px ? phBoxHTML(px, dg) : `<span class="phpx">—</span>`}`; if (b._h !== h) { b.innerHTML = h; b._h = h; }
@@ -18457,6 +18486,7 @@ setInterval(() => { if (PH.on && PH.chart && document.visibilityState === "visib
   PH.on = true; PH.base = phMark(); PH.desk = TB.active; mNav(false); document.body.classList.add("phone");   // a reload keeps its old marks: count from here, never drop into them
   const h0 = TB.hash0 != null ? TB.hash0 : location.hash.slice(1);
   if (h0) phHashGo(h0); else phShow();
+  phObsSet(true); phChSleep();                         // a chart tab you left open is under the Watchlist now
 })();
 </script>
 

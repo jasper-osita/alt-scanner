@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.1753">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.1938">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -754,6 +754,10 @@ section.mrow:has(.xstatcard){grid-template-columns:1fr}.xstatcard .xstat{grid-te
 .ppk{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin-right:8px}.pppick b{font-size:15px;margin-right:8px}.pppick.long b{color:var(--green)}.pppick.short b{color:var(--red)}
 .ppck{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:11.5px;margin-top:5px}.ppck .ok{color:var(--green)}.ppck .no{color:var(--mute)}
 .ppalt,.ppno{font-size:12px;color:var(--mute)}.ppalt b{color:var(--text)}.ppmiss{grid-column:1/-1;margin-top:2px}
+.smsw{margin-left:auto;display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}.smsw button{border:0;background:none;color:var(--mute);font:inherit;font-size:12px;padding:5px 11px;cursor:pointer}.smsw button.on{background:var(--pill);color:var(--strong)}
+.smsw button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:999px}.smrow{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:7px}
+.smnm{font-size:13px}.smnm .tag{margin-left:6px}.smrow .ppck{margin-top:2px}.smlow{color:var(--amber)}.smrec{font-size:12.5px;margin-top:4px}.pppick .smrec b{font-size:inherit;margin:0;color:var(--strong)}
+@media (max-width:760px){.smsw button{min-height:44px;padding:5px 14px}}
 .xmsec+.xmsec{margin-top:16px}.xmsech{margin:0 0 8px;font-size:15px;color:var(--strong)}
 @media (max-width:1100px){.momogrid{grid-template-columns:1fr}}
 .mname{color:var(--strong);font-weight:600}
@@ -1807,7 +1811,7 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
     <p class="meta">Sources: your price feeds (cTrader, MEXC/Binance), US Treasury yields, FRED (free key), BIS policy rates, ECB and Japan Ministry of Finance bond yields, CFTC positioning, CoinGecko and Alternative.me, Forex Factory, and news RSS (FXStreet, MarketWatch, Investing.com, CoinDesk). Rates, positioning and headlines go through the Mac app's relay or the web version's.</p>
   </section>
 
-  <section class="card macrocard xovhead" data-page="macroov macromomo macropair">
+  <section class="card macrocard xovhead" data-page="macroov macromomo macropair macrostr">
     <div class="momohead"><h2 id="xovTitle">Forex, Metals &amp; Indices</h2><span class="meta xmeta">Your broker via cTrader</span>
       <button class="btn xrun" style="margin-left:auto">Refresh</button></div>
     <div class="ctbar xctbar"></div>
@@ -1851,6 +1855,12 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
     <div class="momohead"><h2>Pair Picker</h2><span class="meta">Markets that move together: which one to trade right now</span></div>
     <div class="why">Pairs like EUR/USD and GBP/USD mostly move together, so pick the better one. First, which way the shared side leans (the dollar from its index and every dollar pair, the yen, or the stocks and metals trend). Then which of the two is stronger, from their cross or ratio (EUR/GBP, Gold ÷ Silver) since the session opened, over 24 hours and on the 1H and 4H moving averages. Selling the dollar: buy the stronger one. Buying it: sell the weaker one. Crosses and ratios are worked out from the two charts, so they work without your broker too.</div>
     <div id="ppBody" class="ppgrid"><div class="empty">Loading…</div></div>
+  </section>
+
+  <section class="card ppwrap" data-page="macrostr">
+    <div class="momohead"><h2>Stronger Market</h2><span class="meta">Which one should run furthest today</span></div>
+    <div class="why">Every move is measured against that market's own normal day, so Nasdaq or silver don't win just because they swing more: +0.50× means it has moved half of its usual day's range. Take the group's trend, or tap Long or Short. The one ahead comes first (for a short, the weakest). The record replays the same rules at this hour on up to two years of past days: a pick only shows when it beat chance clearly, and it's still odds, not a promise.</div>
+    <div id="smBody" class="ppgrid"><div class="empty">Loading…</div></div>
   </section>
 
   <section class="card macrocard" id="macro" data-page="macro">
@@ -4048,6 +4058,49 @@ function tdCalcMarket(m, K1h, K15, entries, key, now) {          // one market's
   if (T) { const b = tdBin(now); out.today = T; out.live = tdLive(T, out.prof, b, (now - tdStart(key)) / 3600e3 - b); out.room = tdRoom(T.range, out.fc.day); }
   return out;
 }
+/* ---- Stronger Market: which of a related group to trade. Moves are in "normal days" (the average range of the 14 full days before), so the wild one doesn't win by being wild ---- */
+const SM_GROUPS = [
+  { id: "idx", label: "US indices", names: [["Nasdaq 100", "NAS100"], ["S&P 500", "US500"], ["Dow Jones", "US30"]] },
+  { id: "usd", label: "Euro or pound vs dollar", names: [["EUR/USD", "EUR/USD"], ["GBP/USD", "GBP/USD"]] },
+  { id: "jpy", label: "Euro or pound vs yen", names: [["EUR/JPY", "EUR/JPY"], ["GBP/JPY", "GBP/JPY"]] },
+  { id: "met", label: "Gold or silver", names: [["Gold", "Gold"], ["Silver", "Silver"]] }];
+const SM_GAP = 0.05, SM_MIN = 60;                      // a lead under 5% of a normal day is too close to call; fewer past days than this prove nothing
+const smSess = b => b >= 13 ? [13, "New York"] : b >= 4 ? [4, "London"] : [0, "Asia"];      // hours after session 8:00; hourly candles have no 9:30, so New York starts with the 9 PM one
+function smBin(now) { const b = tdBin(now), f = (now - tdStart(tdKey(now))) / 3600e3 - b; return f < 0.5 && b > 0 ? b - 1 : b; }      // the nearest finished hour, to compare with past days
+function smPrep(K) {                                  // hourly candles → days (candle of each hour, normal day N) and the averages
+  const days = new Map(), full = []; K.t.forEach((t, i) => {
+    const k = tdKey(t); if (tdWeekend(k)) return; let d = days.get(k); if (!d) days.set(k, d = { at: Array(24).fill(-1), i0: i, i1: i, hi: -Infinity, lo: Infinity, n: 0, N: null });
+    d.at[tdBin(t)] = i; d.i1 = i; d.n++; d.hi = Math.max(d.hi, K.h[i]); d.lo = Math.min(d.lo, K.l[i]); });
+  days.forEach(d => { if (full.length >= 10) { const r = full.slice(-14); d.N = r.reduce((a, b) => a + b, 0) / r.length; } if (d.n >= 12 && d.hi > d.lo) full.push(d.hi - d.lo); });
+  return { K, days, e: [20, 50, 100, 80, 200, 400].map(n => ema(K.c, n)) };       // the last three: 20/50/100 on 4H, read from hourly closes
+}
+function smAt(S, key, b) {                            // one market at the end of hour b of a day, from the candles up to then only
+  const d = S.days.get(key); if (!d || !(d.N > 0)) return null; let i = d.at[b]; if (i < 0 && b > 0) i = d.at[b - 1]; if (i < 24) return null;      // the daily break is one hour
+  const c = S.K.c, p = c[i], j = d.at.findIndex((x, h) => x >= 0 && h >= smSess(b)[0]), st = o => { const [x, y, z] = [0, 1, 2].map(q => S.e[o + q][i]); return z == null ? 0 : x > y && y > z && p > y ? 1 : x < y && y < z && p < y ? -1 : 0; };
+  let hi = -Infinity, lo = Infinity; for (let q = d.i0; q <= i; q++) { hi = Math.max(hi, S.K.h[q]); lo = Math.min(lo, S.K.l[q]); }
+  return { i, p, N: d.N, s: j < 0 || d.at[j] > i ? 0 : (p - S.K.o[d.at[j]]) / d.N, d24: (p - c[i - 24]) / d.N, l3: (p - c[i - 3]) / d.N, t1: st(0), t4: st(3), used: (hi - lo) / d.N };
+}
+function smDir(F) { const v = F.reduce((a, f) => a + (f.t1 + f.t4) / 2, 0) / F.length; return v >= 0.34 ? 1 : v <= -0.34 ? -1 : 0; }      // the group's own direction
+const smScore = (f, d) => d * (f.s + 0.5 * f.d24 + 0.5 * f.l3 + 0.1 * (f.t1 + f.t4)) - 0.5 * Math.max(0, f.used - 0.8);       // fixed up front: never fitted to the history it is tested on
+function smRank(F, d) { const sc = F.map(f => smScore(f, d)), order = F.map((_, i) => i).sort((a, b) => sc[b] - sc[a]); return { order, sc, gap: sc[order[0]] - sc[order[1]] }; }
+function smReplay(SS, b, dir, d, before) {            // the same rules on every past day at this hour with the same group direction: how often did the top market go furthest by the day's end?
+  const R = [], n0 = SS.length, chance = 100 / n0;
+  [...SS[0].days.keys()].filter(k => k < before).sort((x, y) => x - y).forEach(k => {
+    if (!SS.every(S => { const x = S.days.get(k); return x && x.n >= 12; })) return;
+    const F = SS.map(S => smAt(S, k, b)); if (F.some(f => !f) || smDir(F) !== dir) return; const r = smRank(F, d); if (r.gap < SM_GAP) return;
+    if (SS.some((S, q) => S.days.get(k).i1 <= F[q].i)) return;                    // that day was already over
+    const out = SS.map((S, q) => d * (S.K.c[S.days.get(k).i1] - F[q].p) / F[q].N), top = out[r.order[0]], rest = out.filter((_, q) => q !== r.order[0]);
+    R.push({ w: rest.every(x => top > x) ? 1 : 0, a: top - rest.reduce((x, y) => x + y, 0) / rest.length });
+  });
+  const n = R.length, sum = (A, f) => A.reduce((x, y) => x + y[f], 0), win = sum(R, "w"), pc = A => A.length ? sum(A, "w") / A.length * 100 : 0, adv = n ? sum(R, "a") / n : null, c = chance / 100;
+  const z = n ? (win / n - c) / Math.sqrt(c * (1 - c) / n) : 0, m = n >> 1;
+  return { n, win, winPct: n ? win / n * 100 : null, chance, adv, z, edge: n >= SM_MIN && z >= 1.64 && adv > 0 && pc(R.slice(0, m)) > chance && pc(R.slice(m)) > chance };
+}
+function smLiveK(K, price, now, keep = 1500) {        // the last candles plus the hour still forming at the live price; null when the market isn't trading
+  const H = 3600e3; if (!K || !K.t.length || !(price > 0) || now - (K.t.at(-1) + H) > 3 * H || tdWeekend(tdKey(now))) return null;
+  const L = Object.fromEntries(["t", "o", "h", "l", "c"].map(f => [f, K[f].slice(-keep)])), t = Math.floor(now / H) * H; if (L.t.at(-1) >= t) return L; const o = L.c.at(-1);
+  L.t.push(t); L.o.push(o); L.h.push(Math.max(o, price)); L.l.push(Math.min(o, price)); L.c.push(price); return L;
+}
 /* ---- day forecast: the day open ± the expected move (a fear gauge ÷ 16, or the market's own last 20 days), tested on its own history ---- */
 const DF_ALIAS = [[/^(UKOIL|XBRUSD|SPOTBRENT|UKBRENT|BRENT)/, "Brent"], [/^(USOIL|WTI|XTIUSD|SPOTCRUDE|CRUDEOIL|USCRUDE)/, "Oil"], [/^(BTC|XBT|BITCOIN)(USDT?|USDC|PERP)?$/, "BTC"]];     // Brent and WTI are different prices
 function dfMk(sym) {                                  // a forecast market id: Trading day's (forex, metals, indices) plus oil and Bitcoin; null for anything else
@@ -5787,7 +5840,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.25.1753";
+const APP_VERSION = "2026.12.25.1938";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -6895,7 +6948,7 @@ ncPrune(); ncSave(); ncRenderBell();
 const PAGES = [
   { g: "MARKET", items: [["overview", "Overview"], ["tday", "Trading day"], ["playbook", "Playbook"], ["charts", "Charts"], ["calendar", "Calendar", "Economic Calendar"], ["fund", "Fundamentals"]] },
   { g: "FIND", items: [["momentum", "Momentum Board"], ["day", "Day Trade"], ["swing", "Swing"], ["aots", "Trend Starting"], ["guide", "Model Guide"]] },
-  { g: "FOREX · METALS · INDICES", items: [["macroov", "Overview", "Forex, Metals & Indices Overview"], ["macromomo", "Momentum Board", "Forex, Metals & Indices Momentum"], ["macropair", "Pair Picker", "Pair Picker: Which Correlated Market to Trade"], ["macro", "All Instruments", "Forex, Gold & Indices"]] },
+  { g: "FOREX · METALS · INDICES", items: [["macroov", "Overview", "Forex, Metals & Indices Overview"], ["macromomo", "Momentum Board", "Forex, Metals & Indices Momentum"], ["macropair", "Pair Picker", "Pair Picker: Which Correlated Market to Trade"], ["macrostr", "Stronger Market", "Stronger Market: Which One Should Run Furthest"], ["macro", "All Instruments", "Forex, Gold & Indices"]] },
   { g: "SCREENER", items: [["screener", "All Coins"], ["filters", "Filters & Templates"]] },
   { g: "MY TRADING", items: [["trade", "Trade"], ["journal", "Journal"], ["watch", "Watchlist & Alerts"]] },
   { g: "APP", items: [["settings", "Settings"]] },
@@ -6903,7 +6956,7 @@ const PAGES = [
 const PAGE_TAB = { screener: null, watch: "watch", day: "day", swing: "swing", aots: "aots", momentum: "momentum" };
 const PAGE_INFO = {};
 PAGES.forEach(g => g.items.forEach(([id, label, title]) => PAGE_INFO[id] = { g: g.g, label, title: title || label }));
-const MACRO_PAGES = ["macro", "macroov", "macromomo", "macropair"];
+const MACRO_PAGES = ["macro", "macroov", "macromomo", "macropair", "macrostr"];
 const AUTH_PAGES = ["trade", "journal"];                         // your trading: hidden while this device isn't logged in
 let page = "overview";
 function pageGroupName(g) { return g.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); }
@@ -7446,21 +7499,83 @@ function renderPP(rows) {
   el.querySelectorAll("[data-s]").forEach(b => { b.onclick = () => openDetail(b.dataset.s); b.onkeydown = e => { if (e.key === "Enter") openDetail(b.dataset.s); }; });
 }
 setInterval(() => { if (page === "macropair" && !document.hidden && MACRO.rows.length) renderPP(xRows()); }, 30e3);
+/* ===================== Stronger Market: which of a related group to trade today, with its record on past days (rules in core: smAt, smRank, smReplay) ===================== */
+const SM = { by: {}, at: 0, busy: null, memo: {}, dir: (() => { try { return JSON.parse(localStorage.getItem("finder-sm") || "{}") || {}; } catch (e) { return {}; } })() };
+const smRows = g => { const rows = xRows(); return g.names.map(([n, l]) => { const r = rows.find(r => r.name === n); return { r, name: n, l }; }); };
+function smLoad() {                                    // two years of hourly candles per market (kept in the candle cache), topped up every 5 minutes
+  if (SM.busy) return SM.busy;
+  const acct = () => CT.acct ? CT.acct.ctidTraderAccountId : null, a0 = acct();
+  const want = SM_GROUPS.flatMap(smRows).filter(x => x.r).map(x => x.r.symbol).filter(s => { const m = SM.by[s]; return !m || (!m.err && m.acct !== a0) || Date.now() - m.at > (m.err ? 60e3 : 5 * 60e3); }); if (!want.length) return Promise.resolve();
+  SM.busy = (async () => {
+    for (const s of want) {
+      try {
+        let K = await tdHist(s); const n = await klines(s, "1h", 12), i = n.t.findIndex(t => t > K.t.at(-1)); if (i >= 0) K = Object.fromEntries(["t", "o", "h", "l", "c"].map(f => [f, K[f].concat(n[f].slice(i))]));
+        if (acct() !== a0) return;                     // the prices moved to another account meanwhile: read them again from there
+        const o = SM.by[s]; SM.by[s] = { K, S: o && o.S && o.key === tdKey(Date.now()) && o.acct === a0 ? o.S : smPrep(K), key: tdKey(Date.now()), acct: a0, at: Date.now() };
+      } catch (e) { SM.by[s] = { ...(SM.by[s] || {}), at: Date.now(), err: e.message || "no data" }; }
+      if (page === "macrostr") renderSM();
+    }
+  })().finally(() => { SM.busy = null; if (page === "macrostr") renderSM(); });
+  return SM.busy;
+}
+function smCalc(g, now = Date.now()) {                 // one group → { err } or { M, F, auto, d, rank, T, pick }
+  const M = smRows(g), miss = M.filter(x => !x.r).map(x => x.l); if (miss.length) return { err: `Your broker's list has no ${miss.join(" or ")}, so there's nothing to compare.` };
+  const acct = CT.acct ? CT.acct.ctidTraderAccountId : null, B = M.map(x => SM.by[x.r.symbol]);
+  if (B.some(b => !b || (!b.err && b.acct !== acct))) return { wait: true }; const bad = M.filter((x, i) => !B[i].K || B[i].acct !== acct); if (bad.length) return { err: `Couldn't read ${bad.map(x => x.l).join(" and ")}. Trying again in a minute.` };
+  const L = M.map((x, i) => smLiveK(B[i].K, x.r.price, now)), shut = M.filter((x, i) => !L[i]); if (shut.length) return { err: `${shut.map(x => x.l).join(", ")} ${shut.length > 1 ? "aren't" : "isn't"} trading right now.` };
+  const key = tdKey(now), F = L.map(k => smAt(smPrep(k), key, tdBin(now))); if (F.some(f => !f)) return { err: "Not enough history yet for a normal day." };
+  const b = smBin(now), auto = smDir(F), mine = SM.dir[g.id] || 0, d = mine || auto;
+  const test = dd => { const k = [g.id, key, b, auto, dd, ...B.map((x, i) => M[i].r.symbol), acct].join("|"); return SM.memo[k] || (SM.memo[k] = smReplay(B.map(x => x.S), b, auto, dd, key)); };
+  const side = dd => { const rank = smRank(F, dd), T = test(dd); return { d: dd, rank, T, close: rank.gap < SM_GAP, pick: rank.gap >= SM_GAP && T.edge ? M[rank.order[0]] : null }; };
+  return { M, F, auto, mine, d, b, key, sides: d ? [side(d)] : [side(1), side(-1)] };
+}
+const smX = v => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}×`;
+function smRecord(x, M, both) {                              // the pick's record in words
+  const T = x.T, nm = M[x.rank.order[0]].l, dl = x.d > 0 ? "Long" : "Short", ch = Math.round(T.chance);
+  if (x.close) return `<div class="ppno">Too close to call for a ${dl.toLowerCase()}: no market is clearly ahead, so there's no edge in choosing.</div>`;
+  if (T.n < SM_MIN) return `<div class="ppno">${nm} is ahead for a ${dl.toLowerCase()}, but ${T.n ? `only ${T.n} past days looked like this` : "it's too late in the day to test"}: not enough to prove a pick.</div>`;
+  const rec = `<b>${Math.round(T.winPct)}%</b> of ${T.n} similar days (chance is ${ch}%)`;
+  if (!x.pick) return `<div class="ppno">No proven edge: ${nm} is ahead for a ${dl.toLowerCase()}, but the market ahead at this hour went on to move furthest on ${rec}.</div>`;
+  return `<div class="pppick ${x.d > 0 ? "long" : "short"}" data-s="${x.pick.r.symbol}" role="button" tabindex="0" title="Open the details"><span class="ppk">${both ? (x.d > 0 ? "If long" : "If short") : "Pick"}</span><b>${both ? nm : `${dl} ${nm}`}</b>
+    <div class="smrec">The market ahead at this hour went on to move furthest on ${rec}, by ${T.adv.toFixed(2)} of a normal day on average.</div></div>`;
+}
+function smCardHTML(g, now = Date.now()) {
+  const x = smCalc(g, now), mine = SM.dir[g.id] || 0;
+  const sw = `<span class="smsw" role="group" aria-label="Direction for ${g.label}">${[[0, "Auto"], [1, "Long"], [-1, "Short"]].map(([v, l]) => `<button data-smd="${g.id}:${v}" class="${mine === v ? "on" : ""}" aria-pressed="${mine === v}">${l}</button>`).join("")}</span>`;
+  const head = `<div class="pph"><b>${g.label}</b>${sw}</div>`;
+  if (x.wait || x.err) return `<div class="ppcard" data-sm="${g.id}">${head}<div class="empty">${x.err || "Reading two years of candles: the first time takes a minute."}</div></div>`;
+  const S = smSess(tdBin(now))[1], X = x.sides[0], [i0, i1] = X.rank.order, grow = X.d * (x.F[i0].l3 - x.F[i1].l3), ag = (v, l) => `<span class="${v === X.d ? "ok" : "no"}">${v === X.d ? "✓" : "✗"} ${l}</span>`;
+  const rows = X.rank.order.map((i, n) => { const f = x.F[i], m = x.M[i], left = Math.max(0, Math.round((1 - f.used) * 100));
+    return `<div class="smrow"><span class="rk">${n + 1}</span><div><div class="smnm"><b class="mname">${m.l}</b> <b class="${f.s >= 0 ? "up" : "dn"}">${smX(f.s)}</b> <span class="meta">since ${S} · ${smX(f.d24)} 24h</span>${sitTagHTML(m.r)}</div>
+      <div class="ppck">${x.d ? ag(f.t1, "1H trend") + ag(f.t4, "4H trend") : ""}<span class="${left < 20 ? "smlow" : "no"}">${left ? `${left}% of day range left` : "usual day range used up"}</span></div></div>${chartBtn(m.r.symbol)}</div>`; }).join("");
+  const dirT = x.mine ? `Your call: <b>${x.mine > 0 ? "long" : "short"}</b>${x.auto && x.auto !== x.mine ? `. The group's trend is ${x.auto > 0 ? "up" : "down"}, so this goes against it` : ""}.` : x.auto ? `The group is trending <b class="${x.auto > 0 ? "up" : "dn"}">${x.auto > 0 ? "up" : "down"}</b>.` : "No clear direction yet: strongest first below. Tap Long or Short if you have one.";
+  const lead = x.d && !X.close ? ` ${x.M[i0].l}'s lead is ${grow > 0.03 ? "growing" : grow < -0.03 ? "fading" : "holding"}.` : "";
+  return `<div class="ppcard" data-sm="${g.id}">${head}<div class="pprow"><span>${dirT}${lead}</span></div>${rows}${x.sides.map(s => smRecord(s, x.M, !x.d)).join("")}</div>`;
+}
+function renderSM() {
+  const el = $("smBody"); if (!el || !MACRO.rows.length) return;
+  const f = document.activeElement, fk = f && el.contains(f) ? f.dataset.smd : null;      // a redraw keeps the keyboard where it was
+  el.innerHTML = SM_GROUPS.map(g => smCardHTML(g)).join("");
+  el.querySelectorAll("[data-smd]").forEach(b => b.onclick = () => { const [id, v] = b.dataset.smd.split(":"); SM.dir[id] = +v; try { localStorage.setItem("finder-sm", JSON.stringify(SM.dir)); } catch (e) {} renderSM(); });
+  if (fk) { const b = el.querySelector(`[data-smd="${fk}"]`); if (b) b.focus({ preventScroll: true }); }
+  bindRows(el);
+}
+setInterval(() => { if (page === "macrostr" && !document.hidden && MACRO.rows.length) { smLoad(); renderSM(); } }, 15e3);
 function renderMacroBoards() {
-  if (page !== "macroov" && page !== "macromomo" && page !== "macropair") { if (MACRO.rows.length && !MACRO.running) momoAlerts(xMomoRows(xRows()).fresh); return; }   // off-screen: just the breakout alerts
+  if (page !== "macroov" && page !== "macromomo" && page !== "macropair" && page !== "macrostr") { if (MACRO.rows.length && !MACRO.running) momoAlerts(xMomoRows(xRows()).fresh); return; }   // off-screen: just the breakout alerts
   const meta = $("macroMeta") ? $("macroMeta").textContent : "";
   document.querySelectorAll(".xmeta").forEach(e => e.textContent = meta);
   document.querySelectorAll(".xrun").forEach(b => { b.disabled = MACRO.running; b.textContent = MACRO.running ? "Loading…" : "Refresh"; });
   document.querySelectorAll(".xctbar").forEach(e => { e.innerHTML = ctBarHTML(); const o = e.querySelector("#ctOpen"); if (o) { o.removeAttribute("id"); o.onclick = openCTSettings; } });
-  if ($("xovTitle")) $("xovTitle").textContent = page === "macromomo" ? "Forex, Metals & Indices · Momentum" : page === "macropair" ? "Forex, Metals & Indices · Pair Picker" : "Forex, Metals & Indices · Overview";
+  if ($("xovTitle")) $("xovTitle").textContent = page === "macromomo" ? "Forex, Metals & Indices · Momentum" : page === "macropair" ? "Forex, Metals & Indices · Pair Picker" : page === "macrostr" ? "Forex, Metals & Indices · Stronger Market" : "Forex, Metals & Indices · Overview";
   renderXHours();
   const rows = xRows();
   if (!rows.length) {
     const msg = ctNeedNow() ? ctNeedMsg() + "." : MACRO.err ? `Couldn't load the data (${MACRO.err}). Press Refresh to try again.` : MACRO.running ? "Reading forex, metals and the indices…" : "Press Refresh to load forex, metals and the indices.";
-    ["xStat", "xMomo", "ppBody", ...X_CLASSES.map(([k]) => "xMv_" + k)].forEach(id => { if ($(id)) $(id).innerHTML = `<div class="empty">${msg}</div>`; }); if ($("xMomoTabs")) $("xMomoTabs").innerHTML = "";
+    ["xStat", "xMomo", "ppBody", "smBody", ...X_CLASSES.map(([k]) => "xMv_" + k)].forEach(id => { if ($(id)) $(id).innerHTML = `<div class="empty">${msg}</div>`; }); if ($("xMomoTabs")) $("xMomoTabs").innerHTML = "";
     $("xFlow").innerHTML = `<h2>Money Flow</h2><div class="empty">${msg}</div>`; if ($("xFocus")) $("xFocus").innerHTML = `<h2>Focus this week</h2><div class="empty">${msg}</div>`; return;
   }
-  renderXStat(rows); renderXMovers(rows); renderXFlow(rows); renderXMomo(rows); renderPP(rows); if (typeof renderXCharts === "function") renderXCharts(rows);
+  renderXStat(rows); renderXMovers(rows); renderXFlow(rows); renderXMomo(rows); renderPP(rows); if (page === "macrostr") { renderSM(); smLoad(); } if (typeof renderXCharts === "function") renderXCharts(rows);
   if (typeof renderFocus === "function") renderFocus(rows);
 }
 document.querySelectorAll(".xrun").forEach(b => b.onclick = () => macroScan(true));
@@ -15485,7 +15600,7 @@ function tbChartModeMigrate() {                        // once: the old default 
 tbChartModeMigrate();
 
 /* ---- the tab row ---- */
-const TB_NAME = { macroov: "Forex overview", macromomo: "Forex momentum", macropair: "Pair Picker", macro: "All instruments" };
+const TB_NAME = { macroov: "Forex overview", macromomo: "Forex momentum", macropair: "Pair Picker", macrostr: "Stronger Market", macro: "All instruments" };
 const tbEsc = x => String(x == null ? "" : x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const tbPageName = pg => TB_NAME[pg] || (PAGE_INFO[pg] || {}).label || pg;
 function tbTabParts(t) {                              // a tab's label as [class, text] spans: a fixed set per kind, so a label can change in place
@@ -15528,7 +15643,7 @@ function tbStatPaint() {                               // the last scan beside S
 
 /* ---- the + menu: a new chart, or any page in its own tab ---- */
 const TB_GROUPS = [["Home pages", [["overview", "Overview: crypto"], ["macroov", "Overview: forex, metals & indices"], ["tday"], ["calendar", "Calendar"], ["fund"], ["journal"]]],
-  ["Boards", [["momentum"], ["day"], ["swing"], ["aots"]]], ["Forex · metals · indices", [["macromomo", "Momentum Board"], ["macropair"], ["macro"]]],
+  ["Boards", [["momentum"], ["day"], ["swing"], ["aots"]]], ["Forex · metals · indices", [["macromomo", "Momentum Board"], ["macropair"], ["macrostr"], ["macro"]]],
   ["Screener", [["screener"], ["filters"]]], ["My trading", [["trade"], ["watch"]]], ["More", [["playbook"], ["guide"]]]];
 function tbPlusMenu(query) {
   const q = (query || "").trim().toLowerCase(), hit = l => !q || l.toLowerCase().includes(q);
@@ -16997,7 +17112,7 @@ Object.defineProperty(PH, "sheet", { enumerable: true,                          
   set: v => { PH.layers.filter(x => x.name.startsWith("sheet:")).forEach(x => phLayerOff(x.name)); if (v) phLayer("sheet:" + v, typeof phSheetClose === "function" ? () => phSheetClose() : null); } });
 const PH_SCREENS = {}, PH_BIND = {};
 const PH_TITLES = { overview: "Crypto overview", momentum: "Momentum", day: "Day trade", swing: "Swing", aots: "Trend starting", playbook: "Playbook", guide: "Model guide",
-  macroov: "Forex overview", macromomo: "Forex momentum", macropair: "Pair picker", macro: "Forex, metals and indices", screener: "All coins", filters: "Filters and templates",
+  macroov: "Forex overview", macromomo: "Forex momentum", macropair: "Pair picker", macrostr: "Stronger market", macro: "Forex, metals and indices", screener: "All coins", filters: "Filters and templates",
   watch: "Alerts", tday: "Trading day", fund: "Fundamentals", calendar: "Calendar", journal: "Journal", trade: "Trade", charts: "Chart" };
 const PH_SCAN = ["overview", "playbook", "momentum", "day", "swing", "aots", "screener"];          // crypto boards: the header's Scan button
 const phCfg = () => { try { const o = JSON.parse(localStorage.getItem(PH_KEY) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
@@ -17433,7 +17548,7 @@ function phChart(sym) { if (!sym) return; if (typeof phChartOpen === "function")
 /* Explore: tiles, Markets today, Today's read (3 cards), the next high-impact event, top stories */
 const PH_EX_TILES = [["news", "News", PH_I.news], ["calendar", "Calendar", PH_I.cal], ["fund", "Fundamentals", PH_I.fund], ["tday", "Trading day", PH_I.day], ["playbook", "Playbook", PH_I.book], ["boards", "Boards", PH_I.boards]];
 const PH_BOARDS = [["overview", "Overview", "Crypto"], ["momentum", "Momentum", "Crypto"], ["day", "Day trade", "Crypto"], ["swing", "Swing", "Crypto"], ["aots", "Trend starting", "Crypto"],
-  ["macroov", "Forex overview", "Money flow and focus this week"], ["macromomo", "Forex momentum", "Forex, metals and indices"], ["macropair", "Pair picker", "Which of two related markets to trade"]];
+  ["macroov", "Forex overview", "Money flow and focus this week"], ["macromomo", "Forex momentum", "Forex, metals and indices"], ["macropair", "Pair picker", "Which of two related markets to trade"], ["macrostr", "Stronger market", "Which one should run furthest today"]];
 const PH_MKTS = [["Nasdaq 100", ["Nasdaq 100", "NAS100"]], ["US 30", ["Dow Jones", "US30"]], ["Gold", ["Gold", "XAUUSD"]], ["Dollar index", ["US Dollar Index", "USDX", "DXY"]]];
 function phSpark(c) {                                  // a small line (and its fill) from closes, in a 100 × 34 box
   c = (c || []).filter(v => v != null && isFinite(v)); if (c.length < 2) return "";

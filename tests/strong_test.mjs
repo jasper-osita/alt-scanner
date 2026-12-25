@@ -57,4 +57,19 @@ t("GAP_HOUR: a daily break uses the hour before it, a longer hole gives nothing"
   const r = rng(4), K = mk(60, 1000, () => r() - 0.5), key = lastKey(K), drop = bs => { const keep = K.t.map(x => !bs.includes(G("tdBin")(x))); return G("smPrep")(Object.fromEntries(Object.entries(K).map(([f, v]) => [f, v.filter((_, j) => keep[j])]))); };
   expect(G("smAt")(drop([21]), key, 21), "break"); expect(!G("smAt")(drop([9, 10, 11]), key, 11), "hole");
 });
+t("RECAP: a planted day and week read back right, and the early read never sees the rest of the day", () => {
+  // 60 weekdays from a Monday: the last week is days 55-59. A climbs more than B; on day 58 B passes A after the early read. Before it both have the same days, so a normal day is the same
+  const w = (a, a58) => (i, b) => (b % 2 ? -0.5 : 0.5) + (i < 55 ? (i % 2 ? -0.1 : 0.25) : i === 58 && b > 4 ? a58 : a), A = mk(60, 1000, w(0.3, 0)), B = mk(60, 1000, w(0.1, 0.6)), S = [A, B].map(K => G("smPrep")(K)), last = lastKey(A);
+  expect(JSON.stringify(G("smRecapKeys")(S, last, "y")) === `[${last - 1}]`, "yesterday"); expect(G("smRecapKeys")(S, last + 1, "y")[0] === last && G("smRecapKeys")(S, last + 3, "y")[0] === last, "weekend and Monday look back to Friday");
+  const wk = G("smRecapKeys")(S, last + 3, "w"); expect(wk.length === 5 && wk[0] === last - 4 && wk[4] === last, "week from Monday"); expect(G("smRecapKeys")(S, last + 1, "w")[0] === last - 4, "week from Saturday"); expect(G("smRecapKeys")(S, last, "w")[0] === last - 11, "week from Friday");
+  const R = G("smRecap")(S, wk); expect(R.full === 5 && R.wins[0] === 4 && R.wins[1] === 1, "wins " + R.wins); expect(R.reads === 5 && R.right === 3, `reads ${R.right}/${R.reads}`);
+  expect(R.days[4].read.ahead === 1 && !R.days[4].read.right, "day 59: B still leads early on its run the day before, then A does best");
+  const d = R.days[3]; expect(d.ran.order[0] === 1 && d.read.ahead === 0 && d.read.right === false, "day 58 " + JSON.stringify(d));
+  const i = A.t.findIndex(t => t === G("tdStart")(last)), pct = (A.c.at(-1) / A.o[i] - 1) * 100; expect(Math.abs(R.days[4].pct[0] - pct) < 1e-9, "percent");
+});
+t("RECAP_GAPS: a holiday is skipped for yesterday and shown closed in the week; falls rank the biggest fall first", () => {
+  const K = [0.1, 0.3].map(m => mk(60, 1000, (i, b) => (b % 2 ? -0.5 : 0.5) - m)), last = lastKey(K[0]), cut = Object.fromEntries(Object.entries(K[1]).map(([f, v]) => [f, v.filter((_, j) => G("tdKey")(K[1].t[j]) !== last - 1)])), S = [K[0], cut].map(k => G("smPrep")(k));
+  expect(G("smRecapKeys")(S, last, "y")[0] === last - 2, "skip"); const R = G("smRecap")(S, G("smRecapKeys")(S, last + 3, "w")); expect(R.full === 4 && R.days[3].shut && R.ran.d === -1 && R.ran.order[0] === 1, JSON.stringify(R.ran));
+  expect(G("smRecap")(S, [last + 50]).mv === null, "nothing");
+});
 process.exit(fails ? 1 : 0);

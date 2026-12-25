@@ -136,7 +136,9 @@ async def route_all(route):
     elif "alternative.me" in url: body = fng(url)
     else: return await route.abort()
     await route.fulfill(status=200, content_type="application/json", body=json.dumps(body), headers={"access-control-allow-origin": "*"})
-async def setup(ctx, start="overview"):
+async def setup(ctx, start="overview", crypto=True):
+    # Crypto is hidden in the app unless switched on; the suites written for the coin pages run with it on (crypto=False: as Jas sees it)
+    await ctx.add_init_script("try { if (/^http/.test(location.protocol) && localStorage.getItem('finder-crypto') === null) localStorage.setItem('finder-crypto', '%s'); } catch (e) {}" % ("on" if crypto else "off"))
     for pat in ["**/*binance*/**", "**/api.coingecko.com/**", "**/api.alternative.me/**"]: await ctx.route(pat, route_all)
     await ctx.route("**/s3-symbol-logo.tradingview.com/**", lambda r: r.abort())
     # MEXC's live-price socket for every suite (a page's own route_web_socket still wins), so nothing reaches the real contract.mexc.com

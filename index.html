@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.2318">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.2355">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -2908,6 +2908,8 @@ function ctReq(type, payload, timeout = 20000) {
     CT.pending.set(id, { res, rej, t }); CT.ws.send(JSON.stringify({ clientMsgId: id, payloadType: type, payload }));
   });
 }
+const ctLast = () => { try { return JSON.parse(localStorage.getItem("finder-ct-last") || "null") || {}; } catch (e) { return {}; } };      // { px, tr }: the accounts last opened for prices and for trading, so a refresh goes straight back
+const ctLastSet = (k, v) => { try { localStorage.setItem("finder-ct-last", JSON.stringify({ ...ctLast(), [k]: v })); } catch (e) {} };
 async function ctConnect(cfg = ctCfg()) {
   if (typeof document !== "undefined" && !authOn()) throw Object.assign(new Error("Log in to see forex, metals and indices."), { status: 401 });   // logged out: no cTrader at all (settings stay)
   if (CT.connecting) return CT.connecting;
@@ -2916,6 +2918,7 @@ async function ctConnect(cfg = ctCfg()) {
     if (!cfg || !cfg.clientId || !cfg.clientSecret || !cfg.accessToken) throw new Error("enter your Client ID and Secret, then click Sign in with cTrader");
     ctClose(); CT.state = "connecting"; CT.err = null;
     let live = cfg.live !== false;
+    { const w = (typeof CT.pick === "function" && CT.pick(cfg)) || cfg.accountId, l = ctLast().px; if (w && l && String(l.acct) === String(w)) live = !!l.live; }      // that account's own server first: no second sign-in
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
         const ws = await ctOpen(CT_HOST(live)); CT.ws = ws; ctBind(ws);
@@ -2937,10 +2940,12 @@ async function ctConnect(cfg = ctCfg()) {
         list.forEach(x => { if (x.enabled === false) return; const k = ctNorm(x.symbolName); if (!CT.symbols[k]) CT.symbols[k] = x; CT.byId[x.symbolId] = x; });
         const prev = CT.acct ? CT.acct.ctidTraderAccountId : null;
         CT.acct = a; CT.live = live; CT.broker = a.brokerTitleShort || "Broker"; CT.state = "ready"; if (typeof CT_SUBD !== "undefined") CT_SUBD.clear();
+        ctLastSet("px", { acct: a.ctidTraderAccountId, live, broker: CT.broker, login: a.traderLogin || a.ctidTraderAccountId });
         if (prev != null && String(prev) !== String(a.ctidTraderAccountId) && typeof CT.onAcct === "function") setTimeout(() => CT.onAcct(prev), 0);
         { const cur = ctCfg() || {}, next = { ...cfg, accountId: own.ctidTraderAccountId, live: !!own.isLive };   // the settings keep their own account (used when prices don't follow)      // merge with what's stored now: a Share during this connect wins
           if (cur.keeper) { next.keeper = true; next.refreshToken = ""; } ctSaveCfg(next); }
-        CT.retry = 0; setTimeout(ctResubscribe, 0);                // whoever reconnected, live prices come back
+        CT.retry = 0; if (typeof renderMacro === "function") setTimeout(renderMacro, 0);      // the status line turns green right away, also while a read is running
+        setTimeout(ctResubscribe, 0);                // whoever reconnected, live prices come back
         if (typeof ctOnlyMigrate === "function") setTimeout(() => { try { ctOnlyMigrate(); } catch (e) {} }, 0);   // saved charts on old exchange markets move to the broker's symbols
         return CT;
       }
@@ -5889,7 +5894,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.25.2318";
+const APP_VERSION = "2026.12.25.2355";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -6773,11 +6778,11 @@ async function runBroker() {                            // crypto hidden: "Scan 
   data = { at: new Date().toISOString(), exchange: EXCHANGE, mode: MODE, market: "futures", quote: "USDT", ma: $("maType").value, alts: false, canShort: true, eth: null,
     btc: { regime: "Not read", h1: "", h4: "", ret30: null, ret90: null }, total: 0, analysed: 0, dayPool: [], day: [], swing: [], all: [] };
   try {
-    await new Promise(ok => setTimeout(ok, runBroker.booted ? 0 : 400)); runBroker.booted = true;       // the first time, the scripts below still have to load
+    const boot = !runBroker.booted; await new Promise(ok => setTimeout(ok, boot ? 400 : 0)); runBroker.booted = true;       // the first time, the scripts below still have to load
     renderBoards(); renderTabs(); renderTable(); liveClose(true); startPricePoll();
     const busy = MACRO.running, ma = data.ma;
     for (let i = 0; i < 120 && MACRO.running; i++) await new Promise(ok => setTimeout(ok, 500));
-    if (!busy || MACRO.err || MACRO.ma !== ma) await macroScan(true);                                     // a read already on its way with the same averages is enough
+    if (!busy || MACRO.err || MACRO.ma !== ma) await macroScan(!boot);                                    // a refresh keeps a read under 10 minutes old; a read already on its way with the same averages is enough
     data.at = new Date(MACRO.at || Date.now()).toISOString();
     renderGuide(); mkAfterMacro(); renderTable(); tickClock();
     const n = MACRO.rows.length;
@@ -7173,7 +7178,8 @@ function ctBarHTML() {
   const c = ctCfg();
   if (!authOn()) return `<span>${AUTH_FX}: your broker's prices come from your cTrader account, which only shows on devices you've logged in on.</span><button class="btn primary sm" data-authlogin>Log in</button>`;
   if (!c) return `<span>${CT_NEED_C}: your broker's prices for forex (28 pairs), metals, oil, the indices, the VIX and bonds, on these boards and the charts. The exchanges carry crypto only.</span><button class="btn primary sm" id="ctOpen">Connect cTrader</button>`;
-  if (CT.state === "connecting" || (MACRO.running && CT.state !== "error")) return `<span class="mute">Connecting to cTrader…</span><button class="btn sm" id="ctOpen">Settings</button>`;
+  if (CT.state !== "ready" && CT.state !== "error" && (CT.state === "connecting" || MACRO.running)) { const l = ctLast().px;
+    return `<span>${l && l.broker ? `<span class="mute">●</span> cTrader · ${gEsc(l.broker)} ${l.live ? "live" : "demo"} account ${gEsc(l.login)} · reconnecting…` : `<span class="mute">Connecting to cTrader…</span>`}</span><button class="btn sm" id="ctOpen">Settings</button>`; }
   if (CT.state === "ready" || (CT.state === "closed" && CT.acct)) return `<span><span class="${CT.state === "ready" ? "up" : "mute"}">●</span> cTrader · ${CT.broker} ${CT.live ? "live" : "demo"} account ${CT.acct.traderLogin || CT.acct.ctidTraderAccountId}${CT.state === "ready" ? ` · ${CT.broker} prices for forex, metals, energy, indices and bonds` : " · reconnecting…"}</span><button class="btn sm" id="ctOpen">Settings</button>`;
   return `<span class="dn">cTrader: ${CT.err || "not connected"}.</span><button class="btn sm" id="ctOpen">Settings</button>`;
 }
@@ -7241,8 +7247,22 @@ function renderMacro() {
   $("macroRun").disabled = MACRO.running; $("macroRun").textContent = MACRO.running ? "Loading…" : "Refresh";
   if (typeof renderMacroBoards === "function") renderMacroBoards();
 }
+/* the last read is kept across refreshes: the boards show it at once, live prices come back as soon as cTrader answers, and a new read runs only when it's over 10 minutes old */
+const MC_KEY = "macro-last", MC_MAX = 12 * 3600e3;
+function macroKeep(rows) { try { scTx("scan", "readwrite", st => st.put({ v: APP_VERSION, acct: CT.acct ? String(CT.acct.ctidTraderAccountId) : "", ma: MACRO.ma, at: MACRO.at, rows }, MC_KEY)).catch(() => {}); } catch (e) {} }
+async function macroRestore() {
+  if (MACRO.restored) return; MACRO.restored = true; if (!ctConfigured() || !authOn()) return;
+  let c = null; try { c = await scTx("scan", "readonly", st => st.get(MC_KEY)); } catch (e) {}
+  if (!c || !c.rows || !c.rows.length || MACRO.rows.length || c.v !== APP_VERSION || c.ma !== $("maType").value || c.acct !== String(ctPriceWant() || "") || !(Date.now() - c.at < MC_MAX)) return;
+  c.rows.forEach(r => CT_SYMS.add(r.symbol)); MACRO.rows = c.rows; MACRO.by = Object.fromEntries(c.rows.map(r => [r.symbol, r])); MACRO.at = c.at; MACRO.ma = c.ma;
+  ctConnect().then(() => {
+    if (String(CT.acct.ctidTraderAccountId) !== c.acct) { if (MACRO.rows === c.rows) { MACRO.rows = []; MACRO.by = {}; MACRO.at = null; macroScan(true); } return; }      // another account opened: its own prices
+    if (MACRO.rows === c.rows) ctSubscribe(c.rows); renderMacro(); mkAfterMacro();
+  }, () => { if (!MACRO.running) macroScan(true); });                                      // couldn't connect: the full read says why
+}
 async function macroScan(force) {                  // forex, metals, energy, indices, the VIX and bonds: your cTrader broker only
   if (MACRO.running) return;
+  if (!MACRO.restored) { MACRO.running = true; try { await macroRestore(); } catch (e) { console.warn("last read couldn't be shown", e); } MACRO.running = false; if (MACRO.rows.length) { renderMacro(); navBadges(); mkAfterMacro(); } }
   if (!force && MACRO.at && Date.now() - MACRO.at < 10 * 60e3) return;
   MACRO.running = true; MACRO.err = null; renderMacro();
   try {
@@ -7251,7 +7271,7 @@ async function macroScan(force) {                  // forex, metals, energy, ind
       const maK = $("maType").value, maFn = maK === "sma" ? sma : ema;
       try { const rows = await ctScan(maFn); MACRO.ma = maK; NC_STATE.ctErr = null;
         MACRO.rows = rows; MACRO.by = Object.fromEntries(rows.map(r => [r.symbol, r])); MACRO.at = Date.now();
-        ctSubscribe(rows); macroAlerts(rows);
+        ctSubscribe(rows); macroAlerts(rows); macroKeep(rows);
       } catch (e) { CT.state = "error"; CT.err = e && e.message || "couldn't load forex"; MACRO.err = CT.err;
         if (NC_STATE.ctErr !== CT.err) { NC_STATE.ctErr = CT.err; ncAdd({ kind: "System", icon: "⚠️", tone: "warn", sym: null, action: "ctrader", title: "cTrader didn't connect", detail: CT.err.charAt(0).toUpperCase() + CT.err.slice(1) + "." }); } }
     }
@@ -7692,6 +7712,7 @@ setInterval(() => { if (page === "macroov" && !document.hidden) renderXHours(); 
 CT.pick = () => {
   try { if (typeof chCS === "function" && chCS().feedFollow === false) return null;
     if (typeof CTT !== "undefined" && CTT.state === "ready" && CTT.acct) return CTT.acct.ctidTraderAccountId;
+    const t = typeof cttLast === "function" ? cttLast() : null; if (t) return t.acct;       // after a refresh: the one trading will open, so prices don't switch over a moment later
     return (typeof trCfg === "function" && trCfg().acct) || null; } catch (e) { return null; }
 };
 function ctPriceWant() { const c = ctCfg() || {}; return CT.pick() || c.accountId || null; }
@@ -13390,6 +13411,7 @@ async function cttOpen(live) {
 }
 const cttTradeScope = ps => ps === 1 || ps === "SCOPE_TRADE";
 const cttMayTrade = () => ctConfigured() && CTT.scopeOk !== false && (ctCfg() || {}).scope !== "accounts" && CTT.state !== "error";
+const cttLast = () => { const t = ctLast().tr, c = trCfg(); return t && t.acct && String(t.want || "") === String(c.acct || "") && !!t.allow === !!c.live ? t : null; };      // the account these Trade settings opened last time
 async function cttConnect() {
   if (!authOn()) throw new Error("Log in to trade.");                       // logged out: no trading connection
   if (CTT.connecting) return CTT.connecting;
@@ -13398,7 +13420,7 @@ async function cttConnect() {
     if (!c || !c.clientId || !c.clientSecret || !c.accessToken) throw new Error("connect cTrader first (Connect cTrader → Sign in)");
     CTT.state = "connecting"; CTT.err = null;
     try {
-      let live = !!tc.live;
+      const was = cttLast(); let live = was ? !!was.live : !!tc.live;
       for (let i = 0; i < 2; i++) {
         await cttOpen(live);
         await cttReq(2100, { clientId: c.clientId, clientSecret: c.clientSecret });
@@ -13415,7 +13437,7 @@ async function cttConnect() {
         CTT.symbols = {}; CTT.byId = {}; CTT.specs = {}; CTT.spots = {}; CTT.off = null; if (typeof PH !== "undefined" && PH.wlSubs) PH.wlSubs.clear();
         list.forEach(x => { if (x.enabled === false) return; const k = ctNorm(x.symbolName); if (!CTT.symbols[k]) CTT.symbols[k] = x; CTT.byId[x.symbolId] = x; });
         CTT.assets = Object.fromEntries(((await cttReq(2112, { ctidTraderAccountId: a.ctidTraderAccountId }).catch(() => ({}))).asset || []).map(z => [z.assetId, z.name || z.displayName]));
-        CTT.acct = a; CTT.live = live; CTT.state = "ready"; await cttRefresh(); return CTT;
+        CTT.acct = a; CTT.live = live; CTT.state = "ready"; ctLastSet("tr", { acct: a.ctidTraderAccountId, live, want: tc.acct || "", allow: !!tc.live }); await cttRefresh(); return CTT;
       }
       throw new Error("couldn't open the right cTrader server for this account");
     } catch (e) { CTT.state = "error"; CTT.err = e.message; cttClose(); throw e; }

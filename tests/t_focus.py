@@ -346,6 +346,7 @@ async def part5(pg, q, wait):
     r = await q(GO2); check("the bell's Open focus goes to the forex overview and scrolls to the card", r == ["macroov", True, True], r)
     await wait("() => !MACRO.running && !FC.loading", 120)
     await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.5)
+    await q("() => { phTab('explore'); phOpen('macroov'); }"); await asyncio.sleep(0.5)   # on a phone the forex overview shows once opened from the phone's own navigation
     r = await j(PHONE); check("phone width (390 px): no sideways scroll", r == True, r)
     await shot(pg, "focus_390.png")
     await pg.set_viewport_size({"width": 1440, "height": 900}); await asyncio.sleep(0.5)

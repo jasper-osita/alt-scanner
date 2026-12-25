@@ -589,6 +589,7 @@ TR_FAKE = r"""() => {                            // two cTrader positions, one p
   window.cttReq = (t, p) => { if (!READ.includes(t)) { window.__calls.push([t, p]); window.__seen7[0].push(t); } return Promise.resolve({}); };
   window.mxtReq = (m, path, p) => { if (m !== 'GET') { window.__mx.push([m, path, p]); window.__seen7[1].push(path + (p && p.type ? ':' + p.type : '')); } return Promise.resolve({}); };
   window.cttRefresh = async () => {}; window.mxtRefresh = async () => {};
+  CH.cs = Object.assign({}, CH.cs || {}, { feedFollow: false });   // the fake trading account has no candles of its own: prices stay on the price account
   CTT.state = 'ready'; CTT.live = false; CTT.acct = { ctidTraderAccountId: 9, traderLogin: 4417, brokerTitleShort: 'Pepperstone' };
   CTT.info = { balance: 10374.5, md: 2, ccy: 'USD', at: Date.now() };
   CTT.byId = Object.assign({}, CTT.byId, { 41: { symbolId: 41, symbolName: 'XAUUSD' }, 42: { symbolId: 42, symbolName: 'US30' } });

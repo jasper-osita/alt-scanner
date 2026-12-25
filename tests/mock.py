@@ -259,6 +259,8 @@ def ct_handler(opts):
             if t == 2137:
                 name = CT_LIST[p["symbolId"] - 1]; iv = CT_IV[p["period"]]
                 rows = candles(name, iv); rows = [x for x in rows if p["fromTimestamp"] <= x[0] <= p["toTimestamp"]][-p.get("count", 500):]
+                sh = (opts.get("acctShift") or {}).get(int(p["ctidTraderAccountId"]), 0)      # another broker's prices: the same candles moved by a fixed amount
+                if sh: rows = [(tt, o + sh, h + sh, l + sh, c + sh, qv) for tt, o, h, l, c, qv in rows]
                 bars = []
                 for tt, o, h, l, c, qv in rows:
                     lo = round(l * 1e5); bars.append({"volume": int(qv / 1000), "period": p["period"], "low": lo, "deltaOpen": round(o * 1e5) - lo,
@@ -288,6 +290,7 @@ def ct_handler(opts):
                 reply(2128, {})
                 for sid in (p.get("symbolId") or [1])[:40]:
                     last = candles(CT_LIST[sid - 1], "1h")[-1][4]; bid, ask = CT_PX.get(int(sid)) or (round(last * 1.01 * 1e5), round(last * 1.0101 * 1e5))
+                    sh = round((opts.get("acctShift") or {}).get(int(p.get("ctidTraderAccountId", 4242)), 0) * 1e5); bid, ask = bid + sh, ask + sh
                     ws.send(json.dumps({"payloadType": 2131, "payload": {"ctidTraderAccountId": p.get("ctidTraderAccountId", 4242), "symbolId": sid, "bid": bid, "ask": ask}}))
                 return
             # ---- trading (Trade page) ----

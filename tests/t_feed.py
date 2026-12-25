@@ -79,10 +79,10 @@ async def main():
         y = await q("() => { const P = chVis()[0], b = P.c.at(-1); chCtSpot(CT.symbols.GBPUSD, b + 0.0007); return +(P.c.at(-1) - b).toFixed(5); }")
         check("FD_MISSING_TICKS: there the price account's ticks still paint", abs(y - 0.0007) < 1e-6, y)
 
-        al = await q("async () => { const tf = chVis()[0].tf, other = tf === '1h' ? '4h' : '1h'; delete CHA_K['CT:GBPUSD|' + other]; const k = await chaCandles('CT:GBPUSD', other), d = await ctKlines('CT:GBPUSD', other, 30), t = d.t.at(-3); return k ? +(k.c[k.t.indexOf(t)] - d.c.at(-3)).toFixed(5) : null; }")
-        check("FD_ALERTS: chart alerts on a hidden timeframe read the trading account too", al == SHIFT, al)
         mem = await q("() => { TB.mem.set('CT:GBPUSD|' + chVis()[0].tf, { t: [1, 2], o: [1, 1], h: [1, 1], l: [1, 1], c: [1, 1], v: [0, 0], chk: Date.now() }); CTT.symbols.GBPUSD = cttSym('CT:EURUSD') && Object.values(CTT.byId).find(x => x.symbolName === 'GBPUSD'); const r = [chFeedKey('CT:GBPUSD'), !!tbMemFor('CT:GBPUSD', chVis()[0].tf)]; TB.mem.delete('CT:GBPUSD|' + chVis()[0].tf); return r; }")
         check("FD_TAB_MEMORY: a following chart doesn't take the price account's candles from tab memory", mem[0].startswith("t777:") and mem[1] is False, mem)
+        al = await q("async () => { const tf = chVis()[0].tf, other = tf === '1h' ? '4h' : '1h'; delete CHA_K['CT:GBPUSD|' + other]; const k = await chaCandles('CT:GBPUSD', other), d = await ctKlines('CT:GBPUSD', other, 30), t = d.t.at(-3); return k ? +(k.c[k.t.indexOf(t)] - d.c.at(-3)).toFixed(5) : null; }")
+        check("FD_ALERTS: chart alerts on a hidden timeframe read the trading account too", al == SHIFT, al)
         same = await q("() => { const a = CTT.acct; CTT.acct = CT.acct; const r = [chFollowAcct(), chFeedKey('CT:GBPUSD'), chFeed('CT:GBPUSD').s]; CTT.acct = a; return r; }")
         check("FD_SAME_ACCOUNT: trading on the price account changes nothing", same[0] is False and same[1] == "d" and "· cTrader" in same[2], same)
         crypto = await q("() => [chFeedKey('BTCUSDT'), chFeed('BTCUSDT').cls || '']")

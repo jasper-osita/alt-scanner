@@ -49,7 +49,7 @@ async def main():
         print("6) countdowns:", c1, "→", c2)
         await pg.screenshot(path=f"{OUT}/chcountdown.png")
         await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.5)
-        await pg.click('#chSymBtn'); await asyncio.sleep(0.4)
+        await q("() => chPickOpen('all')"); await asyncio.sleep(0.4)   # the phone shell hides the desktop symbol button (its chart has its own header): open the picker the way that button does
         print("7) mobile picker:", await q("() => { const r = document.getElementById('chPick').getBoundingClientRect(); return Math.round(r.left) + '-' + Math.round(r.right) + ' tabs ' + document.querySelectorAll('#chPick [data-pc]').length; }"))
         print("   mobile overflow with picker open:", await q("() => document.documentElement.scrollWidth - innerWidth"))
         print("errors:", errs or "none")

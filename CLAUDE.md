@@ -47,7 +47,7 @@ Never compare session times with plain PHT: use the session clock in core (`sess
   Quick trade on the chart (`QT`, toolbar "Quick trade"): `qtLevels` (entry/SL/TP per side), `qtLines` (dashed preview lines, drawn by
   `trChartLines`), `qtDrop` (dragged entry → limit/stop, 2-tick snap to market), `qtPlace` (→ `cttPlace`/`mxtPlace`).
   MEXC auto leverage `mxtLev` (lowest under the margin cap `levCap`%, liquidation ≥ `levBuf`× the stop, isolated; UI `mxtLevUi`). The chart order panel docks right of the charts (`.chbody.trdock`).
-- Trade watch: a row → `twShow` marks the trade cTrader style on the chart (`chTradeMarks`, state `CHM`, `chStudyGo`). Never place real orders in tests; mocks only.
+- Trade watch: a row → `twShow` marks the trade cTrader style on the chart (`chTradeMarks`, state `CHM`, `chStudyGo`). Your closed trades from History (`TW.hist`, reloaded every 3 min while a chart shows) are marked on their market too (`chHistMarks`, `chTradeMarkList`; switch `CS.trHist` in Chart settings → Trading): arrows and a thin line always, the tags only for the trade under the cursor (`chSegDist`, `P.trHov`). Test `t_trademarks`. Never place real orders in tests; mocks only.
 - Model Guide (`renderGuide`, scanned `MODELS`): your own models `MYM` (localStorage `finder-my-models`; `renderMyGuide`, form `guideEdit`, `mymText` = Copy for Claude); the scanner doesn't look for them. Test: `t_guide`.
 - Models: only NBB and V-Trade (`MODELS`, `detectModels`, A-grade `gradeModels`; Playbook switch "A-grade only" = `EDGE.aOnly`, `liveModels`).
 - Removed on purpose (Dec 2026): Binance TradFi and MEXC TradFi/stock sources (forex, metals, indices, stocks from the exchanges). Markets now come only from cTrader.

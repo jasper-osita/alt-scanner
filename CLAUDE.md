@@ -37,7 +37,7 @@ Never compare session times with plain PHT: use the session clock in core (`sess
   Forex overview charts start on 15m and keep your own pick (`ovcSessApply`; `ovcMigrate` moved the old 1m/5m session picks to 15m once); same timeframe `ovcTfPicked`.
 - Day range used (core, also in Node): `adrOf` (14-day average high−low), `dayRange` (closed candles since the current daily candle opened) and `dayUsed` (+ live price);
   `r.day` on every scanned row, `dayTag` on forex/momentum rows, `nwDay` on NBB Watch cards, checklist and alerts. Currency strength window
-  `XCS` (Session/24h/7d) in Money Flow: `xSessStart` (latest of Asia 8 AM, London 12 PM, New York 9:30 PM PHT), `xSessRet` from `r.opens` (15m opens, forex/metals/indices rows only).
+  `XCS` (Session/24h/7d) in Money Flow: `xSessStart` (latest of Asia 8 AM, London 12 PM, New York 9:30 PM on the session clock), `xSessRet` from `r.opens` (15m opens, forex/metals/indices rows only).
 - Pair Picker page (`macropair`): `PP_GROUPS` (legs in cross order, ±1 = how each prices the other side in the shared one), `ppGroups` → per group the shared side's lean
   `ppLean` (dollar index + every pair with that currency, or the legs' own trend), which leg is stronger (cross/ratio from `r.c1`/`r.c4` closes via `ppAlign`:
   session + 24h change, 20/50/100 stack `ppStack`), `ppCorr` (hourly, ~5 days) and the pick; `ppCardHTML`, `renderPP`. Test: `t_pair` (synthetic rows with known answers).

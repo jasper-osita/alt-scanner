@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.1753">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.2103">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -5787,7 +5787,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.25.1753";
+const APP_VERSION = "2026.12.25.2103";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -7179,10 +7179,10 @@ const X_CLASS = {
   "Asian stocks": ["Nikkei 225", "Hang Seng", "KOSPI", "ASX 200"],
   "European stocks": ["DAX 40", "FTSE 100", "Euro Stoxx 50", "CAC 40"],
 };
-const X_SESS = [["Asia", 480], ["London", 720], ["New York", 1290]];        // major session opens, minutes after midnight PHT
-function xSessStart(now = Date.now()) {           // the latest of them: Asia 8 AM, London 12 PM or New York 9:30 PM (PHT)
-  const d0 = now - ((now + PHT_MS) % 864e5); let best = null;
-  [0, -1].forEach(b => X_SESS.forEach(([name, m]) => { const t = d0 + b * 864e5 + m * 60e3; if (t <= now && (!best || t > best.t)) best = { name, t }; }));
+const X_SESS = [["Asia", 480], ["London", 720], ["New York", 1290]];        // major session opens, minutes after midnight on the session clock (= PHT in New York summer time, 1 hour later in winter)
+function xSessStart(now = Date.now()) {           // the latest of them that has opened, and the real time it did (each open uses its own date's shift, so clock-change days hold)
+  const c = sessD(now).getTime(), d0 = c - c % 864e5 - PHT_MS; let best = null;
+  [0, -1].forEach(b => X_SESS.forEach(([name, m]) => { const s = d0 + b * 864e5 + m * 60e3, t = s + sessShift(s) * 3600e3; if (t <= now && (!best || t > best.t)) best = { name, t }; }));
   return best;
 }
 const xSessRet = (r, t0) => { const k = r.opens; if (!k || !k.t.length || !(r.price > 0)) return null; const i = k.t.findIndex(t => t >= t0);      // the first candle at or after the open

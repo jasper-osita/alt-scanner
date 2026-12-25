@@ -32,6 +32,7 @@ async def main():
                 await asyncio.sleep(0.25)
             return False
 
+        await q("() => { window.__pick = CT.pick; CT.pick = () => null; }")     # part 1: prices pinned to Pepperstone, so the chart-level follow (the fallback) is what's tested
         await q("() => { ncClearToasts(); goPage('charts'); CH.layout = '1'; chApplyLayout(); chSetSym('CT:GBPUSD'); }")
         await wait("() => CT.state === 'ready' && chVis()[0].sym === 'CT:GBPUSD' && chVis()[0].t.length > 20", 60)
         await q("() => cttConnect().catch(e => window.__ce = e.message)")
@@ -66,7 +67,7 @@ async def main():
         check("FD_SWITCH_OFF: Chart settings switch off → back on the price account", ok and a[1] == 0 and await q("() => !chFeed(CH.sym).cls && dfShift('CT:GBPUSD') === 0"), a)
         await q("() => { chChartSettings(); }"); await asyncio.sleep(0.3)
         await q("() => document.querySelectorAll('.chsgtab, [data-cstab]').forEach(t => /trad|feed|data/i.test(t.textContent) && 0)")
-        has = await q("() => document.body.innerHTML.includes('Chart prices follow the account you trade on')")
+        has = await q("() => document.body.innerHTML.includes('All prices follow the account you trade on')")
         await q("() => { const d = document.querySelector('dialog[open]'); if (d) d.close(); CH.cs = { ...(CH.cs || {}), feedFollow: true }; }")
         check("FD_SETTING: Chart settings has the switch", has)
 
@@ -87,6 +88,34 @@ async def main():
         check("FD_SAME_ACCOUNT: trading on the price account changes nothing", same[0] is False and same[1] == "d" and "· cTrader" in same[2], same)
         crypto = await q("() => [chFeedKey('BTCUSDT'), chFeed('BTCUSDT').cls || '']")
         check("FD_CRYPTO: exchange markets are untouched", crypto == ["d", ""], crypto)
+
+        # part 2: all prices follow: the price connection itself opens the trading account
+        await q("() => macroScan(true)"); await wait("() => !MACRO.running && MACRO.by['CT:GBPUSD'] && MACRO.by['CT:GBPUSD'].price", 90)
+        T = await q("async () => { const k = await ctKlines('CT:GBPUSD', '1h', 10), P = chVis()[0], c = await ctKlines('CT:GBPUSD', P.tf, 10); return [k.t.at(-3), k.c.at(-3), c.t.at(-3), c.c.at(-3)]; }")
+        p0 = await q("() => chQuote('CT:GBPUSD').price")
+        await q("() => { CHW = [...new Set([...CHW, 'CT:XAUUSD.raw', 'CT:ZZZ1'])]; chSaveWL(); CT.pick = window.__pick; CT.swAt = 0; }")
+        ok = await wait("() => CT.state === 'ready' && String(CT.acct.ctidTraderAccountId) === '777'", 30)
+        own = await q("() => [String(ctCfg().accountId), CT.broker, String(CTT.acct.ctidTraderAccountId)]")
+        check("FD_ALL_SWITCH: prices reopen on the account you trade on; the settings keep their own account", ok and own == ["4242", "Demo Broker", "777"], own)
+        k1 = await q(f"async () => {{ const k = await ctKlines('CT:GBPUSD', '1h', 10), i = k.t.indexOf({T[0]}); return i < 0 ? null : +(k.c[i] - {T[1]}).toFixed(5); }}")
+        check("FD_ALL_SCANNER: the scanner's candles come from the trading account", k1 == SHIFT, k1)
+        okw = await wait("() => !MACRO.running && MACRO.by['CT:GBPUSD'] && chQuote('CT:GBPUSD')", 90); await asyncio.sleep(1)
+        p1 = await q("() => chQuote('CT:GBPUSD').price")
+        check("FD_ALL_WATCHLIST: watchlist and board prices come from the trading account", okw and abs(p1 - p0 - SHIFT) < 0.02, [p0, p1])
+        okc = await wait("() => chVis()[0].feed === 'd' && chVis()[0].msg.hidden && chVis()[0].t.length > 20", 40)
+        cc = await q(f"() => {{ const P = chVis()[0], i = P.t.indexOf({T[2]}); return [P.tf, i < 0 ? 'no candle' : +(P.c[i] - {T[3]}).toFixed(5), chFollowAcct(), chFeed(CH.sym).s, chFeed(CH.sym).cls || '']; }}")
+        check("FD_ALL_CHART: the chart reads the same account directly", okc and cc[1] == SHIFT and cc[2] is False and cc[3] == "Demo Broker · cTrader" and cc[4] == "", cc)
+        rn = await q("() => [CHW.includes('CT:XAUUSD'), CHW.includes('CT:XAUUSD.raw'), CHW.includes('CT:ZZZ1')]")
+        check("FD_ALL_RENAME: saved markets take the new broker's names; one it lacks keeps its name", rn == [True, False, True], rn)
+        bell = await q("() => (NC.find(n => /Prices now from Demo Broker/.test(n.title)) || {}).detail || ''")
+        check("FD_ALL_BELL: the bell says where prices come from now", "ZZZ1" in bell, bell)
+        tdk = await q("() => { const f = tdHist.toString(); return /CT\.acct/.test(f); }")
+        check("FD_ALL_TD_CACHE: the two-year history cache is kept per account", tdk)
+        await q("() => { CH.cs = { ...(CH.cs || {}), feedFollow: false }; CT.swAt = 0; }")
+        okb = await wait("() => CT.state === 'ready' && String(CT.acct.ctidTraderAccountId) === '4242'", 30)
+        k2 = await q(f"async () => {{ const k = await ctKlines('CT:GBPUSD', '1h', 10), i = k.t.indexOf({T[0]}); return i < 0 ? null : +(k.c[i] - {T[1]}).toFixed(5); }}")
+        check("FD_ALL_OFF: switch off → prices go back to the cTrader settings' account", okb and k2 == 0, [okb, k2])
+        await q("() => { CH.cs = { ...(CH.cs || {}), feedFollow: true }; }")
 
         pk = await q("() => { const L = pkMarkets('all'), i = L.findIndex(m => m.cat === 'crypto'); return [L.slice(0, 3).map(m => m.syms[0]), i, L.slice(0, Math.max(i, 0)).every(m => m.syms[0].startsWith('CT:')), CH_CATS.map(c => c[0]).join(',')]; }")
         check("FD_PICKER_ORDER: the market picker lists your broker's markets before crypto", pk[0][0].startswith("CT:") and pk[1] > 10 and pk[2] and pk[3] == "all,fx,indices,metals,bonds,crypto,recent", pk)

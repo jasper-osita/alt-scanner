@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.1531">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.1753">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -2912,14 +2912,18 @@ async function ctConnect(cfg = ctCfg()) {
           cfg = cfg.keeper ? await ctKeeperPull(cfg.accessToken) : await ctRenew(cfg); accts = (await ctReq(2149, { accessToken: cfg.accessToken })).ctidTraderAccount || []; }
         if (!accts.length) throw new Error("this access token has no cTrader accounts attached");
         CT.accounts = accts; CT.tok = cfg.accessToken;
-        const a = accts.find(x => String(x.ctidTraderAccountId) === String(cfg.accountId)) || accts.find(x => !!x.isLive === live) || accts[0];
+        const own = accts.find(x => String(x.ctidTraderAccountId) === String(cfg.accountId)) || accts.find(x => !!x.isLive === (cfg.live !== false)) || accts[0];   // the cTrader settings' account
+        const want = typeof CT.pick === "function" ? CT.pick(cfg) : null;           // the page's pick: the account you trade on (prices follow it)
+        const a = (want && accts.find(x => String(x.ctidTraderAccountId) === String(want))) || own;
         if (!!a.isLive !== live) { live = !!a.isLive; ctClose(); continue; }    // demo accounts live on the demo server
         await ctReq(2102, { ctidTraderAccountId: a.ctidTraderAccountId, accessToken: cfg.accessToken });
         const list = (await ctReq(2114, { ctidTraderAccountId: a.ctidTraderAccountId })).symbol || [];
         CT.symbols = {}; CT.byId = {};
         list.forEach(x => { if (x.enabled === false) return; const k = ctNorm(x.symbolName); if (!CT.symbols[k]) CT.symbols[k] = x; CT.byId[x.symbolId] = x; });
+        const prev = CT.acct ? CT.acct.ctidTraderAccountId : null;
         CT.acct = a; CT.live = live; CT.broker = a.brokerTitleShort || "Broker"; CT.state = "ready"; if (typeof CT_SUBD !== "undefined") CT_SUBD.clear();
-        { const cur = ctCfg() || {}, next = { ...cfg, accountId: a.ctidTraderAccountId, live };      // merge with what's stored now: a Share during this connect wins
+        if (prev != null && String(prev) !== String(a.ctidTraderAccountId) && typeof CT.onAcct === "function") setTimeout(() => CT.onAcct(prev), 0);
+        { const cur = ctCfg() || {}, next = { ...cfg, accountId: own.ctidTraderAccountId, live: !!own.isLive };   // the settings keep their own account (used when prices don't follow)      // merge with what's stored now: a Share during this connect wins
           if (cur.keeper) { next.keeper = true; next.refreshToken = ""; } ctSaveCfg(next); }
         CT.retry = 0; setTimeout(ctResubscribe, 0);                // whoever reconnected, live prices come back
         if (typeof ctOnlyMigrate === "function") setTimeout(() => { try { ctOnlyMigrate(); } catch (e) {} }, 0);   // saved charts on old exchange markets move to the broker's symbols
@@ -5783,7 +5787,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.25.1531";
+const APP_VERSION = "2026.12.25.1753";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -7463,6 +7467,48 @@ document.querySelectorAll(".xrun").forEach(b => b.onclick = () => macroScan(true
 $("xmomoAlert").checked = momoAlertOn();
 $("xmomoAlert").onchange = () => { try { localStorage.setItem(MOMO_ALERT_KEY, $("xmomoAlert").checked ? "on" : "off"); } catch (e) {} $("momoAlert").checked = $("xmomoAlert").checked; if ($("xmomoAlert").checked) askNotify(); };
 setInterval(() => { if (page === "macroov" && !document.hidden) renderXHours(); }, 60e3);
+/* ---- all prices follow the account you trade on (Chart settings → Data feed, on by default): the price connection opens the trading account,
+   so watchlist, boards, scanner, alerts and charts read the broker your orders go to. Off: the cTrader settings' own account. ---- */
+CT.pick = () => {
+  try { if (typeof chCS === "function" && chCS().feedFollow === false) return null;
+    if (typeof CTT !== "undefined" && CTT.state === "ready" && CTT.acct) return CTT.acct.ctidTraderAccountId;
+    return (typeof trCfg === "function" && trCfg().acct) || null; } catch (e) { return null; }
+};
+function ctPriceWant() { const c = ctCfg() || {}; return CT.pick() || c.accountId || null; }
+setInterval(() => {                                    // the account you trade on changed (or the switch did): reopen prices on it
+  if (CT.state !== "ready" || CT.connecting || !CT.acct || Date.now() - (CT.swAt || 0) < 15e3) return;
+  const w = ctPriceWant(); if (!w || String(w) === String(CT.acct.ctidTraderAccountId) || !(CT.accounts || []).some(x => String(x.ctidTraderAccountId) === String(w))) return;
+  CT.swAt = Date.now(); ctConnect().catch(() => {});
+}, 3000);
+function ctSymOn(raw) {                                // a broker symbol name → this broker's own name for the same market ("XAUUSD.raw" → "XAUUSD"), or null
+  const k = ctNorm(raw); if (CT.symbols[k]) return CT.symbols[k].symbolName;
+  const cfd = CT_CFD.find(x => x[0] === raw || x[1].map(ctNorm).includes(k)); if (cfd) for (const al of cfd[1]) { const y = CT.symbols[ctNorm(al)]; if (y) return y.symbolName; }
+  return null;
+}
+function ctRenameSaved() {                             // saved broker markets take the new broker's names; one it doesn't have keeps its name (back when you switch back)
+  const has = new Set(Object.values(CT.byId || {}).map(x => x.symbolName)), miss = new Set(); let n = 0;
+  const M = s => { if (!s || !String(s).startsWith("CT:")) return null; const raw = s.slice(3); if (has.has(raw)) return null; const t = ctSymOn(raw); if (!t) { miss.add(raw); return null; } n++; CT_SYMS.add("CT:" + t); return "CT:" + t; };
+  let w = false; const wl = CHW.map(x => { const t = M(x); if (t) w = true; return t || x; }); if (w) { CHW = [...new Set(wl)]; chSaveWL(); }
+  let d = false; Object.keys(CHD).forEach(k => { const t = M(k); if (!t) return; CHD[t] = (CHD[t] || []).concat(CHD[k] || []); delete CHD[k]; d = true; }); if (d) { chSaveDraw(); chDirty = true; }
+  let a = false; CHA.forEach(x => { const t = x && M(x.sym); if (t) { x.sym = t; a = true; } }); if (a) chaSave();
+  let c = false; const t0 = M(CH.sym); if (t0) { CH.sym = t0; CH.symExact = false; c = true; }
+  if (Array.isArray(CH.cmp)) CH.cmp.forEach(x => { const t = x && M(x.sym); if (t) { x.sym = t; c = true; } });
+  if (typeof TB !== "undefined") { let tc = false; TB.list.forEach(tab => { const t = tab.kind === "chart" && tab.ch && M(tab.ch.sym); if (t) { tab.ch.sym = t; tab.ch.symExact = false; tc = true; } }); if (tc) tbSave(); }
+  if (c) chSave();
+  if (w && chOn) chWLRender(); if (a) chaListRender();
+  return { moved: n, missing: [...miss] };
+}
+CT.onAcct = () => {                                    // prices now come from another account: names, caches, scan and charts move over
+  let r = { moved: 0, missing: [] }; try { r = ctRenameSaved(); } catch (e) {}
+  if (typeof TB !== "undefined" && TB.mem) [...TB.mem.keys()].forEach(k => { if (k.startsWith("CT:")) TB.mem.delete(k); });
+  [CHA_K, CHCMP].forEach(o => Object.keys(o).forEach(k => { if (k.startsWith("CT:")) delete o[k]; }));
+  if (typeof DF !== "undefined") DF.by = {}; if (typeof BEST !== "undefined") BEST.k = {}; if (typeof FUND !== "undefined") FUND.seas = null;
+  MACRO.by = {}; MACRO.rows = []; if (typeof macroScan === "function") macroScan(true).catch(() => {});
+  if (typeof tdLoad === "function" && typeof TD !== "undefined") tdLoad(true).catch(() => {});
+  if (chBuilt) CHP.forEach(P => { if (P.chart && String(chPS(P)).startsWith("CT:")) { P.feed = null; P.feedTry = null; chLoad(P); } });
+  ncAdd({ kind: "System", title: `Prices now from ${CT.broker} ${CT.live ? "live" : "demo"} ${CT.acct.traderLogin || CT.acct.ctidTraderAccountId}`,
+    detail: `Watchlist, boards, scanner, alerts and charts follow the account you trade on (Chart settings → Data feed).${r.missing.length ? ` ${CT.broker} doesn't have: ${r.missing.join(", ")}.` : ""}` });
+};
 CT.onSpot = p => {                                    // live bid from cTrader for the forex and broker rows
   const x = CT.byId[p.symbolId]; if (!x || p.bid == null) return;
   (CT.bid = CT.bid || {})[p.symbolId] = { v: +p.bid / 1e5, at: Date.now() };
@@ -7576,7 +7622,7 @@ function openCTSettings() {
       <label>Refresh token <span class="mute">(keeps you connected: the app renews access itself before it expires)</span><input id="ctRefresh" type="password" autocomplete="off" value="${esc(c.refreshToken)}"></label></details>
       ${c.keeper ? `<p class="meta">The shared login is renewed on your website; this device picks up each renewal by itself.</p>`
         : c.expAt ? `<p class="meta">Access ${c.refreshToken ? "renews automatically; next renewal" : "expires"} around ${new Date(c.expAt - (c.refreshToken ? CT_RENEW_MS : 0)).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}.</p>` : ""}
-      ${CT.accounts.length > 1 ? `<label>Account<select id="ctAcct">${CT.accounts.map(a => `<option value="${a.ctidTraderAccountId}" ${String(a.ctidTraderAccountId) === String(c.accountId) ? "selected" : ""}>${typeof trTitle === "function" ? trTitle(a.brokerTitleShort || "Broker") : a.brokerTitleShort || "Broker"} · ${a.traderLogin || a.ctidTraderAccountId} · ${a.isLive ? "Live" : "Demo"}</option>`).join("")}</select></label>` : ""}
+      ${CT.accounts.length > 1 ? `<label>Account<select id="ctAcct">${CT.accounts.map(a => `<option value="${a.ctidTraderAccountId}" ${String(a.ctidTraderAccountId) === String(c.accountId) ? "selected" : ""}>${typeof trTitle === "function" ? trTitle(a.brokerTitleShort || "Broker") : a.brokerTitleShort || "Broker"} · ${a.traderLogin || a.ctidTraderAccountId} · ${a.isLive ? "Live" : "Demo"}</option>`).join("")}</select></label>${CT.pick() ? `<p class="meta">Prices follow the account you trade on${CT.acct ? ` (now ${typeof trTitle === "function" ? trTitle(CT.broker) : CT.broker} ${CT.acct.traderLogin || CT.acct.ctidTraderAccountId})` : ""}. This account is used when that's off: Chart settings → Data feed.</p>` : ""}` : ""}
       ${CT.state === "ready" ? ctHasHTML() : ""}
       ${ctShareHTML(c)}
       <p class="meta">Saved in this browser and sent only to cTrader (and to your own website when you share it). Without sharing, each address keeps its own copy and renewing on one signs the others out. The login reads prices and your accounts; orders are placed only from the Trade page and Quick trade, with a trading-access sign-in.</p>
@@ -7982,7 +8028,7 @@ function chChartSettings(tab) {
     if (cur === "sym") h = `<div class="chsgh">Candles</div>${chk("prevClose", "Color bars based on previous close", "", true)}
       ${chk("body", "Body", sw("upC", 1) + sw("dnC", 1), true)}${chk("border", "Borders", sw("upB", 1) + sw("dnB", 1), true)}${chk("wick", "Wick", sw("upW", 1) + sw("dnW", 1), true)}
       <div class="chsgh">Data modification</div>${row("Precision", sel("prec", [["auto", "Default"], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => [n, n ? "0." + "0".repeat(n - 1) + "1" : "1"])]))}
-      ${row("Timezone", sel("tz", CS_TZ))}<div class="chsgh">Data feed</div>${chk("feedFollow", "Chart prices follow the account you trade on")}<p class="meta chfeedp">${chEsc(chFeed(CH.sym).l)}</p>`;
+      ${row("Timezone", sel("tz", CS_TZ))}<div class="chsgh">Data feed</div>${chk("feedFollow", "All prices follow the account you trade on")}<p class="meta chfeedp">${chEsc(chFeed(CH.sym).l)}</p>`;
     else if (cur === "sl") h = `<div class="chsgh">Instrument</div>${chk("slTitle", "Title")}${chk("slSrc", "Data feed (exchange or broker)")}${chk("slOHLC", "Chart values")}${chk("slChg", "Bar change values")}${chk("slVol", "Volume")}
       <div class="chsgh">Indicators</div>${chk("slInd", "Titles")}${chk("slInputs", "Inputs")}${chk("slVals", "Values")}${chk("slBg", "Background")}`;
     else if (cur === "sc") h = `<div class="chsgh">Price labels &amp; lines</div>${chk("cd", "Countdown to bar close")}${chk("lastLbl", "Symbol last price label")}${chk("lastLine", "Symbol last price line")}
@@ -11302,7 +11348,7 @@ function tdMarkets() {                               // your watchlist without c
   return wl.length ? wl : TD_DEFAULT.map(mk => ({ mk, sym: (by.get(mk) || {}).sym || null, name: (by.get(mk) || {}).name || mk }));
 }
 async function tdHist(sym) {                         // about two years of 1-hour candles, kept in the candle cache and topped up with what's new
-  const k = "td|" + sym, now = Date.now(), from = now - 730 * 864e5, KF = ["t", "o", "h", "l", "c", "qv"];
+  const k = "td|" + (CT.acct ? CT.acct.ctidTraderAccountId + "|" : "") + sym, now = Date.now(), from = now - 730 * 864e5, KF = ["t", "o", "h", "l", "c", "qv"];   // per account: brokers' prices differ
   let c = null; try { const x = await scTx("kl", "readonly", st => st.get(k)); if (x && x.t && x.t.length) c = Object.fromEntries(KF.map(f => [f, Array.from(x[f])])); } catch (e) {}
   if (!c || now - c.t.at(-1) > 2 * 3600e3) {
     let n; try { n = await klinesSpan(sym, "1h", c ? c.t.at(-1) + 3600e3 : from, now); } catch (e) { if (c) return c; throw e; }

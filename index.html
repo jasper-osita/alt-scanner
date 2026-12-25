@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.1437">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.1523">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -1356,6 +1356,7 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 /* chart settings + templates + data feed */
 .chsrcb{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mute);margin-left:6px;white-space:nowrap;font-weight:500}
 .chfeed{color:var(--mute);border-bottom:1px dotted var(--line);cursor:help}
+.chsrcb.chfollow{color:var(--accent);border-color:var(--accent)}.chfeed.chfollow{color:var(--accent)}.chsrcb.chfollow.warn,.chfeed.chfollow.warn{color:var(--red);border-color:var(--red)}
 .chph.slbg .cholc{background:color-mix(in srgb,var(--panel) 85%,transparent);border-radius:6px;padding:1px 6px}
 .chind.slhide{display:none}.chind.slnovals .vv{display:none}
 .chsetbtn span{margin-left:4px}
@@ -3027,22 +3028,23 @@ if (typeof window !== "undefined" && typeof document !== "undefined" && document
 }
 let ctNextAt = 0;
 async function ctThrottle() { const now = Date.now(), at = Math.max(now, ctNextAt); ctNextAt = at + 230; if (at > now) await sleep(at - now); }   // history limit: 5 requests/s
-async function ctKlines(sym, interval, limit, keepForming = false, toMs = 0) {
-  if (interval === "2h") { const k = await ctKlines(sym, "1h", limit * 2 + 2, keepForming, toMs), rows = mxAgg(k.t.map((t, i) => [t, k.o[i], k.h[i], k.l[i], k.c[i], k.qv[i]]), 7200e3).slice(-limit);
+async function ctKlines(sym, interval, limit, keepForming = false, toMs = 0, via = null) {   // via { req, acct, sid }: another account's bars (the chart following your trading account)
+  if (interval === "2h") { const k = await ctKlines(sym, "1h", limit * 2 + 2, keepForming, toMs, via), rows = mxAgg(k.t.map((t, i) => [t, k.o[i], k.h[i], k.l[i], k.c[i], k.qv[i]]), 7200e3).slice(-limit);
     return { t: rows.map(r => r[0]), o: rows.map(r => r[1]), h: rows.map(r => r[2]), l: rows.map(r => r[3]), c: rows.map(r => r[4]), qv: rows.map(r => r[5]) }; }
-  if (CT.state !== "ready") await ctConnect();
-  const s = CT.symbols[ctNorm(sym.slice(3))]; if (!s) throw new Error(`${sym.slice(3)} isn't available on this cTrader account`);
+  if (!via && CT.state !== "ready") await ctConnect();
+  const s = via ? { symbolId: via.sid } : CT.symbols[ctNorm(sym.slice(3))]; if (!s) throw new Error(`${sym.slice(3)} isn't available on this cTrader account`);
+  const R = via ? via.req : ctReq, A = () => via ? via.acct : CT.acct.ctidTraderAccountId;
   const per = CT_PERIOD[interval], ms = CT_MS[interval]; if (!per) throw new Error(`no ${interval} bars from cTrader`);
   const to = toMs || Date.now(); let span = Math.min(CT_SPAN[interval], Math.max(limit * ms * 2.2, ms * 6)), res = null, lastErr = null;
   for (let i = 0; i < 3 && !res; i++) {
     await ctThrottle();
-    try { res = await ctReq(2137, { ctidTraderAccountId: CT.acct.ctidTraderAccountId, symbolId: s.symbolId, period: per, fromTimestamp: Math.floor(to - span), toTimestamp: to, count: limit + 1 }); }
+    try { res = await R(2137, { ctidTraderAccountId: A(), symbolId: s.symbolId, period: per, fromTimestamp: Math.floor(to - span), toTimestamp: to, count: limit + 1 }); }
     catch (e) { lastErr = e; if (/token|Client ID/i.test(e.message)) throw e; span = Math.floor(span / 2); }
   }
   if (!res) throw lastErr || new Error("cTrader didn't send bars");
   for (let w = 0; w < 3 && (res.trendbar || []).length < Math.min(limit, 60) && span < CT_SPAN[interval] * 4; w++) {     // weekend or holiday: look further back
     span = Math.min(CT_SPAN[interval] * 4, span * 3); await ctThrottle();
-    try { const r2 = await ctReq(2137, { ctidTraderAccountId: CT.acct.ctidTraderAccountId, symbolId: s.symbolId, period: per, fromTimestamp: Math.floor(to - span), toTimestamp: to, count: limit + 1 }); if ((r2.trendbar || []).length > (res.trendbar || []).length) res = r2; } catch (e) { break; }
+    try { const r2 = await R(2137, { ctidTraderAccountId: A(), symbolId: s.symbolId, period: per, fromTimestamp: Math.floor(to - span), toTimestamp: to, count: limit + 1 }); if ((r2.trendbar || []).length > (res.trendbar || []).length) res = r2; } catch (e) { break; }
   }
   const bars = (res.trendbar || []).map(b => { const lo = +b.low;
     return { t: +b.utcTimestampInMinutes * 60000, o: (lo + +(b.deltaOpen || 0)) / 1e5, h: (lo + +(b.deltaHigh || 0)) / 1e5, l: lo / 1e5, c: (lo + +(b.deltaClose || 0)) / 1e5, v: +(b.volume || 0) }; })
@@ -5781,7 +5783,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.25.1437";
+const APP_VERSION = "2026.12.25.1523";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -7463,6 +7465,7 @@ $("xmomoAlert").onchange = () => { try { localStorage.setItem(MOMO_ALERT_KEY, $(
 setInterval(() => { if (page === "macroov" && !document.hidden) renderXHours(); }, 60e3);
 CT.onSpot = p => {                                    // live bid from cTrader for the forex and broker rows
   const x = CT.byId[p.symbolId]; if (!x || p.bid == null) return;
+  (CT.bid = CT.bid || {})[p.symbolId] = { v: +p.bid / 1e5, at: Date.now() };
   if (typeof chCtSpot === "function") chCtSpot(x, +p.bid / 1e5);
   const r = MACRO.by["CT:" + x.symbolName]; if (!r) return;
   r.price = +p.bid / 1e5; if (r.ref24) r.chg24h = (r.price / r.ref24 - 1) * 100;
@@ -7819,14 +7822,46 @@ function chCtSub(sym) {
   if (!sym || !sym.startsWith("CT:") || CT.state !== "ready") return; const x = CT.symbols[ctNorm(sym.slice(3))]; if (!x || CT_SUBD.has(x.symbolId)) return;
   CT_SUBD.add(x.symbolId); ctReq(2127, { ctidTraderAccountId: CT.acct.ctidTraderAccountId, symbolId: [x.symbolId] }).catch(e => { if (!/ALREADY/i.test(e.code || e.message)) CT_SUBD.delete(x.symbolId); });
 }
+function chSpotBar(P, price) {                               // a tick into the forming candle (a new one when its time is up)
+  const iv = CH_IV[P.tf], n = P.t.length, last = P.t[n - 1];
+  if (iv < 864e5 && Date.now() >= last + iv) { const t = Math.floor(Date.now() / iv) * iv; chBar(P, { t, o: price, h: price, l: price, c: price, v: 0 }); }
+  else chBar(P, { t: last, o: P.o[n - 1], h: Math.max(P.h[n - 1], price), l: Math.min(P.l[n - 1], price), c: price });
+}
 function chCtSpot(x, price) {
   const sym = "CT:" + x.symbolName; if (!chOn || !isFinite(price)) return;
-  chVis().forEach(P => { if (!P.t.length || P.sym !== sym || chPS(P) !== sym) return;
-    const iv = CH_IV[P.tf], n = P.t.length, last = P.t[n - 1];
-    if (iv < 864e5 && Date.now() >= last + iv) { const t = Math.floor(Date.now() / iv) * iv; chBar(P, { t, o: price, h: price, l: price, c: price, v: 0 }); }
-    else chBar(P, { t: last, o: P.o[n - 1], h: Math.max(P.h[n - 1], price), l: Math.min(P.l[n - 1], price), c: price }); });
+  chVis().forEach(P => { if (!P.t.length || P.sym !== sym || chPS(P) !== sym || (P.feed && P.feed[0] === "t")) return; chSpotBar(P, price); });   // a pane on your trading account's prices takes its ticks instead
   chHeader();
 }
+/* ---- the chart follows the account you trade on: when the trading account isn't the account prices come from (e.g. Alpha Capital on ACG Markets
+   while the scanner reads Pepperstone), a cTrader chart's candles and ticks come from the trading account, so levels you take off it match your fills.
+   The scanner, boards and alerts keep the price account. P.feed = what a pane loaded from: "d" price account, "t<acct>:<symbolId>" trading account,
+   "m<acct>" the trading account doesn't have this market (price account shown, the label says so). Switch: Chart settings → Data feed. ---- */
+function chFollowAcct() {
+  return typeof CTT !== "undefined" && CTT.state === "ready" && !!CTT.acct && CT.state === "ready" && !!CT.acct && chCS().feedFollow !== false
+    && String(CTT.acct.ctidTraderAccountId) !== String(CT.acct.ctidTraderAccountId);
+}
+function chFollowSym(sym) { return sym && String(sym).startsWith("CT:") && chFollowAcct() && typeof cttSym === "function" ? cttSym(sym) || null : null; }
+function chFeedKey(sym) {
+  if (!sym || !String(sym).startsWith("CT:") || !chFollowAcct()) return "d";
+  const x = cttSym(sym); return x ? `t${CTT.acct.ctidTraderAccountId}:${x.symbolId}` : `m${CTT.acct.ctidTraderAccountId}`;
+}
+function chKl(sym, tf, limit, keepForming = false, toMs = 0) {   // the chart's candles from the trading account, or null (then the usual source)
+  const x = chFollowSym(sym); return x ? ctKlines(sym, tf, limit, keepForming, toMs, { req: cttReq, acct: CTT.acct.ctidTraderAccountId, sid: x.symbolId }) : null;
+}
+async function chFormBar(sym, tf) {
+  const p = chKl(sym, tf, 1, true); if (!p) return formingBar(sym, tf);
+  const k = await p, i = k.t.length - 1; return i >= 0 ? { t: k.t[i], o: k.o[i], h: k.h[i], l: k.l[i], c: k.c[i], v: k.qv[i] } : null;
+}
+function chTtSpot(x, price) {                                 // a tick from the trading account (its own socket)
+  if (!chOn || !isFinite(price) || typeof CTT === "undefined" || !CTT.acct) return; const key = `t${CTT.acct.ctidTraderAccountId}:${x.symbolId}`; let hit = false;
+  chVis().forEach(P => { if (!P.t.length || P.feed !== key || P.sym !== chPS(P)) return; chSpotBar(P, price); hit = true; });
+  if (hit) chHeader();
+}
+setInterval(() => {                                           // the account you trade on changed (or the switch did): reload the cTrader panes from the right feed
+  if (typeof chOn === "undefined" || !chOn) return;
+  chVis().forEach(P => { if (!P.chart || !P.sym || !String(P.sym).startsWith("CT:") || P.sym !== chPS(P) || !P.t.length) return;
+    const k = chFeedKey(P.sym); if ((P.feed || "d") !== k && P.feedTry !== k) { P.feedTry = k; chLoad(P); } });   // P.feed changes only once the new candles are in
+}, 2000);
 /* ---- chart settings (TradingView's Settings: Symbol, Status line, Scales and lines, Canvas, Alerts, Events) and templates ---- */
 const CS_DEF = {
   upC: "#22ab94", dnC: "#f23645", body: true, border: false, upB: "#22ab94", dnB: "#f23645", wick: true, upW: "#22ab94", dnW: "#f23645", prevClose: false, prec: "auto", tz: "Asia/Manila",
@@ -7836,7 +7871,7 @@ const CS_DEF = {
   textC: "", fontSize: 11, scaleC: "", mTop: 6, mBot: 6, rightBars: 8,
   alertLines: true, alertC: "#f7a600", sessBreaks: false, sbC: "#4c525e",
   scMode: 0, scInv: false, bidAsk: false,
-  trLines: true, trX: true, trDrag: true, trWatch: true, trBuyC: "#2962ff", trSellC: "#f23645", trPendC: "#f7a600", trSLC: "#f23645", trTPC: "#22ab94", trWinC: "#22ab94", trLossC: "#f23645", trHist: true,
+  trLines: true, trX: true, trDrag: true, trWatch: true, trBuyC: "#2962ff", trSellC: "#f23645", trPendC: "#f7a600", trSLC: "#f23645", trTPC: "#22ab94", trWinC: "#22ab94", trLossC: "#f23645", trHist: true, feedFollow: true,
 };
 const chCS = () => ({ ...CS_DEF, ...(CH.cs || {}) });
 const CS_TZ = [["Asia/Manila", "(UTC+8) Manila"], ["Asia/Singapore", "(UTC+8) Singapore"], ["Asia/Hong_Kong", "(UTC+8) Hong Kong"], ["Asia/Tokyo", "(UTC+9) Tokyo"], ["Australia/Sydney", "Sydney"],
@@ -7869,6 +7904,9 @@ function chPxFmt(P) { const S = chCS(); return S.prec === "auto" ? v => chFmt(v,
 function chFeed(s) {                                         // where a chart's candles come from
   if (!s) return { s: "", l: "" };
   const bk = CT.broker && typeof trTitle === "function" ? trTitle(CT.broker) : CT.broker;
+  if (s.startsWith("CT:") && chFollowAcct()) { const tb = trTitle(CTT.acct.brokerTitleShort || CTT.acct.brokerName || "your broker"), who = `${tb} ${CTT.live ? "live" : "demo"} ${CTT.acct.traderLogin || CTT.acct.ctidTraderAccountId}`;
+    return cttSym(s) ? { s: `${tb} · cTrader`, cls: "chfollow", l: `Prices from the account you trade on (${who}), so the chart matches where your orders fill. The scanner and boards stay on ${bk || "your price account"}. Switch: Chart settings → Data feed.` }
+      : { s: `${bk || "Broker"} · not at ${tb}`, cls: "chfollow warn", l: `${tb} doesn't have ${s.slice(3)}, so these are ${bk || "your price account's"} prices. Orders on it can't go to ${who}.` }; }
   if (s.startsWith("CT:")) return { s: `${bk || "Broker"} · cTrader`, l: `Your ${bk || "broker"} ${CT.live ? "live" : "demo"} account through the cTrader Open API (bid prices). Symbol ${s.slice(3)}.` };
   const ex = typeof exName === "function" ? exName() : "Binance", spot = MODE === "spot";
   return { s: `${ex}${spot ? " spot" : ""}`, l: `${ex} ${spot ? "spot" : "USDT-M perpetual"} ${s}, the exchange picked in the scan settings.` };
@@ -7944,7 +7982,7 @@ function chChartSettings(tab) {
     if (cur === "sym") h = `<div class="chsgh">Candles</div>${chk("prevClose", "Color bars based on previous close", "", true)}
       ${chk("body", "Body", sw("upC", 1) + sw("dnC", 1), true)}${chk("border", "Borders", sw("upB", 1) + sw("dnB", 1), true)}${chk("wick", "Wick", sw("upW", 1) + sw("dnW", 1), true)}
       <div class="chsgh">Data modification</div>${row("Precision", sel("prec", [["auto", "Default"], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => [n, n ? "0." + "0".repeat(n - 1) + "1" : "1"])]))}
-      ${row("Timezone", sel("tz", CS_TZ))}<div class="chsgh">Data feed</div><p class="meta chfeedp">${chEsc(chFeed(CH.sym).l)}</p>`;
+      ${row("Timezone", sel("tz", CS_TZ))}<div class="chsgh">Data feed</div>${chk("feedFollow", "Chart prices follow the account you trade on")}<p class="meta chfeedp">${chEsc(chFeed(CH.sym).l)}</p>`;
     else if (cur === "sl") h = `<div class="chsgh">Instrument</div>${chk("slTitle", "Title")}${chk("slSrc", "Data feed (exchange or broker)")}${chk("slOHLC", "Chart values")}${chk("slChg", "Bar change values")}${chk("slVol", "Volume")}
       <div class="chsgh">Indicators</div>${chk("slInd", "Titles")}${chk("slInputs", "Inputs")}${chk("slVals", "Values")}${chk("slBg", "Background")}`;
     else if (cur === "sc") h = `<div class="chsgh">Price labels &amp; lines</div>${chk("cd", "Countdown to bar close")}${chk("lastLbl", "Symbol last price label")}${chk("lastLine", "Symbol last price line")}
@@ -9607,8 +9645,9 @@ async function chLoad(P) {
     }
     if (why) throw new Error(why); P.ctTries = 0;
     if (sym.startsWith("CT:") && !CT_SYMS.has(sym) && CT.state === "ready") { if (!CT.symbols[ctNorm(sym.slice(3))]) throw new Error(`${sym.slice(3)} isn't available on this cTrader account`); CT_SYMS.add(sym); }
-    const k = await klines(sym, tf, 500); if (tok !== P.tok) return;
-    let fb = null; try { fb = await formingBar(sym, tf); } catch (e) {}
+    const feed = chFeedKey(sym), k = await (chKl(sym, tf, 500) || klines(sym, tf, 500)); if (tok !== P.tok) return;
+    let fb = null; try { fb = await chFormBar(sym, tf); } catch (e) {}
+    P.feed = feed; P.feedTry = null; if (feed[0] === "t") cttWatch(cttSym(sym));
     if (tok !== P.tok) return;
     ["t", "o", "h", "l", "c"].forEach(f => P[f] = k[f].slice()); P.v = (k.qv || []).map(Number);
     if (fb && (!P.t.length || fb.t > P.t.at(-1))) { ["t", "o", "h", "l", "c"].forEach(f => P[f].push(fb[f])); P.v.push(fb.v || 0); }
@@ -9621,7 +9660,7 @@ async function chLoad(P) {
 const CH_MAXBARS = 5000;
 async function chOlderBars(sym, tf, endMs, limit) {           // candles that closed before endMs, ascending
   const iv = CH_IV[tf], from = endMs - (limit + 2) * iv, K = rows => mxRowsToK(rows.filter(r => r[0] < endMs).slice(-limit));
-  if (CT_SYMS.has(sym)) { const k = await ctKlines(sym, tf, limit, false, endMs - 1); const j = k.t.findIndex(t => t >= endMs);
+  if (CT_SYMS.has(sym)) { const k = await (chKl(sym, tf, limit, false, endMs - 1) || ctKlines(sym, tf, limit, false, endMs - 1)); const j = k.t.findIndex(t => t >= endMs);
     return j < 0 ? k : { t: k.t.slice(0, j), o: k.o.slice(0, j), h: k.h.slice(0, j), l: k.l.slice(0, j), c: k.c.slice(0, j), qv: k.qv.slice(0, j) }; }
   if (EXCHANGE === "mexc") {
     if (MODE === "futures") return K(await mxKlinesF(sym, tf, from, endMs - 1));
@@ -9692,7 +9731,7 @@ setInterval(() => {                                          // poll the forming
     if (!P.chart || P.sym !== chPS(P) || !P.t.length || now - P.lastPoll < 3000 + k * 250) return;
     if (P.lastWs && now - P.lastWs < 15000) return;
     P.lastPoll = now; const tok = P.tok;
-    formingBar(P.sym, P.tf).then(b => { if (b && tok === P.tok) chBar(P, b); }).catch(() => {});
+    chFormBar(P.sym, P.tf).then(b => { if (b && tok === P.tok) chBar(P, b); }).catch(() => {});
   });
 }, 1000);
 
@@ -9704,7 +9743,7 @@ function chLegend(P, prm) {
   const A = P.csType === "ha" && P.ha && P.ha.c.length === P.t.length ? P.ha : P;
   const o = A.o[i], h = A.h[i], l = A.l[i], c = A.c[i], ch = o ? (c - o) / o * 100 : 0, f = chPxFmt(P), S = chCS(), fd = chFeed(chPS(P)), up = S.prevClose && i ? c >= A.c[i - 1] : c >= o;
   chIndLegendVals(P, prm && prm.time != null ? i : null);
-  el.innerHTML = `${S.slTitle ? `<b>${chName(chPS(P))}</b> · ${CH_TFL[P.tf]}` : ""}${S.slSrc && fd.s ? ` · <span class="chfeed" title="${chEsc(fd.l)}">${chEsc(fd.s)}</span>` : ""}`
+  el.innerHTML = `${S.slTitle ? `<b>${chName(chPS(P))}</b> · ${CH_TFL[P.tf]}` : ""}${S.slSrc && fd.s ? ` · <span class="chfeed ${fd.cls || ""}" title="${chEsc(fd.l)}">${chEsc(fd.s)}</span>` : ""}`
     + (S.slOHLC ? ` <span class="mute">O</span> ${f(o)} <span class="mute">H</span> ${f(h)} <span class="mute">L</span> ${f(l)} <span class="mute">C</span> <span class="${up ? "up" : "dn"}">${f(c)}</span>` : "")
     + (S.slChg ? ` <span class="${up ? "up" : "dn"}">${S.slOHLC ? "" : f(c) + " "}(${ch >= 0 ? "+" : ""}${ch.toFixed(2)}%)</span>` : "")
     + (S.slVol && P.v && P.v[i] != null ? ` <span class="mute">Vol</span> ${chIndNum(+P.v[i])}` : "")
@@ -10328,7 +10367,7 @@ function chHeader() {
   $("chSymName").textContent = chName(CH.sym);
   const fd = chFeed(CH.sym);
   $("chSymPx").innerHTML = (last != null ? `${chFmt(last)}${q && q.chg != null ? ` <span class="${q.chg >= 0 ? "up" : "dn"}">${q.chg >= 0 ? "+" : ""}${q.chg.toFixed(2)}%</span>` : ""}` : "")
-    + (fd.s ? ` <span class="chsrcb" title="${chEsc(fd.l)}">${chEsc(fd.s)}</span>` : "");
+    + (fd.s ? ` <span class="chsrcb ${fd.cls || ""}" title="${chEsc(fd.l)}">${chEsc(fd.s)}</span>` : "");
 }
 function chWLItems() {
   const seen = new Set(), out = [];
@@ -10963,11 +11002,11 @@ function chaEval(a, K, now) {                                    // → true whe
 }
 async function chaCandles(sym, tf) {
   const P = chOn ? chVis().find(Q => Q.sym === sym && chPS(Q) === sym && Q.tf === tf && Q.t.length && !Q.rp) : null; if (P) return P;
-  const key = sym + "|" + tf, c = CHA_K[key], now = Date.now();
+  const key = sym + "|" + tf + "|" + chFeedKey(sym), c = CHA_K[key], now = Date.now();
   if (!c || now - c.at > (CH_IV[tf] <= 300e3 ? 10e3 : 20e3)) {
     if (chSourceOK(sym)) return null;
     if (sym.startsWith("CT:") && !CT_SYMS.has(sym)) { if (CT.state !== "ready" || !CT.symbols[ctNorm(sym.slice(3))]) return null; CT_SYMS.add(sym); }
-    const k = await klines(sym, tf, 300); let fb = null; try { fb = await formingBar(sym, tf); } catch (e) {}
+    const k = await (chKl(sym, tf, 300) || klines(sym, tf, 300)); let fb = null; try { fb = await chFormBar(sym, tf); } catch (e) {}   // the chart's own feed: a line drawn on your trading account's prices is checked against them
     const K = { sym, tf, t: k.t.slice(), o: k.o.slice(), h: k.h.slice(), l: k.l.slice(), c: k.c.slice(), v: (k.qv || []).map(Number) };
     if (fb && (!K.t.length || fb.t > K.t.at(-1))) { ["t", "o", "h", "l", "c"].forEach(f => K[f].push(fb[f])); K.v.push(fb.v || 0); }
     CHA_K[key] = { at: now, K };
@@ -11511,6 +11550,16 @@ function dfViews() {                                   // redraw whatever shows 
   if (typeof dfTicket === "function") dfTicket();
   dfChip();
 }
+function dfShift(sym) {                               // trading account's price − price account's for this market (0 when they're the same account): forecast levels move by it so they sit where your orders fill
+  if (typeof chFollowAcct !== "function" || !chFollowAcct() || !sym || !String(sym).startsWith("CT:")) return 0;     // exchange markets (Bitcoin on MEXC) never move
+  const x = cttSym(sym), y = CT.symbols[ctNorm(String(sym).replace(/^CT:/, ""))], q = x && CTT.spots[x.symbolId], b = y && CT.bid && CT.bid[y.symbolId], now = Date.now(), key = String(sym);
+  DF.shift = DF.shift || {};
+  if (q && q.bid && b && now - (q.at || 0) < 60e3 && now - b.at < 60e3) DF.shift[key] = { v: q.bid - b.v, at: now };
+  else if (y && !(b && now - b.at < 60e3) && CT.state === "ready" && typeof chCtSub === "function") chCtSub(sym);      // keep the price account's tick coming
+  if (x && !q && typeof cttWatch === "function") cttWatch(x);
+  const s = DF.shift[key]; return s && now - s.at < 600e3 ? s.v : 0;
+}
+function dfLv(r) { const sh = r ? dfShift(r.sym) : 0; return sh ? r.lv.map(l => ({ ...l, p: l.p + sh })) : r.lv; }
 function dfPrice(r) {                                  // the market's price now: live from the broker, else the chart, else the last candle
   try { const q = typeof trLivePrice === "function" && CTT.state === "ready" ? trLivePrice(r.sym) : null; if (q && q.bid) return q.ask ? (q.bid + q.ask) / 2 : q.bid; } catch (e) {}
   try { const P = chActP && chActP(); if (P && P.c && P.c.length && dfMk(chPS(P)) === r.mk) return +P.c.at(-1); } catch (e) {}
@@ -11526,13 +11575,14 @@ function dfChartPaint(P, g, W, H) {
   const r = DF.by[dfMk(sym)]; if (!dfFresh(r, sym)) dfWant(sym); if (!dfToday(r) || r.sym !== sym) return;
   if (r.trust === "Not reliable here") return;
   const Hm = P.oscL && P.oscL.length ? P.oscL[0].top * H - 4 : H, x0 = chX(P, P.t.at(-1)); if (x0 == null || x0 > W) return;
-  const st = tdStart(r.key), t0 = P.t.find(t => t >= st), xo = t0 != null ? Math.max(0, chX(P, t0) ?? 0) : 0, L = Object.fromEntries(r.lv.map(l => [l.id, l]));
+  const LV = P.feed && P.feed[0] === "t" ? dfLv(r) : r.lv;           // a chart on your trading account's prices: the band moves with them
+  const st = tdStart(r.key), t0 = P.t.find(t => t >= st), xo = t0 != null ? Math.max(0, chX(P, t0) ?? 0) : 0, L = Object.fromEntries(LV.map(l => [l.id, l]));
   const ST = { e: ["#5b8cff", []], h: ["#9a9ca1", [6, 4]], s: ["#e8b04a", [2, 3]], o: ["#c9cbcf", [1, 3]] };
   g.save(); g.beginPath(); g.rect(0, 0, W, Hm); g.clip();
   const ya = chY(P, L["e+"].p), yb = chY(P, L["e-"].p);
   if (ya != null && yb != null) { g.fillStyle = "rgba(91,140,255,.08)"; g.fillRect(x0, Math.min(ya, yb), W - x0, Math.abs(yb - ya)); }
   let n = 0; g.font = "10px " + chFont(); g.textAlign = "right"; g.textBaseline = "bottom";
-  r.lv.forEach(l => { const y = chY(P, l.p); if (y == null) return; const [col, dash] = ST[l.id[0]], yy = Math.round(y) + .5, xs = l.id === "o" ? xo : x0;
+  LV.forEach(l => { const y = chY(P, l.p); if (y == null) return; const [col, dash] = ST[l.id[0]], yy = Math.round(y) + .5, xs = l.id === "o" ? xo : x0;
     g.strokeStyle = col; g.lineWidth = 1; g.setLineDash(dash); g.beginPath(); g.moveTo(xs, yy); g.lineTo(W, yy); g.stroke(); g.setLineDash([]); n++;
     if (y > 12 && y < Hm - 2) { g.fillStyle = col; g.fillText(l.id === "o" ? "Day open" : `${l.name} ${DF_SIGN[l.k]}`, W - 4, yy - 2); } });
   g.restore();
@@ -11560,15 +11610,15 @@ function dfCardHTML(r) {
   const t = r.test, px = dfPrice(r), pct = r.pct.toFixed(2), gd = DF_GNAME[r.gId], inside10 = t && t.insidePct != null ? Math.round(t.insidePct / 10) : null;
   const src = r.src === "gauge" ? `From ${gd[0]} (${gd[1]}) at ${r.g} ${r.gDay == null || r.key - r.gDay <= 1 ? "last night" : `(the close on ${new Date(r.gDay * 864e5).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })})`}: ${r.g} ÷ 16 ≈ ±${pct}% today, from the day open at ${dfPx(r.o)}.`
     : `${gd ? `No ${gd[0]} value to use today, so the` : `No fear gauge for ${nm}: the`} band comes from its own last 20 days, about ±${pct}% today, from the day open at ${dfPx(r.o)}.`;
-  const rows = r.lv.map(l => { const d = px != null ? px - l.p : null;
+  const LV = dfLv(r), rows = LV.map(l => { const d = px != null ? px - l.p : null;
     return `<tr class="dflv ${l.id[0]}"><td>${l.id === "o" ? "Day open" : `${l.name} ${DF_SIGN[l.k]}`}</td><td>${dfPx(l.p)}</td><td>${d == null ? "—" : (d <= 0 ? "+" : "−") + dfPx(Math.abs(d))}</td><td>${l.id === "o" || !t ? "–" : (t.reach[l.id] ?? "–") + (t.reach[l.id] != null ? "%" : "")}</td></tr>`; }).join("");
   const trust = r.trust, tc = DF_TRUST_CLS[trust] ?? "";
   const held = t && t.n ? `<div class="dfheld">${[["Closed inside the band", t.insidePct], ["Touched an edge", t.touchPct], ["…then came back to halfway", t.backPct], ["…then closed beyond it", t.beyondPct]].map(([a, v]) => `<span>${a}</span><b>${v == null ? "—" : v + "%"}</b>`).join("")}</div>` : "";
   const bad = trust === "Not reliable here" ? `<p class="dn">The band didn't hold up on ${nm} (closed inside on ${inside10} days in 10), so it isn't drawn on the chart.</p>` : "";
-  const T = dfTradeOf(r), plan = T ? dfPlan(r.lv, T.side, T.entry, T.stop, px ?? T.entry, t) : [];
+  const T = dfTradeOf(r), plan = T ? dfPlan(LV, T.side, T.entry, T.stop, px ?? T.entry, t) : [];
   const trade = T ? `<p class="mu">${T.side === "buy" ? "Long" : "Short"} from ${dfPx(T.entry)}${T.stop ? ` · stop ${dfPx(T.stop)} (1R = ${dfPx(Math.abs(T.entry - T.stop))})` : " · no stop"}</p>
       <ol class="dfplan">${plan.map(s => `<li><b>${xEsc(s.title)}: ${dfPx(s.p)}${s.r != null ? ` (+${s.r}R)` : ""}</b>${s.why ? `<span class="mu">${xEsc(s.why)}</span>` : ""}</li>`).join("") || `<li>Price is past every level in your direction: trail your stop.</li>`}</ol>
-      ${plan.length ? `<button class="btn sm" data-dftp>Set take-profit at the ${xEsc(r.lv.find(l => l.id === plan[0].lvl).name.toLowerCase())} line (${dfPx(plan[0].p)})</button>` : ""}`
+      ${plan.length ? `<button class="btn sm" data-dftp>Set take-profit at the ${xEsc(LV.find(l => l.id === plan[0].lvl).name.toLowerCase())} line (${dfPx(plan[0].p)})</button>` : ""}`
     : `<p class="mu">No open trade on ${nm}. With one, this shows where to take some off.</p>`;
   const on = !!dfCfg().alert[r.mk];
   const TL = r.till, SC = { Asia: "#f23645", London: "#9a9ca1", Lunch: "#5d5f63", "Pre-NY": "#f7a600", "NY AM": "#5b8cff", "NY PM": "#3b5aa8" };
@@ -11595,8 +11645,8 @@ function dfAlertSet(r, on) {                           // switching alerts on ma
   dfCfgSet({ alert: { ...c.alert, [r.mk]: on ? r.sym || true : false }, seen }); dfViews();
 }
 async function dfSetTp(r) {                            // the plan's first level as the trade's take-profit: one amend, after you say yes
-  const T = dfTradeOf(r); if (!T) return; const st = dfPlan(r.lv, T.side, T.entry, T.stop, dfPrice(r) ?? T.entry, r.test)[0]; if (!st) return;
-  const l = r.lv.find(x => x.id === st.lvl), R = v => cttRound(+v, trDig(T.x));
+  const T = dfTradeOf(r); if (!T) return; const LV = dfLv(r), st = dfPlan(LV, T.side, T.entry, T.stop, dfPrice(r) ?? T.entry, r.test)[0]; if (!st) return;
+  const l = LV.find(x => x.id === st.lvl), R = v => cttRound(+v, trDig(T.x));
   if (!confirm(`Set the take-profit of your ${r.name || r.mk} ${T.side === "buy" ? "long" : "short"} to ${dfPx(st.p)} (the ${l.name.toLowerCase()} line)?`)) return;
   try { await cttReq(2110, { ctidTraderAccountId: CTT.acct.ctidTraderAccountId, positionId: T.pos.positionId, ...(T.pos.stopLoss ? { stopLoss: R(T.pos.stopLoss) } : {}), ...(T.pos.trailingStopLoss ? { trailingStopLoss: true } : {}), ...(T.pos.guaranteedStopLoss ? { guaranteedStopLoss: true } : {}), takeProfit: R(st.p) });
     trLog(`cTrader: ${T.x.symbolName} TP set to ${R(st.p)} (forecast ${l.name.toLowerCase()} line)`); toast("Take-profit set"); await cttRefresh(); }
@@ -11653,7 +11703,7 @@ function dfTicket() {                                  // the ticket's forecast 
   if (mk && !dfFresh(r, TR.sym)) dfWant(TR.sym);
   if (!mk || !dfToday(r) || r.sym !== TR.sym) { el.hidden = true; return; }
   const x = CTT.state === "ready" ? cttSym(TR.sym) : null, rd = p => x ? cttRound(p, trDig(x)) : +p.toPrecision(6);
-  el.hidden = false; el.innerHTML = `<span class="mu">Forecast:</span> ` + (TR.side === "sell" ? ["h-", "e-"] : ["h+", "e+"]).map(id => { const l = r.lv.find(v => v.id === id);
+  el.hidden = false; el.innerHTML = `<span class="mu">Forecast:</span> ` + (TR.side === "sell" ? ["h-", "e-"] : ["h+", "e+"]).map(id => { const l = dfLv(r).find(v => v.id === id);
     return `<button class="btn sm" data-dffill="${id}" data-p="${rd(l.p)}" title="Use it as the take-profit">${l.name.toLowerCase()} ${dfPx(l.p)}</button>`; }).join(" ");
   el.querySelectorAll("[data-dffill]").forEach(b => b.onclick = () => { $("trTP").value = b.dataset.p; try { trPreview(); } catch (e) {} });
 }
@@ -13058,7 +13108,7 @@ async function cttOpen(live) {
   ws.onmessage = ev => {
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
     const p = m.payload || {};
-    if (m.payloadType === 2131) { const x = CTT.byId[p.symbolId] || CTT.byId[+p.symbolId]; if (x && !(CTT.off && CTT.off.has(+p.symbolId))) { const d = 10 ** 5; CTT.spots[p.symbolId] = { bid: p.bid != null ? p.bid / d : (CTT.spots[p.symbolId] || {}).bid, ask: p.ask != null ? p.ask / d : (CTT.spots[p.symbolId] || {}).ask, at: Date.now() }; if (trLive()) trQuote(); } return; }
+    if (m.payloadType === 2131) { const x = CTT.byId[p.symbolId] || CTT.byId[+p.symbolId]; if (x && p.bid != null && typeof chTtSpot === "function") chTtSpot(x, p.bid / 1e5); if (x && !(CTT.off && CTT.off.has(+p.symbolId))) { const d = 10 ** 5; CTT.spots[p.symbolId] = { bid: p.bid != null ? p.bid / d : (CTT.spots[p.symbolId] || {}).bid, ask: p.ask != null ? p.ask / d : (CTT.spots[p.symbolId] || {}).ask, at: Date.now() }; if (trLive()) trQuote(); } return; }
     if (m.payloadType !== 2114 && m.payloadType !== 2117) cttNum(p);
     const pend = m.clientMsgId && CTT.pending.get(m.clientMsgId);
     if (pend) { CTT.pending.delete(m.clientMsgId); clearTimeout(pend.t);
@@ -15295,6 +15345,7 @@ function tbMerge(m, bar) {                             // the forming candle: sa
 }
 function tbMemFor(sym, tf) {                           // null unless the feed confirmed it in the last 45 s (then the chart loads as usual)
   const m = TB.mem.get(sym + "|" + tf); if (!m || !m.t.length || !CH_IV[tf]) return null;
+  if (typeof chFeedKey === "function" && chFeedKey(sym) !== "d") return null;     // memory holds the price account's candles: a chart on your trading account's prices loads its own
   return Date.now() - (m.chk || 0) > 45e3 ? null : m;
 }
 function tbTopUp(P, m) {                               // a pane already on this market takes memory's newer candles; false = memory doesn't reach back (reload)
@@ -15308,7 +15359,7 @@ function tbTopUp(P, m) {                               // a pane already on this
 function tbMemDraw(P, m, sym) {
   if (!P.chart) return false;
   ["t", "o", "h", "l", "c"].forEach(f => P[f] = m[f].slice()); P.v = (m.v || []).slice();
-  P.sym = sym; P.alSig = null; P.noOlder = false; P.older = false; P.lastPoll = 0; P.ctTries = 0;
+  P.sym = sym; P.feed = "d"; P.alSig = null; P.noOlder = false; P.older = false; P.lastPoll = 0; P.ctTries = 0;
   chIndSync(P); chSetData(P); chFit(P); chCtSub(sym); P.msg.hidden = true; chLegend(P, null); chCmpSync(P); chDirty = true;
   return true;
 }

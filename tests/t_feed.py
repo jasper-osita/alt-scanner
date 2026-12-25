@@ -88,6 +88,8 @@ async def main():
         crypto = await q("() => [chFeedKey('BTCUSDT'), chFeed('BTCUSDT').cls || '']")
         check("FD_CRYPTO: exchange markets are untouched", crypto == ["d", ""], crypto)
 
+        pk = await q("() => { const L = pkMarkets('all'), i = L.findIndex(m => m.cat === 'crypto'); return [L.slice(0, 3).map(m => m.syms[0]), i, L.slice(0, Math.max(i, 0)).every(m => m.syms[0].startsWith('CT:')), CH_CATS.map(c => c[0]).join(',')]; }")
+        check("FD_PICKER_ORDER: the market picker lists your broker's markets before crypto", pk[0][0].startswith("CT:") and pk[1] > 10 and pk[2] and pk[3] == "all,fx,indices,metals,bonds,crypto,recent", pk)
         check("FD_NO_PAGE_ERRORS", not perr, perr[:3])
         print("errors:", errs or "none"); await b.close()
 

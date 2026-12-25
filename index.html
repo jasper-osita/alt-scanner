@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.1411">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.1437">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -5781,7 +5781,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.25.1411";
+const APP_VERSION = "2026.12.25.1437";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -7836,7 +7836,7 @@ const CS_DEF = {
   textC: "", fontSize: 11, scaleC: "", mTop: 6, mBot: 6, rightBars: 8,
   alertLines: true, alertC: "#f7a600", sessBreaks: false, sbC: "#4c525e",
   scMode: 0, scInv: false, bidAsk: false,
-  trLines: true, trX: true, trDrag: true, trWatch: true, trBuyC: "#2962ff", trSellC: "#f23645", trPendC: "#f7a600", trSLC: "#f23645", trTPC: "#22ab94", trWinC: "#22ab94", trLossC: "#f23645",
+  trLines: true, trX: true, trDrag: true, trWatch: true, trBuyC: "#2962ff", trSellC: "#f23645", trPendC: "#f7a600", trSLC: "#f23645", trTPC: "#22ab94", trWinC: "#22ab94", trLossC: "#f23645", trHist: true,
 };
 const chCS = () => ({ ...CS_DEF, ...(CH.cs || {}) });
 const CS_TZ = [["Asia/Manila", "(UTC+8) Manila"], ["Asia/Singapore", "(UTC+8) Singapore"], ["Asia/Hong_Kong", "(UTC+8) Hong Kong"], ["Asia/Tokyo", "(UTC+9) Tokyo"], ["Australia/Sydney", "Sydney"],
@@ -7962,8 +7962,8 @@ function chChartSettings(tab) {
     else if (cur === "tr") h = `<div class="chsgh">Your trades on the chart</div>${chk("trLines", "Positions and pending orders as lines")}${chk("trX", "× on the line to close or cancel")}${chk("trDrag", "Drag a line to move the price, stop loss or take profit")}
       ${row("Buy position", sw("trBuyC"))}${row("Sell position", sw("trSellC"))}${row("Pending order", sw("trPendC"))}${row("Stop loss", sw("trSLC"))}${row("Take profit", sw("trTPC"))}
       <p class="meta">Drag a position's own line to add a stop loss or take profit. Changes go to your broker when you let go.</p>
-      <div class="chsgh">Trade marks (a trade you click in the trade watch)</div>${row("Winning trade", sw("trWinC"))}${row("Losing trade", sw("trLossC"))}
-      <p class="meta">The arrows, the line from entry to exit and the result tag. Open trades follow their P&amp;L so far.</p>
+      <div class="chsgh">Trade marks</div>${chk("trHist", "Your closed trades (History) on the chart")}${row("Winning trade", sw("trWinC"))}${row("Losing trade", sw("trLossC"))}
+      <p class="meta">An arrow at the entry and the exit with a thin line between. Point at one to see its price and result. A trade you click in the trade watch is marked too; open trades follow their P&amp;L so far.</p>
       <div class="chsgh">Trade watch</div>${chk("trWatch", "Positions, orders and history under the charts")}<p class="meta">Pick its columns with “Columns” on the panel. Click a row to see that trade on the chart.</p>`;
     else h = `<div class="chsgh">Events</div>${chk("sessBreaks", "Session breaks (start of each day)", sw("sbC"))}<p class="meta">Day boundaries follow the timezone on the Symbol tab. The Asia, London and NY session boxes are an indicator: add or edit them from Indicators.</p>`;
     B.innerHTML = h; if (cur === "sy") syncBind(B, render);
@@ -9443,26 +9443,51 @@ window.ovcHost = ovcHost; window.ovcPick = ovcPick;
 
 /* ---- a trade marked on the chart, cTrader style: ▲/▼ at the entry and the exit, a thin line between, tags ---- */
 function chTri(g, x, y, up, col, sz) { g.beginPath(); if (up) { g.moveTo(x, y); g.lineTo(x - sz, y + sz * 1.6); g.lineTo(x + sz, y + sz * 1.6); } else { g.moveTo(x, y); g.lineTo(x - sz, y - sz * 1.6); g.lineTo(x + sz, y - sz * 1.6); } g.closePath(); g.fillStyle = col; g.fill(); }
+function chHistMarks(sym) {                         // closed trades from the trade watch's History on this market, as trade marks (rebuilt only when History reloads)
+  if (typeof TW === "undefined" || !TW.hist || !TW.hist.length) return [];
+  const key = TW.histAt + "|" + TW.hist.length + "|" + sym; if (chHistMarks.k === key) return chHistMarks.v;
+  const v = TW.hist.filter(r => r.entry && r.close && r.closed && (((typeof ctEquiv === "function" && ctEquiv(r.venue === "MEXC" ? r.sym : "CT:" + r.sym)) || (r.venue === "MEXC" ? r.sym : "CT:" + r.sym)) === sym))
+    .map(r => ({ sym, dir: r.dir === "Buy" || r.dir === "Long" ? "Long" : "Short", model: r.venue, entry: r.entry, exit: r.close, opened: r.opened || null, closed: r.closed, stop: null, target: null, pnl: r.net, r: null, reason: "Closed", open: false, hist: true }));
+  chHistMarks.k = key; chHistMarks.v = v; return v;
+}
+function chSegDist(px, py, x1, y1, x2, y2) {        // pixels from a point to a segment (a point when the entry is off the history)
+  if (x1 == null) return Math.hypot(px - x2, py - y2);
+  const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / L)) : 0;
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+function chTradeMarkList(P) {                       // what to mark on this pane: your closed trades here, plus the one clicked in the trade watch
+  const cur = CHM && CHM.list[CHM.i], sym = chPS(P), same = (a, b) => a.opened === b.opened && a.closed === b.closed && Math.abs(a.entry - b.entry) < 1e-9;
+  const hist = chCS().trHist === false ? [] : chHistMarks(sym);
+  return { cur, list: [...hist.filter(h => !(cur && same(h, cur))), ...(cur && cur.sym === sym ? [cur] : [])] };
+}
 function chTradeMarks(P, g, W, H) {
-  const cur = CHM && CHM.list[CHM.i], sym = chPS(P); if (!P.t.length) return;
-  const trades = cur ? [cur].filter(c => c.sym === sym) : []; if (!trades.length) return;
+  if (!P.t.length) return;
+  const { cur, list: trades } = chTradeMarkList(P); if (!trades.length) return;
   const Hm = P.oscL && P.oscL.length ? P.oscL[0].top * H - 2 : H, iv = CH_IV[P.tf] || 36e5, snap = t => Math.floor(t / iv) * iv, S = chCS(), F = v => chFmt(v, P.c.at(-1));
   g.beginPath(); g.rect(0, 0, W, Hm); g.clip();
-  trades.forEach(c => {
-    const me = !!cur && (c === cur || (c.opened === cur.opened && c.model === cur.model)), long = c.dir === "Long";
-    const px = c.open ? P.c.at(-1) : c.exit;        // an open trade runs to the last candle at the live price
-    const x1 = chX(P, snap(c.opened)), x2 = chX(P, c.open ? P.t.at(-1) : snap(c.closed)), y1 = chY(P, c.entry), y2 = chY(P, px); if (x1 == null || x2 == null || y1 == null || y2 == null) return;
-    const pnl = c.open ? (c.qty ? (long ? px - c.entry : c.entry - px) * c.qty : null) : c.pnl, r = c.open ? (pnl != null && c.risk ? pnl / c.risk : null) : c.r;
-    const col = chHexA((pnl ?? 0) >= 0 ? S.trWinC : S.trLossC, me ? 1 : 0.75);   // winners and losers in their colors (Settings → Trading)
-    if (me) { g.save(); g.setLineDash([3, 3]); g.lineWidth = 1;                      // where the stop and target were while it was open
+  const geo = trades.map(c => {
+    const long = c.dir === "Long", px = c.open ? P.c.at(-1) : c.exit;        // an open trade runs to the last candle at the live price
+    const x1 = c.opened ? chX(P, snap(c.opened)) : null, x2 = chX(P, c.open ? P.t.at(-1) : snap(c.closed)), y1 = chY(P, c.entry), y2 = chY(P, px);
+    if (x2 == null || y2 == null || y1 == null) return null;
+    const pnl = c.open ? (c.qty ? (long ? px - c.entry : c.entry - px) * c.qty : null) : c.pnl;
+    return { c, me: c === cur, long, px, x1, x2, y1, y2, pnl };
+  }).filter(Boolean);
+  const m = P.mouse && P.mouse.y < Hm ? P.mouse : null; let hov = null, best = 8;      // the trade under the cursor (within 8 px of its line or arrows) shows its tags
+  if (m) geo.forEach(o => { const d = Math.min(chSegDist(m.x, m.y, o.x1, o.y1, o.x2, o.y2), o.x1 == null ? 1e9 : Math.hypot(m.x - o.x1, m.y - o.y1)); if (d <= best) { best = d; hov = o; } });
+  P.trHov = hov ? hov.c : null;
+  [...geo.filter(o => o !== hov), ...(hov ? [hov] : [])].forEach(o => {
+    const { c, me, long, px, x1, x2, y1, y2, pnl } = o, lit = me || o === hov;
+    const col = chHexA((pnl ?? 0) >= 0 ? S.trWinC : S.trLossC, lit ? 1 : 0.7);   // winners and losers in their colors (Settings → Trading)
+    if (me && x1 != null) { g.save(); g.setLineDash([3, 3]); g.lineWidth = 1;          // where the stop and target were while it was open
       [[c.stop, S.trSLC], [c.target, S.trTPC]].forEach(([p, cl]) => { const y = p ? chY(P, p) : null; if (y == null) return; g.strokeStyle = chHexA(cl, 0.7); g.beginPath(); g.moveTo(x1, Math.round(y) + .5); g.lineTo(x2, Math.round(y) + .5); g.stroke(); }); g.restore(); }
-    g.strokeStyle = col; g.lineWidth = me ? 1.5 : 1; g.setLineDash(c.open && !me ? [4, 3] : []); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]);   // thin, like cTrader; dashed while still open
-    chTri(g, x1, y1, long, col, me ? 5 : 4); if (c.open) { g.beginPath(); g.arc(x2, y2, 3.5, 0, 7); g.fillStyle = col; g.fill(); } else chTri(g, x2, y2, !long, col, me ? 5 : 4);
-    if (!me || typeof trPill !== "function") return;
-    const tagIn = { txt: `${long ? "Buy" : "Sell"} · ${c.model}`, col: long ? S.trBuyC : S.trSellC, parts: [F(c.entry)] }, tagOut = { txt: c.open ? "Open now" : c.reason, col: (pnl ?? 0) >= 0 ? S.trWinC : S.trLossC, parts: [F(px), ...(pnl != null ? [`${c.open ? "" : "Net "}${pnl >= 0 ? "+" : "−"}$${Math.abs(pnl).toFixed(2)}`] : []), ...(r != null ? [`${r >= 0 ? "+" : ""}${r.toFixed(2)}R`] : [])] };
-    g.save(); g.globalAlpha = 0; const wi = trPill(g, tagIn, 0, -100, true), wo = trPill(g, tagOut, 0, -100, true); g.restore();   // measure first, then keep both tags on the chart
-    const xi = x1 - wi - 10 >= 2 ? x1 - wi - 10 : x1 + 10, xo = x2 + 10 + wo <= W - 4 ? x2 + 10 : Math.max(2, x2 - wo - 10);
-    trPill(g, tagIn, xi, Math.min(Hm - 12, Math.max(12, y1 + (long ? 16 : -16))), true); trPill(g, tagOut, xo, Math.min(Hm - 12, Math.max(12, y2 + (long ? -16 : 16))), true);
+    if (x1 != null) { g.strokeStyle = col; g.lineWidth = lit ? 1.5 : 1; g.setLineDash(c.open && !me ? [4, 3] : [2, 2]); if (lit && !c.open) g.setLineDash([]); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]);   // thin, like cTrader
+      chTri(g, x1, y1, long, col, lit ? 5 : 4); }
+    if (c.open) { g.beginPath(); g.arc(x2, y2, 3.5, 0, 7); g.fillStyle = col; g.fill(); } else chTri(g, x2, y2, !long, col, lit ? 5 : 4);
+    if (o !== hov || typeof trPill !== "function") return;                       // details only while you point at it
+    const tagIn = { txt: `${long ? "Buy" : "Sell"} · ${c.model}`, col: long ? S.trBuyC : S.trSellC, parts: [F(c.entry)] }, tagOut = { txt: c.open ? "Open now" : c.reason, col: (pnl ?? 0) >= 0 ? S.trWinC : S.trLossC, parts: [F(px), ...(pnl != null ? [`${c.open ? "" : "Net "}${pnl >= 0 ? "+" : "−"}$${Math.abs(pnl).toFixed(2)}`] : [])] };
+    g.save(); g.globalAlpha = 0; const wi = trPill(g, tagIn, 0, -100, true), wo = trPill(g, tagOut, 0, -100, true); g.restore();   // measure first, then place both tags
+    if (x1 != null) { const xi = x1 - wi - 10 >= 2 ? x1 - wi - 10 : x1 + 10; trPill(g, tagIn, xi, Math.min(Hm - 12, Math.max(12, y1 + (long ? 16 : -16))), true); }
+    const xo = x2 + 10 + wo <= W - 4 ? x2 + 10 : Math.max(2, x2 - wo - 10); trPill(g, tagOut, xo, Math.min(Hm - 12, Math.max(12, y2 + (long ? -16 : 16))), true);
   });
 }
 async function chStudyGo() {
@@ -9699,7 +9724,7 @@ function chOnCross(P, prm) {
       if (t == null || price == null || j < 0) { Q.chart.clearCrosshairPosition(); Q.hover = false; chLegend(Q, null); return; }
       Q.chart.setCrosshairPosition(price, Math.floor(Q.t[j] / 1000), Q.cs); chLegend(Q, { time: Q.t[j] / 1000 }); });
   } catch (e) {} finally { chSyncing = false; }
-  if (chDraft || chMeasure) chDirty = true;
+  if (chDraft || chMeasure || P.trHov || (P.mouse && (CHM || (typeof TW !== "undefined" && TW.hist && TW.hist.length)))) chDirty = true;   // trade marks show their tags under the cursor
 }
 let chRangeT = 0;
 function chOnRange(P) {
@@ -10041,7 +10066,7 @@ function chBindPane(P) {
     chMenu(a, chMoreItems(d), { onPick: k => chMoreDo(k, d) }); setTimeout(() => a.remove(), 0);
   });
   ["touchstart", "touchmove"].forEach(ev => w.addEventListener(ev, e => { if (chTool !== "cursor" || chDrag) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); } }, { capture: true, passive: false }));
-  w.addEventListener("pointerleave", () => { P.mouse = null; });
+  w.addEventListener("pointerleave", () => { P.mouse = null; if (P.trHov) { P.trHov = null; chDirty = true; } });
   ["pointerdown", "wheel", "touchstart"].forEach(ev => w.addEventListener(ev, () => { P.userAt = Date.now(); }, { capture: true, passive: true }));
   w.addEventListener("pointermove", e => { if (e.buttons) P.userAt = Date.now(); }, { capture: true, passive: true });
 }
@@ -10131,7 +10156,7 @@ function chPaintBody(P, g) {
         chLabel(g, `${dp >= 0 ? "+" : ""}${F(dp)} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%) · ${bars} bars · ${dur}`, (xa + xb) / 2, Math.min(ya, yb) - 12, `rgba(${col},.95)`, "#fff", "center"); }
     }
   }
-  if (CHM) { g.save(); try { chTradeMarks(P, g, W, H); } catch (e) { chPaintErr(e, "trade marks"); } g.restore(); g.setLineDash([]); }
+  if (CHM || (typeof TW !== "undefined" && TW.hist && TW.hist.length)) { g.save(); try { chTradeMarks(P, g, W, H); } catch (e) { chPaintErr(e, "trade marks"); } g.restore(); g.setLineDash([]); }
   if (typeof dfChartPaint === "function") { g.save(); try { dfChartPaint(P, g, W, H); } catch (e) { chPaintErr(e, "forecast"); } g.restore(); g.setLineDash([]); }
   if (typeof trChartLines === "function") { g.save(); try { trChartLines(P, g, W, H, axis); } catch (e) { chPaintErr(e, "orders"); } g.restore(); g.setLineDash([]); }
   g.restore(); g.restore();
@@ -13813,6 +13838,10 @@ async function twLoadHist(force) {               // closed trades: cTrader deals
   } catch (x) { TW.histErr = x.message; }
   TW.histBusy = false; twRender();
 }
+setInterval(() => {                               // your closed trades on the chart: History reloads every 3 min while a chart shows (one fetch serves the trade watch too)
+  if (!chOnScreen() || document.visibilityState !== "visible" || chCS().trHist === false || TW.histBusy || Date.now() - Math.max(TW.histAt, TW.histTry || 0) < 180e3) return;   // a failed load waits 3 min too
+  if (CTT.state === "ready" || mxtOn()) { TW.histTry = Date.now(); twLoadHist().then(() => { chDirty = true; }).catch(() => {}); }
+}, 15e3);
 async function twDeals(fromMs, force) {             // cTrader deals since fromMs; one fetch a minute serves the trade watch and the journal
   const now = Date.now(), id = CTT.acct.ctidTraderAccountId, c = TW.dealsC;
   if (!force && c && now - c.at < 60e3 && c.from <= fromMs && c.acct === id) return c.list.filter(d => (+d.executionTimestamp || +d.createTimestamp) >= fromMs);

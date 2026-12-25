@@ -51,7 +51,7 @@ async def part3(pg, q):
     print("3) the Home tab")
     await q("() => tbActivate('home')")
     rail = await q("() => [...document.querySelectorAll('#homeNav a, #homeNav button')].map(e => e.textContent.trim())")
-    check("Home rail", rail == ["Overview", "Crypto", "Forex, metals & indices", "Trading day", "Today", "This week", "Calendar", "Fundamentals", "Journal"], rail)        # Journal shows when logged in (the mocks are)
+    check("Home rail", rail == ["Overview", "Crypto", "Forex, metals & indices", "Trading day", "Today", "This week", "Calendar", "Fundamentals", "Journal", "Settings"], rail)        # Journal shows when logged in (the mocks are)
     # after part 2's phone-size switch the desktop chrome comes back over a few frames: wait for the rail, and clear toasts that could sit over it
     await pg.wait_for_function("() => !document.body.classList.contains('phone') && document.body.classList.contains('homeon')", timeout=10000)
     await q("() => { if (typeof ncClearToasts === 'function') ncClearToasts(); }")

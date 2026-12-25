@@ -271,8 +271,8 @@ async def part4(pg, q):
     await q("() => { phTab('explore'); }"); await asyncio.sleep(0.6)
     await pg.tap('#phScreen [data-ex="boards"]'); await asyncio.sleep(0.4)
     r = await q("() => { " + VIS + " const s = document.getElementById('phBoards'); return [vis(s), [...document.querySelectorAll('#phBoards [data-board]')].map(b => [b.querySelector('.phlil').textContent.trim(), b.dataset.board, Math.round(b.getBoundingClientRect().height)]), PH.layers.map(l => l.name), PH.hist]; }")
-    check("EX_BOARDS: Boards opens a sheet listing the 8 boards (each ≥ 44 px), with a Back entry", r[0] is True and [x[:2] for x in r[1]] == [["Overview", "overview"], ["Momentum", "momentum"], ["Day trade", "day"], ["Swing", "swing"], ["Trend starting", "aots"],
-          ["Forex overview", "macroov"], ["Forex momentum", "macromomo"], ["Pair picker", "macropair"]] and all(x[2] >= 44 for x in r[1]) and r[2] == ["boards"] and r[3] == 1, r)
+    check("EX_BOARDS: Boards opens a sheet listing the 9 boards (each ≥ 44 px), with a Back entry", r[0] is True and [x[:2] for x in r[1]] == [["Overview", "overview"], ["Momentum", "momentum"], ["Day trade", "day"], ["Swing", "swing"], ["Trend starting", "aots"],
+          ["Forex overview", "macroov"], ["Forex momentum", "macromomo"], ["Pair picker", "macropair"], ["Stronger market", "macrostr"]] and all(x[2] >= 44 for x in r[1]) and r[2] == ["boards"] and r[3] == 1, r)
     await pg.go_back(); await asyncio.sleep(0.6)
     r = await q("() => { " + VIS + " return [vis(document.getElementById('phBoards')), PH.layers.length, PH.hist, PH.tab, vis(document.getElementById('phScreen'))]; }")
     check("EX_BOARDS: Back closes the sheet and stays on Explore", r == [False, 0, 0, "explore", True], r)

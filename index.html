@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.2142">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.2242">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -1644,6 +1644,7 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
   body.desk #dkStrip,body.desk.dkshut #dkStrip{grid-column:1/-1;order:1;margin-left:0;flex-direction:row;justify-content:center;border-left:1px solid var(--line);border-radius:10px;padding:3px 4px}
   body.desk:not(.dkshut) #dkGrip,body.desk:not(.chfocus) .chbody.trdock #dkGrip{display:none}
 }
+body.nocrypto .pills,body.nocrypto #liveBadge,body.nocrypto #fToggle,body.nocrypto #quick,body.nocrypto .cryptoonly,body.nocrypto .sfoot .skv{display:none!important}   /* crypto hidden: the filter bar and the coin stream go with it */
 </style>
 </head>
 <body>
@@ -1765,12 +1766,12 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
   <section class="boards single" data-page="day swing aots">
     <div class="board" data-page="day">
       <div class="board-head"><h2>Day Trade</h2></div>
-      <div class="why">Ranked by 1H structure, volume now, strength vs BTC and entry location. $50M+ volume; the top 3 are tradeable tonight.</div>
+      <div class="why">Ranked by 1H structure, volume now<span class="cryptoonly">, strength vs BTC</span> and entry location<span class="cryptoonly">. $50M+ volume</span>; the top 3 are tradeable tonight.</div>
       <div id="dayBoard"><div class="empty">No scan yet.</div></div>
     </div>
     <div class="board" data-page="swing">
       <div class="board-head"><h2>Swing</h2></div>
-      <div class="why">4H and Daily stacked in the same direction. $20M+ volume.</div>
+      <div class="why">4H and Daily stacked in the same direction.<span class="cryptoonly"> $20M+ volume.</span></div>
       <div id="swingBoard"><div class="empty">No scan yet.</div></div>
     </div>
     <div class="board" data-page="aots">
@@ -4479,6 +4480,21 @@ const SEGMENTS = [
   {name:"🇬🇧 London", s:12, e:18}, {name:"🇬🇧 Lunch", s:18, e:19.5}, {name:"🇺🇸 Pre-NY", s:19.5, e:21.5}, {name:"🇺🇸 NY AM", s:21.5, e:24}];
 const NBB = NBB_WIN;
 const IS_MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+/* ---- crypto is hidden unless you switch it on (Settings → Crypto, "finder-crypto"): no coin scan, pages, picker entries or filter bar. Nothing is deleted. ---- */
+const CRYPTO_ON = (() => { try { return localStorage.getItem("finder-crypto") === "on"; } catch (e) { return false; } })();
+document.body.classList.toggle("nocrypto", !CRYPTO_ON);
+const isCoin = s => !!s && !String(s).startsWith("CT:") && !ctOnlyName(s);          // a coin's symbol (not your broker's, not an old exchange copy of gold or an index)
+const hideCoin = s => !CRYPTO_ON && isCoin(s);
+const CHART_SYM0 = CRYPTO_ON ? "BTCUSDT" : "XAUUSDT";                                // a first chart: Bitcoin, or gold (moves to your broker's own symbol once cTrader is ready)
+function cryptoSet(on) {                              // the switch: saved on this device, then a reload. Coin chart tabs and crypto pages put away come back with it
+  try {
+    if (on) { const away = JSON.parse(localStorage.getItem("finder-tabs-crypto") || "[]"), t = JSON.parse(localStorage.getItem("finder-tabs") || "null");
+      if (t && Array.isArray(t.list) && away.length) { t.list.push(...away.filter(x => !t.list.some(y => y.id === x.id))); localStorage.setItem("finder-tabs", JSON.stringify(t)); }
+      localStorage.removeItem("finder-tabs-crypto"); }
+    localStorage.setItem("finder-crypto", on ? "on" : "off");
+  } catch (e) {}
+  location.reload();
+}
 let data = null, bySym = {}, tab = "overview", sortKey = null, sortDir = -1, autoTimer = null;
 
 /* ---- time + session ribbon ---- */
@@ -4517,7 +4533,7 @@ const fmtFund = f => f === null || f === undefined ? "n/a" : (f * 100).toFixed(4
 const sessLabel = s => ({"Asia":"🇯🇵 Asia","London":"🇬🇧 London","NY AM":"🇺🇸 NY AM"}[s] || s);
 const biasTag = b => b === "Long" ? `<span class="tag long">Long</span>` : b === "Short" ? `<span class="tag short">Short</span>` : "";
 const flagTags = f => f.map(x => `<span class="tag ${x.startsWith("Fuel") ? "long" : "flag"}">${x}</span>`).join("");
-const dirSel = () => ($("dirF") ? $("dirF").value : "Both");
+const dirSel = () => (CRYPTO_ON && $("dirF") ? $("dirF").value : "Both");
 const dirOK = d => dirSel() === "Both" || d === dirSel();
 const pctCell = v => `<span class="${v >= 0 ? "up" : "dn"}">${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}%</span>`;
 const PALETTE = ["#2962ff","#089981","#f7a600","#9c27b0","#e91e63","#00bcd4","#ff5722","#607d8b"];
@@ -4603,9 +4619,11 @@ function rowHTML(i, sym, dir, score, line, tags, trade) {
     <span class="sc">${score}</span>${chartBtn(sym)}
     <div class="tags">${drvTag(sym)}${tags}</div></div>`;
 }
+const mkNone = t => CRYPTO_ON || MACRO.rows.length ? t : ctConfigured() && !MACRO.err ? "Loading your broker's markets…" : ctConfigured() ? `Couldn't load your broker's markets: ${chEsc(MACRO.err)}.` : "Connect cTrader to fill this board.";
+const mkOne = CRYPTO_ON ? "coin" : "market";
 function renderDay() {
   const el = $("dayBoard"), list = mkOn() ? mkDay() : data.day;
-  if (!list.length) { el.innerHTML = `<div class="empty">${dirSel() === "Short" && !data.canShort ? "Spot can't be shorted. Switch Market to Futures for short setups." : activeFilters().length && FS.boards ? "No day-trade candidate passes your filters." : "No coin has clean 1H structure with enough volume right now. Standing aside is a valid plan."}</div>`; return; }
+  if (!list.length) { el.innerHTML = `<div class="empty">${dirSel() === "Short" && !data.canShort ? "Spot can't be shorted. Switch Market to Futures for short setups." : activeFilters().length && FS.boards ? "No day-trade candidate passes your filters." : mkNone(`No ${mkOne} has clean 1H structure${CRYPTO_ON ? " with enough volume" : ""} right now. Standing aside is a valid plan.`)}</div>`; return; }
   el.innerHTML = list.map((p, i) => { const r = rowOf(p.symbol);
     const line = `1H ${r.s1h.state} · RVOL now ${r.rvolNow != null ? r.rvolNow.toFixed(2) + "×" : "—"} · ${r.macro ? chEsc(r.group) : `RS ${fmtRS(r.rs24)} vs BTC`} · ATR ${r.atrPct.toFixed(1)}%${r.maxLev ? ` · ≤${r.maxLev}×` : ""}${r.sector ? " · " + r.sector : ""}`;
     const tags = (p.status === "TRADEABLE" ? `<span class="tag trade">Tradeable</span>` : `<span class="tag">Watch only</span>`) + flagTags(p.flags);
@@ -4614,7 +4632,7 @@ function renderDay() {
 }
 function renderSwing() {
   const el = $("swingBoard"), list = mkOn() ? mkSwing() : data.swing;
-  if (!list.length) { el.innerHTML = `<div class="empty">${dirSel() === "Short" && !data.canShort ? "Spot can't be shorted. Switch Market to Futures for short setups." : activeFilters().length && FS.boards ? "No swing candidate passes your filters." : "No coin has 4H and Daily aligned the same way right now."}</div>`; return; }
+  if (!list.length) { el.innerHTML = `<div class="empty">${dirSel() === "Short" && !data.canShort ? "Spot can't be shorted. Switch Market to Futures for short setups." : activeFilters().length && FS.boards ? "No swing candidate passes your filters." : mkNone(`No ${mkOne} has 4H and Daily aligned the same way right now.`)}</div>`; return; }
   el.innerHTML = list.map((p, i) => { const r = rowOf(p.symbol);
     return rowHTML(i, p.symbol, p.dir, p.score, `4H ${r.s4h.state} · D ${r.s1d.state} · ${r.macro ? chEsc(r.group) : `RS 7d ${fmtRS(r.rs7)} vs BTC`} · RVOL ${r.rvol.toFixed(2)}×${r.sector ? " · " + r.sector : ""}`, flagTags(p.flags), false); }).join("");
   bindRows(el);
@@ -4644,7 +4662,7 @@ function preList(mixed) {
 const preLine = a => `${a.tf} ${a.stage} · ${a.dist} ATR (${a.distPct}%) to the break at ${fmtPrice(a.trig)} · MAs ${a.spread} ATR apart${a.stage === "Coiling" ? ` · ATR at ${Math.round(a.squeeze * 100)}% of normal` : ` · ${a.bars} ${a.bars === 1 ? "close" : "closes"} back ${a.dir === "Long" ? "over" : "under"} the 20 and 50`}`;
 function renderPre() {
   const el = $("preBoard"); if (!el) return; const list = mkMix(preList(true), 5, e => rowOf(e.symbol));
-  if (!list.length) { el.innerHTML = `<div class="empty">Nothing reclaiming or coiling right now.</div>`; return; }
+  if (!list.length) { el.innerHTML = `<div class="empty">${mkNone("Nothing reclaiming or coiling right now.")}</div>`; return; }
   el.innerHTML = list.map((e, i) => rowHTML(i, e.symbol, e.a.dir, e.a.score, preLine(e.a),
     (e.a.stage === "Reclaiming" ? `<span class="tag trade">Reclaiming</span>` : `<span class="tag">Coiling</span>`) + flagTags(e.flags), false)).join("");
   bindRows(el);
@@ -4667,7 +4685,7 @@ function aotsPromotions() {                          // a coin that was on deck 
 }
 function renderAots() {
   const el = $("aotsBoard"), list = mkMix(aotsList(true), 5, e => rowOf(e.symbol));
-  if (!list.length) { el.innerHTML = `<div class="empty">${dirSel() === "Short" && !data.canShort ? "Spot can't be shorted. Switch Market to Futures for short setups." : activeFilters().length && FS.boards ? "No AOTS break passes your filters." : "No fresh AOTS break right now. Re-scan after the next 4H close."}</div>`; return; }
+  if (!list.length) { el.innerHTML = `<div class="empty">${dirSel() === "Short" && !data.canShort ? "Spot can't be shorted. Switch Market to Futures for short setups." : activeFilters().length && FS.boards ? "No AOTS break passes your filters." : mkNone("No fresh AOTS break right now. Re-scan after the next 4H close.")}</div>`; return; }
   el.innerHTML = list.map((e, i) => rowHTML(i, e.symbol, e.a.dir, e.a.score,
     `${e.a.tf} ${e.a.stage} · ${e.a.bars} ${e.a.bars === 1 ? "candle" : "candles"} in · MAs ${e.a.spread} ATR apart · vol ${e.a.vr}×`,
     (e.a.stage === "Fresh AOTS" ? `<span class="tag trade">Fresh AOTS</span>` : `<span class="tag">Breaking out</span>`) + flagTags(e.flags), false)).join("");
@@ -4867,15 +4885,16 @@ function testFilter(r, f) {
   }
   return true;
 }
-const activeFilters = () => FS.filters.filter(f => !f.off);
+const activeFilters = () => CRYPTO_ON ? FS.filters.filter(f => !f.off) : [];          // the filters page is hidden with crypto: nothing filters unseen
 function passFilters(r) {
   const fs = activeFilters(); if (!fs.length) return true;
   return FS.match === "all" ? fs.every(f => testFilter(r, f)) : fs.some(f => testFilter(r, f));
 }
 const passBoards = r => !FS.boards || passFilters(r);
 /* ---- Markets on the boards: crypto from the scan, plus forex, indices, metals & energy and bonds from your cTrader broker (the same detectors) ---- */
-const MK_OPTS = [["all", "All"], ["crypto", "Crypto"], ["fx", "Forex"], ["idx", "Indices"], ["metals", "Metals & energy"]];
-const MK = { sel: (() => { try { const v = localStorage.getItem("finder-markets"); return MK_OPTS.some(o => o[0] === v) ? v : "crypto"; } catch (e) { return "crypto"; } })() };
+const MK_OPTS = [["all", "All"], ["crypto", "Crypto"], ["fx", "Forex"], ["idx", "Indices"], ["metals", "Metals & energy"]].filter(o => CRYPTO_ON || o[0] !== "crypto");
+const MK0 = CRYPTO_ON ? "crypto" : "all";
+const MK = { sel: (() => { try { const v = localStorage.getItem("finder-markets"); return MK_OPTS.some(o => o[0] === v) ? v : MK0; } catch (e) { return MK0; } })() };
 const mkCls = r => !r.macro ? "crypto" : /Forex/.test(r.group || "") ? "fx" : /Indices/.test(r.group || "") ? "idx" : "metals";
 const mkOn = () => MK.sel !== "crypto";
 const mktOK = r => MK.sel === "all" || mkCls(r) === MK.sel;
@@ -4910,8 +4929,8 @@ function mkNote() {
   const el = $("mktNote"); if (!el) return; if (!mkOn()) { el.textContent = ""; return; }
   const n = boardRows().filter(r => r.macro).length;
   el.textContent = MACRO.running && !n ? "Loading forex, indices and metals…" : MACRO.err && !n ? `Couldn't load them: ${MACRO.err}.`
-    : !n ? (MK.sel === "fx" ? "No forex yet: connect cTrader on the All Instruments page, or switch the exchange to MEXC for its forex perpetuals." : "None loaded yet.")
-    : `${n} ${MK.sel === "fx" ? "forex pairs" : MK.sel === "idx" ? "indices" : MK.sel === "metals" ? "metals & energy markets" : "forex, index and metal markets"} with the coins' rules${MACRO.at ? ` · read ${phtClock(MACRO.at)}` : ""}${MACRO.running ? " · refreshing…" : ""}`;
+    : !n ? (MK.sel === "fx" ? "No forex yet: connect cTrader on the All Instruments page." : "None loaded yet.")
+    : `${n} ${MK.sel === "fx" ? "forex pairs" : MK.sel === "idx" ? "indices" : MK.sel === "metals" ? "metals & energy markets" : "forex, index and metal markets"}${CRYPTO_ON ? " with the coins' rules" : ""}${MACRO.at ? ` · read ${phtClock(MACRO.at)}` : ""}${MACRO.running ? " · refreshing…" : ""}`;
 }
 function mkRender() {
   const seg = $("mktSeg"); if (seg) seg.innerHTML = MK_OPTS.map(([k, l]) => `<button data-mk="${k}" class="${MK.sel === k ? "on" : ""}" aria-pressed="${MK.sel === k}">${l}</button>`).join("");
@@ -4922,7 +4941,8 @@ function mkSet(k) {
   if (mkOn() && typeof macroScan === "function") macroScan().then(() => mkAfterMacro()).catch(() => {});
   if (data) { renderBoards(); renderTable(); }
 }
-function mkAfterMacro() { mkNote(); if (!mkOn() || !data) return; renderBoards(); if (page === "screener") renderTable(); }
+const mkTitle = () => { if (!CRYPTO_ON) $("title").textContent = CT.broker ? `${CT.broker} via cTrader` : "Your broker's markets"; };
+function mkAfterMacro() { mkNote(); mkTitle(); if (!mkOn() || !data) return; renderBoards(); if (page === "screener") renderTable(); }
 function describe(f) {
   const M = x => x.toUpperCase();
   switch (f.kind) {
@@ -5622,7 +5642,7 @@ function startPricePoll() { clearInterval(pollTimer); if (WL.alerts.some(a => !a
 async function checkPrices() {
   const live = WL.alerts.filter(a => !a.fired); if (!live.length || !data) return;
   try {
-    const px = EXCHANGE === "mexc"
+    const px = !live.some(a => isCoin(a.sym)) ? {} : EXCHANGE === "mexc"
       ? (MODE === "futures" ? Object.fromEntries([].concat(await mxGet("/api/v1/contract/ticker", {}, 1)).map(x => [mxBack(x.symbol), +x.lastPrice]))
                             : Object.fromEntries((await getJSON(`${MXS}/api/v3/ticker/price`, 1)).map(x => [x.symbol, +x.price])))
       : EXCHANGE === "bybit"
@@ -5841,7 +5861,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.25.2142";
+const APP_VERSION = "2026.12.25.2242";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -6053,7 +6073,7 @@ function liveSync() {
   LIVE.subs = want;
 }
 function liveConnect() {
-  liveClose(false);
+  liveClose(false); if (!CRYPTO_ON) { liveSetState("off"); return; }            // the stream carries coins only
   if (!liveOn()) { liveSetState("off"); return; }
   const t = liveTarget(); if (!t) { liveSetState("down", "MEXC spot has no live stream here: prices refresh on each scan and alerts check every 30 seconds."); startPricePoll(); return; }
   LIVE.kind = t.kind; LIVE.url = t.url; LIVE.subs = new Set(); liveSetState("connecting");
@@ -6475,20 +6495,21 @@ const C = {
 const TABS = [
   { id: "overview", label: "Overview", cols: ["inst","price","chg","vol","day","swing","wick","play","rating"], sort: "vol" },
   { id: "day", label: "Day Trade", cols: ["inst","price","chg","day","s1h","rvn","rs","atr","lev","wick","fund","rating"], sort: "day",
-    f: r => FULL.includes(r.s1h.state) && r.vol24h >= DAY_MIN_VOL[data.mode] },
+    f: r => FULL.includes(r.s1h.state) && volOK(r, DAY_MIN_VOL[data.mode]) },
   { id: "swing", label: "Swing", cols: ["inst","price","chg","swing","s4h","s1d","rs7","rel30","rot","rvol","atr","sector","rating"], sort: "swing",
-    f: r => !!r.swingDir && r.vol24h >= SWING_MIN_VOL },
+    f: r => !!r.swingDir && volOK(r, SWING_MIN_VOL) },
   { id: "aots", label: "Trend Starting", cols: ["inst","price","chg","vol","aots","stage","rvol","wick","rating"], sort: "stage",
-    f: r => !!(r.aots4h || r.aots1h) && r.vol24h >= AOTS_MIN_VOL },
+    f: r => !!(r.aots4h || r.aots1h) && volOK(r, AOTS_MIN_VOL) },
   { id: "preaots", label: "Pre-AOTS", cols: ["inst","price","chg","vol","pre","pdist","rvol","wick","rating"], sort: "pre",
-    f: r => !!(r.pre4h || r.pre1h) && r.vol24h >= AOTS_MIN_VOL },
+    f: r => !!(r.pre4h || r.pre1h) && volOK(r, AOTS_MIN_VOL) },
   { id: "models", label: "Models", cols: ["inst","price","chg","vol","mdl","mplan","play","rating"], sort: "mdl", f: r => (r.models || []).length > 0 },
   { id: "rotation", label: "Money Flow", cols: ["inst","price","chg","vol","tier","rel30","rs7","rs","rot","s1d","mom","play","rating"], sort: "rel30" },
   { id: "momentum", label: "Momentum", cols: ["inst","price","chg","momo","mom","rsi1h","rsi4h","rsi1d","rsisig","rvn","rs","aots","play","rating"], sort: "mom" },
   { id: "tech", label: "Technicals", cols: ["inst","s1h","s4h","s1d","aots","rvol","atr","wick","rating"], sort: "rating" },
   { id: "deriv", label: "Derivatives", cols: ["inst","price","chg","vol","fund","lev","spot","drv","rating"], sort: "vol" },
   { id: "watch", label: "★ Watchlist", cols: ["inst","price","chg","rvn","rs","play","alerts","note","rating"], sort: "chg", f: r => isWatched(r.symbol) },
-];
+].filter(t => CRYPTO_ON || !["rotation", "deriv"].includes(t.id))                       // coin-only tables and columns go while crypto is hidden
+  .map(t => CRYPTO_ON ? t : { ...t, cols: t.cols.filter(c => !["vol", "rs", "rs7", "rel30", "rot", "sector", "fund", "lev"].includes(c)), sort: t.sort === "vol" ? "day" : t.sort });
 TABS.forEach(t => t.cols.unshift("star"));
 C.star = { t: "", v: r => isWatched(r.symbol) ? 1 : 0, h: r => starBtn(r.symbol) };
 C.alerts = { t: "Alerts", l: true, v: r => WL.alerts.filter(a => a.sym === r.symbol && !a.fired).length,
@@ -6520,7 +6541,7 @@ function renderTable() {
   const af = activeFilters();                       // a filter on: say so here, with Edit and Clear (the panel lives under Screener → Filters & Templates)
   $("count").innerHTML = `${rows.length} of ${pool0.length} ${MK.sel === "crypto" ? "coins" : "markets"}${af.length ? ` · <span class="ffnote">Filtered: ${String(FS.template || af.map(describe).join(FS.match === "all" ? " and " : " or ")).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))} <button class="ffb" data-ff="edit">Edit</button><button class="ffb" data-ff="clear">Clear</button></span>` : ""}`;
   $("count").querySelectorAll("[data-ff]").forEach(b => b.onclick = () => { if (b.dataset.ff === "clear") { FS.filters = []; FS.template = ""; filtersChanged(true); } else togglePanel(true); });
-  if (!rows.length) { $("tbody").innerHTML = `<tr><td class="l mute" colspan="${T.cols.length}">${mkOn() && !pool0.length ? chEsc($("mktNote") ? $("mktNote").textContent : "Nothing loaded yet.") : "No coins match these filters."}</td></tr>`; return; }
+  if (!rows.length) { $("tbody").innerHTML = `<tr><td class="l mute" colspan="${T.cols.length}">${mkOn() && !pool0.length ? chEsc($("mktNote") ? $("mktNote").textContent : "Nothing loaded yet.") : CRYPTO_ON ? "No coins match these filters." : mkNone("No markets in this list right now.")}</td></tr>`; return; }
   const cell = (k, r) => { try { return C[k].h(r); } catch (e) { return '<span class="mute">—</span>'; } };
   $("tbody").innerHTML = rows.map(r => `<tr data-s="${r.symbol}">${T.cols.map(k => `<td class="${C[k].l ? "l" : ""}">${cell(k, r)}</td>`).join("")}</tr>`).join("");
   $("tbody").querySelectorAll("tr[data-s]").forEach(tr => tr.onclick = () => openDetail(tr.dataset.s));
@@ -6612,7 +6633,16 @@ function openDetail(sym) {
 $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); });
 
 /* ---- export ---- */
+function claudeTextBroker() {                           // crypto hidden: your broker's markets and boards only
+  const L = (t, list, f) => `\n\n${t}\n` + (list.map((p, i) => `${i + 1}. ${f(p, rowOf(p.symbol))}`).join("\n") || "None."), nm = r => r.name || coin(r.symbol);
+  return `MARKET SCREENER (web app, ${CT.broker || "cTrader"} prices) ${fmtPHT(new Date(Date.now() + PHT_MS))} | ${MACRO.rows.length} markets | MAs ${$("maType").value.toUpperCase()} 20/50/100\n`
+    + MACRO.rows.map(r => `${nm(r)} ${fmtPrice(r.price)} ${r.chg24h >= 0 ? "+" : ""}${r.chg24h.toFixed(2)}% ${r.rating}, 1H ${r.s1h.state}, 4H ${r.s4h.state}${r.rsi && r.rsi.h1 != null ? ", RSI 1H " + r.rsi.h1.toFixed(0) : ""}`).join("\n")
+    + L("DAY TRADE", mkDay(), (p, r) => `${nm(r)} ${p.dir} | score ${p.score} | ${p.status} | 1H ${r.s1h.state}, 4H ${r.s4h.state}${p.flags.length ? " | " + p.flags.join(", ") : ""}`)
+    + L("SWING (4H + Daily aligned)", mkSwing(), (p, r) => `${nm(r)} ${p.dir} | score ${p.score} | 4H ${r.s4h.state}, D ${r.s1d.state}${p.flags.length ? " | " + p.flags.join(", ") : ""}`)
+    + L("TREND STARTING (AOTS)", mkMix(aotsList(true), 5, e => rowOf(e.symbol)), (e, r) => `${nm(r)} ${e.a.tf} ${e.a.dir} | ${e.a.stage}, ${e.a.bars} candles in | score ${e.a.score}`);
+}
 function claudeText() {
+  if (!CRYPTO_ON) return claudeTextBroker();
   const b = data.btc, d = new Date(Date.now() + PHT_MS);
   const src = data.exchange === "bybit" || data.exchange === "mexc" ? `${exName()} ${data.mode === "futures" ? "Perpetuals" : "Spot"}` : data.mode === "futures" ? "Binance Futures" : data.fellBack ? "Binance spot data fallback, funding not checked" : "Binance Spot";
   const dr = r => r.drv ? ` | driver: ${r.drv.head}${r.drv.health ? " (" + r.drv.health + ")" : ""}` : "";
@@ -6646,7 +6676,7 @@ $("copyBtn").onclick = async () => {
 };
 $("jsonBtn").onclick = () => {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: "application/json"}));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(CRYPTO_ON ? data : { at: data.at, broker: CT.broker || "", markets: MACRO.rows }, null, 2)], {type: "application/json"}));
   a.download = `alt-scan-${new Date().toISOString().slice(0, 16).replace(":", "")}.json`; a.click();
 };
 
@@ -6709,7 +6739,28 @@ function klFlush() {                                  // saves the candles this 
 
 /* ---- run ---- */
 function opts() { return { exchange: $("exF").value, market: $("market").value, quote: $("quote").value, alts: $("alts").checked, ma: $("maType").value, minVol: +$("minVol").value }; }
+async function runBroker() {                            // crypto hidden: "Scan now" reads your broker's markets only; the boards get an empty coin scan to stand on
+  $("runBtn").disabled = true; $("status").className = "status"; $("status").textContent = "Reading your broker's markets…";
+  EXCHANGE = $("exF").value; MODE = $("market").value; bySym = {};
+  data = { at: new Date().toISOString(), exchange: EXCHANGE, mode: MODE, market: "futures", quote: "USDT", ma: $("maType").value, alts: false, canShort: true, eth: null,
+    btc: { regime: "Not read", h1: "", h4: "", ret30: null, ret90: null }, total: 0, analysed: 0, dayPool: [], day: [], swing: [], all: [] };
+  try {
+    await new Promise(ok => setTimeout(ok, runBroker.booted ? 0 : 400)); runBroker.booted = true;       // the first time, the scripts below still have to load
+    renderBoards(); renderTabs(); renderTable(); liveClose(true); startPricePoll();
+    const busy = MACRO.running, ma = data.ma;
+    for (let i = 0; i < 120 && MACRO.running; i++) await new Promise(ok => setTimeout(ok, 500));
+    if (!busy || MACRO.err || MACRO.ma !== ma) await macroScan(true);                                     // a read already on its way with the same averages is enough
+    data.at = new Date(MACRO.at || Date.now()).toISOString();
+    renderGuide(); mkAfterMacro(); renderTable(); tickClock();
+    const n = MACRO.rows.length;
+    $("status").textContent = n ? `${n} markets read.` : MACRO.err ? `Couldn't load your broker's markets: ${MACRO.err}.` : ctConfigured() ? "No markets loaded yet." : "Connect cTrader to load markets.";
+    if (!n && MACRO.err) $("status").className = "status err";
+    $("copyBtn").disabled = false; $("jsonBtn").disabled = false;
+  } catch (e) { $("status").className = "status err"; $("status").textContent = `Something went wrong (${e.message}). Please send this message to Claude.`; console.error(e); }
+  $("runBtn").disabled = false;
+}
 async function run() {
+  if (!CRYPTO_ON) return runBroker();
   $("runBtn").disabled = true; $("status").className = "status";
   const key = scKey(opts());
   if (!data || data.key !== key) await scShow(key);
@@ -6946,6 +6997,8 @@ setInterval(() => { if (ncOpen()) ncRenderList(); }, 60000);   // keep the "2m a
 ncPrune(); ncSave(); ncRenderBell();
 
 /* ===================== The Finder: sidebar pages ===================== */
+const CRYPTO_PAGES = ["overview", "playbook", "momentum", "screener", "filters"];        // coin-only pages (Forex momentum and All Instruments cover your broker's markets)
+const HOME0 = CRYPTO_ON ? "overview" : "macroov";                                     // where Home starts, and where an unknown page lands
 const PAGES = [
   { g: "MARKET", items: [["overview", "Overview"], ["tday", "Trading day"], ["playbook", "Playbook"], ["charts", "Charts"], ["calendar", "Calendar", "Economic Calendar"], ["fund", "Fundamentals"]] },
   { g: "FIND", items: [["momentum", "Momentum Board"], ["day", "Day Trade"], ["swing", "Swing"], ["aots", "Trend Starting"], ["guide", "Model Guide"]] },
@@ -6953,13 +7006,13 @@ const PAGES = [
   { g: "SCREENER", items: [["screener", "All Coins"], ["filters", "Filters & Templates"]] },
   { g: "MY TRADING", items: [["trade", "Trade"], ["journal", "Journal"], ["watch", "Watchlist & Alerts"]] },
   { g: "APP", items: [["settings", "Settings"]] },
-];
+].map(g => ({ ...g, items: g.items.filter(([id]) => CRYPTO_ON || !CRYPTO_PAGES.includes(id)) })).filter(g => g.items.length);
 const PAGE_TAB = { screener: null, watch: "watch", day: "day", swing: "swing", aots: "aots", momentum: "momentum" };
 const PAGE_INFO = {};
 PAGES.forEach(g => g.items.forEach(([id, label, title]) => PAGE_INFO[id] = { g: g.g, label, title: title || label }));
 const MACRO_PAGES = ["macro", "macroov", "macromomo", "macropair", "macrostr"];
 const AUTH_PAGES = ["trade", "journal"];                         // your trading: hidden while this device isn't logged in
-let page = "overview";
+let page = HOME0;
 function pageGroupName(g) { return g.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); }
 function renderNav() {
   $("navList").innerHTML = PAGES.map(g => `<div class="ngrp">${g.g}</div>` + g.items.filter(([id]) => !AUTH_PAGES.includes(id) || authOn()).map(([id, label]) =>
@@ -6968,7 +7021,7 @@ function renderNav() {
 }
 function pgShow(id, keepTab) {                        // show one page's sections (the tab router, goPage in <script id="tabs">, decides which)
   if (id !== "screener" && document.body.classList.contains("fopen")) togglePanel(false);   // the filters panel belongs to All Coins
-  if (!PAGE_INFO[id]) id = "overview";
+  if (!PAGE_INFO[id]) id = HOME0;
   const changed = id !== page; page = id;
   try { localStorage.setItem("finder-page", id); } catch (e) {}
   const hsub = id === "journal" && typeof JNV !== "undefined" && JNV.view ? "/" + encodeURIComponent(JNV.view) : "";   // the journal's trade or day
@@ -7048,7 +7101,7 @@ $("mBrand").onclick = e => { e.preventDefault(); goPage("charts"); };
 $("mMore").onclick = () => mMoreMenu($("mMore"));
 function mMoreMenu(anchor) {
   if (typeof chMenu !== "function") return;
-  chMenu(anchor, [{ k: "auto", l: "Auto-refresh every 15 min", on: $("auto").checked }, { k: "copy", l: "Copy for Claude" }, { k: "json", l: "Export JSON" }, { k: "filters", l: "Filters & templates" }, { sep: 1 }, ...(isPhone() ? [{ k: "settings", l: "Scan settings" }] : []), { k: "allset", l: "Settings" }, { k: "prefs", l: "Chart settings" }, { k: "auth", l: authOn() ? "Log out" : "Log in" }],
+  chMenu(anchor, [{ k: "auto", l: "Auto-refresh every 15 min", on: $("auto").checked }, { k: "copy", l: "Copy for Claude" }, { k: "json", l: "Export JSON" }, ...(CRYPTO_ON ? [{ k: "filters", l: "Filters & templates" }] : []), { sep: 1 }, ...(CRYPTO_ON && isPhone() ? [{ k: "settings", l: "Scan settings" }] : []), { k: "allset", l: "Settings" }, { k: "prefs", l: "Chart settings" }, { k: "auth", l: authOn() ? "Log out" : "Log in" }],
     { onPick: k => { if (k === "auto") $("auto").click(); else if (k === "copy") $("copyBtn").click(); else if (k === "json") $("jsonBtn").click(); else if (k === "filters") { if (isPhone()) $("fToggle").click(); else goPage("filters"); } else if (k === "allset") setOpen(); else if (k === "prefs") { if (typeof chChartSettings === "function") chChartSettings(); } else if (k === "auth") { if (authOn()) authLogout(); else authDialog(); } else pillsOpen(true); } });
 }
 function pillsOpen(open) { document.body.classList.toggle("pillsopen", open); $("pillSum").setAttribute("aria-expanded", open); if (open) $("pillSum").scrollIntoView({ block: "nearest" }); }
@@ -7167,8 +7220,8 @@ async function macroScan(force) {                  // forex, metals, energy, ind
   try {
     if (!ctConfigured()) { MACRO.rows = []; MACRO.by = {}; MACRO.at = Date.now(); }
     else {
-      const maFn = $("maType").value === "sma" ? sma : ema;
-      try { const rows = await ctScan(maFn); NC_STATE.ctErr = null;
+      const maK = $("maType").value, maFn = maK === "sma" ? sma : ema;
+      try { const rows = await ctScan(maFn); MACRO.ma = maK; NC_STATE.ctErr = null;
         MACRO.rows = rows; MACRO.by = Object.fromEntries(rows.map(r => [r.symbol, r])); MACRO.at = Date.now();
         ctSubscribe(rows); macroAlerts(rows);
       } catch (e) { CT.state = "error"; CT.err = e && e.message || "couldn't load forex"; MACRO.err = CT.err;
@@ -7207,7 +7260,7 @@ function mktHour([name, what, tz, fn], now) {
 const durTxt = ms => { const m = Math.max(1, Math.round(ms / 60e3)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
   return d ? `${d}d ${h}h` : h ? `${h}h ${mm}m` : `${mm}m`; };
 const phtClock = t => { const p = fmtPHT(new Date(t + PHT_MS)).split(", "); return p[1] || p[0]; };
-mkRender(); if (mkOn()) setTimeout(() => macroScan().catch(() => {}), 500);      // the boards' Markets switch (forex, indices, metals load with the coins)
+mkRender(); mkTitle(); if (CRYPTO_ON && mkOn()) setTimeout(() => macroScan().catch(() => {}), 500);      // the boards' Markets switch (forex, indices, metals load with the coins)
 function renderXHours() {
   const el = document.querySelector("#xHours .xhours"); if (!el) return;
   const now = Date.now(), wd = new Date(now + PHT_MS).getUTCDay();
@@ -7916,9 +7969,9 @@ const CH_KEY = "finder-charts", CHD_KEY = "finder-drawings", CHW_KEY = "finder-c
 const chLoadJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 const chSaveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const CH_FRESH = (() => { try { return localStorage.getItem("finder-charts") == null; } catch (e) { return true; } })();
-let CH = { sym: "BTCUSDT", tfs: ["4h", "1h", "15m", "5m"], layout: "4g", ma: true, sess: true, rsi: true, sync: true, magnet: false, wl: true, sizes: {}, max: null, ...chLoadJSON(CH_KEY, {}) };
+let CH = { sym: CHART_SYM0, tfs: ["4h", "1h", "15m", "5m"], layout: "4g", ma: true, sess: true, rsi: true, sync: true, magnet: false, wl: true, sizes: {}, max: null, ...chLoadJSON(CH_KEY, {}) };
 if (typeof CH.layout === "number" || !CH_LAYOUTS[CH.layout]) CH.layout = { 1: "1", 2: "2c", 4: "4g" }[CH.layout] || "4g";
-CH.sizes = CH.sizes || {};
+CH.sizes = CH.sizes || {}; if (hideCoin(CH.sym)) { CH.sym = CHART_SYM0; CH.symExact = false; }
 let CHD = chLoadJSON(CHD_KEY, {});                          // symbol → drawings, stored in time (ms) and price so every timeframe can draw them
 var CHA = chLoadJSON("finder-chart-alerts", []);                // alerts made on the chart (price, a drawn line, an indicator): see chaDialog
 const CHW_FRESH = chLoadJSON(CHW_KEY, null) == null;
@@ -9402,7 +9455,7 @@ function chSetSym(sym, exact) {                            // exact: picked from
   if (typeof liveSync === "function") liveSync();
 }
 /* ---- market picklists by category ---- */
-const CH_CATS = [["all", "All"], ["fx", "Forex"], ["indices", "Indices"], ["metals", "Metals & energy"], ["bonds", "Bonds"], ["crypto", "Crypto"], ["recent", "Recent"]];   // your broker's markets first, crypto after
+const CH_CATS = [["all", "All"], ["fx", "Forex"], ["indices", "Indices"], ["metals", "Metals & energy"], ["bonds", "Bonds"], ["crypto", "Crypto"], ["recent", "Recent"]].filter(c => CRYPTO_ON || c[0] !== "crypto");   // your broker's markets first, crypto after
 let chPickCat = "all", chPickQ = "", chPickSel = 0, chPickSrc = "all", chPickView = "list", chPickOpenK = null;
 const CH_POP_CRYPTO = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "SUIUSDT"];
 function chCatOf(s) {
@@ -9416,7 +9469,7 @@ function chCatList(cat) {
   if (cat === "recent") [CH.sym, ...(CH.recent || [])].forEach(add);
   if (cat === "crypto" || cat === "all") { (data ? data.all.filter(r => !r.macro).sort((a, b) => b.vol24h - a.vol24h).map(r => r.symbol) : CH_POP_CRYPTO).forEach(add); CHW.filter(s => chCatOf(s) === "crypto" && !ctOnlyName(s)).forEach(add); }
   ["metals", "indices", "fx", "bonds"].forEach(c => { if (cat === c || cat === "all") ctRows.filter(s => chCatOf(s) === c).forEach(add); });
-  return out;
+  return out.filter(s => !hideCoin(s));
 }
 let chPickFor = null;                                        // set when the picker chooses for something else (compare), not the chart's symbol
 function chPickDo(s, exact) { const f = chPickFor; chPickClose(); if (f) f(s, exact); else chSetSym(s, exact); }
@@ -9459,7 +9512,7 @@ function pkMarkets(cat, src = "all") {                       // [{ key, name, de
   }
   const pref = x => x.startsWith("CT:") ? 0 : 1;
   const groups = new Map();
-  cand.filter(x => src === "all" || pkSrcOf(x) === src).forEach(x => { const k = pkKey(x) || x; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
+  cand.filter(x => !hideCoin(x) && (src === "all" || pkSrcOf(x) === src)).forEach(x => { const k = pkKey(x) || x; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
   return [...groups.entries()].map(([key, syms]) => { syms.sort((a, b) => pref(a) - pref(b)); return { key, name: chName(syms[0]), desc: pkDesc(syms[0]), type: pkType(syms[0]), cat: chCatOf(syms[0]), syms }; });
 }
 function chPickRender(focus) {
@@ -10536,7 +10589,7 @@ function chWLItems() {
   const add = (s, g, orig = s) => { if (!s || seen.has(s)) return; seen.add(s); out.push({ sym: s, orig, g: g || chGroup(s), user: CHW.includes(orig) }); };
   try { Object.keys(WL.coins || {}).filter(s => typeof isWatched === "function" ? isWatched(s) : true).forEach(s => add(s, "Starred")); } catch (e) {}
   CHW.forEach(s => add(ctEquiv(s) || s, null, s));
-  return out;
+  return CRYPTO_ON ? out : out.filter(x => !isCoin(x.sym));       // hidden, still saved
 }
 function chWLRender() {
   const el = $("chWL"); if (!el || !chOn) return;
@@ -11937,7 +11990,7 @@ function sitTagHTML(m, now = Date.now()) {         // a small tag after a market
 function sitStripRender() {                        // "Sit out now: Fed week (dollar markets, metals, US indices, coins) until Thu 9:00 AM" above the boards
   try {
     const el = $("sitStrip"); if (!el) return; const now = Date.now(), D = t => phtDay(t).slice(0, 3);
-    const L = sitNow(now, sitWins(now)).filter(x => x.state === "sit" && SIT_SHORT[x.win.ccy]).map(x => `${x.win.label} (${x.win.ccy === "USD" ? "dollar markets, metals, US indices, coins" : SIT_SHORT[x.win.ccy]}) until ${D(x.win.end)} ${phtHM(x.win.end)}`);
+    const L = sitNow(now, sitWins(now)).filter(x => x.state === "sit" && SIT_SHORT[x.win.ccy]).map(x => `${x.win.label} (${x.win.ccy === "USD" ? `dollar markets, metals, US indices${CRYPTO_ON ? ", coins" : ""}` : SIT_SHORT[x.win.ccy]}) until ${D(x.win.end)} ${phtHM(x.win.end)}`);
     el.hidden = !L.length; el.textContent = L.length ? "Sit out now: " + L.join(" · ") : "";
   } catch (e) {}
 }
@@ -12329,13 +12382,14 @@ function fundSeasHTML() {
 }
 // headlines: free RSS feeds through the relay
 const FUND_RSS = [["fxstreet", "FXStreet"], ["marketwatch", "MarketWatch"], ["investing", "Investing.com"], ["coindesk", "CoinDesk"], ["financialjuice", "FinancialJuice"]];   // FinancialJuice: a fast news wire
-const FUND_TAGS = NEWS_TAGS;                       // (in core: the cloud watcher tags headlines the same way)
+const FUND_TAGS = NEWS_TAGS.filter(t => CRYPTO_ON || t[0] !== "CRYPTO");                       // (in core: the cloud watcher tags headlines the same way)
 async function fundNews(force) {
   if (!force && FUND.news && Date.now() - FUND.news.at < 2 * 60e3) return;                // every 2 minutes on this page; every minute while a market brief is open
   const items = [], errs = [];
   await Promise.all(FUND_RSS.map(async ([k, name]) => { try { const doc = new DOMParser().parseFromString(await fundText("/proxy/rss/" + k), "text/xml");
     [...doc.querySelectorAll("item")].slice(0, 25).forEach(it => { const g = s => (it.querySelector(s) || {}).textContent || "", title = g("title").trim(), link = g("link").trim(), t = Date.parse(g("pubDate")) || Date.parse(g("date")) || 0;
       const tag = (FUND_TAGS.find(([, re]) => re.test(title)) || [""])[0]; if (k === "marketwatch" && !tag) return;          // its personal-finance stories aren't market news
+      if (!CRYPTO_ON && !tag && NEWS_TAGS.some(([k, re]) => k === "CRYPTO" && re.test(title))) return;          // a coin story
       if (title && /^https?:\/\//.test(link)) items.push({ title, link, t, src: name, tag: (FUND_TAGS.find(([, re]) => re.test(title)) || [""])[0] }); }); } catch (e) { errs.push(name); } }));
   if (items.length) { const seen = new Set(); FUND.news = { at: Date.now(), items: items.sort((a, b) => b.t - a.t).filter(x => { const k = x.title.toLowerCase().slice(0, 60); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 60) }; }
   FUND.err.news = errs.length === FUND_RSS.length ? "headlines need the Mac app's relay (or the web version's)" : null;
@@ -12343,7 +12397,7 @@ async function fundNews(force) {
 }
 async function fundLoad(force) {
   if (FUND.busy) { FUND.again = FUND.again || force || "soft"; return; } FUND.busy = true; fundRender();
-  await Promise.all([fundUST(force), fundCOT(force), fundCOTFunds(force), fundFRED(force), fundEIA(force), fundBIS(force), fundYields(force), fundSeas(force), fundNews(force), typeof calFetch === "function" ? calFetch(false) : null, typeof loadMarketExternal === "function" && (force || !EXT.global) ? loadMarketExternal().catch(() => {}) : null]);
+  await Promise.all([fundUST(force), fundCOT(force), fundCOTFunds(force), fundFRED(force), fundEIA(force), fundBIS(force), fundYields(force), fundSeas(force), fundNews(force), typeof calFetch === "function" ? calFetch(false) : null, CRYPTO_ON && typeof loadMarketExternal === "function" && (force || !EXT.global) ? loadMarketExternal().catch(() => {}) : null]);
   FUND.busy = false; fundSave(); fundRender();
   if (FUND.again) { const f = FUND.again === true; FUND.again = false; fundLoad(f); }       // asked again while busy (a new key, Refresh)
 }
@@ -12420,11 +12474,11 @@ function fundWorld() {
     ${volRow("Gold volatility (GVZ)", gv, "How much gold options expect it to move (30 days), against its own past year. High: wider swings, so wider stops and smaller size")}
     ${volRow("Oil volatility (OVX)", ov, "How much oil options expect it to move (30 days), against its own past year")}
     <tr title="The Fed's balance sheet minus the Treasury's cash account and reverse repo: roughly the spare dollars in the system. Rising tends to help stocks, Bitcoin and gold · weekly, as of ${lq ? new Date(lq.t).toISOString().slice(0, 10) : "—"}"><td>Dollar liquidity <span class="mu">Fed</span></td><td class="r">${lq ? "$" + (lq.v / 1000).toFixed(2) + "tn" : "—"}</td><td></td><td class="r ${lq && lq.chg != null ? fCls(lq.chg) : "mu"}">${lq && lq.chg != null ? (lq.chg >= 0 ? "+" : "−") + "$" + Math.abs(Math.round(lq.chg)) + "bn 4w" : ""}</td></tr>
-    <tr><td class="fgrp" colspan="4">Crypto</td></tr>
+    ${!CRYPTO_ON ? "</table>" : `<tr><td class="fgrp" colspan="4">Crypto</td></tr>
     <tr><td>Crypto Fear &amp; Greed</td><td class="r">${F ? F.v : "—"}</td><td class="r ${F && F.prev != null ? fCls(F.v - F.prev) : "mu"}">${F && F.prev != null ? (F.v - F.prev >= 0 ? "+" : "") + (F.v - F.prev) : ""}</td><td class="r mu">${F ? xEsc(String(F.cls).toLowerCase()) : ""}</td></tr>
     <tr><td>Crypto market cap</td><td class="r">${G ? "$" + fmtVol(G.mcap).replace(" ", "") : "—"}</td><td class="r ${fCls(G && G.chg)}">${G ? fPct(G.chg) : ""}</td><td></td></tr>
     <tr><td>BTC dominance</td><td class="r">${G ? G.btcDom.toFixed(1) + "%" : "—"}</td><td></td><td></td></tr>
-    <tr><td>Funding (median, 8h)</td><td class="r">${mf != null ? (mf * 100).toFixed(3) + "%" : "—"}</td><td></td><td class="r mu">${mf != null ? (mf > 0.0003 ? "longs paying up" : mf < 0 ? "shorts paying" : "normal") : ""}</td></tr></table>`;
+    <tr><td>Funding (median, 8h)</td><td class="r">${mf != null ? (mf * 100).toFixed(3) + "%" : "—"}</td><td></td><td class="r mu">${mf != null ? (mf > 0.0003 ? "longs paying up" : mf < 0 ? "shorts paying" : "normal") : ""}</td></tr></table>`}`;
   return h;
 }
 function fundBank(id, bis) {                      // a bank's rate, its last real move and stance: BIS's daily policy rate when loaded, else FRED (monthly OECD series wiggle a few bp: ignore under 10bp)
@@ -12488,11 +12542,11 @@ function fundGapsHTML() {
 }
 function fundCOTHTML() {
   const C = FUND.cot; if (!C || !C.rows.length) return `<div class="empty">${FUND.err.cot ? "Couldn't load positioning (" + xEsc(FUND.err.cot) + "). It needs the Mac app's relay or the web version." : "Loading positioning…"}</div>`;
-  const mx = Math.max(30, ...C.rows.map(r => Math.abs(r.net)));
+  const rows = C.rows.filter(r => CRYPTO_ON || !/^Bitcoin/.test(r.name)), mx = Math.max(30, ...rows.map(r => Math.abs(r.net)));
   const HF = FUND.cotf && FUND.cotf.rows, hf = r => { const f = HF && HF[r.code]; if (!f) return `<td class="r mu">—</td>`;
     const fin = /Stocks|Currencies/.test((COT_MK.find(m => m[1] === r.code) || [])[2] || ""), x = f.pct != null && (f.pct >= 90 || f.pct <= 10);
     return `<td class="r ${fCls(f.net)}" title="${fin ? "Leveraged funds (hedge funds)" : "Managed money (hedge funds and CTAs)"}: net ${(f.net >= 0 ? "+" : "") + f.net.toFixed(1)}% of open interest${f.chg != null ? `, ${(f.chg >= 0 ? "+" : "") + f.chg.toFixed(1)} on the week` : ""}${f.am != null ? `. Asset managers: ${(f.am >= 0 ? "+" : "") + f.am.toFixed(0)}%` : ""}${f.pct != null ? `. ${f.pct}${f.pct % 100 >= 11 && f.pct % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][f.pct % 10] || "th"} percentile of the year` : ""}">${(f.net >= 0 ? "+" : "") + f.net.toFixed(0)}%${f.chg != null ? ` <span class="${fCls(f.chg)}">${(f.chg >= 0 ? "+" : "") + f.chg.toFixed(1)}</span>` : ""}${x ? ` <span class="fam">!</span>` : ""}</td>`; };
-  return `<table class="ftbl"><tr class="mu"><td>Market</td><td style="width:34%">Net long / short</td><td class="r">Net</td><td class="r">Week</td><td class="r">1-year rank</td><td class="r" title="Hedge funds only: leveraged funds for currencies, indices and Bitcoin; managed money for commodities. Net % of open interest and the change on the week; ! = an extreme for the year">Hedge funds</td></tr>${C.rows.map((r, i) => { const g = (COT_MK.find(m => m[0] === r.name) || [])[2], pg = i ? (COT_MK.find(m => m[0] === C.rows[i - 1].name) || [])[2] : null;
+  return `<table class="ftbl"><tr class="mu"><td>Market</td><td style="width:34%">Net long / short</td><td class="r">Net</td><td class="r">Week</td><td class="r">1-year rank</td><td class="r" title="Hedge funds only: leveraged funds for currencies, indices and Bitcoin; managed money for commodities. Net % of open interest and the change on the week; ! = an extreme for the year">Hedge funds</td></tr>${rows.map((r, i) => { const g = (COT_MK.find(m => m[0] === r.name) || [])[2], pg = i ? (COT_MK.find(m => m[0] === C.rows[i - 1].name) || [])[2] : null;
     return `${g && g !== pg ? `<tr><td class="fgrp" colspan="6">${g}</td></tr>` : ""}<tr ${FB_COT[r.name] ? `data-fmk="${FB_COT[r.name]}" class="fclk"` : ""}><td>${xEsc(r.name)}</td>
     <td><div class="fbar"><i style="${r.net >= 0 ? `left:50%;width:${(r.net / mx * 50).toFixed(1)}%;background:var(--green)` : `right:50%;width:${(-r.net / mx * 50).toFixed(1)}%;background:var(--red)`}"></i></div></td>
     <td class="r ${fCls(r.net)}">${(r.net >= 0 ? "+" : "") + r.net.toFixed(0)}%</td><td class="r ${fCls(r.chg)}">${r.chg == null ? "" : (r.chg >= 0 ? "+" : "") + r.chg.toFixed(1)}</td>
@@ -12569,7 +12623,7 @@ function fundCardsData() {
     { k: "Oil (WTI)", sym: wti && wti.symbol, px: wti && wti.price, chg: wti && wti.chg24h, L: [crL, usdL, riskL(+1), trend(wti && wti.ret7 != null ? wti.ret7 * 100 : null, "Oil"), oilEv || evL, ovL, crowd(S.cot("Crude oil"), "oil")] },
     { k: "Bitcoin", sym: btc && "BTCUSDT", px: btc && btc.price, chg: btc && btc.chg24h, L: [cbL("USD", -1), riskL(+1), lqL, usdW == null ? null : usdW <= -0.5 ? [+1, "The dollar is weaker this week"] : usdW >= 0.5 ? [-1, "The dollar is stronger this week"] : null,
       trend(btc && btc.ret7 != null ? btc.ret7 * 100 : null, "Bitcoin"), mf != null && mf > 0.0003 ? [0, "Funding is high: longs are crowded"] : null, S.fng != null && S.fng >= 75 ? [0, `Extreme greed (${S.fng}): late to chase`] : S.fng != null && S.fng <= 25 ? [0, `Extreme fear (${S.fng}): often near lows`] : null] }
-  ].map(c => { const L = [sitL(c), rkL, ...c.L, surLine(c.k), seasLine(c.k)].filter(Boolean), sc = L.reduce((a, x) => a + x[0], 0);
+  ].filter(c => CRYPTO_ON || c.k !== "Bitcoin").map(c => { const L = [sitL(c), rkL, ...c.L, surLine(c.k), seasLine(c.k)].filter(Boolean), sc = L.reduce((a, x) => a + x[0], 0);
     return { ...c, L: L.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])), sc, v: sc >= 2 ? ["up", "Tailwind: favour longs"] : sc <= -2 ? ["dn", "Headwind: favour shorts"] : ["", L.some(x => x[0]) ? "Mixed: no strong lean" : "Not enough data yet"] }; });
 }
 function fundReadHTML() {
@@ -12643,7 +12697,7 @@ const FB_MK = [
   { k: "Silver", n: ["Silver", "XAGUSD"], kind: "gold", ccy: ["USD"], tag: ["GOLD", "FED"], cot: "Silver", cw: "silver", sess: ["London", 12, 18] },
   { k: "WTI crude", n: ["WTI Crude Oil", "USOIL"], kind: "oil", ccy: ["USD"], tag: ["OIL"], cot: "Crude oil", cw: "oil", sess: ["NY AM", 21.5, 24] },
   { k: "Copper", n: ["Copper"], kind: "copper", ccy: ["USD"], tag: ["USD"], cot: "Copper", cw: "copper", sess: ["London", 12, 18] },
-  { k: "Bitcoin", btc: true, kind: "btc", ccy: ["USD"], tag: ["CRYPTO", "FED"], cot: "Bitcoin (CME)", cw: "Bitcoin futures", sess: ["NY AM", 21.5, 24] }];
+  { k: "Bitcoin", btc: true, kind: "btc", ccy: ["USD"], tag: ["CRYPTO", "FED"], cot: "Bitcoin (CME)", cw: "Bitcoin futures", sess: ["NY AM", 21.5, 24] }].filter(m => CRYPTO_ON || !m.btc);
 const FB_COT = Object.fromEntries(FB_MK.filter(m => m.cot).map(m => [m.cot, m.k]));
 const FB_BANK = Object.fromEntries(FUND_CB.map(([bank, ccy, id]) => [ccy, { bank, id }]));
 const FB_THR = { fx: 0.15, usd: 0.15, idx: 0.3, gold: 0.25, oil: 0.5, copper: 0.4, btc: 0.8 };   // % in 3 minutes that counts as a sudden move (15% of an average day once known)
@@ -13630,9 +13684,9 @@ function trAcctPop() {
       : !accts.length ? `<p class="meta">No accounts found on this sign-in.</p>` : trAcctGroups(accts, cur, tc)}
     ${CTT.state === "error" && CTT.err && !readOnly ? `<p class="meta dn">${trEsc(CTT.err)}</p>` : ""}
     ${CTT.state === "ready" ? `<p class="meta">Open on this account: ${CTT.positions.length} position${CTT.positions.length === 1 ? "" : "s"}, ${CTT.orders.filter(o => +o.orderType !== 4).length} pending order${CTT.orders.filter(o => +o.orderType !== 4).length === 1 ? "" : "s"}${CTT.orders.concat(CTT.positions).length ? " (" + trEsc([...CTT.positions, ...CTT.orders.filter(o => +o.orderType !== 4)].slice(0, 4).map(o => { const td = o.tradeData || {}, x = CTT.byId[td.symbolId] || CTT.byId[+td.symbolId]; return `${x ? x.symbolName : "#" + td.symbolId} ${+td.tradeSide === 1 ? "buy" : "sell"}${o.positionId && !o.orderId ? "" : " " + (+o.orderType === 2 ? "limit" : +o.orderType === 3 ? "stop" : "order")} @ ${fmtPrice(+(o.price || o.limitPrice || o.stopPrice || 0))}`; }).join(", ")) + ")" : ""}. They show as lines on the chart of that market.</p><button class="btn sm" data-aa="refresh">Refresh</button>` : ""}
-    <div class="chsgh">MEXC futures (crypto)</div>
+    ${!CRYPTO_ON && !mxtOn() ? "" : `<div class="chsgh">MEXC futures (crypto)</div>
     <p class="meta">${mxtOn() ? `Linked${a ? ` · ${fmtNum(+(a.equity || a.availableBalance || 0))} USDT` : ""}` : "Add an API key in Trade settings to size crypto from your balance."}</p>
-    <p class="meta">The chart's market picks the venue: cTrader symbols use the account above, crypto uses MEXC.</p>
+    <p class="meta">The chart's market picks the venue: cTrader symbols use the account above, crypto uses MEXC.</p>`}
     <button class="btn sm" data-aa="settings">Trade settings…</button> <button class="btn sm" data-aa="ct">cTrader settings…</button> <button class="btn sm" data-aa="all">All settings…</button><p class="meta">App version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "?"}</p>`;
   const done = () => { TPS.clear(); chDirty = true; trAcctChip(); if (!p.hidden) trAcctPop(); };
   p.querySelectorAll("[data-ag]").forEach(b => b.onclick = e => { e.stopPropagation(); TRA.open = TRA.open === b.dataset.ag ? null : b.dataset.ag; trAcctPop(); });
@@ -14347,7 +14401,7 @@ function trSettings() {
   if (!$("dlg").open) $("dlg").showModal();
 }
 async function trStart() {
-  const opts = [...Object.values(MACRO.by || {}).filter(r => r.ct).map(r => coin(r.symbol)), ...((typeof data !== "undefined" && data && data.all) || []).slice(0, 150).map(r => r.symbol), "BTCUSDT", "ETHUSDT"];
+  const opts = [...Object.values(MACRO.by || {}).filter(r => r.ct).map(r => coin(r.symbol)), ...((typeof data !== "undefined" && data && data.all) || []).slice(0, 150).map(r => r.symbol), ...(CRYPTO_ON ? ["BTCUSDT", "ETHUSDT"] : [])];
   $("trSymList").innerHTML = [...new Set(opts)].map(o => `<option value="${trEsc(o)}">`).join("");
   trRender();
   if (ctConfigured() && CTT.state !== "ready" && CTT.state !== "connecting") cttConnect().then(() => { if (TR.sym) trPrep(); trRender(); }, () => trRender());
@@ -15289,9 +15343,9 @@ setTimeout(gdStart, 2000); GD.revT = setInterval(gdMinute, 60e3);
 <script id="tabs">/* ===================== Tabs across the top, like a browser: a pinned Home tab, chart tabs that share the one chart, page tabs =====================
    TB.list = the open tabs in order (Home is the implicit id "home", never in the list). A chart tab keeps its own market, timeframes, layout and view;
    indicators, chart style and drawings stay shared (drawings per market). Saved per device in finder-tabs; Sync carries the list (SYNC_PARTS.tabs). */
-const TB_KEY = "finder-tabs", TB_MAX_CHARTS = 12, HOME_PAGES = ["overview", "macroov", "macrostr", "tday", "calendar", "fund", "journal"];
+const TB_KEY = "finder-tabs", TB_MAX_CHARTS = 12, HOME_PAGES = ["overview", "macroov", "macrostr", "tday", "calendar", "fund", "journal"].filter(p => PAGE_INFO[p]);
 const TB_DEF = { tfs: ["4h", "1h", "15m", "5m"], layout: "4g" };
-const TB = { list: [], active: "home", home: "overview", last: null, touched: false, mem: new Map(), memTry: new Map(), scroll: new Map() };
+const TB = { list: [], active: "home", home: HOME0, last: null, touched: false, mem: new Map(), memTry: new Map(), scroll: new Map() };
 let tbN = 0;
 const tbId = () => Date.now().toString(36) + (tbN++);
 const tbFind = id => TB.list.find(t => t.id === id) || null;
@@ -15309,25 +15363,30 @@ function tbValid(t) {                                  // a saved tab still make
   return true;
 }
 function tbChartTab(ch, sym, exact) {                  // a new chart tab with the given chart's timeframes and layout
-  const t = { id: tbId(), kind: "chart", ch: { sym: sym || ch.sym || "BTCUSDT", symExact: !!(sym ? exact : ch.symExact), tfs: (ch.tfs || TB_DEF.tfs).slice(), layout: ch.layout || TB_DEF.layout, max: null, views: [null, null, null, null] } };
+  const t = { id: tbId(), kind: "chart", ch: { sym: sym || (hideCoin(ch.sym) ? "" : ch.sym) || CHART_SYM0, symExact: !!(sym ? exact : ch.symExact), tfs: (ch.tfs || TB_DEF.tfs).slice(), layout: ch.layout || TB_DEF.layout, max: null, views: [null, null, null, null] } };
   tbValid(t); return t;
 }
 function tbFirst(ch, lastPage) {                       // the first open after the update: Home, a chart tab from today's chart, and the page you were on
   const c = tbChartTab(ch || {}), list = [c];
   if (lastPage && PAGE_INFO[lastPage] && lastPage !== "charts" && lastPage !== "filters" && !HOME_PAGES.includes(lastPage)) list.push({ id: tbId(), kind: "page", page: lastPage });
-  return { list, active: c.id, home: HOME_PAGES.includes(lastPage) ? lastPage : "overview", last: c.id };
+  return { list, active: c.id, home: HOME_PAGES.includes(lastPage) ? lastPage : HOME0, last: c.id };
+}
+function tbAway(t) {                                   // crypto hidden: a coin's chart tab or a crypto page is put away on this device until you show crypto again
+  if (CRYPTO_ON || !t || typeof t !== "object" || !t.id || !(t.kind === "page" ? CRYPTO_PAGES.includes(t.page) : t.kind === "chart" && t.ch && typeof t.ch.sym === "string" && isCoin(t.ch.sym))) return false;
+  try { const L = JSON.parse(localStorage.getItem("finder-tabs-crypto") || "[]"); if (!L.some(x => x.id === t.id)) { L.push(t); localStorage.setItem("finder-tabs-crypto", JSON.stringify(L.slice(-TB_MAX_CHARTS))); } } catch (e) {}
+  return true;
 }
 function tbApply(s) {                                  // take a saved state, dropping what doesn't make sense any more
   const seen = new Set(), list = [];
   (Array.isArray(s.list) ? s.list : []).forEach(t => {
-    if (!tbValid(t) || seen.has(t.id)) return;
+    if (tbAway(t) || !tbValid(t) || seen.has(t.id)) return;
     if (t.kind === "page" && list.some(x => x.page === t.page)) return;             // a page opens once
     if (t.kind === "chart" && list.filter(x => x.kind === "chart").length >= TB_MAX_CHARTS) return;
     seen.add(t.id); list.push(t);
   });
   TB.list = list;
   TB.active = s.active === "home" || seen.has(s.active) ? s.active : "home";
-  TB.home = HOME_PAGES.includes(s.home) ? s.home : "overview";
+  TB.home = HOME_PAGES.includes(s.home) ? s.home : HOME0;
   const ch = tbCharts();
   TB.last = ch.some(t => t.id === s.last) ? s.last : ch.length ? ch[0].id : null;
 }
@@ -15399,7 +15458,7 @@ function tbSyncApply(v, show) {                        // the pulled list replac
   const was = TB.active;
   tbApply({ list, active: was, home: v.home, last: TB.last });
   if (TB.active !== was && was !== "home") TB.active = TB.list.length ? TB.list[0].id : "home";          // the open tab went: the first tab
-  if (!HOME_PAGES.includes(v.home)) TB.home = HOME_PAGES.includes(TB.home) ? TB.home : "overview";
+  if (!HOME_PAGES.includes(v.home)) TB.home = HOME_PAGES.includes(TB.home) ? TB.home : HOME0;
   if (show) tbActivate(TB.active); else tbSave();
   return true;
 }
@@ -15409,7 +15468,7 @@ if (!isPhone()) TB.loadApplied = tbSyncLoad();          // a list pulled last ti
 
 /* ---- the router: every page opens in a tab (Home's pages inside Home), Charts in a chart tab ---- */
 function goPage(id, keepTab) {
-  if (id === "filters") { goPage("screener", true); togglePanel(true); return; }
+  if (id === "filters" && PAGE_INFO.filters) { goPage("screener", true); togglePanel(true); return; }
   if (id === "charts") { const t = tbFind(TB.last) || tbCharts()[0] || tbOpenChart((OVC.on ? OVC.prev : CH).sym, { exact: !!(OVC.on ? OVC.prev : CH).symExact }); if (t) tbActivate(t.id, keepTab); return; }
   if (!PAGE_INFO[id]) { tbActivate("home", keepTab); return; }
   const own = TB.list.find(t => t.kind === "page" && t.page === id);
@@ -15565,7 +15624,7 @@ function tbBell(sym) {
 { const _ncAddTb = ncAdd; ncAdd = function (n, push) { const it = _ncAddTb(n, push); try { tbBell((it && it.sym) || (n && n.sym)); } catch (e) {} return it; }; }
 
 /* ---- the Home tab: Overview, Trading day, Calendar and Fundamentals behind a left menu ---- */
-const TB_HOME_NAV = [["overview", "Overview", 1], ["overview", "Crypto"], ["macroov", "Forex, metals & indices"], ["macrostr", "Stronger Market"], ["tday", "Trading day", 1], ["tday", "Today", 0, "today"], ["tday", "This week", 0, "week"], ["calendar", "Calendar", 1], ["fund", "Fundamentals", 1], ["journal", "Journal", 1], ["settings", "Settings", 1]];
+const TB_HOME_NAV = [...(CRYPTO_ON ? [["overview", "Overview", 1], ["overview", "Crypto"]] : [["macroov", "Overview", 1]]), ["macroov", "Forex, metals & indices"], ["macrostr", "Stronger Market"], ["tday", "Trading day", 1], ["tday", "Today", 0, "today"], ["tday", "This week", 0, "week"], ["calendar", "Calendar", 1], ["fund", "Fundamentals", 1], ["journal", "Journal", 1], ["settings", "Settings", 1]];
 let tbHomeLast = "";
 function tbHomeRender() {
   const el = $("homeNav"); if (!el) return;
@@ -15634,7 +15693,8 @@ function tbRender() {
 function tbStatPaint() {                               // the last scan beside Scan now (the sidebar footer's job before tabs)
   const st = $("status").textContent.trim(), busy = $("runBtn").disabled && $("prog").style.width && $("prog").style.width !== "0px" && $("prog").style.width !== "0%";
   let txt = st;
-  if (!busy && data && data.at && !/wrong|couldn't|failed/i.test(st)) { const n = data.all.filter(r => !r.macro).length; txt = `${n} coins · scanned ${fmtPHT(new Date(Date.parse(data.at) + PHT_MS)).split(", ")[1] || ""}`; }
+  if (!CRYPTO_ON) { if (!busy && MACRO.rows.length && MACRO.at && !/wrong|couldn't/i.test(st) && !$("runBtn").disabled) txt = `${MACRO.rows.length} markets · read ${phtClock(MACRO.at)}`; }
+  else if (!busy && data && data.at && !/wrong|couldn't|failed/i.test(st)) { const n = data.all.filter(r => !r.macro).length; txt = `${n} coins · scanned ${fmtPHT(new Date(Date.parse(data.at) + PHT_MS)).split(", ")[1] || ""}`; }
   const T = $("tbStatT"); if (T && T.textContent !== txt) T.textContent = txt;
   const S = $("tbStat"); if (S && S.title !== st) S.title = st;
   const P = $("tbStatP"), w = busy ? $("prog").style.width : "0"; if (P && P.style.width !== w) P.style.width = w;
@@ -15756,7 +15816,7 @@ DK_PANELS.splice(DK_PANELS.findIndex(p => p[0] === "ticket"), 0, ["fc", "Day for
 DK_ICO.fc = "M3.5 16l4.5-5.5 3.5 3 6-7.5M3.5 5.5h14M3.5 17.5h14";
 DK_RENDER.fc = () => {                                 // the chart market's day forecast
   const mk = dfMk(CH.sym), nm = xEsc(chName(CH.sym));
-  if (!mk) return `<div class="empty">No day forecast for ${nm}: it covers forex, metals, indices, oil and Bitcoin.</div>`;
+  if (!mk) return `<div class="empty">No day forecast for ${nm}: it covers forex, metals, indices${CRYPTO_ON ? ", oil and Bitcoin" : " and oil"}.</div>`;
   const r = DF.by[mk], ok = (dfToday(r) || (r && r.err && r.key === tdKey(Date.now()))) && r.sym === CH.sym;
   if (!dfFresh(r, CH.sym)) dfWant(CH.sym);
   return `<div class="dktop"><b>Day forecast · ${nm}</b></div>` + dfCardHTML(ok ? r : null);
@@ -15934,7 +15994,7 @@ DK_BIND.news = el => el.querySelectorAll("[data-ni]").forEach(a => a.onclick = e
 });
 /* ---- the Boards panel, Scanner hits in the drawer, and "Show beside a chart instead" ----
    Each board's rows come from the functions its page renders from, in the page's order. A click changes this tab's market; Ctrl/⌘-click opens a new chart tab. */
-const DK_BOARDS = [["day", "Day trade"], ["momentum", "Momentum"], ["swing", "Swing"], ["aots", "Trend starting"], ["xmomo", "Forex · metals · indices momentum"], ["pair", "Pair Picker"]];
+const DK_BOARDS = [["day", "Day trade"], ["momentum", "Momentum"], ["swing", "Swing"], ["aots", "Trend starting"], ["xmomo", "Forex · metals · indices momentum"], ["pair", "Pair Picker"]].filter(b => CRYPTO_ON || b[0] !== "momentum");
 const DK_BESIDE = { day: "day", momentum: "momentum", swing: "swing", aots: "aots", macromomo: "xmomo", macropair: "pair" };   // board page → its board here
 const dkFxBoard = b => b === "xmomo" || b === "pair";
 function dkBoardList(b, allFx) {                       // [{ sym, dir, r }] as the board's page shows them; null when its scan hasn't run (crypto scan, or the forex scan); allFx: Forex momentum's every class, not its page's tab
@@ -17128,6 +17188,7 @@ function phHash(h) {                                   // an address → the bot
   if (base === "trade") return { tab: "trade", page: null };
   if (base === "journal") { if (!rest) return { tab: "journal", page: null }; let sub = rest; try { sub = decodeURIComponent(rest); } catch (e) {} return { tab: "journal", page: "journal", sub }; }
   if (base === "charts") return { tab: "watch", page: null, chart: true };
+  if (CRYPTO_PAGES.includes(base) && !PAGE_INFO[base]) return { tab: "watch", page: null };          // an old link to a hidden crypto page
   if (base === "watch" || base === "guide" || base === "screener" || base === "filters") return { tab: "menu", page: base };
   if (base && PAGE_INFO[base]) return { tab: "explore", page: base };        // Trading day, Playbook, Fundamentals, Calendar and the boards
   return { tab: "watch", page: null };
@@ -17303,7 +17364,7 @@ AUTH.hooks.push(() => { if (PH.on && !PH.stacks[PH.tab].length) phRender(); }); 
 /* ---- Watchlist (cTrader style): group chips, rows with Sell (bid) and Buy (ask) boxes, a row opens in place. Spec "Watchlist (cTrader style)".
    phWlRows(chip) → rows; one price (one: true, last) for crypto and whenever there's no trading connection or no bid/ask yet.
    A box calls window.phOrder(sym, side) (the order page, Task 8; a no-op until then). phTick redraws the screen on screen every 2 s, in place. ---- */
-const PH_WL_CHIPS = [["my", "My list"], ["fx", "Forex"], ["metals", "Metals & energy"], ["idx", "Indices"], ["crypto", "Crypto"], ["bonds", "Bonds"]];
+const PH_WL_CHIPS = [["my", "My list"], ["fx", "Forex"], ["metals", "Metals & energy"], ["idx", "Indices"], ["crypto", "Crypto"], ["bonds", "Bonds"]].filter(c => CRYPTO_ON || c[0] !== "crypto");
 const PH_WL_GROUPS = { fx: ["Forex", "Other Forex"], metals: ["Metals", "Energy", "Commodities"], idx: ["Indices"], bonds: ["Bonds"] };
 PH.wl = { chip: PH_WL_CHIPS.some(c => c[0] === phCfg().wlChip) ? phCfg().wlChip : "my", open: null, q: "", search: false };
 if (typeof window.phOrder !== "function") window.phOrder = function (sym, side) {};   // stub: Task 8's order page replaces window.phOrder
@@ -17547,9 +17608,10 @@ function phScrollEl(find, tab) {                       // after a page opens: br
 }
 function phChart(sym) { if (!sym) return; if (typeof phChartOpen === "function") phChartOpen(sym); else openInCharts(sym); }
 /* Explore: tiles, Markets today, Today's read (3 cards), the next high-impact event, top stories */
-const PH_EX_TILES = [["news", "News", PH_I.news], ["calendar", "Calendar", PH_I.cal], ["fund", "Fundamentals", PH_I.fund], ["tday", "Trading day", PH_I.day], ["playbook", "Playbook", PH_I.book], ["boards", "Boards", PH_I.boards]];
+const PH_EX_TILES = [["news", "News", PH_I.news], ["calendar", "Calendar", PH_I.cal], ["fund", "Fundamentals", PH_I.fund], ["tday", "Trading day", PH_I.day], ["playbook", "Playbook", PH_I.book], ["boards", "Boards", PH_I.boards]].filter(t => t[0] === "news" || t[0] === "boards" || PAGE_INFO[t[0]]);
 const PH_BOARDS = [["overview", "Overview", "Crypto"], ["momentum", "Momentum", "Crypto"], ["day", "Day trade", "Crypto"], ["swing", "Swing", "Crypto"], ["aots", "Trend starting", "Crypto"],
-  ["macroov", "Forex overview", "Money flow and focus this week"], ["macromomo", "Forex momentum", "Forex, metals and indices"], ["macropair", "Pair picker", "Which of two related markets to trade"], ["macrostr", "Stronger market", "Which one should run furthest today"]];
+  ["macroov", "Forex overview", "Money flow and focus this week"], ["macromomo", "Forex momentum", "Forex, metals and indices"], ["macropair", "Pair picker", "Which of two related markets to trade"], ["macrostr", "Stronger market", "Which one should run furthest today"]]
+  .filter(b => PAGE_INFO[b[0]]).map(b => CRYPTO_ON || b[2] !== "Crypto" ? b : [b[0], b[1], "Forex, metals and indices"]);
 const PH_MKTS = [["Nasdaq 100", ["Nasdaq 100", "NAS100"]], ["US 30", ["Dow Jones", "US30"]], ["Gold", ["Gold", "XAUUSD"]], ["Dollar index", ["US Dollar Index", "USDX", "DXY"]]];
 function phSpark(c) {                                  // a small line (and its fill) from closes, in a 100 × 34 box
   c = (c || []).filter(v => v != null && isFinite(v)); if (c.length < 2) return "";
@@ -17674,7 +17736,7 @@ function phAcctCardHTML() {
 function phMenuList() {                                // [key, label, icon, state]
   const on = authOn(), gOn = typeof gdList === "function" && gdList().some(gdOnOff), sy = typeof SY === "function" && SY().token;
   const conn = ctConfigured() ? (typeof mxtOn === "function" && mxtOn() ? "cTrader, MEXC" : "cTrader") : "None yet";
-  return [["nc", "Notifications", PH_I.bell, ""], ["guard", "Challenge guard", PH_I.shield, on ? (gOn ? "On" : "Off") : ""], ["watch", "Alerts", PH_I.star, ""], ["screener", "All coins", PH_I.coins, ""],
+  return [["nc", "Notifications", PH_I.bell, ""], ["guard", "Challenge guard", PH_I.shield, on ? (gOn ? "On" : "Off") : ""], ["watch", "Alerts", PH_I.star, ""], ...(CRYPTO_ON ? [["screener", "All coins", PH_I.coins, ""]] : []),
     ["sync", "Sync", PH_I.sync, sy ? "On" : "Off"], ["conn", "Connections", PH_I.lock, conn], ["settings", "Settings", PH_I.gear, ""], ["auth", on ? "Log out" : "Log in", on ? PH_I.out : PH_I.in, ""]];
 }
 const PH_MENU_TILES = [["tday", "Trading day", PH_I.day], ["focus", "Focus this week", PH_I.focus], ["macropair", "Pair picker", PH_I.pair], ["guide", "Model guide", PH_I.guide]];
@@ -18833,12 +18895,16 @@ function setRows() {                                    // [key, title, status, 
   const sh = !ok ? "" : c.keeper ? " Shared with your other devices." : c.refreshToken ? " Only on this device: open cTrader settings and choose “Use it on all your devices” so your phone and the Mac guard get it too." : "";
   R.push(["ct", "cTrader", st + sh, !ok || CT.state === "error" || !!(ok && !c.keeper && c.refreshToken), ok ? [["ctset", "cTrader settings"], ["ctsign", "Sign in again"]] : [["ctset", "Connect cTrader", 1]]]);
   const tc = trCfg(), mx = typeof mxtOn === "function" && mxtOn();
-  R.push(["trade", "Trading", `Live accounts: ${tc.live ? "allowed" : "locked"} · ${tc.confirm ? "you confirm each order" : "orders go without a second click"} · MEXC futures ${mx ? "linked" : "not linked"}. New accounts not showing? Sign in again in cTrader and tick them.`, false, [["trset", "Trade settings"]]]);
+  R.push(["trade", "Trading", `Live accounts: ${tc.live ? "allowed" : "locked"} · ${tc.confirm ? "you confirm each order" : "orders go without a second click"}${mx || CRYPTO_ON ? ` · MEXC futures ${mx ? "linked" : "not linked"}` : ""}. New accounts not showing? Sign in again in cTrader and tick them.`, false, [["trset", "Trade settings"]]]);
   if (typeof gdList === "function") { const L = gdList(), k = L.filter(gdOnOff).length;
     R.push(["guard", "Challenge guard", !on ? "Log in to see your challenges." : !L.length ? "No challenge set up yet." : !gdMasterOn() ? `Paused for all ${L.length} challenge${L.length === 1 ? "" : "s"}.` : `On for ${k} of ${L.length} challenge${L.length === 1 ? "" : "s"}.`, false, [["guard", "Open the guard"]]]); }
   const kinds = NC_KINDS.filter(x => x !== "All"), kOn = kinds.filter(x => ncPref(x).on).length;
   R.push(["nc", "Notifications", `${kOn} of ${kinds.length} kinds on. Choose banner, sound and pop-up for each.`, false, [["nc", "Notification settings"]]]);
   R.push(["chart", "Chart", "Candles, colours, scales, the status line and sessions.", false, [["chart", "Chart settings"]]]);
+  const cm = $("chartMode"), ma = $("maType").value, wk = hideWicky();
+  R.push(["boards", "Boards and scans", `${ma.toUpperCase()} 20/50/100 ·${CRYPTO_ON ? " coins" : " markets"} with long wicks ${wk ? "hidden" : "shown"} on the boards · charts open in: ${cm.options[cm.selectedIndex].text}.`, false,
+    [["bma", ma === "ema" ? "Use SMA" : "Use EMA"], ["bwick", wk ? "Show long wicks" : "Hide long wicks"], ["bopen", "Open charts in…"]]]);
+  R.push(["crypto", "Crypto", CRYPTO_ON ? "Shown: coin scans, boards and charts, with the filter bar." : "Hidden: no coin scans, pages or filter bar. Your coin lists, drawings and alerts are kept.", false, [["crypto", CRYPTO_ON ? "Hide crypto" : "Show crypto"]]]);
   const sy = typeof SY === "function" ? SY() : {};
   R.push(["sync", "Sync", sy.token ? `On${sy.last ? ` · last ${new Date(sy.last).toLocaleString("en-PH", { hour: "numeric", minute: "2-digit", month: "short", day: "numeric" })}` : ""}${sy.err ? ` · ${sy.err}` : ""}` : "Off: keep your tabs, drawings and alerts the same on every device.", !!sy.err, [["sync", sy.token ? "Sync settings" : "Set up sync"]]]);
   R.push(["app", "App", `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "?"}.`, false, [["reload", "Reload for the latest version"]]]);
@@ -18860,6 +18926,10 @@ const SET_ACT = {
   guard: () => { if (typeof phOn === "function" && phOn()) { phOpen("trade"); phScrollEl(() => $("gdPanel"), "menu"); } else { goPage("trade"); setTimeout(() => { const g = $("gdPanel"); if (g) g.scrollIntoView({ block: "start" }); }, 60); } },
   nc: () => { if (typeof ncClearToasts === "function") ncClearToasts(); ncShow(true); ncSetView(true); },
   chart: () => chChartSettings(), sync: () => chChartSettings("sy"),
+  bma: () => { const e = $("maType"); e.value = e.value === "ema" ? "sma" : "ema"; e.dispatchEvent(new Event("change")); setRender(); },
+  bwick: () => { const e = $("wickF"); e.value = e.value === "hide" ? "show" : "hide"; e.dispatchEvent(new Event("change")); setRender(); },
+  bopen: b => { const e = $("chartMode"); chMenu(b, [...e.options].map(o => ({ k: o.value, l: o.text, on: o.value === e.value })), { onPick: k => { e.value = k; e.dispatchEvent(new Event("change")); setRender(); } }); },
+  crypto: () => cryptoSet(!CRYPTO_ON),
   reload: () => location.reload(),
 };
 $("setPage").addEventListener("click", e => { const b = e.target.closest("[data-sa]"); if (b && SET_ACT[b.dataset.sa]) SET_ACT[b.dataset.sa](b); });

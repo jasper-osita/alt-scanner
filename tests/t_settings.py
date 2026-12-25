@@ -16,7 +16,7 @@ async def desktop(pw):
     vis = await q("() => { const g = document.getElementById('setBtn'); return !!(g && g.getClientRects().length) && g.getAttribute('aria-label'); }")
     await pg.click("#setBtn"); await asyncio.sleep(0.4)
     r = await q("() => [page, !document.getElementById('setPage').classList.contains('pg-off'), [...document.querySelectorAll('#setPage .setrow')].map(x => x.dataset.set)]")
-    check("SET_GEAR: the gear in the top bar opens the Settings page with every section", vis == "Settings" and r[0] == "settings" and r[1] and r[2] == ["login", "ct", "trade", "guard", "nc", "chart", "sync", "app"], [vis, r])
+    check("SET_GEAR: the gear in the top bar opens the Settings page with every section", vis == "Settings" and r[0] == "settings" and r[1] and r[2] == ["login", "ct", "trade", "guard", "nc", "chart", "boards", "crypto", "sync", "app"], [vis, r])
     await asyncio.sleep(3.2)
     r = await q("() => Object.fromEntries([...document.querySelectorAll('#setPage .setrow')].map(x => [x.dataset.set, x.querySelector('.settx span').textContent]))")
     check("SET_STATUS: login days left, cTrader connected with its broker, live accounts locked, confirm on, notifications counted, app version",

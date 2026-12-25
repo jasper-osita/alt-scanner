@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.24.2211">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.1411">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -576,7 +576,12 @@ h1,h2,h3,.nav,.ngrp,.brand,.crumb,.btn,.tab,.qchip,.gchip,.pill,.livebadge,.regi
 .obchk li.ok>span:first-child{color:var(--green)}.obchk li.no>span:first-child{color:var(--red)}.obchk b{font-weight:600;color:var(--text)}
 /* ===== notifications: bell, drawer, toast cards ===== */
 .bell{position:relative;width:36px;height:34px;display:inline-flex;align-items:center;justify-content:center;background:var(--pill);border:1px solid var(--pill-b);border-radius:8px;cursor:pointer;color:var(--text)}
-.bell svg{width:18px;height:18px}.bell:hover{border-color:var(--mute)}.bell[aria-expanded="true"]{border-color:var(--accent);color:var(--accent);background:var(--active)}
+.bell svg{width:18px;height:18px}
+.setpage .setintro{margin:0 0 4px}.setpage .setlist{display:flex;flex-direction:column;margin-top:4px;max-width:920px}
+.setrow{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:14px 2px;border-top:1px solid var(--line)}
+.setrow:first-child{border-top:0}.settx{display:flex;flex-direction:column;gap:3px;min-width:0}.settx b{font-size:14px}
+.settx .meta,.settx .setwarn{font-size:13px;line-height:1.45}.setwarn{color:var(--accent)}.setacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex:none}
+@media (max-width:760px){.setrow{flex-direction:column;align-items:stretch;gap:10px}.setacts{justify-content:flex-start}.setacts .btn{min-height:44px;flex:1}}.bell:hover{border-color:var(--mute)}.bell[aria-expanded="true"]{border-color:var(--accent);color:var(--accent);background:var(--active)}
 .bellct{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:var(--accent);color:var(--on-accent);font:700 11px/18px var(--font);text-align:center}
 #ncScrim{position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:40}
 #ncDrawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100vw);background:var(--panel);border-left:1px solid var(--line);box-shadow:-24px 0 48px rgba(0,0,0,.45);z-index:41;display:flex;flex-direction:column;transform:translateX(105%);transition:transform .22s ease;visibility:hidden}
@@ -1661,6 +1666,7 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
       <button class="livebadge off" id="liveBadge" title="Live data">○ Live</button>
       <label class="tog"><input type="checkbox" id="auto"> Auto-Refresh (15 min)</label>
       <button class="btn authbtn" id="authBtn" aria-haspopup="true">Log in</button>
+      <button class="bell setbtn" id="setBtn" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       <button class="bell" id="bellBtn" aria-label="Notifications" aria-expanded="false" aria-controls="ncDrawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bellct" id="bellCt" hidden></span></button>
       <button class="btn" id="copyBtn" disabled>Copy for Claude</button>
       <button class="btn" id="jsonBtn" disabled>Export JSON</button>
@@ -1889,6 +1895,7 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
     </div>
   </section>
   <section class="card" id="gdPanel" data-page="trade" aria-label="Challenge guard"></section>
+  <section class="card setpage" id="setPage" data-page="settings" aria-label="Settings"></section>
 
   <section class="tblock" data-page="screener watch day swing aots momentum">
   <div class="quick" id="quick" aria-label="One-click views"></div>
@@ -5774,7 +5781,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.24.2211";
+const APP_VERSION = "2026.12.25.1411";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -6885,6 +6892,7 @@ const PAGES = [
   { g: "FOREX · METALS · INDICES", items: [["macroov", "Overview", "Forex, Metals & Indices Overview"], ["macromomo", "Momentum Board", "Forex, Metals & Indices Momentum"], ["macropair", "Pair Picker", "Pair Picker: Which Correlated Market to Trade"], ["macro", "All Instruments", "Forex, Gold & Indices"]] },
   { g: "SCREENER", items: [["screener", "All Coins"], ["filters", "Filters & Templates"]] },
   { g: "MY TRADING", items: [["trade", "Trade"], ["journal", "Journal"], ["watch", "Watchlist & Alerts"]] },
+  { g: "APP", items: [["settings", "Settings"]] },
 ];
 const PAGE_TAB = { screener: null, watch: "watch", day: "day", swing: "swing", aots: "aots", momentum: "momentum" };
 const PAGE_INFO = {};
@@ -6921,6 +6929,7 @@ function pgShow(id, keepTab) {                        // show one page's section
   if (id === "fund" && typeof fundShown === "function") fundShown();
   if (id === "trade" && typeof trShown === "function") trShown();
   if (id === "journal" && typeof renderJournal === "function") renderJournal();
+  if (id === "settings" && typeof setRender === "function") setRender();
   if (id === "overview" && typeof renderCCharts === "function") setTimeout(() => renderCCharts(), 0);
   if (id === "macroov" && typeof renderXCharts === "function") setTimeout(() => renderXCharts(xRows()), 0);
   if (typeof chPageShown === "function") chPageShown(id === "charts");
@@ -6979,8 +6988,8 @@ $("mBrand").onclick = e => { e.preventDefault(); goPage("charts"); };
 $("mMore").onclick = () => mMoreMenu($("mMore"));
 function mMoreMenu(anchor) {
   if (typeof chMenu !== "function") return;
-  chMenu(anchor, [{ k: "auto", l: "Auto-refresh every 15 min", on: $("auto").checked }, { k: "copy", l: "Copy for Claude" }, { k: "json", l: "Export JSON" }, { k: "filters", l: "Filters & templates" }, { sep: 1 }, ...(isPhone() ? [{ k: "settings", l: "Scan settings" }] : []), { k: "prefs", l: "Settings" }, { k: "auth", l: authOn() ? "Log out" : "Log in" }],
-    { onPick: k => { if (k === "auto") $("auto").click(); else if (k === "copy") $("copyBtn").click(); else if (k === "json") $("jsonBtn").click(); else if (k === "filters") { if (isPhone()) $("fToggle").click(); else goPage("filters"); } else if (k === "prefs") { if (typeof chChartSettings === "function") chChartSettings(); } else if (k === "auth") { if (authOn()) authLogout(); else authDialog(); } else pillsOpen(true); } });
+  chMenu(anchor, [{ k: "auto", l: "Auto-refresh every 15 min", on: $("auto").checked }, { k: "copy", l: "Copy for Claude" }, { k: "json", l: "Export JSON" }, { k: "filters", l: "Filters & templates" }, { sep: 1 }, ...(isPhone() ? [{ k: "settings", l: "Scan settings" }] : []), { k: "allset", l: "Settings" }, { k: "prefs", l: "Chart settings" }, { k: "auth", l: authOn() ? "Log out" : "Log in" }],
+    { onPick: k => { if (k === "auto") $("auto").click(); else if (k === "copy") $("copyBtn").click(); else if (k === "json") $("jsonBtn").click(); else if (k === "filters") { if (isPhone()) $("fToggle").click(); else goPage("filters"); } else if (k === "allset") setOpen(); else if (k === "prefs") { if (typeof chChartSettings === "function") chChartSettings(); } else if (k === "auth") { if (authOn()) authLogout(); else authDialog(); } else pillsOpen(true); } });
 }
 function pillsOpen(open) { document.body.classList.toggle("pillsopen", open); $("pillSum").setAttribute("aria-expanded", open); if (open) $("pillSum").scrollIntoView({ block: "nearest" }); }
 $("pillSum").onclick = () => pillsOpen(!document.body.classList.contains("pillsopen"));
@@ -13371,7 +13380,7 @@ function trAcctGroups(accts, cur, tc) {          // the account in use on top; t
   const seg = (k, l, L) => `<button class="${TRA.open === k ? "on" : ""}" data-ag="${k}" aria-expanded="${TRA.open === k}" ${L.length ? "" : "disabled"}>${l} <span class="mute">${L.length}</span> <i>${TRA.open === k ? "▴" : "▾"}</i></button>`;
   const list = TRA.open === "on" ? on : TRA.open === "off" ? off : null;
   return (me ? trAcctRow(me, cur, tc) : `<p class="meta">No account picked yet: open Active and choose one.</p>`)
-    + `<div class="chacctseg" role="group" aria-label="Other accounts">${seg("on", "Active", on)}${seg("off", "Inactive", off)}</div>`
+    + `<div class="chacctseg" role="group" aria-label="Other accounts">${seg("on", "Active", on)}${seg("off", "Live (locked)", off)}</div>`
     + (list ? `<div class="chacctlist">${list.map(x => trAcctRow(x, cur, tc)).join("")}${TRA.open === "off" ? `<p class="meta">Live accounts stay off until you allow them in Trade settings.</p>` : ""}</div>` : "");
 }
 function trAcctPop() {
@@ -13387,13 +13396,13 @@ function trAcctPop() {
     <div class="chsgh">MEXC futures (crypto)</div>
     <p class="meta">${mxtOn() ? `Linked${a ? ` · ${fmtNum(+(a.equity || a.availableBalance || 0))} USDT` : ""}` : "Add an API key in Trade settings to size crypto from your balance."}</p>
     <p class="meta">The chart's market picks the venue: cTrader symbols use the account above, crypto uses MEXC.</p>
-    <button class="btn sm" data-aa="settings">Trade settings…</button><p class="meta">App version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "?"}</p>`;
+    <button class="btn sm" data-aa="settings">Trade settings…</button> <button class="btn sm" data-aa="ct">cTrader settings…</button> <button class="btn sm" data-aa="all">All settings…</button><p class="meta">App version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "?"}</p>`;
   const done = () => { TPS.clear(); chDirty = true; trAcctChip(); if (!p.hidden) trAcctPop(); };
   p.querySelectorAll("[data-ag]").forEach(b => b.onclick = e => { e.stopPropagation(); TRA.open = TRA.open === b.dataset.ag ? null : b.dataset.ag; trAcctPop(); });
   p.querySelectorAll("[data-acct]").forEach(b => b.onclick = () => { if (b.dataset.acct === cur && CTT.state === "ready") { done(); return; } trSave({ ...trCfg(), acct: b.dataset.acct }); cttClose(); CTT.state = "off"; CTT.info = null; TW.hist = []; TW.histAt = 0; done(); cttConnect().then(done, done); });
   p.querySelectorAll("[data-aa]").forEach(b => b.onclick = () => { const k = b.dataset.aa; p.hidden = true;
     if (k === "refresh") { p.hidden = false; cttRefresh().then(() => trAcctPop()); return; }
-    if (k === "scope") ctSignIn("trading"); else if (k === "settings") trSettings(); else openCTSettings(); });
+    if (k === "scope") ctSignIn("trading"); else if (k === "settings") trSettings(); else if (k === "all") setOpen(); else openCTSettings(); });
   if (!readOnly && ctConfigured() && CTT.state === "off") cttConnect().then(done, done);
   if (!readOnly && accts.length && !TRA.balBusy && Date.now() - TRA.balAt > 120e3) trAcctBalances(accts).then(() => { if (!p.hidden) trAcctPop(); });
   if (mxtOn() && !a) mxtRefresh().then(() => { if (!p.hidden) trAcctPop(); }, () => {});
@@ -15314,7 +15323,7 @@ function tbBell(sym) {
 { const _ncAddTb = ncAdd; ncAdd = function (n, push) { const it = _ncAddTb(n, push); try { tbBell((it && it.sym) || (n && n.sym)); } catch (e) {} return it; }; }
 
 /* ---- the Home tab: Overview, Trading day, Calendar and Fundamentals behind a left menu ---- */
-const TB_HOME_NAV = [["overview", "Overview", 1], ["overview", "Crypto"], ["macroov", "Forex, metals & indices"], ["tday", "Trading day", 1], ["tday", "Today", 0, "today"], ["tday", "This week", 0, "week"], ["calendar", "Calendar", 1], ["fund", "Fundamentals", 1], ["journal", "Journal", 1]];
+const TB_HOME_NAV = [["overview", "Overview", 1], ["overview", "Crypto"], ["macroov", "Forex, metals & indices"], ["tday", "Trading day", 1], ["tday", "Today", 0, "today"], ["tday", "This week", 0, "week"], ["calendar", "Calendar", 1], ["fund", "Fundamentals", 1], ["journal", "Journal", 1], ["settings", "Settings", 1]];
 let tbHomeLast = "";
 function tbHomeRender() {
   const el = $("homeNav"); if (!el) return;
@@ -17424,7 +17433,7 @@ function phMenuList() {                                // [key, label, icon, sta
   const on = authOn(), gOn = typeof gdList === "function" && gdList().some(gdOnOff), sy = typeof SY === "function" && SY().token;
   const conn = ctConfigured() ? (typeof mxtOn === "function" && mxtOn() ? "cTrader, MEXC" : "cTrader") : "None yet";
   return [["nc", "Notifications", PH_I.bell, ""], ["guard", "Challenge guard", PH_I.shield, on ? (gOn ? "On" : "Off") : ""], ["watch", "Alerts", PH_I.star, ""], ["screener", "All coins", PH_I.coins, ""],
-    ["sync", "Sync", PH_I.sync, sy ? "On" : "Off"], ["conn", "Connections", PH_I.lock, conn], ["auth", on ? "Log out" : "Log in", on ? PH_I.out : PH_I.in, ""]];
+    ["sync", "Sync", PH_I.sync, sy ? "On" : "Off"], ["conn", "Connections", PH_I.lock, conn], ["settings", "Settings", PH_I.gear, ""], ["auth", on ? "Log out" : "Log in", on ? PH_I.out : PH_I.in, ""]];
 }
 const PH_MENU_TILES = [["tday", "Trading day", PH_I.day], ["focus", "Focus this week", PH_I.focus], ["macropair", "Pair picker", PH_I.pair], ["guide", "Model guide", PH_I.guide]];
 const phMenuListHTML = () => phMenuList().map(([k, l, ic, st]) => `<button class="phli${k === "auth" && authOn() ? " phout" : ""}" data-mi="${k}">${phIc(ic)}<span class="phlil">${l}</span>${st ? `<span class="phlis${st === "On" ? " on" : ""}">${phEsc(st)}</span>` : ""}${k === "auth" ? "" : phIc(PH_I.next, 18)}</button>`).join("");
@@ -17445,6 +17454,7 @@ PH_BIND.menu = el => {
     else if (k === "watch" || k === "screener") phOpen(k);
     else if (k === "sync") chChartSettings("sy");
     else if (k === "conn") openCTSettings();
+    else if (k === "settings") phOpen("settings");
     else if (k === "auth") { if (authOn()) authMenu(b); else authDialog(); } };   // Log out asks which: this device or all of them
 };
 PH_TICK.menu = () => {
@@ -18566,6 +18576,53 @@ setInterval(() => { if (PH.on && PH.chart && document.visibilityState === "visib
   if (h0) phHashGo(h0); else phShow();
   phObsSet(true); phChSleep();                         // a chart tab you left open is under the Watchlist now
 })();
+</script>
+<script id="settings">/* ===================== Settings: one page that lists every setting with where it stands and a button to its own box =====================
+   Each button opens the box that already exists (Log in, Connect cTrader, Trade settings, the guard, Notification settings, Chart settings, Sync); nothing is stored here.
+   Reached from the gear in the top bar, ⋯ → Settings, the Home list (App), the chart's account picker and the phone's Menu. */
+const setEsc = v => String(v == null ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function setOpen() { if (typeof phOn === "function" && phOn()) phOpen("settings"); else goPage("settings"); }
+function setRows() {                                    // [key, title, status, warn?, [[action, label, primary?], …]]
+  const on = authOn(), a = authGet(), days = on && a ? Math.max(1, Math.ceil((a.exp - Date.now()) / 864e5)) : 0, R = [];
+  R.push(["login", "Login", on ? `Logged in · ${days} day${days === 1 ? "" : "s"} left on this device. It renews by itself while you use the app.` : "Not logged in: your accounts, trades, journal and the guard are hidden on this device.", !on,
+    on ? [["logout", "Log out…"]] : [["login", "Log in", 1]]]);
+  const c = ctCfg() || {}, ok = ctConfigured(), n = typeof CTT !== "undefined" && Array.isArray(CTT.accounts) ? CTT.accounts.length : 0;
+  const st = !ok ? "Not connected: forex, metals, indices and bonds need your broker." : CT.state === "ready" ? `Connected · ${CT.broker || "cTrader"}${n ? ` · ${n} account${n === 1 ? "" : "s"}` : ""}` : CT.state === "error" ? `Couldn't connect: ${CT.err || "try signing in again"}` : "Connecting…";
+  const sh = !ok ? "" : c.keeper ? " Shared with your other devices." : c.refreshToken ? " Only on this device: open cTrader settings and choose “Use it on all your devices” so your phone and the Mac guard get it too." : "";
+  R.push(["ct", "cTrader", st + sh, !ok || CT.state === "error" || !!(ok && !c.keeper && c.refreshToken), ok ? [["ctset", "cTrader settings"], ["ctsign", "Sign in again"]] : [["ctset", "Connect cTrader", 1]]]);
+  const tc = trCfg(), mx = typeof mxtOn === "function" && mxtOn();
+  R.push(["trade", "Trading", `Live accounts: ${tc.live ? "allowed" : "locked"} · ${tc.confirm ? "you confirm each order" : "orders go without a second click"} · MEXC futures ${mx ? "linked" : "not linked"}. New accounts not showing? Sign in again in cTrader and tick them.`, false, [["trset", "Trade settings"]]]);
+  if (typeof gdList === "function") { const L = gdList(), k = L.filter(gdOnOff).length;
+    R.push(["guard", "Challenge guard", !on ? "Log in to see your challenges." : !L.length ? "No challenge set up yet." : !gdMasterOn() ? `Paused for all ${L.length} challenge${L.length === 1 ? "" : "s"}.` : `On for ${k} of ${L.length} challenge${L.length === 1 ? "" : "s"}.`, false, [["guard", "Open the guard"]]]); }
+  const kinds = NC_KINDS.filter(x => x !== "All"), kOn = kinds.filter(x => ncPref(x).on).length;
+  R.push(["nc", "Notifications", `${kOn} of ${kinds.length} kinds on. Choose banner, sound and pop-up for each.`, false, [["nc", "Notification settings"]]]);
+  R.push(["chart", "Chart", "Candles, colours, scales, the status line and sessions.", false, [["chart", "Chart settings"]]]);
+  const sy = typeof SY === "function" ? SY() : {};
+  R.push(["sync", "Sync", sy.token ? `On${sy.last ? ` · last ${new Date(sy.last).toLocaleString("en-PH", { hour: "numeric", minute: "2-digit", month: "short", day: "numeric" })}` : ""}${sy.err ? ` · ${sy.err}` : ""}` : "Off: keep your tabs, drawings and alerts the same on every device.", !!sy.err, [["sync", sy.token ? "Sync settings" : "Set up sync"]]]);
+  R.push(["app", "App", `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "?"}.`, false, [["reload", "Reload for the latest version"]]]);
+  return R;
+}
+function setRender() {
+  const el = $("setPage"); if (!el) return;
+  const h = `<p class="meta setintro">Everything you can change, in one place. Each button opens its own settings.</p>
+    <div class="setlist">${setRows().map(([k, t, st, warn, acts]) => `<div class="setrow" data-set="${k}"><div class="settx"><b>${setEsc(t)}</b><span class="${warn ? "setwarn" : "meta"}">${setEsc(st)}</span></div>
+      <div class="setacts">${acts.map(([a, l, pri]) => `<button class="btn sm${pri ? " primary" : ""}" data-sa="${a}">${setEsc(l)}</button>`).join("")}</div></div>`).join("")}</div>`;
+  if (el._h === h) return; el._h = h;
+  const f = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.sa : null;
+  el.innerHTML = h; if (f && el.querySelector(`[data-sa="${f}"]`)) el.querySelector(`[data-sa="${f}"]`).focus();
+}
+const SET_ACT = {
+  login: () => authDialog(), logout: b => authMenu(b),          // the same two-step menu as the top bar: Log out, or Log out all devices
+  ctset: () => openCTSettings(), ctsign: () => { if (!authOn()) return authDialog(); ctSignIn("trading"); },
+  trset: () => { if (!authOn()) return authDialog(); trSettings(); },
+  guard: () => { if (typeof phOn === "function" && phOn()) { phOpen("trade"); phScrollEl(() => $("gdPanel"), "menu"); } else { goPage("trade"); setTimeout(() => { const g = $("gdPanel"); if (g) g.scrollIntoView({ block: "start" }); }, 60); } },
+  nc: () => { if (typeof ncClearToasts === "function") ncClearToasts(); ncShow(true); ncSetView(true); },
+  chart: () => chChartSettings(), sync: () => chChartSettings("sy"),
+  reload: () => location.reload(),
+};
+$("setPage").addEventListener("click", e => { const b = e.target.closest("[data-sa]"); if (b && SET_ACT[b.dataset.sa]) SET_ACT[b.dataset.sa](b); });
+$("setBtn").onclick = setOpen;
+setInterval(() => { if (page === "settings" && !document.hidden) setRender(); }, 3000);   // a box that closed, a sign-in or a login shows here within 3 s
 </script>
 
 

@@ -325,8 +325,8 @@ async def part4(pg, q):
     check("PH_ONCLICK: the Journal screen's click handler doesn't follow you to Menu", r is None, r)
     r = await q("""() => [[...document.querySelectorAll('#phScreen .phlist [data-mi]')].map(b => [b.tagName, b.querySelector('.phlil').textContent.trim(), Math.round(b.getBoundingClientRect().height)]),
       [...document.querySelectorAll('#phScreen .phtiles [data-mt]')].map(b => [b.innerText.trim(), Math.round(b.getBoundingClientRect().height)]), !!document.querySelector('#phScreen .phacctcard'), !!document.querySelector('#phScreen #phBell')]""")
-    want = ["Notifications", "Challenge guard", "Alerts", "All coins", "Sync", "Connections", "Log out"]
-    check("MENU_ITEMS: the list has Notifications, Challenge guard, Alerts, All coins, Sync, Connections, Log out (buttons ≥ 44 px)", [x[1] for x in r[0]] == want and all(x[0] == "BUTTON" and x[2] >= 44 for x in r[0]), r[0])
+    want = ["Notifications", "Challenge guard", "Alerts", "All coins", "Sync", "Connections", "Settings", "Log out"]
+    check("MENU_ITEMS: the list has Notifications, Challenge guard, Alerts, All coins, Sync, Connections, Settings, Log out (buttons ≥ 44 px)", [x[1] for x in r[0]] == want and all(x[0] == "BUTTON" and x[2] >= 44 for x in r[0]), r[0])
     check("MENU_TILES: account card, bell, and tiles Trading day, Focus this week, Pair picker, Model guide", [x[0] for x in r[1]] == ["Trading day", "Focus this week", "Pair picker", "Model guide"] and all(x[1] >= 44 for x in r[1]) and r[2] and r[3], r[1:])
     r = await q("() => (document.querySelector('#phScreen [data-mi=\"guard\"] .phlis') || {}).textContent")
     check("MENU_GUARD: Challenge guard shows its state", r in ("On", "Off"), r)

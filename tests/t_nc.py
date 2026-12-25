@@ -64,8 +64,9 @@ async def main():
         await q("() => macroAlerts(MACRO.rows)"); print("   repeat call adds:", await q(f"() => NC.length - {n0}"), "(same as above means no duplicates)")
         await pg.click("#ncClear") if await q("() => ncOpen()") else None
         # phone
-        await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.3)
-        await pg.click("#bellBtn"); await asyncio.sleep(0.4)
+        await pg.set_viewport_size({"width": 390, "height": 844})       # phone shell: the desktop top bar hides, the bell is on the Watchlist header
+        await pg.wait_for_function("() => document.body.classList.contains('phone')"); await q("() => phTab('watch')"); await asyncio.sleep(0.4)
+        await pg.click("#phBell"); await asyncio.sleep(0.4)
         print("10) mobile drawer width:", await q("() => document.getElementById('ncDrawer').getBoundingClientRect().width"), "| overflow:", await q("() => document.documentElement.scrollWidth - innerWidth"))
         await pg.screenshot(path=f"{OUT}/nc_mobile.png")
         await pg.click("#ncClear"); await asyncio.sleep(0.2)

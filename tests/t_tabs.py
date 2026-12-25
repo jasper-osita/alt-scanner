@@ -51,10 +51,12 @@ async def part3(pg, q):
     print("3) the Home tab")
     await q("() => tbActivate('home')")
     rail = await q("() => [...document.querySelectorAll('#homeNav a, #homeNav button')].map(e => e.textContent.trim())")
-    check("Home rail", rail == ["Overview", "Crypto", "Forex, metals & indices", "Trading day", "Today", "This week", "Calendar", "Fundamentals", "Journal", "Settings"], rail)        # Journal shows when logged in (the mocks are)
+    check("Home rail", rail == ["Overview", "Crypto", "Forex, metals & indices", "Stronger Market", "Trading day", "Today", "This week", "Calendar", "Fundamentals", "Journal", "Settings"], rail)        # Journal shows when logged in (the mocks are)
     # after part 2's phone-size switch the desktop chrome comes back over a few frames: wait for the rail, and clear toasts that could sit over it
     await pg.wait_for_function("() => !document.body.classList.contains('phone') && document.body.classList.contains('homeon')", timeout=10000)
     await q("() => { if (typeof ncClearToasts === 'function') ncClearToasts(); }")
+    await pg.click('#homeNav [data-hp="macrostr"]', timeout=10000)
+    check("Stronger Market opens from the left menu, on Home and marked", await q("() => page === 'macrostr' && TB.home === 'macrostr' && TB.active === 'home' && document.querySelector('#homeNav [data-hp=macrostr]').getAttribute('aria-current') === 'page' && document.getElementById('smBody').offsetParent !== null"))
     await pg.locator('#homeNav [data-hp="tday"][data-tdv="week"]').wait_for(state="visible", timeout=10000)
     await pg.click('#homeNav [data-hp="tday"][data-tdv="week"]', timeout=10000)
     check("This week opens Trading day on its week view", await q("() => page === 'tday' && TD_VIEW === 'week' && TB.home === 'tday'"))

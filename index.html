@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.1938">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.2142">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -1687,6 +1687,7 @@ body.desk #chWL>.trticket .xmh{flex-wrap:wrap;gap:6px}body.desk #chWL>.trticket 
   <div class="layout"><nav class="homenav" id="homeNav" aria-label="Home sections"></nav><main>
   <div class="ownrow" data-page="overview"><button class="btn sm" data-owntab="overview">Open in its own tab</button></div>
   <div class="ownrow" data-page="macroov"><button class="btn sm" data-owntab="macroov">Open in its own tab</button></div>
+  <div class="ownrow" data-page="macrostr"><button class="btn sm" data-owntab="macrostr">Open in its own tab</button></div>
   <div class="ownrow" data-page="tday"><button class="btn sm" data-owntab="tday">Open in its own tab</button></div>
   <div class="ownrow" data-page="calendar"><button class="btn sm" data-owntab="calendar">Open in its own tab</button></div>
   <div class="ownrow" data-page="fund"><button class="btn sm" data-owntab="fund">Open in its own tab</button></div>
@@ -5840,7 +5841,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.25.1938";
+const APP_VERSION = "2026.12.25.2142";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -15288,7 +15289,7 @@ setTimeout(gdStart, 2000); GD.revT = setInterval(gdMinute, 60e3);
 <script id="tabs">/* ===================== Tabs across the top, like a browser: a pinned Home tab, chart tabs that share the one chart, page tabs =====================
    TB.list = the open tabs in order (Home is the implicit id "home", never in the list). A chart tab keeps its own market, timeframes, layout and view;
    indicators, chart style and drawings stay shared (drawings per market). Saved per device in finder-tabs; Sync carries the list (SYNC_PARTS.tabs). */
-const TB_KEY = "finder-tabs", TB_MAX_CHARTS = 12, HOME_PAGES = ["overview", "macroov", "tday", "calendar", "fund", "journal"];
+const TB_KEY = "finder-tabs", TB_MAX_CHARTS = 12, HOME_PAGES = ["overview", "macroov", "macrostr", "tday", "calendar", "fund", "journal"];
 const TB_DEF = { tfs: ["4h", "1h", "15m", "5m"], layout: "4g" };
 const TB = { list: [], active: "home", home: "overview", last: null, touched: false, mem: new Map(), memTry: new Map(), scroll: new Map() };
 let tbN = 0;
@@ -15564,7 +15565,7 @@ function tbBell(sym) {
 { const _ncAddTb = ncAdd; ncAdd = function (n, push) { const it = _ncAddTb(n, push); try { tbBell((it && it.sym) || (n && n.sym)); } catch (e) {} return it; }; }
 
 /* ---- the Home tab: Overview, Trading day, Calendar and Fundamentals behind a left menu ---- */
-const TB_HOME_NAV = [["overview", "Overview", 1], ["overview", "Crypto"], ["macroov", "Forex, metals & indices"], ["tday", "Trading day", 1], ["tday", "Today", 0, "today"], ["tday", "This week", 0, "week"], ["calendar", "Calendar", 1], ["fund", "Fundamentals", 1], ["journal", "Journal", 1], ["settings", "Settings", 1]];
+const TB_HOME_NAV = [["overview", "Overview", 1], ["overview", "Crypto"], ["macroov", "Forex, metals & indices"], ["macrostr", "Stronger Market"], ["tday", "Trading day", 1], ["tday", "Today", 0, "today"], ["tday", "This week", 0, "week"], ["calendar", "Calendar", 1], ["fund", "Fundamentals", 1], ["journal", "Journal", 1], ["settings", "Settings", 1]];
 let tbHomeLast = "";
 function tbHomeRender() {
   const el = $("homeNav"); if (!el) return;
@@ -15642,8 +15643,8 @@ function tbStatPaint() {                               // the last scan beside S
 }
 
 /* ---- the + menu: a new chart, or any page in its own tab ---- */
-const TB_GROUPS = [["Home pages", [["overview", "Overview: crypto"], ["macroov", "Overview: forex, metals & indices"], ["tday"], ["calendar", "Calendar"], ["fund"], ["journal"]]],
-  ["Boards", [["momentum"], ["day"], ["swing"], ["aots"]]], ["Forex · metals · indices", [["macromomo", "Momentum Board"], ["macropair"], ["macrostr"], ["macro"]]],
+const TB_GROUPS = [["Home pages", [["overview", "Overview: crypto"], ["macroov", "Overview: forex, metals & indices"], ["macrostr"], ["tday"], ["calendar", "Calendar"], ["fund"], ["journal"]]],
+  ["Boards", [["momentum"], ["day"], ["swing"], ["aots"]]], ["Forex · metals · indices", [["macromomo", "Momentum Board"], ["macropair"], ["macro"]]],
   ["Screener", [["screener"], ["filters"]]], ["My trading", [["trade"], ["watch"]]], ["More", [["playbook"], ["guide"]]]];
 function tbPlusMenu(query) {
   const q = (query || "").trim().toLowerCase(), hit = l => !q || l.toLowerCase().includes(q);

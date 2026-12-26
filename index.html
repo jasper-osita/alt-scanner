@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.25.2355">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.26.1239">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -1826,8 +1826,8 @@ body.nocrypto .pills,body.nocrypto #liveBadge,body.nocrypto #fToggle,body.nocryp
     <div class="mcard xstatcard"><h2>Market Status</h2><div id="xStat" class="xstat"><div class="empty">Loading…</div></div></div>
   </section>
   <section class="card xchsec" data-page="macroov">
-    <div class="xmh"><h2>Dollar · Nasdaq 100 <span class="meta">click a chart to draw on it or change its symbol</span></h2>
-      <div class="ovtgs" role="group" aria-label="Chart options"><button class="btn sm ovtg" id="ovcLink" aria-pressed="false" title="Change one chart's timeframe and the other follows">Same timeframe</button></div></div>
+    <div class="xmh"><h2><span id="ovcTitle">Main chart</span> <span class="meta" id="ovcHint">draw on it or change its symbol</span></h2>
+      <div class="ovtgs" role="group" aria-label="Chart options"><div class="xseg" id="ovcN" role="group" aria-label="Number of charts"><button data-n="1">1 chart</button><button data-n="2">2 charts</button></div><button class="btn sm ovtg" id="ovcLink" aria-pressed="false" title="Change one chart's timeframe and the other follows">Same timeframe</button></div></div>
     <div class="ovchost x" id="ovChartX"><div class="empty">Loading the charts…</div></div>
     <div class="xmh ovsub"><h3>Gold · Indices <span class="meta">EMA 20 / 50 / 100 · click one to show it in the chart you last clicked</span></h3>
       <div class="xseg" id="xchTf" role="group" aria-label="Small charts timeframe"><button data-tf="15m">15m</button><button data-tf="1h">1H</button><button data-tf="4h">4H</button><button data-tf="1d">D</button></div></div>
@@ -5894,7 +5894,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.25.2355";
+const APP_VERSION = "2026.12.26.1239";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -8041,8 +8041,8 @@ const CH_KEY = "finder-charts", CHD_KEY = "finder-drawings", CHW_KEY = "finder-c
 const chLoadJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 const chSaveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const CH_FRESH = (() => { try { return localStorage.getItem("finder-charts") == null; } catch (e) { return true; } })();
-let CH = { sym: CHART_SYM0, tfs: ["4h", "1h", "15m", "5m"], layout: "4g", ma: true, sess: true, rsi: true, sync: true, magnet: false, wl: true, sizes: {}, max: null, ...chLoadJSON(CH_KEY, {}) };
-if (typeof CH.layout === "number" || !CH_LAYOUTS[CH.layout]) CH.layout = { 1: "1", 2: "2c", 4: "4g" }[CH.layout] || "4g";
+let CH = { sym: CHART_SYM0, tfs: ["15m", "1h", "4h", "5m"], layout: "1", ma: true, sess: true, rsi: true, sync: true, magnet: false, wl: true, sizes: {}, max: null, ...chLoadJSON(CH_KEY, {}) };
+if (typeof CH.layout === "number" || !CH_LAYOUTS[CH.layout]) CH.layout = { 1: "1", 2: "2c", 4: "4g" }[CH.layout] || "1";
 CH.sizes = CH.sizes || {}; if (hideCoin(CH.sym)) { CH.sym = CHART_SYM0; CH.symExact = false; }
 let CHD = chLoadJSON(CHD_KEY, {});                          // symbol → drawings, stored in time (ms) and price so every timeframe can draw them
 var CHA = chLoadJSON("finder-chart-alerts", []);                // alerts made on the chart (price, a drawn line, an indicator): see chaDialog
@@ -9091,19 +9091,28 @@ function chFork(K, x, y, kind) {
 [["pf", "Pitchfork", "andrews", "M3 11h4M7 11l11-6M7 11l11 6M7 11h11"], ["schiff", "Schiff pitchfork", "schiff", "M3 15l4-4M7 11l11-6M7 11l11 6M7 11h11"], ["mschiff", "Modified Schiff pitchfork", "mschiff", "M3 17l5-6M8 11l10-6M8 11l10 6M8 11h10"], ["ipf", "Inside pitchfork", "inside", "M4 14l6-3M10 11l8-5M10 11l8 5"]]
   .forEach(([id, name, kind, ico]) => chDef(id, { g: "lines", name, n: 3, ico, sd: { fa: 0.08 }, f: "c w ls f", paint: (K, x, y) => chFork(K, x, y, kind) }));
 /* -- Fibonacci and Gann -- */
+function chFibLine(K, xl, xr, xa, y, Lv, str) {        // one level: its line from xl to xr, the text left (at xa), center or right, above, on or below it
+  const s = K.s, R = Math.min(xr, K.W), h = s.lblH || "left", o = { c: Lv.c, w: s.w }; let v = s.lblV || "top";
+  if (!s.lbl) return K.seg(xl, y, xr, y, o);
+  if (v === "middle") { K.g.font = K.font(11); if (K.g.measureText(str).width + 20 > xr - xl) v = "top"; }     // no room on a short line: above it
+  const x = h === "right" ? R - 3 : h === "center" ? (Math.max(xl, 0) + R) / 2 : xa + 3;
+  const b = K.text(str, x, v === "middle" ? y : v === "bottom" ? y + 2 : y - 1, { align: h, base: v === "middle" ? "middle" : v === "bottom" ? "top" : "bottom", c: Lv.c, fs: 11 });
+  if (v !== "middle") return K.seg(xl, y, xr, y, o);
+  if (b.x - 4 > xl) K.seg(xl, y, b.x - 4, y, o);       // on the line: the line breaks around the text
+  if (b.x + b.w + 4 < xr) K.seg(b.x + b.w + 4, y, xr, y, o);
+}
 function chLvs(K, def) { return (K.s.lv || def).filter(L => L.on); }
 chDef("fib", { g: "fib", name: "Fib retracement", key: "KeyF", sc: "⌥F", ico: "M3 4h15M3 8h15M3 11h15M3 15h15M3 18h15", sd: { c: "#787b86", w: 1, lv: null, fa: 0.1, ext: "", rev: false, lbl: true, prices: true }, f: "c w ls lv f ext rev fiblbl",
   paint(K, x, y) { const P = K.P, s = K.s, [a, b] = K.d.pts, p1 = s.rev ? b.p : a.p, p2 = s.rev ? a.p : b.p, lv = v => p2 + (p1 - p2) * v, L = chLvs(K, CH_FIB_LV).slice().sort((u, v) => u.v - v.v);
     const xa = Math.min(x[0], x[1]), xb0 = Math.max(x[0], x[1], xa + 40), xb = s.ext === "right" || s.ext === "both" ? K.W + 4e3 : xb0, xl = s.ext === "left" || s.ext === "both" ? -4e3 : xa;
     K.seg(x[0], y[0], x[1], y[1], { ls: 2, w: 1, c: chHexA(s.c, 0.6) });
     if (s.fon) for (let j = 1; j < L.length; j++) { const y0 = chY(P, lv(L[j - 1].v)), y1 = chY(P, lv(L[j].v)); if (y0 == null || y1 == null) continue; K.g.fillStyle = chHexA(L[j].c, s.fa); K.g.fillRect(xl, Math.min(y0, y1), xb - xl, Math.abs(y1 - y0)); }
-    L.forEach(Lv => { const yy = chY(P, lv(Lv.v)); if (yy == null) return; K.seg(xl, yy, xb, yy, { c: Lv.c, w: s.w });
-      if (s.lbl) K.text(`${Lv.v}${s.prices ? ` (${chPF(P, lv(Lv.v))})` : ""}`, xa + 3, yy - 1, { base: "bottom", c: Lv.c, fs: 11 }); }); } });
+    L.forEach(Lv => { const yy = chY(P, lv(Lv.v)); if (yy == null) return; chFibLine(K, xl, xb, xa, yy, Lv, `${Lv.v}${s.prices ? ` (${chPF(P, lv(Lv.v))})` : ""}`); }); } });
 chDef("fibext", { g: "fib", name: "Trend-based fib extension", n: 3, ico: "M3 17l5-12 5 8M13 4h6M13 8h6M13 12h6", sd: { c: "#787b86", w: 1, lv: null, fa: 0.08, lbl: true, prices: true }, f: "c w ls lv f fiblbl",
   paint(K, x, y) { const P = K.P, s = K.s, pts = K.d.pts; K.path(x.map((xx, j) => [xx, y[j]]), { ls: 2, w: 1, c: chHexA(s.c, 0.6) }); if (pts.length < 3) return;
     const d = pts[1].p - pts[0].p, base = pts[2].p, xa = x[2], xb = Math.max(xa + 60, x[1] + (x[2] - x[0])), L = chLvs(K, CH_EXT_LV).slice().sort((u, v) => u.v - v.v);
     if (s.fon) for (let j = 1; j < L.length; j++) { const y0 = chY(P, base + d * L[j - 1].v), y1 = chY(P, base + d * L[j].v); if (y0 != null && y1 != null) { K.g.fillStyle = chHexA(L[j].c, s.fa); K.g.fillRect(xa, Math.min(y0, y1), xb - xa, Math.abs(y1 - y0)); } }
-    L.forEach(Lv => { const yy = chY(P, base + d * Lv.v); if (yy == null) return; K.seg(xa, yy, xb, yy, { c: Lv.c, w: s.w }); if (s.lbl) K.text(`${Lv.v}${s.prices ? ` (${chPF(P, base + d * Lv.v)})` : ""}`, xa + 3, yy - 1, { base: "bottom", c: Lv.c, fs: 11 }); }); } });
+    L.forEach(Lv => { const yy = chY(P, base + d * Lv.v); if (yy == null) return; chFibLine(K, xa, xb, xa, yy, Lv, `${Lv.v}${s.prices ? ` (${chPF(P, base + d * Lv.v)})` : ""}`); }); } });
 chDef("fibchan", { g: "fib", name: "Fib channel", n: 3, ico: "M3 12L12 3M6 15L15 6M9 18L18 9", sd: { c: "#787b86", w: 1, lv: null, fa: 0.07 }, f: "c w ls lv f ext",
   paint(K, x, y) { K.seg(x[0], y[0], x[1], y[1]); if (x.length < 3) return; const o = chParallel(K, x, y), L = chLvs(K, CH_FIB_LV).slice().sort((u, v) => u.v - v.v);
     L.forEach((Lv, j) => { const e = chExtend(x[0], y[0] + o * Lv.v, x[1], y[1] + o * Lv.v, K.s.ext);
@@ -9681,7 +9690,7 @@ function chDlgEnd(nextSym) {
   if (typeof dkSync === "function") dkSync();
 }
 window.chDlgStart = chDlgStart; window.chDlgEnd = chDlgEnd;
-/* ---- the overview pages borrow this chart too: Bitcoin on the crypto overview, the dollar and Nasdaq 100 side by side on the forex one ---- */
+/* ---- the overview pages borrow this chart too: Bitcoin on the crypto overview; Nasdaq 100 on the forex one, or with the dollar side by side (2 charts) ---- */
 const OVC_PAGE = { c: "overview", x: "macroov" };
 function ovcRemember(picked) {                     // the overview's own symbols and timeframes, kept apart from the Charts page's
   if (!OVC.on) return; const k = OVC.on, o = OVC.st[k] = OVC.st[k] || {};
@@ -9699,15 +9708,24 @@ function ovcSyms(mode) {                           // your last pick, else Bitco
 function ovcSessApply(load) {                     // the forex overview charts sit on your own pick (15m to start); with "Same timeframe" on, the other follows
   if (OVC.on !== "x") return;
   [CHP[0], CHP[1]].forEach((P, i) => { const tf = P.manTf || P.tf; if (P.tf === tf) return;
-    P.tf = CH.tfs[i] = tf; const sel = P.pane.querySelector(".chtf"); if (sel) sel.value = tf; if (load) chLoad(P); });
+    P.tf = CH.tfs[i] = tf; const sel = P.pane.querySelector(".chtf"); if (sel) sel.value = tf; if (load && chVis().includes(P)) chLoad(P); });
 }
 function ovcTfPicked(P) {                          // your own timeframe pick; with "Same timeframe" on, the other chart follows
   P.manTf = P.tf;
   if ((OVC.st.x || {}).link) [CHP[0], CHP[1]].forEach(Q => { if (Q === P || Q.tf === P.tf) return; Q.tf = CH.tfs[Q.i] = P.tf; Q.manTf = P.tf;
-    const sel = Q.pane.querySelector(".chtf"); if (sel) sel.value = P.tf; chLoad(Q); });
+    const sel = Q.pane.querySelector(".chtf"); if (sel) sel.value = P.tf; if (chVis().includes(Q)) chLoad(Q); else Q.sym = null; });
 }
-function ovcTgSync() { const o = OVC.st.x || {}; [["ovcLink", !!o.link]].forEach(([id, on]) => { const b = $(id); if (b) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); } }); }
-function ovcMarkAct() { CHP.forEach(P => P.pane.classList.toggle("act", OVC.on === "x" && P.i === OVC.act)); }
+const ovcTwo = () => !!(OVC.st.x || {}).two;       // the forex overview: one chart (the one you last clicked) unless you pick 2
+function ovcCount(two) {
+  (OVC.st.x = OVC.st.x || {}).two = two; chSaveJSON("finder-ovch", OVC.st); ovcTgSync();
+  if (OVC.on === "x") { CH.max = two ? null : OVC.act; ovcMarkAct(); chApplyLayout(); }
+}
+function ovcTgSync() { const o = OVC.st.x || {}, two = ovcTwo();
+  document.querySelectorAll("#ovcN button").forEach(b => { const on = (b.dataset.n === "2") === two; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  if ($("ovcLink")) $("ovcLink").hidden = !two;
+  if ($("ovcTitle")) { $("ovcTitle").textContent = two ? "Main charts" : "Main chart"; $("ovcHint").textContent = two ? "click a chart to draw on it or change its symbol" : "draw on it or change its symbol"; }
+  [["ovcLink", !!o.link]].forEach(([id, on]) => { const b = $(id); if (b) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); } }); }
+function ovcMarkAct() { CHP.forEach(P => P.pane.classList.toggle("act", OVC.on === "x" && ovcTwo() && P.i === OVC.act)); }
 function ovcActivate(i) {
   OVC.act = i; CH.sym = CHP[i].psym; chSel = null; chDraft = null; chMeasure = null; chUndo = []; chRedo = [];
   ovcMarkAct(); chHeader(); chSelBar(); chDirty = true; ovcRemember();
@@ -9716,7 +9734,7 @@ async function ovcHost(mode) {
   const host = $(mode === "c" ? "ovChartC" : "ovChartX"); if (!host || CHDLG.on || page !== OVC_PAGE[mode]) return;
   const syms = ovcSyms(mode);
   if (OVC.on === mode && host.contains($("chPage"))) {          // already here: follow a default that changed (cTrader came online) and wake it up
-    if (mode === "x") { syms.forEach((sym, i) => { const P = CHP[i]; if (sym && P.psym !== sym) { P.psym = sym; if (i === OVC.act) CH.sym = sym; chLoad(P); } }); ovcSessApply(true); }
+    if (mode === "x") { syms.forEach((sym, i) => { const P = CHP[i]; if (sym && P.psym !== sym) { P.psym = sym; if (i === OVC.act) CH.sym = sym; if (chVis().includes(P)) chLoad(P); } }); ovcSessApply(true); }
     if (!chOn) { chOn = true; if (typeof liveSync === "function") liveSync(); }
     requestAnimationFrame(() => { chResizeAll(); chDirty = true; }); return;
   }
@@ -9735,7 +9753,7 @@ async function ovcHost(mode) {
   syms.forEach((sym, i) => { const P = CHP[i]; P.psym = mode === "x" ? sym : null; P.sym = null;
     P.tf = P.manTf = CH.tfs[i] = CH_TFS.includes(tfs[i]) ? tfs[i] : mode === "x" ? "15m" : "1h"; P.sessKey = null; const sel = P.pane.querySelector(".chtf"); if (sel) sel.value = P.tf; });
   ovcSessApply(false);
-  OVC.act = mode === "x" ? Math.min(1, +(OVC.st.x && OVC.st.x.act) || 0) : 0; CH.sym = syms[OVC.act];
+  OVC.act = mode === "x" ? Math.min(1, +((OVC.st.x || {}).act ?? 1) || 0) : 0; if (mode === "x" && !ovcTwo()) CH.max = OVC.act; CH.sym = syms[OVC.act];
   chSel = null; chDraft = null; chMeasure = null; chUndo = []; chRedo = []; chSetTool("cursor");
   ovcMarkAct(); chOn = true; chIndicators(); chApplyLayout(); chHeader(); chSelBar();
   if (!OVC.ro && window.ResizeObserver) OVC.ro = new ResizeObserver(() => { if (OVC.on) { chResizeAll(); chDirty = true; } });
@@ -9830,6 +9848,7 @@ async function chStudyGo() {
 }
 if ($("ovcLink")) $("ovcLink").onclick = () => { const o = OVC.st.x = OVC.st.x || {}; o.link = !o.link; chSaveJSON("finder-ovch", OVC.st); ovcTgSync();
   if (OVC.on === "x") { CHP.forEach(P => P.sessKey = null); ovcSessApply(true); if (o.link) ovcTfPicked(CHP[OVC.act]); } };
+document.querySelectorAll("#ovcN button").forEach(b => b.onclick = () => ovcCount(b.dataset.n === "2"));
 ovcTgSync();
 // Esc inside the dialog first cancels a drawing, a tool, a selection or an open menu; only a plain Esc closes the dialog
 document.addEventListener("keydown", e => { if (e.key !== "Escape") return;
@@ -10578,7 +10597,9 @@ function chDrawSettings(d) {
       if (f.includes("lbl")) h += `<div class="chsr sty"><input type="checkbox" data-b="lbl" ${s.lbl ? "checked" : ""}><label>Price labels on the scale</label><span class="ctl"></span></div>`;
       if (f.includes("stats")) h += `<div class="chsr sty"><input type="checkbox" data-b="stats" ${s.stats ? "checked" : ""}><label>Stats (change, bars, angle)</label><span class="ctl"></span></div>`;
       if (f.includes("rev")) h += `<div class="chsr sty"><input type="checkbox" data-b="rev" ${s.rev ? "checked" : ""}><label>Reverse</label><span class="ctl"></span></div>`;
-      if (f.includes("fiblbl")) h += `<div class="chsr sty"><input type="checkbox" data-b="lbl" ${s.lbl ? "checked" : ""}><label>Levels text</label><span class="ctl"></span></div><div class="chsr sty"><input type="checkbox" data-b="prices" ${s.prices ? "checked" : ""}><label>Prices</label><span class="ctl"></span></div>`;
+      if (f.includes("fiblbl")) h += `<div class="chsr sty"><input type="checkbox" data-b="lbl" ${s.lbl ? "checked" : ""}><label>Levels text</label><span class="ctl"></span></div><div class="chsr sty"><input type="checkbox" data-b="prices" ${s.prices ? "checked" : ""}><label>Prices</label><span class="ctl"></span></div>`
+        + row("Text position", [["lblH", "Text left, center or right", [["left", "Left"], ["center", "Center"], ["right", "Right"]], s.lblH || "left"], ["lblV", "Text above, on or below the line", [["top", "Above"], ["middle", "Middle"], ["bottom", "Below"]], s.lblV || "top"]]
+          .map(([k, l, o, cur]) => `<select data-k="${k}" aria-label="${l}">${o.map(([v, n]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${n}</option>`).join("")}</select>`).join(""));
       if (f.includes("dev")) h += row("Deviation", `<input type="number" step="0.1" min="0" data-n="dev" value="${s.dev ?? 2}">`);
       if (f.includes("pos")) h += row("Profit zone", chSwatch(s.pc, 1, 'data-col="pc"')) + row("Stop zone", chSwatch(s.lc, 1, 'data-col="lc"')) + row("Account size", `<span class="chamseg" role="group" aria-label="Account size">${[["sync", "Sync with account"], ["manual", "Manual"]].map(([k, l]) => `<button data-am="${k}" class="${(s.am === "manual" ? "manual" : "sync") === k ? "on" : ""}" aria-pressed="${(s.am === "manual" ? "manual" : "sync") === k}">${l}</button>`).join("")}</span>`)
         + (s.am === "manual" ? row("Amount", `<input type="number" min="0" step="any" data-n="acct" value="${s.acct || ""}" placeholder="e.g. 10000">`) : row("Balance", `<span class="chamv" id="chAmV">${chEsc(typeof trPosAcct === "function" ? trPosAcct(d) : "Open the Trade page to link an account")}</span>`)) + row("Lock reward : risk", chRRCtl(d)) + row("Risk %", `<input type="number" min="0" step="0.1" data-n="risk" value="${s.risk ?? ""}" placeholder="${typeof trCfg === "function" ? trCfg().risk : 1} (default)" title="Leave empty to use the Trade page risk %">`);
@@ -10604,7 +10625,7 @@ function chDrawSettings(d) {
     }
     B.innerHTML = h;
     B.querySelectorAll("[data-col]").forEach(el => el.onclick = () => { const k = el.dataset.col, ss = chDS(d); chColorPop(el, ss[k], k === "f" ? ss.fa : null, (c, a) => { set(k === "f" ? { f: c, fa: a, fon: true } : { [k]: c }); el.querySelector("i").style.background = chHexA(c, k === "f" ? a : 1); }); });
-    B.querySelectorAll("[data-k]").forEach(el => el.onchange = () => set({ [el.dataset.k]: el.dataset.k === "ext" ? el.value : +el.value }));
+    B.querySelectorAll("[data-k]").forEach(el => el.onchange = () => set({ [el.dataset.k]: ["ext", "lblH", "lblV"].includes(el.dataset.k) ? el.value : +el.value }));
     B.querySelectorAll("[data-b]").forEach(el => el.onchange = () => set({ [el.dataset.b]: el.checked }));
     B.querySelectorAll("[data-n]").forEach(el => el.oninput = () => { const v = parseFloat(el.value); if (isFinite(v)) set({ [el.dataset.n]: v }); });
     B.querySelectorAll("[data-am]").forEach(el => el.onclick = () => { set({ am: el.dataset.am }); render(); });
@@ -15417,7 +15438,8 @@ setTimeout(gdStart, 2000); GD.revT = setInterval(gdMinute, 60e3);
    TB.list = the open tabs in order (Home is the implicit id "home", never in the list). A chart tab keeps its own market, timeframes, layout and view;
    indicators, chart style and drawings stay shared (drawings per market). Saved per device in finder-tabs; Sync carries the list (SYNC_PARTS.tabs). */
 const TB_KEY = "finder-tabs", TB_MAX_CHARTS = 12, HOME_PAGES = ["overview", "macroov", "macrostr", "tday", "calendar", "fund", "journal"].filter(p => PAGE_INFO[p]);
-const TB_DEF = { tfs: ["4h", "1h", "15m", "5m"], layout: "4g" };
+const TB_DEF = { tfs: ["15m", "1h", "4h", "5m"], layout: "1" };
+const tbOne = ch => ({ ...ch, layout: "1", tfs: !ch.tfs || ch.layout === "1" ? ch.tfs : [...new Set(["15m", ...ch.tfs, ...TB_DEF.tfs])].slice(0, 4) });   // a new chart tab opens with one chart: the same timeframe as a single chart, else 15m
 const TB = { list: [], active: "home", home: HOME0, last: null, touched: false, mem: new Map(), memTry: new Map(), scroll: new Map() };
 let tbN = 0;
 const tbId = () => Date.now().toString(36) + (tbN++);
@@ -15478,11 +15500,11 @@ function tbOpenPage(pg) {                              // a page opens once: ope
   if (!t) { t = { id: tbId(), kind: "page", page: pg }; TB.list.push(t); tbSave(); }
   return t;
 }
-function tbOpenChart(sym, o = {}) {                    // reuse: a tab already on that market; else a new one like the chart tab you used last
+function tbOpenChart(sym, o = {}) {                    // reuse: a tab already on that market; else a new one: one chart, on the timeframe you used last (tbOne)
   if (!sym) return null;
   if (o.reuse) { const t = tbCharts().find(t => t.ch.sym === sym); if (t) return t; }
   if (tbCharts().length >= TB_MAX_CHARTS) { toast("You have 12 chart tabs open: close one first."); return null; }
-  const L = tbFind(TB.last), t = tbChartTab(L && L.kind === "chart" ? L.ch : CH, sym, o.exact);
+  const L = tbFind(TB.last), t = tbChartTab(tbOne(L && L.kind === "chart" ? L.ch : CH), sym, o.exact);
   TB.list.push(t); tbSave(); return t;
 }
 function tbNextAfterClose(id) {                        // the tab to its right, else the one to its left, else Home
@@ -15526,7 +15548,7 @@ function tbSyncApply(v, show) {                        // the pulled list replac
     if (!x || typeof x !== "object") return;
     if (x.kind === "page") list.push(TB.list.find(t => t.kind === "page" && t.page === x.page) || { id: tbId(), kind: "page", page: x.page });
     else if (x.kind === "chart" && typeof x.sym === "string" && x.sym) { const i = pool.findIndex(t => t.ch.sym === x.sym);
-      if (i >= 0) { const t = pool.splice(i, 1)[0]; t.ch.symExact = !!x.symExact; list.push(t); } else list.push(tbChartTab(base, x.sym, x.symExact)); }
+      if (i >= 0) { const t = pool.splice(i, 1)[0]; t.ch.symExact = !!x.symExact; list.push(t); } else list.push(tbChartTab(tbOne(base), x.sym, x.symExact)); }
   });
   const was = TB.active;
   tbApply({ list, active: was, home: v.home, last: TB.last });

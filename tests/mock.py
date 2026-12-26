@@ -136,7 +136,9 @@ async def route_all(route):
     elif "alternative.me" in url: body = fng(url)
     else: return await route.abort()
     await route.fulfill(status=200, content_type="application/json", body=json.dumps(body), headers={"access-control-allow-origin": "*"})
-async def setup(ctx, start="overview", crypto=True):
+async def setup(ctx, start="overview", crypto=True, grid=True):
+    # The app starts with one 15m chart; the older suites were written for four (grid=False: as a new device starts)
+    if grid: await ctx.add_init_script("try { if (/^http/.test(location.protocol) && innerWidth > 760 && localStorage.getItem('finder-charts') === null) localStorage.setItem('finder-charts', JSON.stringify({ layout: '4g', tfs: ['4h', '1h', '15m', '5m'] })); } catch (e) {}")
     # Crypto is hidden in the app unless switched on; the suites written for the coin pages run with it on (crypto=False: as Jas sees it)
     await ctx.add_init_script("try { if (/^http/.test(location.protocol) && localStorage.getItem('finder-crypto') === null) localStorage.setItem('finder-crypto', '%s'); } catch (e) {}" % ("on" if crypto else "off"))
     for pat in ["**/*binance*/**", "**/api.coingecko.com/**", "**/api.alternative.me/**"]: await ctx.route(pat, route_all)

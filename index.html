@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.26.1401">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.26.2250">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -3571,6 +3571,7 @@ function jnStreak(daysDone, todayKey, isClosedDay = () => false) {   // days in 
   }
   return n;
 }
+function jnClosedDay(k) { try { return holEntries(k, k).some(h => (h.mk === "US" || h.mk === "UK") && !h.half); } catch (e) { return false; } }   // a US or UK market holiday
 /* ---- reading the habits (journal): pure, so the pages and tests share them ---- */
 const JN_RULES_DEF = { pairRisk: 2, maxOpen: 2, sessions: ["Asia", "London"], sitOut: true };   // your rules until you change them
 const JN_DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -3626,7 +3627,7 @@ function jnHabits(trades, days, rules = JN_RULES_DEF, cancelled = [], now = Date
     return { costR: v.costR, cost: v.cost, line: `${jnSg(jnSum(g.filter(jnRok), t => t.R))}R on these · You cancelled ${many(c, "time")}` }; });
   const noted = t => !!(t.why || t.next || t.notes || (t.mistakes || []).length || (t.moods || []).length || t.stars);
   const done = {}; Object.entries(D).forEach(([k, d]) => { if (d && d.afterAt) done[k] = true; });
-  row("journal", "Journaling", T, g => ({ costR: 0, cost: 0, line: `Notes on ${Math.round(100 * g.filter(noted).length / g.length)}% of trades · review streak ${many(jnStreak(done, tdKey(now)), "day")}` }));
+  row("journal", "Journaling", T, g => ({ costR: 0, cost: 0, line: `Notes on ${Math.round(100 * g.filter(noted).length / g.length)}% of trades · review streak ${many(jnStreak(done, tdKey(now), jnClosedDay), "day")}` }));
   const rank = h => h.k === "journal" ? 2 : h.costR != null ? 0 : 1;
   return out.sort((a, b) => rank(a) - rank(b) || (a.costR || 0) - (b.costR || 0));
 }
@@ -5896,7 +5897,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.26.1401";
+const APP_VERSION = "2026.12.26.2250";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -17268,7 +17269,6 @@ function renderJnTrade(id, el = $("jnPage")) {
 JN_SUB.trade = el => renderJnTrade(JNV.view, el);
 /* ---- the daily journal (#journal/day): Before you trade, After you trade, reminders, what your notes say ---- */
 const JN_FEEL = ["Rested", "Tired", "Calm", "Stressed", "Rushed", "Bored"], JN_STUCK = ["Yes", "Mostly", "No"], JN_DID = ["Yes", "Partly", "No"], JN_REM_K = "finder-jn-rem";
-function jnClosedDay(k) { try { return holEntries(k, k).some(h => (h.mk === "US" || h.mk === "UK") && !h.half); } catch (e) { return false; } }   // a US or UK market holiday
 function jnDayStreak(now = Date.now()) { const d = {}; Object.entries(JN.days).forEach(([k, v]) => { if (v && v.afterAt) d[k] = true; }); return jnStreak(d, tdKey(now), jnClosedDay); }
 const jnDayName = k => { const d = new Date(+k * 864e5); return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()]} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]} ${d.getUTCDate()}`; };
 const jnPrevDay = k => { let j = +k - 1; while (jnWeekend(j)) j--; return j; }, jnNextDay = k => { let j = +k + 1; while (jnWeekend(j)) j++; return j; };

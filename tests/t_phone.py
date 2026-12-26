@@ -1060,10 +1060,9 @@ async def part9(pg, q):
     await asyncio.sleep(0.3)
     check("DR_WORDS: 'Move target to <price>? Profit at target <money>' and 'Move order to <price>?', and Cancel sends nothing",
           r[0].startswith("Move target to ") and r[0].endswith(f"? Profit at target {r[1]}") and r[2] == "Move order to 4,335.26?" and r[3] == 0 and not await q("() => !!TW.drag"), r)
-    # DR_GONE: the position closes while the check shows: Move sends nothing
+    # DR_GONE: the position closes while the check shows: Move sends nothing (closed and tapped in one step: the app's own once-a-second check closes the question otherwise)
     d = await q("() => (" + DR_DRAG + ")(40)"); await asyncio.sleep(0.3)
-    r1 = await q("() => { window.__p77 = CTT.positions.find(p => p.positionId === 77); CTT.positions = CTT.positions.filter(p => p !== window.__p77); return !!document.querySelector('#phConf:not([hidden])'); }")
-    if r1: await pg.tap('#phConf [data-pc="ok"]'); await asyncio.sleep(0.5)
+    r1 = await q("() => { window.__p77 = CTT.positions.find(p => p.positionId === 77); CTT.positions = CTT.positions.filter(p => p !== window.__p77); const c = document.querySelector('#phConf:not([hidden]) [data-pc=\"ok\"]'); if (c) c.click(); return !!c; }"); await asyncio.sleep(0.5)
     r = await q("() => { const n = window.__calls.length, dr = !!TW.drag; CTT.positions = [window.__p77, ...CTT.positions]; return [n, dr, document.getElementById('toast').textContent]; }")
     check("DR_GONE: the position closed while it asked: Move sends nothing and says 'Not changed: the trade has closed.'", d and r1 and r == [0, False, "Not changed: the trade has closed."], [d, r1, r])
     # DR_ACCT: the account changes between the drop and Move: no 2110, and it says so (Move tapped through the panel, as the phTrPaint check isn't running on the chart)
@@ -1135,15 +1134,16 @@ async def part10(pg, q):
     await q("() => { window.__n10 = { tw: 0, ref: 0, paint: 0 }; }"); await asyncio.sleep(6)
     r = await q("() => [Object.assign({}, window.__n10), chOn, page, !!PH.chart]")
     check("PH_CHART_IDLE: on the chart it paints and rebuilds the trade watch; after ⌄, 6 s on the Watchlist: no twRender, no cttRefresh, no chart paint", r0["tw"] > 0 and r0["paint"] > 0 and r[0] == {"tw": 0, "ref": 0, "paint": 0} and r[1] is False and r[3] is False, [r0, r])
+    # (the last one may be the candle still forming, and the mock's data stops at the hour the test began: only closed ones must be back)
     # while it slept, 5 candles closed: the pane misses its last 5 (as if they had closed unseen)
-    gap = await q("""() => { const P = chVis()[0], n = P.t.length; window.__keep10 = P.t.slice(-6); window.__n0_10 = n;
+    gap = await q("""() => { const P = chVis()[0], n = P.t.length; window.__keep10 = P.t.slice(-6, -1); window.__n0_10 = n;
       ['t', 'o', 'h', 'l', 'c', 'v'].forEach(k => { if (Array.isArray(P[k]) && P[k].length === n) P[k].length = n - 5; }); chSetData(P); return [n, P.t.length, chOn]; }""")
     await q("() => { window.__n10 = { tw: 0, ref: 0, paint: 0 }; phChartOpen(); }"); await asyncio.sleep(0.6)
     ra = await q("() => [Object.assign({}, window.__n10), chOn]")
     await asyncio.sleep(5.5)
     r = await q("() => Object.assign({}, window.__n10)")
     rg = await q("() => { const P = chVis()[0]; return [P.t.length, window.__n0_10, window.__keep10.every(t => P.t.includes(t))]; }")
-    check("PH_CHART_WAKE: candles that closed while the chart slept are back after it reopens (reloaded or topped up, no gap)", gap[2] is False and rg[0] >= rg[1] and rg[2] is True, [gap, rg])
+    check("PH_CHART_WAKE: candles that closed while the chart slept are back after it reopens (reloaded or topped up, no gap)", gap[2] is False and rg[0] >= rg[1] - 1 and rg[2] is True, [gap, rg])
     await q("() => { const s = window.__sp10; window.twRender = s.tw; window.cttRefresh = s.rf; window.chPaint = s.cp; }")
     check("PH_CHART_IDLE: reopened, the chart paints at once and the trade watch and refresh run again", ra[0]["paint"] > 0 and ra[1] is True and r["tw"] > 0 and r["ref"] > 0, [ra, r])
     # F3 DR_THROW: a throw inside the check leaves no stuck drag; the next press on a line works

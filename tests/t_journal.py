@@ -424,7 +424,8 @@ async def part7(b):
     ex = [t for t in G if t.get("mfeR", 0) >= 2 and t["R"] is not None and t["R"] < 1]
     keep = round(100 * sum(t["kept"] for t in G if "kept" in t) / 10)
     check("EXIT: the share of the best move kept, and the R given back against a 1R floor", abs(hb["exit"]["costR"] - sum(t["R"] - 1 for t in ex)) < 1e-9 and hb["exit"]["line"] == "You keep %d%% of the best move on average" % keep, hb["exit"])
-    check("JOURNAL: notes and the review streak", hb["journal"]["line"] == "Notes on %d%% of trades · review streak %d days" % (round(100 * sum(1 for t in G if t.get("mistakes")) / len(G)), sum(1 for j in range(15) if (_date(2027, 1, 4).weekday() + j) % 7 < 5)) and H[-1]["k"] == "journal", hb["journal"])
+    # j 14 = Mon 18 Jan 2027, Martin Luther King Jr. Day: a market holiday is skipped, as on the streak chip
+    check("JOURNAL: notes and the review streak", hb["journal"]["line"] == "Notes on %d%% of trades · review streak %d days" % (round(100 * sum(1 for t in G if t.get("mistakes")) / len(G)), sum(1 for j in range(15) if (_date(2027, 1, 4).weekday() + j) % 7 < 5 and j != 14)) and H[-1]["k"] == "journal", hb["journal"])
     cs = [h.get("costR") for h in H if h["k"] != "journal" and h.get("costR") is not None]
     check("SORT: the most costly habit first, journaling last", cs == sorted(cs) and len(cs) >= 4, [(h["k"], h.get("costR")) for h in H])
     sp = await run("return jnSplits(G, 'session', D);")
@@ -625,8 +626,13 @@ async def part10(b):
     t = await E("() => document.getElementById('jnPage').innerText")
     check("RENDER: the daily journal shows both boxes and yesterday's one thing", ok and "Before you trade" in t and "After you trade" in t and "YOUR ONE THING FROM YESTERDAY" in t.upper()
           and "Wait for the 15m close before entering" in t, t[:300])
-    r = await E("() => { const d = {}; Object.entries(JN.days).forEach(([k, v]) => { if (v && v.afterAt) d[k] = true; }); return [jnStreak(d, tdKey(Date.now())), document.getElementById('jnStreakChip').textContent]; }")
-    check("STREAK: the chip shows the review streak", r[0] >= 4 and r[1].startswith("%d day" % r[0]), r)
+    # the four seeded weekdays, less any US or UK market holiday among them (those are skipped, so the count depends on today's date)
+    r = await E("() => [Object.entries(JN.days).filter(([k, v]) => v && v.afterAt && !jnClosedDay(+k)).length, document.getElementById('jnStreakChip').textContent]")
+    check("STREAK: the chip shows the review streak", r[0] >= 2 and r[1].startswith("%d day" % r[0]), r)
+    r = await E("""() => { const k = s => tdKey(Date.parse(s + 'T12:00+08:00')), now = Date.parse('2026-12-28T12:00+08:00'), keep = JN.days;      // Mon 21 – Thu 24 Dec reviewed, Christmas Friday not, now Monday
+      const days = Object.fromEntries(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'].map(s => [k(s), { afterAt: 1 }])), G = [1, 2, 3, 4, 5].map(i => ({ id: 't' + i, R: 1, net: 10, notes: 'x' }));
+      try { JN.days = days; return [jnDayStreak(now), jnHabits(G, days, undefined, [], now).find(h => h.k === 'journal').line]; } finally { JN.days = keep; } }""")
+    check("STREAK_HOLIDAY: Christmas doesn't break it, on the chip and in What's costing you alike", r[0] == 4 and "review streak 4 days" in r[1], r)
     r = await E("""() => { const g = id => (document.querySelector('[data-jnafter=\"' + id + '\"] .jnval') || {}).textContent || '';
       return [g('trades'), g('result')]; }""")
     check("AFTER_NUMBERS: today's TRADES and RESULT from your trades", r[0].startswith("2") and r[1].startswith("+0.5R"), r)

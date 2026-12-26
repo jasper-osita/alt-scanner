@@ -1,4 +1,4 @@
-import asyncio, sys, time
+import asyncio, re, sys, time
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__))); from mock import *
 from playwright.async_api import async_playwright
 async def waitfor(pg, js, secs=400):
@@ -14,7 +14,9 @@ async def run(pw, mexc, phone):
     pg = await ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     await pg.route_web_socket("wss://fstream.binance.com/stream", lambda ws: None)
     await pg.route_web_socket("wss://contract.mexc.com/edge", mx_ws_handler)
-    await pg.goto("http://localhost:8765/"); await pg.evaluate("() => localStorage.clear()"); await pg.reload(); await ready(pg)
+    # forex, metals and indices come only from the broker
+    await pg.route_web_socket(re.compile(r"wss://(live|demo)\.ctraderapi\.com:5036.*"), ct_handler({"secret": "sec", "token": "tok", "live": True}))
+    await pg.goto("http://localhost:8765/"); await pg.evaluate("() => { localStorage.clear(); localStorage.setItem('finder-ctrader', JSON.stringify({ clientId: 'cid', clientSecret: 'sec', accessToken: 'tok' })); }"); await pg.reload(); await ready(pg)
     q = lambda js: pg.evaluate(js); tag = ("mexc" if mexc else "bn") + ("_phone" if phone else "")
     if mexc: await q("() => { document.getElementById('exF').value = 'mexc'; }")
     print(f"== {tag} nav:", await q("() => [...document.querySelectorAll('#navList .ngrp, #navList .nav')].map(e => e.innerText.trim()).join(' | ')"))

@@ -34,7 +34,8 @@ Never compare session times with plain PHT: use the session clock in core (`sess
 - Charts: `CHP` panes, `chLoad`, `chSetData`, `chLoadOlder` (history on scroll, max 5000), `chPaint`, `chIndPaint`, `IND` registry,
   `chIndBuild/Layout/Sync`, dialog mode `CHDLG`/`chDlgStart`, settings `CS_DEF`/`chCS()`.
   Comparison indicators `cmp` (another market over the chart on its own scale, `ownScale`) and `ratio` (pane): `chCmpSym` (typed name → symbol), `chCmpData` (cache `CHCMP`), `chCmpLine`.
-  Overview main charts borrow the same engine: `OVC`, `ovcHost`/`ovcPark` (Bitcoin on Overview; dollar + Nasdaq 100 side by side on the
+  Fib level text position `lblH`/`lblV` (`chFibLine`). One chart by default: new chart tabs (`tbOne`) and the forex overview (`ovcTwo`/`ovcCount`, switch `#ovcN`; one = `CH.max` on the last clicked pane).
+  Overview main charts borrow the same engine: `OVC`, `ovcHost`/`ovcPark` (Bitcoin on Overview; Nasdaq 100, or dollar + Nasdaq 100 side by side, on the
   forex overview, each pane its own symbol via `P.psym`/`chPS(P)`; the Charts page's own state is restored on park).
   Forex overview charts start on 15m and keep your own pick (`ovcSessApply`; `ovcMigrate` moved the old 1m/5m session picks to 15m once); same timeframe `ovcTfPicked`.
 - Day range used (core, also in Node): `adrOf` (14-day average high−low), `dayRange` (closed candles since the current daily candle opened) and `dayUsed` (+ live price);

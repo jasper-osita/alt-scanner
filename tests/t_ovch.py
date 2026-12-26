@@ -61,7 +61,17 @@ async def main():
         # --- forex overview: dollar (EUR/USD here: the mock broker lists no dollar index) and Nasdaq 100 side by side
         await q("() => { document.getElementById('exF').value = 'mexc'; goPage('macroov'); macroScan(true); }")
         print("macro loaded:", await wait("() => !MACRO.running && MACRO.rows.some(r => r.ct)", 200))
-        print("macro hosted:", await wait("() => OVC.on === 'x' && CHP[0].t.length > 50 && CHP[1].t.length > 50", 60))
+        # one chart to start with (Nasdaq 100); "2 charts" puts the dollar beside it, and the pick is remembered
+        one = await wait("() => OVC.on === 'x' && chVis().length === 1 && chVis()[0].t.length > 50", 60), await q("() => [chName(CH.sym), chVis().length, document.getElementById('ovcLink').hidden]")
+        print("macro hosted, one chart:", one)
+        if one != (True, ["Nasdaq 100", 1, True]): errs.append("the forex overview doesn't start with one Nasdaq chart")
+        await (await pg.query_selector(".xchsec:not(.cchsec)")).screenshot(path=f"{OUT}/ovch_one.png")
+        await pg.click('#ovcN [data-n="2"]')
+        two = await wait("() => chVis().length === 2 && CHP[0].t.length > 50 && CHP[1].t.length > 50", 60), await q("() => lsGet('finder-ovch').x.two"); print("two charts:", two)
+        if two != (True, True): errs.append("2 charts didn't show both")
+        await pg.click('#ovcN [data-n="1"]'); await asyncio.sleep(0.3)
+        if await q("() => chVis().map(P => P.i).join()") != "1": errs.append("back to 1 chart didn't keep the active one")
+        await pg.click('#ovcN [data-n="2"]'); await q("() => ovcActivate(0)")
         await asyncio.sleep(1)
         print("macro:", await q(state))
         df = await q("() => [CHP[0].tf, CHP[1].tf, !!document.getElementById('ovcAuto'), typeof ovcSessTf]"); print("15m all day:", df)

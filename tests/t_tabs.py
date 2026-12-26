@@ -46,6 +46,7 @@ async def part2(pg, q):
     await pg.set_viewport_size({"width": 390, "height": 844}); await asyncio.sleep(0.3)
     check("phone: the phone bar, no tab row", await q("() => getComputedStyle(document.getElementById('phBar')).display !== 'none' && getComputedStyle(document.getElementById('mTab')).display === 'none' && getComputedStyle(document.getElementById('tabRow')).display === 'none'"))   # the phone shell replaced #mTab
     await pg.set_viewport_size({"width": 1440, "height": 900})
+    await pg.wait_for_function("() => !document.body.classList.contains('phone')", timeout=10000)      # leaving phone mode reopens the desktop's tab: opening Home before that would be undone
 
 async def part3(pg, q):
     print("3) the Home tab")

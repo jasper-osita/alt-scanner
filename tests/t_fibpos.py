@@ -31,6 +31,7 @@ async def main():
                 if got[:2] != [hz, v] or (v == "middle" and hz == "center" and got[2] != 2): errs.append(f"{hz} {v} drew {got}")
                 if (hz, v) in [("center", "middle"), ("right", "bottom")]: await pg.screenshot(path=f"{OUT}/fibpos_{hz}.png")
         # a line too short for the text keeps its line and puts the text above
+        await pg.check('#chDSB [data-b="prices"]')             # the longer text
         await pg.select_option('#chDSB [data-k="lblV"]', "middle"); await q("() => { const P = chVis()[0], n = P.t.length; P.chart.timeScale().setVisibleLogicalRange({ from: n - 700, to: n + 5 }); }"); await asyncio.sleep(0.6)
         got = await q(m); print("short line →", got[1:])
         if got[1:] != ["top", 1]: errs.append(f"a short line drew {got}")

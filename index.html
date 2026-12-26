@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.26.1239">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.26.1401">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -869,6 +869,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .chmenu .mst{display:grid;color:var(--mute);opacity:0}.chmenu button:hover .mst,.chmenu .mst.on{opacity:1}.chmenu .mst.on{color:var(--amber)}.chmenu .mst:hover{color:var(--amber)}
 .chmhd{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding:8px 8px 4px}.chmsep{height:1px;background:var(--line);margin:5px 4px}
 .chmenu.chfly{min-width:250px}
+.chmenu.chlsm .mi{width:60px;color:var(--text)}.chlsi{display:block}
+.chlsb{display:inline-flex;align-items:center;gap:8px;background:var(--pill);border:1px solid var(--pill-b);border-radius:6px;color:var(--text);padding:0 9px;height:31px;cursor:pointer}.chlsb:hover{background:var(--hover)}.chlsb span{color:var(--mute);font-size:11px}
 .chlw{display:block;width:20px;background:currentColor;border-radius:1px}
 .chemogrid{display:grid;grid-template-columns:repeat(5,36px);gap:4px;padding:4px}.chemogrid button{width:36px;height:36px;font-size:20px;display:grid;place-items:center;padding:0;border-radius:6px;background:transparent;border:1px solid transparent;cursor:pointer}
 .chemogrid button:hover{background:var(--hover)}.chemogrid button.on{border-color:var(--accent)}.chemogrid.big{grid-template-columns:repeat(10,36px);margin-bottom:8px}
@@ -5894,7 +5896,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.26.1239";
+const APP_VERSION = "2026.12.26.1401";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -7736,6 +7738,7 @@ function ctRenameSaved() {                             // saved broker markets t
   if (Array.isArray(CH.cmp)) CH.cmp.forEach(x => { const t = x && M(x.sym); if (t) { x.sym = t; c = true; } });
   if (typeof TB !== "undefined") { let tc = false; TB.list.forEach(tab => { const t = tab.kind === "chart" && tab.ch && M(tab.ch.sym); if (t) { tab.ch.sym = t; tab.ch.symExact = false; tc = true; } }); if (tc) tbSave(); }
   if (c) chSave();
+  if (n) hsReset();
   if (w && chOn) chWLRender(); if (a) chaListRender();
   return { moved: n, missing: [...miss] };
 }
@@ -8054,7 +8057,7 @@ function ovcMigrate(st) {                            // once: the old session sw
   delete x.auto; x.m15 = 1; return st;
 }
 const OVC = { on: null, prev: null, home: null, act: 0, ro: null, resume: null, st: ovcMigrate(chLoadJSON("finder-ovch", {})) };   // the overview pages borrowing this chart (see ovcHost)
-const chSave = () => { chSaveJSON(CH_KEY, OVC.on ? { ...CH, ...OVC.prev } : CH); if (typeof tbSyncActiveChart === "function") tbSyncActiveChart(); }, chSaveDraw = () => chSaveJSON(CHD_KEY, CHD), chSaveWL = () => chSaveJSON(CHW_KEY, CHW);
+const chSave = () => { chSaveJSON(CH_KEY, OVC.on ? { ...CH, ...OVC.prev } : CH); if (typeof tbSyncActiveChart === "function") tbSyncActiveChart(); hsTouch(); }, chSaveDraw = () => { chSaveJSON(CHD_KEY, CHD); hsTouch(); }, chSaveWL = () => { chSaveJSON(CHW_KEY, CHW); hsTouch(); };
 /* ---- cTrader only: saved charts on old exchange markets (Binance/MEXC TradFi) move to the broker's symbols once it's connected ---- */
 const CTO_KEY = "finder-ct-only", CTO_WL = ["Gold", "Silver", "WTI Crude Oil", "Nasdaq 100", "S&P 500"];
 function ctOnlyGate(sym) {                           // why an old exchange symbol can't load (null = not an old one)
@@ -8091,6 +8094,7 @@ function ctOnlyMigrate(src = "local") {              // → { moved, missing: [n
   chSaveJSON(CTO_KEY, { ...st, done: true, missing });
   if (n > 0 || fresh.length) ncAdd({ kind: "System", title: `Moved to your broker: ${n}${missing.length ? ` · no match: ${missing.join(", ")}` : ""}`,
     detail: "Saved charts, drawings, alerts and tabs on exchange copies of gold, oil and the indices now use your broker's prices." + (missing.length ? " The ones with no match aren't on your broker." : "") });
+  if (n) hsReset();
   if (wlCh && chOn) chWLRender(); if (aCh) chaListRender();
   return { moved: n, missing };
 }
@@ -8098,7 +8102,7 @@ const CHP = [];                                              // the four panes
 let CHM = null;                                              // a trade marked on the chart (clicked in the trade watch): { list: [trade], i: 0 }
 const chPS = P => P.psym || CH.sym;                          // the symbol a pane shows: its own on the forex overview, else the chart's
 let chBuilt = false, chOn = false, chTool = "cursor", chSel = null, chDraft = null, chDrag = null, chMeasure = null, chHidden = false, chLocked = false;
-let chUndo = [], chSyncing = false, chDirty = true, chClearArm = 0, chWLAdd = false, chWLQ = "";
+let chSyncing = false, chDirty = true, chClearArm = 0, chWLAdd = false, chWLQ = "";
 const CHQ = {};                                              // quotes fetched for watchlist symbols the scan doesn't cover
 const CH_COLORS = ["#2962ff", "#e8b04a", "#22ab94", "#f23645", "#9c27b0", "#00bcd4", "#ff9800", "#e0e3eb"];
 const CH_SESS = [["Asia", 8, 12, "242,54,69"], ["London", 12, 18, "154,156,161"], ["Pre-NY", 19.5, 21.5, "247,166,0"], ["NY AM", 21.5, 24, "41,98,255"]];
@@ -8277,7 +8281,7 @@ function chChartSettings(tab) {
       <div class="chsgh">Time scale</div>${chk("dow", "Day of week on labels")}${row("Date format", sel("dateFmt", CS_DATE))}${row("Time hours format", sel("h12", [["false", "24-hours"], ["true", "12-hours"]]))}`;
     else if (cur === "cv") h = `<div class="chsgh">Chart basic styles</div>${row("Background", sel("bgType", [["solid", "Solid"], ["gradient", "Gradient"]]) + sw("bg") + (s.bgType === "gradient" ? sw("bg2") : "") + (s.bg ? `<button class="btn sm" data-reset="bg">Theme</button>` : ""))}
       ${chk("vGrid", "Vertical grid lines", sw("vGridC"))}${chk("hGrid", "Horizontal grid lines", sw("hGridC"))}
-      ${row("Crosshair", sw("xhC") + sel("xhStyle", [[0, "Solid"], [1, "Dotted"], [2, "Dashed"], [3, "Long dashes"]]))}
+      ${row("Crosshair", sw("xhC") + chLsSel('data-sel="xhStyle"', S().xhStyle, [[0, "Solid"], [2, "Dashed"], [3, "Long dashes"], [1, "Dotted"]], v => [0, 2, 1, 3][v]))}
       ${row("Watermark", sel("wm", [["off", "Hidden"], ["sym", "Ticker"], ["symtf", "Ticker and timeframe"]]) + sw("wmC"))}
       <div class="chsgh">Scales</div>${row("Text", sw("textC") + sel("fontSize", [10, 11, 12, 13, 14].map(n => [n, n])))}${row("Lines", sw("scaleC"))}
       <div class="chsgh">Margins</div>${row("Top", num("mTop", 0, 40, "%"))}${row("Bottom", num("mBot", 0, 40, "%"))}${row("Right", num("rightBars", 0, 60, "bars"))}`;
@@ -8459,7 +8463,7 @@ function chIndSettings(I, back) {
     } else if (tab === "style") {
       const S = I.s = I.s || {}, row = (lbl, inner, on, key) => `<div class="chsr sty">${on != null ? `<input type="checkbox" ${on ? "checked" : ""} data-on="${key}" aria-label="Show ${chEsc(lbl)}">` : "<i></i>"}<label>${chEsc(lbl)}</label><span class="ctl">${inner}</span></div>`;
       const wsel = (k, w) => `<select data-w="${k}" aria-label="Line width">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === w ? "selected" : ""}>${n}px</option>`).join("")}</select>`;
-      const lsel = (k, ls) => `<select data-ls="${k}" aria-label="Line style">${[["Solid", 0], ["Dashed", 1], ["Dotted", 2]].map(([l, n]) => `<option value="${n}" ${n === ls ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+      const lsel = (k, ls) => chLsSel(`data-ls="${k}"`, ls, CH_LS_IND);
       let h = "";
       (D.plots || []).forEach(pl => { const s = st.plots[pl.k];
         if (pl.kind === "hist4") h += row(pl.l, s.cols.map((c, j) => chSwatch(c, 1, `data-pc4="${pl.k}:${j}"`)).join(""), s.on, "p:" + pl.k);
@@ -8803,7 +8807,18 @@ function chHexA(c, a = 1) {
   let h = c.replace("#", ""); if (h.length === 3) h = h.split("").map(x => x + x).join("");
   const n = parseInt(h.slice(0, 6), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
 }
-function chDash(g, ls, w = 1) { g.setLineDash(ls === 1 ? [6 * Math.max(1, w / 1.5), 4] : ls === 2 ? [1.5, 3 + w] : ls === 3 ? [12, 6] : []); }
+function chDash(g, ls, w = 1) { g.setLineDash(chDashOf(ls, w)); }
+function chDashOf(ls, w = 1) { return ls === 1 ? [6 * Math.max(1, w / 1.5), 4] : ls === 2 ? [1.5, 3 + w] : ls === 3 ? [12, 6] : ls === 4 ? [8 * Math.max(1, w / 1.5), 3 + w, 1.5, 3 + w] : []; }
+/* the line style picker shows each style as a line: a hidden <select> keeps the value (its own onchange runs), the button opens the menu */
+const CH_LS = [[0, "Solid"], [1, "Dashed"], [3, "Long dashes"], [2, "Dotted"], [4, "Dash-dot"]], CH_LS_IND = CH_LS.filter(x => x[0] !== 4);      // the chart library's own lines (indicators, crosshair) can't do dash-dot
+const chLsIco = (ls, W = 56) => `<svg class="chlsi" width="${W}" height="10" viewBox="0 0 ${W} 10" aria-hidden="true"><line x1="1" y1="5" x2="${W - 1}" y2="5" stroke="currentColor" stroke-width="1.6" stroke-dasharray="${chDashOf(ls, 1.5).join(" ")}"/></svg>`;
+function chLsSel(attr, cur, opts = CH_LS, look = v => v) {       // look: the option's value → our style number
+  const on = opts.find(([v]) => +v === +cur) || opts[0];
+  return `<span class="chlsw"><select hidden ${attr}>${opts.map(([v, l]) => `<option value="${v}" data-look="${look(v)}" ${v === on[0] ? "selected" : ""}>${l}</option>`).join("")}</select><button type="button" class="chlsb" aria-haspopup="true" aria-label="Line style: ${on[1]}" title="${on[1]}">${chLsIco(look(on[0]), 44)}<span>▾</span></button></span>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".chlsb"); if (!b) return; const s = b.parentNode.querySelector("select");
+  chMenu(b, [...s.options].map(o => ({ k: o.value, l: o.textContent, on: o.selected, ico: chLsIco(+o.dataset.look) })), { cls: "chlsm", onPick: v => {
+    s.value = v; const o = s.selectedOptions[0]; b.querySelector("svg").outerHTML = chLsIco(+o.dataset.look, 44); b.title = o.textContent; b.setAttribute("aria-label", "Line style: " + o.textContent); s.dispatchEvent(new Event("change", { bubbles: true })); } }); });
 const chIndSig = I => JSON.stringify([I.p, I.s, I.hide]);
 function chIndActive(P) { return chIndHidden ? [] : (CH.ind || []).filter(I => IND[I.type] && indOn(I, P.tf)); }
 function chIndDrop(P, id) {
@@ -8979,7 +8994,8 @@ function chIndPaint(g, P, k) {
 /* Every drawing stores points as {t: ms, p: price} so it shows on every timeframe. d.s holds its style. */
 const CH_FIB_LV = [[0, "#787b86"], [0.236, "#f23645"], [0.382, "#ff9800"], [0.5, "#4caf50"], [0.618, "#089981"], [0.705, "#e8b04a"], [0.786, "#00bcd4"], [1, "#787b86"], [1.618, "#2962ff", false], [2.618, "#f23645", false], [3.618, "#9c27b0", false], [4.236, "#e91e63", false]]
   .map(([v, c, on]) => ({ v, c, on: on !== false }));
-const CH_EXT_LV = [[0, "#787b86"], [0.382, "#f23645"], [0.618, "#ff9800"], [1, "#4caf50"], [1.272, "#089981", false], [1.414, "#00bcd4", false], [1.618, "#2962ff"], [2, "#9c27b0", false], [2.618, "#e91e63"], [3.618, "#787b86", false]].map(([v, c, on]) => ({ v, c, on: on !== false }));
+const CH_FIBR_LV = CH_FIB_LV.map(L => ({ ...L, c: "#ffffff" }));          // retracement and extension: plain white lines (the channel keeps a colour per level)
+const CH_EXT_LV = [[0], [0.382], [0.618], [1], [1.272, false], [1.414, false], [1.618], [2, false], [2.618], [3.618, false]].map(([v, on]) => ({ v, c: "#ffffff", on: on !== false }));
 const CH_CIRC_LV = [0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618].map((v, i) => ({ v, c: ["#f23645", "#ff9800", "#4caf50", "#089981", "#00bcd4", "#787b86", "#2962ff"][i], on: true }));
 const CH_FAN_LV = [0.25, 0.382, 0.5, 0.618, 0.75].map((v, i) => ({ v, c: ["#f23645", "#ff9800", "#4caf50", "#089981", "#2962ff"][i], on: true }));
 const CH_GANN_LV = [0, 0.25, 0.382, 0.5, 0.618, 0.75, 1].map((v, i) => ({ v, c: ["#787b86", "#ff9800", "#4caf50", "#089981", "#2962ff", "#9c27b0", "#787b86"][i], on: true }));
@@ -9092,7 +9108,7 @@ function chFork(K, x, y, kind) {
   .forEach(([id, name, kind, ico]) => chDef(id, { g: "lines", name, n: 3, ico, sd: { fa: 0.08 }, f: "c w ls f", paint: (K, x, y) => chFork(K, x, y, kind) }));
 /* -- Fibonacci and Gann -- */
 function chFibLine(K, xl, xr, xa, y, Lv, str) {        // one level: its line from xl to xr, the text left (at xa), center or right, above, on or below it
-  const s = K.s, R = Math.min(xr, K.W), h = s.lblH || "left", o = { c: Lv.c, w: s.w }; let v = s.lblV || "top";
+  const s = K.s, R = Math.min(xr, K.W), h = s.lblH || "right", o = { c: Lv.c, w: s.w }; let v = s.lblV || "middle";
   if (!s.lbl) return K.seg(xl, y, xr, y, o);
   if (v === "middle") { K.g.font = K.font(11); if (K.g.measureText(str).width + 20 > xr - xl) v = "top"; }     // no room on a short line: above it
   const x = h === "right" ? R - 3 : h === "center" ? (Math.max(xl, 0) + R) / 2 : xa + 3;
@@ -9102,13 +9118,13 @@ function chFibLine(K, xl, xr, xa, y, Lv, str) {        // one level: its line fr
   if (b.x + b.w + 4 < xr) K.seg(b.x + b.w + 4, y, xr, y, o);
 }
 function chLvs(K, def) { return (K.s.lv || def).filter(L => L.on); }
-chDef("fib", { g: "fib", name: "Fib retracement", key: "KeyF", sc: "⌥F", ico: "M3 4h15M3 8h15M3 11h15M3 15h15M3 18h15", sd: { c: "#787b86", w: 1, lv: null, fa: 0.1, ext: "", rev: false, lbl: true, prices: true }, f: "c w ls lv f ext rev fiblbl",
-  paint(K, x, y) { const P = K.P, s = K.s, [a, b] = K.d.pts, p1 = s.rev ? b.p : a.p, p2 = s.rev ? a.p : b.p, lv = v => p2 + (p1 - p2) * v, L = chLvs(K, CH_FIB_LV).slice().sort((u, v) => u.v - v.v);
+chDef("fib", { g: "fib", name: "Fib retracement", key: "KeyF", sc: "⌥F", ico: "M3 4h15M3 8h15M3 11h15M3 15h15M3 18h15", sd: { c: "#ffffff", w: 1, lv: null, fa: 0.1, ext: "", rev: false, lbl: true, prices: false, lblH: "right", lblV: "middle", fon: false }, f: "c w ls lv f ext rev fiblbl",
+  paint(K, x, y) { const P = K.P, s = K.s, [a, b] = K.d.pts, p1 = s.rev ? b.p : a.p, p2 = s.rev ? a.p : b.p, lv = v => p2 + (p1 - p2) * v, L = chLvs(K, CH_FIBR_LV).slice().sort((u, v) => u.v - v.v);
     const xa = Math.min(x[0], x[1]), xb0 = Math.max(x[0], x[1], xa + 40), xb = s.ext === "right" || s.ext === "both" ? K.W + 4e3 : xb0, xl = s.ext === "left" || s.ext === "both" ? -4e3 : xa;
     K.seg(x[0], y[0], x[1], y[1], { ls: 2, w: 1, c: chHexA(s.c, 0.6) });
     if (s.fon) for (let j = 1; j < L.length; j++) { const y0 = chY(P, lv(L[j - 1].v)), y1 = chY(P, lv(L[j].v)); if (y0 == null || y1 == null) continue; K.g.fillStyle = chHexA(L[j].c, s.fa); K.g.fillRect(xl, Math.min(y0, y1), xb - xl, Math.abs(y1 - y0)); }
     L.forEach(Lv => { const yy = chY(P, lv(Lv.v)); if (yy == null) return; chFibLine(K, xl, xb, xa, yy, Lv, `${Lv.v}${s.prices ? ` (${chPF(P, lv(Lv.v))})` : ""}`); }); } });
-chDef("fibext", { g: "fib", name: "Trend-based fib extension", n: 3, ico: "M3 17l5-12 5 8M13 4h6M13 8h6M13 12h6", sd: { c: "#787b86", w: 1, lv: null, fa: 0.08, lbl: true, prices: true }, f: "c w ls lv f fiblbl",
+chDef("fibext", { g: "fib", name: "Trend-based fib extension", n: 3, ico: "M3 17l5-12 5 8M13 4h6M13 8h6M13 12h6", sd: { c: "#ffffff", w: 1, lv: null, fa: 0.08, lbl: true, prices: false, lblH: "right", lblV: "middle", fon: false }, f: "c w ls lv f fiblbl",
   paint(K, x, y) { const P = K.P, s = K.s, pts = K.d.pts; K.path(x.map((xx, j) => [xx, y[j]]), { ls: 2, w: 1, c: chHexA(s.c, 0.6) }); if (pts.length < 3) return;
     const d = pts[1].p - pts[0].p, base = pts[2].p, xa = x[2], xb = Math.max(xa + 60, x[1] + (x[2] - x[0])), L = chLvs(K, CH_EXT_LV).slice().sort((u, v) => u.v - v.v);
     if (s.fon) for (let j = 1; j < L.length; j++) { const y0 = chY(P, base + d * L[j - 1].v), y1 = chY(P, base + d * L[j].v); if (y0 != null && y1 != null) { K.g.fillStyle = chHexA(L[j].c, s.fa); K.g.fillRect(xa, Math.min(y0, y1), xb - xa, Math.abs(y1 - y0)); } }
@@ -9523,13 +9539,13 @@ async function chPageShown(on) {
   { const eq = CH.symExact ? null : ctEquiv(CH.sym); if (eq) CH.sym = eq; }          // a source picked by hand stays
   chBuild(); chIndicators(); chApplyLayout(); chHeader(); chWLRender(); chQuotesFetch();
   if (typeof dkSync === "function") dkSync();
-  if (ctPrefer() && CT.state !== "ready" && !CT.connecting) ctConnect().then(() => { if (!chOn) return; const eq = CH.symExact ? null : ctEquiv(CH.sym); if (eq) chSetSym(eq); else chWLRender(); }).catch(() => {});
+  if (ctPrefer() && CT.state !== "ready" && !CT.connecting) ctConnect().then(() => { if (!chOn) return; const eq = CH.symExact ? null : ctEquiv(CH.sym); if (eq) hsQuiet(() => chSetSym(eq)); else chWLRender(); }).catch(() => {});
 }
 function chSetSym(sym, exact) {                            // exact: picked from a specific source in the picker, so don't swap in the broker's version
   if (!sym) return; if (!exact) sym = ctEquiv(sym) || sym;
   const why = chSourceOK(sym); if (why) { toast(why); return; }
   if (CHM && CHM.tw && CHM.list[0].sym !== sym) CHM = null;
-  CH.sym = sym; CH.symExact = !!exact; CH.recent = [sym, ...(CH.recent || []).filter(x => x !== sym)].slice(0, 12); chSave(); chSel = null; chDraft = null; chMeasure = null; chUndo = []; chRedo = [];
+  CH.sym = sym; CH.symExact = !!exact; CH.recent = [sym, ...(CH.recent || []).filter(x => x !== sym)].slice(0, 12); chSave(); chSel = null; chDraft = null; chMeasure = null;
   (OVC.on === "x" ? [CHP[OVC.act]] : chVis()).forEach(P => { if (OVC.on === "x") P.psym = sym; chLoad(P); }); chHeader(); chWLRender(); chSelBar(); if (typeof sitChip === "function") sitChip();
   if (typeof dkFollow === "function") dkFollow();      // a desk panel about the chart's market (Alerts, later the ticket) follows at once
   if (OVC.on) ovcRemember(sym);
@@ -9664,7 +9680,7 @@ async function chDlgStart(host, sym, tf) {
   sym = ctEquiv(sym) || sym; CH.sym = sym; CH.symExact = false; CH.max = 0;
   const P = CHP[0]; P.tf = CH.tfs[0] = CH_TFS.includes(CH.dlgTf) ? CH.dlgTf : tf; P.sym = null;
   const sel = P.pane.querySelector(".chtf"); if (sel) sel.value = P.tf;
-  chSel = null; chDraft = null; chMeasure = null; chUndo = []; chRedo = []; chSetTool("cursor");
+  chSel = null; chDraft = null; chMeasure = null; chSetTool("cursor");
   chOn = true; chIndicators(); chApplyLayout(); chHeader(); chSelBar();
   if (CHDLG.ro) CHDLG.ro.disconnect();
   if (window.ResizeObserver) { CHDLG.ro = new ResizeObserver(() => { if (CHDLG.on) { chResizeAll(); chDirty = true; } }); CHDLG.ro.observe(host); }
@@ -9676,7 +9692,7 @@ function chDlgEnd(nextSym) {
   const pv = CHDLG.prev, el = $("chPage"); CHDLG.on = false;
   if (CHDLG.ro) { CHDLG.ro.disconnect(); CHDLG.ro = null; }
   chModalClose(); chMenuClose(); chColorClose(); chPickClose();
-  chSel = null; chDraft = null; chMeasure = null; chUndo = []; chRedo = []; chSetTool("cursor"); chSelBar();
+  chSel = null; chDraft = null; chMeasure = null; chSetTool("cursor"); chSelBar();
   CH.dlgTf = CH.tfs[0]; CH.tfs[0] = pv.tf0; CHP[0].tf = pv.tf0; CHP[0].sym = null;
   const sel = CHP[0].pane.querySelector(".chtf"); if (sel) sel.value = pv.tf0;
   CH.sym = nextSym || pv.sym; CH.symExact = nextSym ? false : !!pv.symExact; CH.max = pv.max; chSave();
@@ -9718,7 +9734,7 @@ function ovcTfPicked(P) {                          // your own timeframe pick; w
 const ovcTwo = () => !!(OVC.st.x || {}).two;       // the forex overview: one chart (the one you last clicked) unless you pick 2
 function ovcCount(two) {
   (OVC.st.x = OVC.st.x || {}).two = two; chSaveJSON("finder-ovch", OVC.st); ovcTgSync();
-  if (OVC.on === "x") { CH.max = two ? null : OVC.act; ovcMarkAct(); chApplyLayout(); }
+  if (OVC.on === "x") { CH.max = two ? null : OVC.act; ovcMarkAct(); chApplyLayout(); hsTouch(); }
 }
 function ovcTgSync() { const o = OVC.st.x || {}, two = ovcTwo();
   document.querySelectorAll("#ovcN button").forEach(b => { const on = (b.dataset.n === "2") === two; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
@@ -9727,7 +9743,7 @@ function ovcTgSync() { const o = OVC.st.x || {}, two = ovcTwo();
   [["ovcLink", !!o.link]].forEach(([id, on]) => { const b = $(id); if (b) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); } }); }
 function ovcMarkAct() { CHP.forEach(P => P.pane.classList.toggle("act", OVC.on === "x" && ovcTwo() && P.i === OVC.act)); }
 function ovcActivate(i) {
-  OVC.act = i; CH.sym = CHP[i].psym; chSel = null; chDraft = null; chMeasure = null; chUndo = []; chRedo = [];
+  OVC.act = i; CH.sym = CHP[i].psym; chSel = null; chDraft = null; chMeasure = null;
   ovcMarkAct(); chHeader(); chSelBar(); chDirty = true; ovcRemember();
 }
 async function ovcHost(mode) {
@@ -9754,7 +9770,7 @@ async function ovcHost(mode) {
     P.tf = P.manTf = CH.tfs[i] = CH_TFS.includes(tfs[i]) ? tfs[i] : mode === "x" ? "15m" : "1h"; P.sessKey = null; const sel = P.pane.querySelector(".chtf"); if (sel) sel.value = P.tf; });
   ovcSessApply(false);
   OVC.act = mode === "x" ? Math.min(1, +((OVC.st.x || {}).act ?? 1) || 0) : 0; if (mode === "x" && !ovcTwo()) CH.max = OVC.act; CH.sym = syms[OVC.act];
-  chSel = null; chDraft = null; chMeasure = null; chUndo = []; chRedo = []; chSetTool("cursor");
+  chSel = null; chDraft = null; chMeasure = null; chSetTool("cursor");
   ovcMarkAct(); chOn = true; chIndicators(); chApplyLayout(); chHeader(); chSelBar();
   if (!OVC.ro && window.ResizeObserver) OVC.ro = new ResizeObserver(() => { if (OVC.on) { chResizeAll(); chDirty = true; } });
   if (OVC.ro) { OVC.ro.disconnect(); OVC.ro.observe(host); }
@@ -9771,7 +9787,7 @@ function ovcPark() {                               // hand the chart back to the
   OVC.on = null; ovcMarkAct();
   CH.sym = pv.sym; CH.symExact = !!pv.symExact; CH.layout = pv.layout; CH.max = pv.max;
   pv.tfs.forEach((tf, i) => { const P = CHP[i]; CH.tfs[i] = tf; if (P && P.tf !== tf) { P.tf = tf; P.sym = null; const sel = P.pane.querySelector(".chtf"); if (sel) sel.value = tf; } });
-  chSave(); chSel = null; chDraft = null; chMeasure = null; chUndo = []; chRedo = []; chSetTool("cursor"); chSelBar();
+  chSave(); chSel = null; chDraft = null; chMeasure = null; chSetTool("cursor"); chSelBar();
   const [par, nx] = OVC.home || []; if (par) par.insertBefore(el, nx && nx.parentNode === par ? nx : null);
   document.querySelectorAll(".ovchost").forEach(h => { if (!h.children.length) h.innerHTML = `<div class="empty">Loading the chart…</div>`; });
   chOn = page === "charts";
@@ -10128,11 +10144,114 @@ const chPlotW = P => P.chart.timeScale().width(), chPlotH = P => P.cv.clientHeig
 /* ---- drawing state, undo/redo ---- */
 const chList = (s = CH.sym) => (CHD[s] = CHD[s] || []);
 const chUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-let chRedo = [], chClip = null, chSelPane = 0;
-function chPush() { chUndo.push(JSON.stringify(chList())); if (chUndo.length > 80) chUndo.shift(); chRedo = []; }
+let chClip = null, chSelPane = 0;
+/* ---- undo / redo (Ctrl+Z, Ctrl+Y): your recent chart actions, one history per chart tab (and per overview page) ----
+   Nothing calls "record this": every save (chSave, chSaveDraw, chSaveWL) marks the state as touched (hsTouch), and hsFlush compares it with the last
+   snapshot once the action is over (a dialog or colour picker left open = still one action). A step holds only what changed, by id, so undoing it never
+   takes back something done later or in another tab. Writes that aren't yours (sync, a broker rename, a followed price) go through hsQuiet/hsFold/hsReset.
+   Orders, stops and targets are never part of it. */
+var HS = { st: {}, base: null, at: 0, dirty: false, quiet: false, busy: false, down: false, t: 0 };
+const HS_MAX = 100, HS_CS_SKIP = ["feedFollow"];        // feedFollow moves the price connection to another account: not something a keystroke should do
+const hsCtx = () => !chBuilt ? null : CHDLG.on ? "dlg:" + CH.sym : OVC.on ? OVC.on : page === "charts" ? "tab:" + (typeof TB !== "undefined" ? TB.active : "") : null;
+const hsMap = (L, id) => { const m = {}, o = (L || []).map(x => { const k = id(x); m[k] = JSON.stringify(x); return k; }); return { m, o }; };
+const hsId = x => x.id, hsSymId = x => x.sym, hsSelf = x => x;
+function hsView(ctx) {
+  if (!ctx) return {};
+  if (ctx === "x") return { sym0: CHP[0].psym, sym1: CHP[1].psym, tf0: CHP[0].tf, tf1: CHP[1].tf, two: ovcTwo() };
+  if (ctx === "c") return { sym: CH.sym, tf0: CH.tfs[0] };
+  if (ctx.startsWith("dlg:")) return { tf0: CH.tfs[0] };
+  return { sym: CH.sym, ex: !!CH.symExact, tf0: CH.tfs[0], tf1: CH.tfs[1], tf2: CH.tfs[2], tf3: CH.tfs[3], layout: CH.layout, max: CH.max ?? null };
+}
+function hsSnap(ctx, syms) {
+  const cs = {}; Object.entries(CH.cs || {}).forEach(([k, v]) => { if (!HS_CS_SKIP.includes(k) && v !== undefined) cs[k] = JSON.stringify(v); });
+  return { ctx, view: hsMap(Object.entries(hsView(ctx)), x => x[0]), cs: { m: cs, o: [] }, ind: hsMap(CH.ind, hsId), cmp: hsMap(CH.cmp, hsSymId), wl: hsMap(CHW, hsSelf),
+    ctype: { m: { v: JSON.stringify(chType()) }, o: [] }, draw: Object.fromEntries(syms.map(s => [s, hsMap(CHD[s], hsId)])) };
+}
+function hsDiff(a, b) {                                // { ch: { id: [before, after] }, o: [order before, after] }, or null when nothing changed
+  const ch = {}; new Set([...Object.keys(a.m), ...Object.keys(b.m)]).forEach(k => { if (a.m[k] !== b.m[k]) ch[k] = [a.m[k], b.m[k]]; });
+  return Object.keys(ch).length || a.o.join("\n") !== b.o.join("\n") ? { ch, o: [a.o, b.o] } : null;
+}
+function hsFlush(force) {                              // the action is over: what changed since the last snapshot becomes a step
+  if (HS.busy || !chBuilt) return;
+  if (!force && (chDrag || $("chModBg") || $("chColPop"))) return;
+  const ctx = hsCtx(), b = HS.base; if (b && b.ctx === ctx && !HS.dirty && !HS.quiet) return;
+  const vis = [...new Set([CH.sym, ...chVis().map(chPS)])].filter(Boolean), n = hsSnap(ctx, [...new Set([...vis, ...(b ? Object.keys(b.draw) : [])])]);
+  if (b && b.ctx && HS.dirty) {
+    const e = { draw: {} }; let any = false;
+    ["cs", "ind", "cmp", "wl", "ctype", ...(b.ctx === ctx ? ["view"] : [])].forEach(k => { const d = hsDiff(b[k], n[k]); if (d) { e[k] = d; any = true; } });
+    Object.keys(b.draw).forEach(s => { const d = hsDiff(b.draw[s], n.draw[s]); if (d) { e.draw[s] = d; any = true; } });
+    if (any) { const S = HS.st[b.ctx] = HS.st[b.ctx] || { u: [], r: [] }; S.u.push(e); if (S.u.length > HS_MAX) S.u.shift(); S.r = []; }
+  }
+  Object.keys(n.draw).forEach(s => { if (!vis.includes(s)) delete n.draw[s]; });
+  HS.base = n; HS.dirty = HS.quiet = false; hsBtn();
+}
+function hsTouch() {                                   // something was saved: yours when it follows a click or a key, else just the new starting point
+  if (!HS || HS.busy) return;
+  if (Date.now() - HS.at < 5000) HS.dirty = true; else HS.quiet = true;
+  clearTimeout(HS.t); const go = () => { if (HS.down || chDrag || $("chModBg") || $("chColPop")) HS.t = setTimeout(go, 400); else hsFlush(); }; HS.t = setTimeout(go, 250);
+}
+function hsQuiet(fn) { hsFlush(true); const was = HS.busy; HS.busy = true; try { return fn(); } finally { HS.busy = was; if (!was) { HS.base = null; hsFlush(true); } } }   // a change that isn't yours
+function hsFold(sym, d) { const D = HS.base && HS.base.draw[sym]; if (D && D.m[d.id]) D.m[d.id] = JSON.stringify(d); }        // a drawing that follows the live price
+function hsReset() { HS.st = {}; HS.base = null; HS.dirty = HS.quiet = false; hsBtn(); }                                   // saved markets were renamed: old steps no longer fit
+function hsList(cur, d, back, id) {                    // the list with one step taken back (or done again); everything the step didn't touch stays the same object
+  const m = new Map((cur || []).map(x => [id(x), x])), w = back ? 0 : 1;
+  Object.entries(d.ch).forEach(([k, v]) => { if (v[w] === undefined) m.delete(k); else m.set(k, JSON.parse(v[w])); });
+  const o = d.o[w].filter(k => m.has(k)), seen = new Set(o); return [...o, ...[...m.keys()].filter(k => !seen.has(k))].map(k => m.get(k));
+}
+function hsApplyView(ctx, v) {
+  const tf = (i, x) => { const P = CHP[i], s = P.pane.querySelector(".chtf"); if (!CH_TFS.includes(x) || P.tf === x) return; if (s) s.value = x;
+    if (s && chVis().includes(P)) s.onchange(); else { P.tf = CH.tfs[i] = x; P.sym = null; } };
+  if ("two" in v) ovcCount(v.two);
+  if ("layout" in v || "max" in v) { if (CH_LAYOUTS[v.layout] !== undefined) CH.layout = v.layout; if ("max" in v) CH.max = v.max; chSave(); chApplyLayout(); }
+  [0, 1, 2, 3].forEach(i => { if ("tf" + i in v) tf(i, v["tf" + i]); });
+  if (ctx === "x") [0, 1].forEach(i => { const s = v["sym" + i]; if (!s) return; if (OVC.act !== i) { ovcActivate(i); if (!ovcTwo()) { CH.max = i; chApplyLayout(); } } chSetSym(s, true); });
+  else if (v.sym) { const ex = "ex" in v ? v.ex : !!CH.symExact; chSetSym(v.sym, true); CH.symExact = ex; chSave(); }
+}
+function hsApply(e, back) {
+  const w = back ? 0 : 1, D = Object.keys(e.draw);
+  if (D.length) { D.forEach(s => { CHD[s] = hsList(CHD[s], e.draw[s], back, hsId); }); chSel = null; chCommit(); }
+  if (e.wl) { CHW = hsList(CHW, e.wl, back, hsSelf); chSaveWL(); chWLRender(); }
+  if (e.cs) { const cs = { ...(CH.cs || {}) }; Object.entries(e.cs.ch).forEach(([k, v]) => { if (v[w] === undefined) delete cs[k]; else cs[k] = JSON.parse(v[w]); }); CH.cs = cs; CH_OFF.clear(); chSave(); chApplyCSAll(true); }
+  if (e.ind) { CH.ind = hsList(CH.ind, e.ind, back, hsId).filter(I => IND[I.type]); chIndChanged(); }
+  if (e.cmp) { CH.cmp = hsList(CH.cmp, e.cmp, back, hsSymId); chSave(); CHP.forEach(P => { if (P.chart) chCmpSync(P); }); }
+  if (e.ctype) chSetType(JSON.parse(e.ctype.ch.v[w]));
+  if (e.view) hsApplyView(hsCtx(), Object.fromEntries(Object.entries(e.view.ch).map(([k, v]) => [k, JSON.parse(v[w])[1]])));
+}
+function hsLabel(e) {                                  // a step in words: "RSI 14 close removed", "Market: Gold → EUR/USD"
+  const out = [], kinds = (d, one, many) => { const by = { added: [], removed: [], changed: [] }; Object.values(d.ch).forEach(([a, b]) => by[a === undefined ? "added" : b === undefined ? "removed" : "changed"].push(JSON.parse(b === undefined ? a : b)));
+    const any = Object.entries(by).filter(([, L]) => L.length); if (!any.length) return out.push(`${many} reordered`);
+    any.forEach(([k, L]) => out.push(L.length === 1 ? `${one(L[0])} ${k}` : `${L.length} ${many} ${k}`)); };
+  Object.values(e.draw).forEach(d => kinds(d, x => CH_T[x.type] ? CH_T[x.type].name : "Drawing", "drawings"));
+  if (e.ind) kinds(e.ind, I => IND[I.type] ? indTitle(I) : "Indicator", "indicators");
+  if (e.cmp) kinds(e.cmp, x => "Compare: " + chName(x.sym), "compared markets");
+  if (e.wl) kinds(e.wl, s => "Watchlist: " + chName(s), "watchlist markets");
+  if (e.cs) out.push("Chart settings changed"); if (e.ctype) out.push("Chart type changed");
+  if (e.view) { const c = e.view.ch, V = k => c[k].map(x => JSON.parse(x)[1]), arrow = (k, l, f) => { if (c[k] && V(k).every(Boolean)) out.push(`${l}: ${V(k).map(f).join(" → ")}`); };
+    ["sym", "sym0", "sym1"].forEach(k => arrow(k, "Market", chName)); { const k = ["tf0", "tf1", "tf2", "tf3"].find(k => c[k]); if (k) arrow(k, "Timeframe", x => CH_TFL[x] || x); }
+    if (c.layout || c.max || c.two) out.push("Chart layout changed"); }
+  return out.join(", ") || "Chart changed";
+}
+function hsBtn() {                                     // the two toolbar arrows: grey when there's nothing, else the step in the tooltip
+  const S = HS.st[hsCtx()] || { u: [], r: [] };
+  [["chUndoB", "Undo", "⌘Z / Ctrl+Z", S.u.at(-1)], ["chRedoB", "Redo", "⇧⌘Z / Ctrl+Y", S.r.at(-1)]].forEach(([id, l, k, e]) => { const b = $(id); if (!b) return; b.disabled = !e; const tt = `${l}${e ? ": " + hsLabel(e) : ""} (${k})`; if (b.title !== tt) b.title = tt; });
+}
+function hsGo(back) {
+  if (chDrag) return;
+  if (chDraft && back) { chSetTool("cursor"); return; }          // a half-finished drawing goes first
+  chColorClose(); chMenuClose(); hsFlush(true);
+  const S = HS.st[hsCtx()], e = S && S[back ? "u" : "r"].pop(); if (!e) { toast(back ? "Nothing to undo." : "Nothing to redo."); return; }
+  HS.busy = true; try { hsApply(e, back); } finally { HS.busy = false; HS.base = null; }
+  S[back ? "r" : "u"].push(e); hsFlush(true); hsBtn();
+  if (e.view || e.ind || e.cs || e.cmp || e.wl || e.ctype) toast(`${back ? "Undone" : "Done again"}: ${chEsc(hsLabel(e))}.`);      // drawings show for themselves
+}
+function chPush() { HS.at = Date.now(); hsFlush(true); }          // a new step starts here: whatever came before is its own
 function chCommit() { chSaveDraw(); chDirty = true; chSelBar(); }
-function chUndoDo() { if (!chUndo.length) return; chRedo.push(JSON.stringify(chList())); CHD[CH.sym] = JSON.parse(chUndo.pop()); chSel = null; chCommit(); }
-function chRedoDo() { if (!chRedo.length) return; chUndo.push(JSON.stringify(chList())); CHD[CH.sym] = JSON.parse(chRedo.pop()); chSel = null; chCommit(); }
+function chUndoDo() { hsGo(true); }
+function chRedoDo() { hsGo(false); }
+window.addEventListener("pointerdown", e => { HS.at = Date.now(); HS.down = true; if (chBuilt && !$("chModBg") && !(e.target.closest && e.target.closest("#chColPop"))) hsFlush(true); }, true);
+["pointerup", "pointercancel"].forEach(k => window.addEventListener(k, () => { HS.at = Date.now(); HS.down = false; }, true));
+["click", "change", "input"].forEach(k => window.addEventListener(k, () => { HS.at = Date.now(); }, true));
+window.addEventListener("keydown", e => { HS.at = Date.now(); if (chBuilt && !/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || "")) hsFlush(); }, true);
 const chSelD = () => chSel ? chList().find(x => x.id === chSel) : null;
 /* ---- toolbar (left), flyouts, favorites ---- */
 const chTIco = id => { if (id && id.startsWith("c:")) return chIco(CH_CURSORS[id.slice(2)][1], 18); const T = CH_T[id]; return T ? (id === "icon" ? `<span class="chemo">${chEsc(CH.icon || "🔥")}</span>` : chIco(T.ico, 18)) : ""; };
@@ -10240,6 +10359,8 @@ function chRemove(k) {
 /* ---- keyboard ---- */
 const CH_KEYS = Object.values(CH_T).filter(T => T.key).map(T => [T.key, !!T.shift, T.id]);
 function chKey(e) {
+  { const k = e.key && e.key.toLowerCase(), el = e.target, tag = (el && el.tagName) || "";
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && (k === "z" || k === "y") && chOn && !$("chModBg") && (tag === "SELECT" || (tag === "INPUT" && /^(checkbox|radio|range|color|button)$/.test(el.type)))) { e.preventDefault(); k === "y" || e.shiftKey ? chRedoDo() : chUndoDo(); return; } }
   if (!chOn || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "") || $("chModBg")) return;
   if (e.key === "Escape" && $("chPick") && !$("chPick").hidden) { chPickClose(); return; }
   if (e.key === "Escape" && !chDraft && !chMeasure && !chSel && chTool === "cursor" && document.body.classList.contains("chfocus")) { chFocus(false); return; }
@@ -10390,8 +10511,7 @@ function chBindPane(P) {
   }, true);
   w.addEventListener("pointerup", e => {
     if (typeof TW !== "undefined" && TW.drag && TW.drag.P === P && !TW.drag.busy) { block(e); trLineUp(); return; }
-    if (chDrag && chDrag.P === P) { block(e); const d = chDrag.d; chDrag = null; const prev = chUndo.length && JSON.parse(chUndo.at(-1)).find(x => x.id === d.id);
-      if (prev && JSON.stringify(d.pts) === JSON.stringify(prev.pts)) chUndo.pop(); chCommit(); return; }
+    if (chDrag && chDrag.P === P) { block(e); chDrag = null; chCommit(); return; }
     if (!chDraft || chDraft.pane !== P.i) return;
     block(e); const T = CH_T[chDraft.type];
     if (T && T.n === "free") { if (chDraft.pts.length > 1) chFinish(); else chDraft = null; return; }
@@ -10525,7 +10645,7 @@ function chSelBar() {
   if (chHas(d, "f")) parts.push(`<button data-fl="f" title="Background" aria-label="Background">${chIco("M5 9l5-5 6 6-5 5zM16 13c1 1.5 1.5 2.4 1.5 3a1.5 1.5 0 0 1-3 0c0-.6.5-1.5 1.5-3", 16)}<i style="background:${s.fon ? chHexA(s.f, Math.max(0.35, s.fa)) : "transparent"}"></i></button>`);
   if (chHas(d, "tc") || chHas(d, "txt")) parts.push(`<button data-fl="tc" title="Text colour" aria-label="Text colour">${chIco("M5 5h11M10.5 5v10", 16)}<i style="background:${s.tc}"></i></button>`);
   if (chHas(d, "w")) parts.push(`<button data-fl="w" class="chflw" title="Line width" aria-label="Line width"><span style="height:${Math.min(4, s.w)}px"></span>${s.w}px</button>`);
-  if (chHas(d, "ls")) parts.push(`<button data-fl="ls" title="Line style" aria-label="Line style">${chIco(["M3 10.5h15", "M3 10.5h3M9 10.5h3M15 10.5h3", "M3 10.5h.5M7 10.5h.5M11 10.5h.5M15 10.5h.5M18 10.5h.5"][s.ls] || "M3 10.5h15", 16)}</button>`);
+  if (chHas(d, "ls")) parts.push(`<button data-fl="ls" title="Line style" aria-label="Line style">${chLsIco(s.ls, 24)}</button>`);
   if (chHas(d, "pos")) parts.push(`<button data-fl="trade" class="chfltr" title="Place this as an order" aria-label="Place this as an order">Trade</button>`);
   parts.push(`<button data-fl="set" title="Settings" aria-label="Settings">${chIco("gear", 16)}</button>`, `<button data-fl="lk" class="${d.lk ? "on" : ""}" title="${d.lk ? "Unlock" : "Lock"}" aria-label="Lock">${chIco(d.lk ? "lock" : "unlock", 16)}</button>`,
     `<button data-fl="rm" title="Remove" aria-label="Remove">${chIco("trash", 16)}</button>`, `<button data-fl="more" title="More" aria-label="More">${chIco("more", 16, 'stroke-width="2.6"')}</button>`);
@@ -10536,7 +10656,7 @@ function chSelBar() {
     else if (k === "f") { chPush(); chColorPop(b, ss.f, ss.fa, (c, a) => { set({ f: c, fa: a, fon: true }, true); b.querySelector("i").style.background = chHexA(c, Math.max(0.35, a)); }); }
     else if (k === "tc") { chPush(); chColorPop(b, ss.tc, null, c => { set({ tc: c }, true); b.querySelector("i").style.background = c; }); }
     else if (k === "w") chMenu(b, [1, 2, 3, 4].map(n => ({ k: String(n), l: `${n}px`, on: ss.w === n, ico: `<span class="chlw" style="height:${n}px"></span>` })), { onPick: v => { set({ w: +v }); chSelBar(); } });
-    else if (k === "ls") chMenu(b, [["0", "Solid"], ["1", "Dashed"], ["2", "Dotted"]].map(([v, l]) => ({ k: v, l, on: ss.ls === +v, ico: chIco(["M3 10.5h15", "M3 10.5h3M9 10.5h3M15 10.5h3", "M3 10.5h.5M7 10.5h.5M11 10.5h.5M15 10.5h.5M18 10.5h.5"][+v], 16) })), { onPick: v => { set({ ls: +v }); chSelBar(); } });
+    else if (k === "ls") chMenu(b, CH_LS.map(([v, l]) => ({ k: v, l, on: ss.ls === v, ico: chLsIco(v) })), { cls: "chlsm", onPick: v => { set({ ls: +v }); chSelBar(); } });
     else if (k === "set") chDrawSettings(d);
     else if (k === "trade") { if (typeof trFromPos === "function") trFromPos(d); }
     else if (k === "lk") { chPush(); d.lk = !d.lk; chCommit(); }
@@ -10578,7 +10698,7 @@ function chDrawSettings(d) {
   const box = chModal(`<div class="chmh"><h3>${chEsc(T.name)}</h3><button class="chx" data-close aria-label="Close">${chIco("x", 16)}</button></div>
     <div class="chtabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}">${l}</button>`).join("")}</div><div class="chmb" id="chDSB"></div>
     <div class="chmf"><button class="btn sm" id="chDSTpl">Template ▾</button><span style="flex:1"></span><button class="btn" id="chDSCancel">Cancel</button><button class="btn primary" id="chDSOk">Ok</button></div>`, "chmset");
-  const cancel = () => { const o = JSON.parse(snap); Object.keys(d).forEach(k => delete d[k]); Object.assign(d, o); chUndo.pop(); chSaveDraw(); chDirty = true; chSelBar(); chModalClose(); };
+  const cancel = () => { const o = JSON.parse(snap); Object.keys(d).forEach(k => delete d[k]); Object.assign(d, o); chSaveDraw(); chDirty = true; chSelBar(); chModalClose(); };
   $("chModBg")._onCancel = cancel;
   const set = o => { d.s = { ...(d.s || {}), ...o }; chSaveDraw(); chDirty = true; chSelBar(); };
   const P = CHP[chSelPane] || chVis()[0];
@@ -10586,7 +10706,7 @@ function chDrawSettings(d) {
     box.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
     const B = $("chDSB"), s = chDS(d), row = (l, c, chk) => `<div class="chsr sty">${chk != null ? `<input type="checkbox" ${chk ? "checked" : ""} data-chk="${chk === true || chk === false ? l : ""}">` : "<i></i>"}<label>${chEsc(l)}</label><span class="ctl">${c}</span></div>`;
     const wsel = `<select data-k="w" aria-label="Width">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === s.w ? "selected" : ""}>${n}px</option>`).join("")}</select>`;
-    const lsel = `<select data-k="ls" aria-label="Style">${[["Solid", 0], ["Dashed", 1], ["Dotted", 2]].map(([l, n]) => `<option value="${n}" ${n === s.ls ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+    const lsel = chLsSel('data-k="ls"', s.ls);
     let h = "";
     if (tab === "style") {
       if (f.includes("c")) h += row("Line", chSwatch(s.c, 1, 'data-col="c"') + (f.includes("w") ? wsel : "") + (f.includes("ls") ? lsel : ""));
@@ -10598,14 +10718,14 @@ function chDrawSettings(d) {
       if (f.includes("stats")) h += `<div class="chsr sty"><input type="checkbox" data-b="stats" ${s.stats ? "checked" : ""}><label>Stats (change, bars, angle)</label><span class="ctl"></span></div>`;
       if (f.includes("rev")) h += `<div class="chsr sty"><input type="checkbox" data-b="rev" ${s.rev ? "checked" : ""}><label>Reverse</label><span class="ctl"></span></div>`;
       if (f.includes("fiblbl")) h += `<div class="chsr sty"><input type="checkbox" data-b="lbl" ${s.lbl ? "checked" : ""}><label>Levels text</label><span class="ctl"></span></div><div class="chsr sty"><input type="checkbox" data-b="prices" ${s.prices ? "checked" : ""}><label>Prices</label><span class="ctl"></span></div>`
-        + row("Text position", [["lblH", "Text left, center or right", [["left", "Left"], ["center", "Center"], ["right", "Right"]], s.lblH || "left"], ["lblV", "Text above, on or below the line", [["top", "Above"], ["middle", "Middle"], ["bottom", "Below"]], s.lblV || "top"]]
+        + row("Text position", [["lblH", "Text left, center or right", [["left", "Left"], ["center", "Center"], ["right", "Right"]], s.lblH || "right"], ["lblV", "Text above, on or below the line", [["top", "Above"], ["middle", "Middle"], ["bottom", "Below"]], s.lblV || "middle"]]
           .map(([k, l, o, cur]) => `<select data-k="${k}" aria-label="${l}">${o.map(([v, n]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${n}</option>`).join("")}</select>`).join(""));
       if (f.includes("dev")) h += row("Deviation", `<input type="number" step="0.1" min="0" data-n="dev" value="${s.dev ?? 2}">`);
       if (f.includes("pos")) h += row("Profit zone", chSwatch(s.pc, 1, 'data-col="pc"')) + row("Stop zone", chSwatch(s.lc, 1, 'data-col="lc"')) + row("Account size", `<span class="chamseg" role="group" aria-label="Account size">${[["sync", "Sync with account"], ["manual", "Manual"]].map(([k, l]) => `<button data-am="${k}" class="${(s.am === "manual" ? "manual" : "sync") === k ? "on" : ""}" aria-pressed="${(s.am === "manual" ? "manual" : "sync") === k}">${l}</button>`).join("")}</span>`)
         + (s.am === "manual" ? row("Amount", `<input type="number" min="0" step="any" data-n="acct" value="${s.acct || ""}" placeholder="e.g. 10000">`) : row("Balance", `<span class="chamv" id="chAmV">${chEsc(typeof trPosAcct === "function" ? trPosAcct(d) : "Open the Trade page to link an account")}</span>`)) + row("Lock reward : risk", chRRCtl(d)) + row("Risk %", `<input type="number" min="0" step="0.1" data-n="risk" value="${s.risk ?? ""}" placeholder="${typeof trCfg === "function" ? trCfg().risk : 1} (default)" title="Leave empty to use the Trade page risk %">`);
       if (f.includes("vp")) h += row("Rows", `<input type="number" min="4" max="120" data-n="rows" value="${s.rows || 24}">`) + row("Value area %", `<input type="number" min="10" max="100" data-n="va" value="${s.va || 70}">`) + row("Up volume", chSwatch(s.up, 1, 'data-col="up"')) + row("Down volume", chSwatch(s.dn, 1, 'data-col="dn"'));
       if (f.includes("icon")) h += `<div class="chemogrid big">${CH_EMOJI.map(e => `<button data-emo="${e}" class="${s.icon === e ? "on" : ""}">${e}</button>`).join("")}</div>` + row("Size", `<input type="number" min="10" max="96" data-n="fs" value="${s.fs}">`);
-      if (f.includes("lv")) { const def = { fib: CH_FIB_LV, fibext: CH_EXT_LV, fibchan: CH_FIB_LV, fibfan: CH_FAN_LV, fibcirc: CH_CIRC_LV, gbox: CH_GANN_LV }[d.type] || CH_FIB_LV, L = (s.lv || def).map(x => ({ ...x }));
+      if (f.includes("lv")) { const def = { fib: CH_FIBR_LV, fibext: CH_EXT_LV, fibchan: CH_FIB_LV, fibfan: CH_FAN_LV, fibcirc: CH_CIRC_LV, gbox: CH_GANN_LV }[d.type] || CH_FIB_LV, L = (s.lv || def).map(x => ({ ...x }));
         h += `<div class="chsgh">Levels</div><div class="chlvs">${L.map((x, j) => `<div class="chlv"><input type="checkbox" data-lvon="${j}" ${x.on ? "checked" : ""} aria-label="Show level"><input type="number" step="any" data-lvv="${j}" value="${x.v}" aria-label="Level">${chSwatch(x.c, 1, `data-lvc="${j}"`)}<button class="chx sm" data-lvx="${j}" aria-label="Remove level">${chIco("x", 12)}</button></div>`).join("")}</div>
           <div class="chlvb"><button class="btn sm" id="chLvAdd">Add level</button><button class="btn sm" id="chLvReset">Reset levels</button></div>`; }
       if (!h) h = `<div class="meta">This tool has no style options.</div>`;
@@ -10634,7 +10754,7 @@ function chDrawSettings(d) {
     B.querySelectorAll("[data-t]").forEach(el => el.oninput = () => set({ txt: el.value }));
     B.querySelectorAll("[data-tg]").forEach(el => el.onclick = () => { const k = el.dataset.tg, v = !chDS(d)[k]; set({ [k]: v }); el.classList.toggle("on", v); });
     B.querySelectorAll("[data-emo]").forEach(el => el.onclick = () => { set({ icon: el.dataset.emo }); render(); });
-    const lvGet = () => { const def = { fib: CH_FIB_LV, fibext: CH_EXT_LV, fibchan: CH_FIB_LV, fibfan: CH_FAN_LV, fibcirc: CH_CIRC_LV, gbox: CH_GANN_LV }[d.type] || CH_FIB_LV; return (chDS(d).lv || def).map(x => ({ ...x })); };
+    const lvGet = () => { const def = { fib: CH_FIBR_LV, fibext: CH_EXT_LV, fibchan: CH_FIB_LV, fibfan: CH_FAN_LV, fibcirc: CH_CIRC_LV, gbox: CH_GANN_LV }[d.type] || CH_FIB_LV; return (chDS(d).lv || def).map(x => ({ ...x })); };
     B.querySelectorAll("[data-lvon]").forEach(el => el.onchange = () => { const L = lvGet(); L[+el.dataset.lvon].on = el.checked; set({ lv: L }); });
     B.querySelectorAll("[data-lvv]").forEach(el => el.oninput = () => { const v = parseFloat(el.value); if (!isFinite(v)) return; const L = lvGet(); L[+el.dataset.lvv].v = v; set({ lv: L }); });
     B.querySelectorAll("[data-lvc]").forEach(el => el.onclick = () => { const j = +el.dataset.lvc; chColorPop(el, lvGet()[j].c, null, c => { const L = lvGet(); L[j].c = c; set({ lv: L }); el.querySelector("i").style.background = c; }); });
@@ -10649,7 +10769,7 @@ function chDrawSettings(d) {
   };
   box.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
   box.querySelector("[data-close]").onclick = cancel; $("chDSCancel").onclick = cancel;
-  $("chDSOk").onclick = () => { if (JSON.stringify(d) === snap) chUndo.pop(); chModalClose(); chSelBar(); };
+  $("chDSOk").onclick = () => { chModalClose(); chSelBar(); };
   $("chDSTpl").onclick = e => chMenu(e.currentTarget, [{ k: "save", l: "Save as default for new drawings" }, { k: "apply", l: "Apply default style" }, { k: "reset", l: "Reset to built-in style" }], { onPick: k => {
     if (k === "save") chMoreDo("def", d); else if (k === "apply") { const t = d.s && d.s.txt; d.s = { ...((CH.toolDef || {})[d.type] || {}) }; if (t) d.s.txt = t; chSaveDraw(); chDirty = true; render(); }
     else { CH.toolDef = { ...(CH.toolDef || {}) }; delete CH.toolDef[d.type]; chSave(); const t = d.s && d.s.txt; d.s = t ? { txt: t } : {}; chSaveDraw(); chDirty = true; render(); } } });
@@ -10671,6 +10791,7 @@ setInterval(() => { if (chOn) chDirty = true; }, 1000);          // keeps the co
 /* ---- header + watchlist ---- */
 function chHeader() {
   if (!$("chSymName")) return;
+  hsBtn();
   const q = chQuote(CH.sym), P = chVis().find(x => x.sym === CH.sym && x.t.length), last = P ? P.c.at(-1) : q && q.price;
   $("chSymName").textContent = chName(CH.sym);
   const fd = chFeed(CH.sym);
@@ -14346,7 +14467,7 @@ async function trFromPos(d) {                   // a Long/Short position on the 
     if ($("tpType").value !== "market") { snapP = null; return; }
     if (snapP != null && Math.abs(d.pts[0].p - snapP) > Math.abs(snapP) * 1e-7) { snapP = null; delete $("tpType").dataset.user; types(); return; }   // you dragged the entry away: it becomes a limit or stop
     const n = now(); if (!n) return; const P = chVis().find(Q => chPS(Q) === sym && Q.t.length), dp = n - d.pts[0].p, dt = P ? P.t.at(-1) - d.pts[0].t : 0;
-    if (dp || dt) { d.pts.forEach(q => { q.p += dp; q.t += dt; }); d.pts[0].p = n; chDirty = true; if (Date.now() - savedAt > 3000) { savedAt = Date.now(); chSaveDraw(); } }
+    if (dp || dt) { d.pts.forEach(q => { q.p += dp; q.t += dt; }); d.pts[0].p = n; chDirty = true; hsFold(sym, d); if (Date.now() - savedAt > 3000) { savedAt = Date.now(); chSaveJSON(CHD_KEY, CHD); } }
     snapP = d.pts[0].p;
   };
   $("tpClose").onclick = $("tpCancel").onclick = trPosClose;
@@ -15558,7 +15679,8 @@ function tbSyncApply(v, show) {                        // the pulled list replac
   return true;
 }
 SYNC_PARTS.tabs = { l: "Your tabs", get: tbSyncGet, set: tbSyncSet, quiet: () => isPhone(), firstOld: true, joinPull: true };   // firstOld: a first look isn't a change; joinPull: joining takes the gist's list
-["draw", "alerts", "wl", "tabs", "watch"].forEach(k => { const P = SYNC_PARTS[k], set = P.set; P.set = v => { set(v); ctOnlyMigrate("sync"); }; });   // another device's old exchange symbols move to the broker too (when it's connected)
+["draw", "alerts", "wl", "tabs", "watch"].forEach(k => { const P = SYNC_PARTS[k], set = P.set; P.set = v => { set(v); ctOnlyMigrate("sync"); }; });
+["chart", "draw", "wl"].forEach(k => { const P = SYNC_PARTS[k], set = P.set; P.set = v => hsQuiet(() => set(v)); });   // another device's changes are not steps to undo here   // another device's old exchange symbols move to the broker too (when it's connected)
 if (!isPhone()) TB.loadApplied = tbSyncLoad();          // a list pulled last time
 
 /* ---- the router: every page opens in a tab (Home's pages inside Home), Charts in a chart tab ---- */
@@ -15605,7 +15727,7 @@ function tbSyncActiveChart() {                         // chSave → the open ch
 function tbTidy() {                                    // as when you change market: menus and dialogs close, the cursor tool, no half-finished drawing
   if (!chBuilt) return;
   chModalClose(); chMenuClose(); chColorClose(); chPickClose();
-  chSel = null; chDraft = null; chMeasure = null; chUndo = []; chRedo = []; chSetTool("cursor"); chSelBar();
+  chSel = null; chDraft = null; chMeasure = null; chSetTool("cursor"); chSelBar();
 }
 function tbLeaveChart(prev) {                          // the chart tab you leave: keep its view and candles; replay ends
   if (page === "charts" && !OVC.on && !CHDLG.on && chBuilt) { const s = tbSnapChart(); s.views = s.views.map((v, i) => v || prev.ch.views[i] || null); prev.ch = s; tbRemember(prev); }

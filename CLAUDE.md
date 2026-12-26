@@ -34,7 +34,9 @@ Never compare session times with plain PHT: use the session clock in core (`sess
 - Charts: `CHP` panes, `chLoad`, `chSetData`, `chLoadOlder` (history on scroll, max 5000), `chPaint`, `chIndPaint`, `IND` registry,
   `chIndBuild/Layout/Sync`, dialog mode `CHDLG`/`chDlgStart`, settings `CS_DEF`/`chCS()`.
   Comparison indicators `cmp` (another market over the chart on its own scale, `ownScale`) and `ratio` (pane): `chCmpSym` (typed name → symbol), `chCmpData` (cache `CHCMP`), `chCmpLine`.
-  Fib level text position `lblH`/`lblV` (`chFibLine`). One chart by default: new chart tabs (`tbOne`) and the forex overview (`ovcTwo`/`ovcCount`, switch `#ovcN`; one = `CH.max` on the last clicked pane).
+  Fib level text position `lblH`/`lblV` (`chFibLine`). Fib retracement/extension start white, text right on the line, no prices, no shading (`CH_FIBR_LV`, `CH_EXT_LV`). Line style picker with previews: `chLsSel`/`CH_LS` (a hidden `<select>` keeps the value).
+  Undo/redo (Ctrl+Z / Ctrl+Y): `HS`, one history per chart tab, snapshots compared after each action (`hsTouch` from chSave/chSaveDraw/chSaveWL → `hsFlush` → `hsGo`); writes that aren't the user's go through `hsQuiet`/`hsFold`/`hsReset`. Never orders. Test `t_undo`.
+  One chart by default: new chart tabs (`tbOne`) and the forex overview (`ovcTwo`/`ovcCount`, switch `#ovcN`; one = `CH.max` on the last clicked pane).
   Overview main charts borrow the same engine: `OVC`, `ovcHost`/`ovcPark` (Bitcoin on Overview; Nasdaq 100, or dollar + Nasdaq 100 side by side, on the
   forex overview, each pane its own symbol via `P.psym`/`chPS(P)`; the Charts page's own state is restored on park).
   Forex overview charts start on 15m and keep your own pick (`ovcSessApply`; `ovcMigrate` moved the old 1m/5m session picks to 15m once); same timeframe `ovcTfPicked`.

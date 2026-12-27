@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.27.2006">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.27.2124">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -1330,6 +1330,7 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .chday.up{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}.chday.warn{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}.chday.dn{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
 .tag.sit{color:var(--red);background:color-mix(in srgb,var(--red) 14%,transparent)}.tag.careful{color:var(--amber);background:color-mix(in srgb,var(--amber) 13%,transparent)}.tag.opp{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
 .sitstrip{margin:4px 0 6px;padding:6px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
+#chN15{min-width:142px;justify-content:center}      /* its words change every candle: a steady width keeps the toolbar still */
 .chsitpop{position:fixed;z-index:70;width:min(320px,calc(100vw - 16px));padding:10px 12px;border-radius:10px;font-size:12.5px;line-height:1.45;background:var(--panel,var(--bg));color:var(--text);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.35)}.chsitpop p{margin:0 0 6px}.chsitpop p:last-child{margin-bottom:0}
 @media (max-width:760px){.tdlines{grid-template-columns:1fr}.tdhlbl span:nth-child(even){visibility:hidden}}
 .calviews{display:inline-flex;border:1px solid var(--pill-b);border-radius:8px;overflow:hidden}.calviews button{background:transparent;border:0;color:var(--mute);font:500 12px var(--font);padding:5px 11px;cursor:pointer}.calviews button+button{border-left:1px solid var(--pill-b)}.calviews button.on{background:var(--pill);color:var(--accent)}
@@ -1858,6 +1859,7 @@ body.nocrypto .pills,body.nocrypto #liveBadge,body.nocrypto #fToggle,body.nocryp
   </section>
 
   <section class="card rotcard" id="xFocus" data-page="macroov"><h2>Focus this week</h2><div class="empty">Loading…</div></section>
+  <section class="card rotcard" id="x15" data-page="macroov" hidden></section>
 
   <section class="card rotcard" id="xFlow" data-page="macroov"><h2>Money Flow</h2><div class="empty">Loading…</div></section>
 
@@ -2452,13 +2454,13 @@ function baseBack(k, a, end, maxLen = 24) {
   const ok = Math.abs(k.c[end] - k.o[s]) <= 0.6 * (hi - lo);
   return { s, hi, lo, len: ok ? end - s + 1 : 0 };
 }
-function countBases(k, a, from, to) {
+function countBases(k, a, from, to, strong) {      // strong: only bases left on a displacing close (the breakout's own rule), not drifted out of
   let c = 0, i = from;
   while (i < to) {
     let hi = k.h[i], lo = k.l[i], e = i;
     while (e + 1 < to && e - i + 2 <= 24) { const nh = Math.max(hi, k.h[e + 1]), nl = Math.min(lo, k.l[e + 1]); if (nh - nl > 2.5 * a) break; hi = nh; lo = nl; e++; }
     const sideways = Math.abs(k.c[e] - k.o[i]) <= 0.6 * (hi - lo);
-    if (sideways && e - i + 1 >= 6 && e + 1 < k.c.length && k.c[e + 1] > hi) { c++; i = e + 1; } else i++;
+    if (sideways && e - i + 1 >= 6 && e + 1 < k.c.length && k.c[e + 1] > hi && (!strong || body(k, e + 1) >= 1.5 * (avgBody(k, i, e + 1) || 1e-12))) { c++; i = e + 1; } else i++;
   }
   return c;
 }
@@ -2576,6 +2578,59 @@ function detectModels(k1h, k4h, s1h, s4h, s1d, kd) {
   return out;
 }
 
+
+/* ---- NBB on 15m, for your broker's markets: is this the pattern, and which of your 7 checks pass? The base and the breakout are nbbLong's own.
+   Not tested on 15m yet, so it only ever says "matches your rules". A check that isn't known (ok: null) is never a pass. ---- */
+const N15_MS = 900e3, N15_HOURS = [8, 18], N15_USED = 90, N15_BASES = 2;      // Asia and London on the session clock (the lunch hour is out); 90% of an average day; the 1st or 2nd base
+function n15Shape(k) {                             // a breakout 1 or 2 candles ago is missed, even when a second candle runs on (the breakout candle would pass for part of a new base: that's chasing)
+  const now = n15Raw(k); if (!k || !k.c || k.c.length < 122) return now;
+  for (const b of [1, 2]) { const p = n15Raw({ ...k, t: k.t.slice(0, -b), o: k.o.slice(0, -b), h: k.h.slice(0, -b), l: k.l.slice(0, -b), c: k.c.slice(0, -b), qv: (k.qv || []).slice(0, -b) });
+    if (p.state === "Breakout" && !(now.state === "Breakout" && now.dir !== p.dir)) return { ...p, state: "Missed", m: { ...p.m, bars: b } }; }
+  return now;
+}
+function n15Raw(k) {                               // { state: "Basing" | "Breakout" | "Missed" | "Not NBB", dir (null while basing), hi, lo, t0, t1, len, i0, m } or { state: "Not NBB", why }
+  const none = why => ({ state: "Not NBB", dir: null, why }), n = k && k.c ? k.c.length : 0;
+  if (n < 120) return none("Not enough 15m candles yet.");
+  const a = atr(k.h, k.l, k.c).at(-1); if (!a) return none("Price isn't moving.");
+  const L = nbbLong(k, a), S = nbbLong(mirror(k), a), is = (m, s) => !!m && m.state === s;
+  const out = (state, m, dir) => { const r = dir === "Short" ? unmirror(m) : m, e = n - 1 - (state === "Basing" ? 0 : state === "Breakout" ? 1 : m.bars + 1), i0 = e - m.baseLen + 1;
+    return { state, dir, hi: r.zoneHi, lo: r.zoneLo, t0: k.t[i0], t1: k.t[e], len: m.baseLen, i0, a, m: r }; };
+  if (is(L, "Breakout")) return out("Breakout", L, "Long"); if (is(S, "Breakout")) return out("Breakout", S, "Short");
+  if (is(L, "Basing")) return out("Basing", L, null); if (is(S, "Basing")) return { ...out("Basing", S, "Short"), dir: null };
+  const ms = [[L, "Long"], [S, "Short"]].filter(x => x[0] && x[0].missed).sort((x, y) => x[0].bars - y[0].bars)[0]; if (ms) return out("Missed", ms[0], ms[1]);
+  const b = baseBack(k, a, n - 2), c = k.c[n - 1];
+  return none(b.len >= 6 && (c > b.hi || c < b.lo) ? "Price left the base on a small candle: that's drift, not a breakout." : "No tight, sideways base on 15m right now.");
+}
+function n15Read(k, k1h, x) {                      // the shape with your checks. x: { now, day (dayRange), sit (sitFor's answer), s1h (or made from k1h), maFn }
+  const now = (x && x.now) || Date.now(), s = n15Shape(k), base = { items: [], n: 0, of: 0, full: false, ready: false, entry: null, stop: null, t3: null, at: k && k.t && k.t.length ? k.t.at(-1) + N15_MS : null };
+  if (s.state === "Not NBB") return { ...base, ...s };
+  if (now - base.at > 2 * N15_MS) return { ...base, state: "Closed", dir: null, why: "No new 15m candles: the market looks closed." };
+  const s1 = x.s1h || (k1h && k1h.c && k1h.c.length >= 110 ? structure(k1h, x.maFn || ema) : null), known = !!s1 && s1.state !== "Not enough data", trend = known && FULL.includes(s1.state) ? s1.dir : null;
+  const { i0, a, m, ...pub } = s, dir = s.dir || trend, long = dir !== "Short", P = v => String(+Math.abs(v).toPrecision(6)), w = d => d === "Long" ? "up" : "down";
+  const kk = long ? k : mirror(k), h1 = k1h && k1h.h ? (long ? k1h : mirror(k1h)) : null, bh = long ? s.hi : -s.lo, bl = long ? s.lo : -s.hi, c = k.c.at(-1);
+  const lv = s.state === "Missed" ? null : levels(s.state === "Breakout" ? kk.c.at(-1) : bh, bl), T = s.state === "Breakout" ? base.at : now, h = sessH(T);
+  let from = Math.max(0, i0 - 100); for (let i = from; i < i0; i++) if (kk.l[i] <= kk.l[from]) from = i;      // the move starts at the lowest low of the last 100 candles (about a day)
+  const baseNo = countBases(kk, a, from, i0, true) + 1, ord = baseNo === 1 ? "1st" : baseNo === 2 ? "2nd" : baseNo === 3 ? "3rd" : baseNo + "th";
+  let room = { ok: null, text: "Judged at the breakout" };
+  if (lv && lv.t3 != null && dir) {                // the next real swing in the way: 1H swings, and 15m ones that held 2 hours on each side (smaller wiggles aren't levels)
+    const over = (q, L) => pivots(q, L, Math.max(0, q.c.length - 200)).hi.map(i => q.h[i]).filter(v => v > lv.entry), near = minOf([...over(kk, 8), ...(h1 ? over(h1, 3) : [])]), R = (near - lv.entry) / (lv.entry - lv.stop);
+    room = isFinite(near) ? { ok: R >= 2, text: `${R.toFixed(1)}R to the next swing ${long ? "high" : "low"} at ${P(near)}${R >= 2 ? "" : " (needs 2R)"}` } : { ok: true, text: `No recent swing ${long ? "high" : "low"} in the way` };
+  }
+  const u = dayUsed(x.day, c), body0 = s.state === "Breakout" ? body(k, k.c.length - 1) / (avgBody(k, i0, i0 + s.len) || 1e-12) : 0, sit = x.sit || null;
+  const items = [
+    { k: "1H trend", ok: !known ? null : !!dir && trend === dir, text: !known ? "Not read yet" : trend ? `1H 20/50/100 stacked ${w(trend)}${trend === dir ? "" : `, against this ${dir.toLowerCase()}`}` : "1H 20/50/100 isn't stacked" },
+    { k: "Base", ok: baseNo <= N15_BASES, text: `${s.len} candles, ${((s.hi - s.lo) / a).toFixed(1)} ATR tall, ${ord} base in this move${baseNo > N15_BASES ? ": late" : ""}` },
+    { k: "Breakout", ok: s.state === "Breakout" ? true : s.state === "Missed" ? false : null,
+      text: s.state === "Breakout" ? `Closed out of the base, body ${body0.toFixed(1)}× its average candle` : s.state === "Missed" ? `Broke out ${m.bars} candle${m.bars > 1 ? "s" : ""} ago: don't chase it`
+        : dir ? `Waiting for a strong 15m close ${long ? "above" : "below"} ${P(bh)}` : `Waiting for a strong 15m close above ${P(s.hi)} or below ${P(s.lo)}` },
+    { k: "Time", ok: h >= N15_HOURS[0] && h < N15_HOURS[1], text: `${phtHM(T)} PHT, ${h >= N15_HOURS[0] && h < N15_HOURS[1] ? "inside" : "outside"} Asia and London (${sessLbl(N15_HOURS[0], T)} – ${sessLbl(N15_HOURS[1], T)})` },
+    { k: "Room", ...room },
+    { k: "Day's range", ok: u ? u.pct < N15_USED : null, text: u ? `${u.pct}% of an average day used${u.pct < N15_USED ? "" : ": most of the move is done"}` : "Not read yet" },
+    { k: "News", ok: !(sit && sit.state === "sit"), text: sit && sit.state ? sit.short : "No sit-out" }];
+  const n = items.filter(i => i.ok === true).length, all = n === items.length;
+  return { ...base, ...pub, dir, items, n, of: items.length, baseNo, full: s.state === "Breakout" && all, ready: s.state === "Basing" && !!dir && items.every(i => i.k === "Breakout" || i.ok === true),
+    entry: lv ? (long ? lv.entry : -lv.entry) : null, stop: lv ? (long ? lv.stop : -lv.stop) : null, t3: lv && lv.t3 != null ? (long ? lv.t3 : -lv.t3) : null, tClose: s.state === "Breakout" ? base.at : null };
+}
 
 const stDir = st => /^(Bull stack|Pullback in bull)$/.test(st) ? "Long" : /^(Bear stack|Pullback in bear)$/.test(st) ? "Short" : null;
 function levFrom(k15, levMax = 20) {
@@ -4618,6 +4673,7 @@ function tickClock() {
   if (typeof tdNote === "function") { const td = tdNote(); if (td) $("sessNote").innerHTML = td + $("sessNote").innerHTML; }
   if (typeof tdChip === "function") tdChip();
   if (typeof sitChip === "function") sitChip();
+  if (typeof n15Chip === "function") n15Chip();
 }
 
 /* ---- formatting ---- */
@@ -5297,7 +5353,8 @@ const MODELS = {
     rules: ["1H trend in force: 1H stack (full or pullback) in the trade direction", "Base: 6–24 candles, total height ≤ 2.5 ATR, moving sideways (net drift ≤ 60% of its range)",
       "<b>Basing</b> = price still inside the base; mark its high and low", "<b>Breakout</b> = the candle that just closed broke out beyond the base edge in the trend direction, body ≥ 1.5× the base's average body",
       "<b>Missed breakout</b> = it broke out 1–2 candles ago: no trigger, don't chase. Wait for the next base or a retest of the base edge",
-      "Leaked out on small candles = drift, rejected", "Also reports: FVG left, base swept first, base # (2nd is prime), room to the next swing level ≥ 2R",
+      "Leaked out on small candles = drift, rejected", "<b>On 15m, for your broker's markets</b>: the chart, the Overview card and the bell run the same base and breakout on 15m with your 7 checks: 1H trend with you · 1st or 2nd base · a strong breakout close · Asia or London · 2R of room · under 90% of the day's range used · no news sit-out. It means it matches your rules: the odds below come from coins on 1H, not from this",
+      "Also reports: FVG left, base swept first, base # (2nd is prime), room to the next swing level ≥ 2R",
       "<b>A-grade</b> needs all three: BTC stacked with you on both the 1H and the 4H · the 1H trend stacked for 74 candles or fewer (about 3 days) · the breakout closes between 8:00 AM and 7:30 PM PHT (9:00 AM – 8:30 PM while New York is on winter time, November to March)"],
     trade: "Enter at the breakout close. Stop just beyond the far side of the base (don't tighten it). One target at 3R; if neither the stop nor 3R is hit within 48 hours, close at market.", grade: "A-grade when all three checks pass. Tested on 71 coins, 111 other coins and the 6 months before: A-grade NBB closed in profit about 40% of the time for +0.14 to +0.28R per trade after fees (3R target, 48 hours); NBB failing any check averaged −0.02 to −0.11R. Expect losing streaks of 8–10 trades." },
   "V-Trade": { icon: "🔥", name: "V-Trade", tf: "1H",
@@ -5957,7 +6014,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.27.2006";
+const APP_VERSION = "2026.12.27.2124";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -7132,7 +7189,7 @@ function pgShow(id, keepTab) {                        // show one page's section
     if (want !== tab) { tab = want; sortKey = null; sortDir = -1; renderTabs(); renderTable(); }
   }
   renderNav();
-  if (MACRO_PAGES.includes(id)) { if (id !== "macro") renderMacroBoards(); macroScan(false).catch(() => {}); }
+  if (MACRO_PAGES.includes(id)) { if (id !== "macro") renderMacroBoards(); else if (MACRO.rows.length) renderMacro(); macroScan(false).catch(() => {}); }
   if (id === "calendar" && typeof calShown === "function") calShown();
   if (id === "tday") { if (typeof tdShown === "function") tdShown(); if (typeof riskRender === "function") riskRender(); }      // the event-risk banner sits on top of Trading day
   if (id === "fund" && typeof fundShown === "function") fundShown();
@@ -7290,7 +7347,7 @@ function macroRowHTML(r, i) {
     <div><div class="nm"><b class="mname">${r.name}</b><span class="tag">${coin(r.symbol)}</span>${ratingHTML(r.rating)}</div>
       <div class="ln"><b class="mpx" data-mp="${r.symbol}">${fmtPrice(r.price)}</b> <span data-mc="${r.symbol}">${pctCell(r.chg24h)}</span>${BOND_TENOR[r.name] ? ` <span data-be="${r.symbol}">${typeof bondEstHTML === "function" ? bondEstHTML(r.name) : ""}</span>` : ""}${m ? ` <span class="tag ${m.dir === "Long" ? "long" : "short"}">${MOMO_STAGE[m.stage]}</span>` : ""}</div>
       <div class="ln mstk"><span>1H ${chip(r.s1h)} 4H ${chip(r.s4h)} D ${chip(r.s1d)}</span><span class="rsis">RSI 1H ${rsiChip(r.rsi && r.rsi.h1)} 4H ${rsiChip(r.rsi && r.rsi.h4)}</span></div>
-      <div class="ln">${p.short}${p.kind === "setup" && p.lv && p.lv.trig ? ' <span class="tag long trig">Triggered</span>' : ""}${r.wicky ? ' <span class="tag flag">Wicky</span>' : ""} ${dayTag(r)}${sitTagHTML(r)}</div></div>
+      <div class="ln">${p.short}${p.kind === "setup" && p.lv && p.lv.trig ? ' <span class="tag long trig">Triggered</span>' : ""}${r.wicky ? ' <span class="tag flag">Wicky</span>' : ""} ${dayTag(r)}${sitTagHTML(r)}${typeof n15Tag === "function" ? n15Tag(r.symbol) : ""}</div></div>
     <span class="sc" title="Day score">${r.dayScore}</span>${chartBtn(r.symbol)}</div>`;
 }
 function renderMacro() {
@@ -7765,6 +7822,7 @@ function renderMacroBoards() {
   }
   renderXStat(rows); renderXMovers(rows); renderXFlow(rows); renderXMomo(rows); renderPP(rows); if (page === "macrostr") { renderSM(); smLoad(); } if (typeof renderXCharts === "function") renderXCharts(rows);
   if (typeof renderFocus === "function") renderFocus(rows);
+  if (typeof renderN15 === "function") renderN15();
 }
 document.querySelectorAll(".xrun").forEach(b => b.onclick = () => macroScan(true));
 $("xmomoAlert").checked = momoAlertOn();
@@ -7807,7 +7865,7 @@ CT.onAcct = () => {                                    // prices now come from a
   let r = { moved: 0, missing: [] }; try { r = ctRenameSaved(); } catch (e) {}
   if (typeof TB !== "undefined" && TB.mem) [...TB.mem.keys()].forEach(k => { if (k.startsWith("CT:")) TB.mem.delete(k); });
   [CHA_K, CHCMP].forEach(o => Object.keys(o).forEach(k => { if (k.startsWith("CT:")) delete o[k]; }));
-  if (typeof DF !== "undefined") DF.by = {}; if (typeof BEST !== "undefined") BEST.k = {}; if (typeof FUND !== "undefined") FUND.seas = null;
+  if (typeof DF !== "undefined") DF.by = {}; if (typeof n15Reset === "function") n15Reset(); if (typeof BEST !== "undefined") BEST.k = {}; if (typeof FUND !== "undefined") FUND.seas = null;
   MACRO.by = {}; MACRO.rows = []; if (typeof macroScan === "function") macroScan(true).catch(() => {});
   if (typeof tdLoad === "function" && typeof TD !== "undefined") tdLoad(true).catch(() => {});
   if (chBuilt) CHP.forEach(P => { if (P.chart && String(chPS(P)).startsWith("CT:")) { P.feed = null; P.feedTry = null; chLoad(P); } });
@@ -9452,6 +9510,7 @@ function chBuild() {
       </div>
       <button class="chday" id="chDay" hidden title="The day's call: open Trading day">Normal day</button>
       <button class="chday" id="chSit" hidden aria-haspopup="true" title="News sit-out"></button><div id="chSitPop" class="chsitpop" hidden></div>
+      <button class="chday" id="chN15" hidden aria-haspopup="true" title="The NBB pattern on 15m and your checks"></button><div id="chN15Pop" class="chsitpop" hidden></div>
       <button class="chday up" id="chFc" hidden aria-pressed="true" title="Show or hide today's band">Forecast on</button>
       <button class="chindbtn" id="chCmpBtn" title="Compare or add symbol" aria-label="Compare or add symbol">${chIco("M10.5 4v13M4 10.5h13", 17)}</button>
       <button class="chindbtn chtypebtn" id="chTypeBtn" aria-haspopup="true" title="Chart type" aria-label="Chart type"></button>
@@ -9607,7 +9666,7 @@ function chSetSym(sym, exact) {                            // exact: picked from
   const why = chSourceOK(sym); if (why) { toast(why); return; }
   if (CHM && CHM.tw && CHM.list[0].sym !== sym) CHM = null;
   CH.sym = sym; CH.symExact = !!exact; CH.recent = [sym, ...(CH.recent || []).filter(x => x !== sym)].slice(0, 12); chSave(); chSel = null; chDraft = null; chMeasure = null;
-  (OVC.on === "x" ? [CHP[OVC.act]] : chVis()).forEach(P => { if (OVC.on === "x") P.psym = sym; chLoad(P); }); chHeader(); chWLRender(); chSelBar(); if (typeof sitChip === "function") sitChip();
+  (OVC.on === "x" ? [CHP[OVC.act]] : chVis()).forEach(P => { if (OVC.on === "x") P.psym = sym; chLoad(P); }); chHeader(); chWLRender(); chSelBar(); if (typeof sitChip === "function") sitChip(); if (typeof n15Chip === "function") n15Chip();
   if (typeof dkFollow === "function") dkFollow();      // a desk panel about the chart's market (Alerts, later the ticket) follows at once
   if (OVC.on) ovcRemember(sym);
   if (typeof liveSync === "function") liveSync();
@@ -10684,6 +10743,7 @@ function chPaintBody(P, g) {
   }
   if (CHM || (typeof TW !== "undefined" && TW.hist && TW.hist.length)) { g.save(); try { chTradeMarks(P, g, W, H); } catch (e) { chPaintErr(e, "trade marks"); } g.restore(); g.setLineDash([]); }
   if (typeof dfChartPaint === "function") { g.save(); try { dfChartPaint(P, g, W, H); } catch (e) { chPaintErr(e, "forecast"); } g.restore(); g.setLineDash([]); }
+  if (typeof n15ChartPaint === "function") { g.save(); try { n15ChartPaint(P, g, W, H); } catch (e) { chPaintErr(e, "NBB on 15m"); } g.restore(); g.setLineDash([]); }
   if (typeof trChartLines === "function") { g.save(); try { trChartLines(P, g, W, H, axis); } catch (e) { chPaintErr(e, "orders"); } g.restore(); g.setLineDash([]); }
   g.restore(); g.restore();
   axis.forEach(([y, txt, col], j) => { if (y >= 0 && y <= (j < nAx ? H : Hm)) chLabel(g, txt, W + 1, y, col, "#141517"); });
@@ -12295,6 +12355,122 @@ function sitChip() {                               // the chart's chip: Sit out 
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") { const p = $("chSitPop"); if (p && !p.hidden) p.hidden = true; } });
 document.addEventListener("click", e => { const p = $("chSitPop"); if (p && !p.hidden && !p.contains(e.target) && e.target !== $("chSit")) p.hidden = true; });
+/* ===================== NBB on 15m: is this the pattern, and do your 7 checks pass? (core: n15Read). Chart box and chip, the Overview card, tags, the Desk board, the bell =====================
+   15m candles are read once per candle; 1H and daily only when there's a shape to check. The scan covers forex, metals, energy and indices in Asia and London. */
+const N15_KEY = "finder-n15", N15_GROUPS = ["Forex", "Metals", "Energy", "Indices"], N15_SKIP = ["Volatility (VIX)", "US Dollar Index"];
+const N15 = { by: {}, p: {}, tried: {}, h1: {}, d1: {}, bar: 0, busy: false, gen: 0 };
+const n15Cfg = () => { const s = lsGet(N15_KEY, {}) || {}; return { on: s.on !== false, seen: s.seen || {} }; };
+const n15Set = f => lsSet(N15_KEY, { ...n15Cfg(), ...f });
+const n15Bar = (now = Date.now()) => Math.floor(now / N15_MS) * N15_MS;                          // when the last 15m candle closed
+const n15Name = sym => { const r = MACRO.by[sym]; return r && r.name || (typeof chName === "function" ? chName(sym) : sym); };
+const n15Ok = sym => !!sym && String(sym).startsWith("CT:") && !N15_SKIP.includes(n15Name(sym));      // broker markets only
+const n15Fresh = (r, now = Date.now()) => !!r && (r.at === n15Bar(now) || (r.state === "Closed" && now - r.readAt < N15_MS));   // read from the candle that just closed
+async function n15Kept(box, sym, iv, n, due) { const c = box[sym]; if (c && !due(c)) return c.k; const k = await ctKlines(sym, iv, n); box[sym] = { k, at: Date.now() }; return k; }
+async function n15Load(sym) {                          // one market's answer for the last closed 15m candle → N15.by[sym]
+  if (!n15Ok(sym)) return null; if (n15Fresh(N15.by[sym])) return N15.by[sym]; if (N15.p[sym]) return N15.p[sym];
+  const gen = N15.gen, run = (async () => {
+    const k = await ctKlines(sym, "15m", 300), now = Date.now(), s = n15Shape(k); let h = null, d = null;
+    if (s.state !== "Not NBB") {
+      try { h = await n15Kept(N15.h1, sym, "1h", 400, c => Math.floor(c.at / 3600e3) !== Math.floor(now / 3600e3)); } catch (e) {}
+      try { d = await n15Kept(N15.d1, sym, "1d", 40, c => Math.floor(c.at / 3600e3) !== Math.floor(now / 3600e3) && !(c.k.t.length && now < c.k.t.at(-1) + 2 * 864e5)); } catch (e) {}
+    }
+    const at = k && k.t.length ? k.t.at(-1) + N15_MS : now, sit = sitFor({ sym, name: n15Name(sym) }, s.state === "Breakout" ? at : now, sitWins(now));
+    const r = { ...n15Read(k, h, { now, day: d ? dayRange(d, [h, k]) : null, sit, maFn: $("maType").value === "sma" ? sma : ema }), sym, name: n15Name(sym), readAt: now };
+    if (gen !== N15.gen) return null;                   // another account's prices came in meanwhile
+    N15.by[sym] = r; n15Alert(r); return r;
+  })();
+  N15.p[sym] = run; try { return await run; } finally { if (N15.p[sym] === run) delete N15.p[sym]; }
+}
+function n15Want(sym) {                                // the chart needs this market's answer (one try every 20 seconds)
+  if (!n15Ok(sym) || !authOn() || CT.state !== "ready" || N15.p[sym] || n15Fresh(N15.by[sym]) || Date.now() - (N15.tried[sym] || 0) < 20e3) return;
+  N15.tried[sym] = Date.now(); n15Load(sym).catch(() => {}).then(n15Views);
+}
+function n15Reset() { Object.assign(N15, { by: {}, p: {}, tried: {}, h1: {}, d1: {}, bar: 0, gen: N15.gen + 1 }); }      // another account's prices: start over
+const n15Rows = () => (MACRO.rows || []).filter(r => N15_GROUPS.includes(r.group) && n15Ok(r.symbol));
+const n15Open = (now = Date.now()) => { const h = sessH(now); return h >= N15_HOURS[0] && h < N15_HOURS[1] && fxSession(now).cls === "open"; };      // Asia and London on a trading day
+async function n15Scan(now = Date.now()) {             // after each 15m close in Asia and London; a market whose last candle arrives late gets one more try
+  const bar = n15Bar(now); if (N15.busy || N15.bar === bar || now - bar < 10e3 || !n15Open(now) || !authOn() || CT.state !== "ready" || MACRO.running) return;
+  const syms = n15Rows().map(r => r.symbol); if (!syms.length) return; const gen = N15.gen; N15.busy = true;
+  try {
+    await pool(syms, 2, s => n15Load(s), () => {}); n15Views();
+    const late = syms.filter(s => !n15Fresh(N15.by[s])); if (late.length && gen === N15.gen) { await sleep(15e3); await pool(late, 2, s => n15Load(s), () => {}); }
+    if (gen === N15.gen) N15.bar = bar;
+  } finally { N15.busy = false; n15Views(); }
+}
+const n15Side = r => r.dir === "Short" ? "short" : "long", n15Lv = r => r.entry != null ? `Entry ${fmtPrice(r.entry)} · Stop ${fmtPrice(r.stop)}${r.t3 != null ? ` · 3R ${fmtPrice(r.t3)}` : ""}` : "";
+function n15Alert(r, now = Date.now()) {               // the bell: a breakout that passes every check, once, while its candle is the last one
+  if (!r || !r.full || !n15Fresh(r, now)) return; const id = `${r.sym}|${r.dir}|${r.tClose}`, seen = Object.fromEntries(Object.entries(n15Cfg().seen).filter(([, t]) => now - t < 2 * 864e5));
+  if (seen[id]) return; seen[id] = now; n15Set({ seen });
+  ncAdd({ sym: r.sym, kind: "Setups", icon: "🥪", tone: r.dir === "Short" ? "down" : "gold", action: "chart", title: `${r.name}: NBB ${n15Side(r)} on 15m, all ${r.of} checks pass`, detail: `${n15Lv(r)}. Matches your rules; not tested on 15m yet.` });
+}
+/* ---- words shared by the chip, the card, the tag and the Desk board ---- */
+const N15_RANK = r => r.full ? 0 : r.ready ? 1 : r.state === "Breakout" ? 2 : 3;
+function n15List() {                                   // live shapes, best first: all checks passed, then a base with everything else ready, then the rest by checks passed
+  return n15Rows().map(r => N15.by[r.symbol]).filter(r => n15Fresh(r) && (r.state === "Breakout" || r.state === "Basing")).sort((a, b) => N15_RANK(a) - N15_RANK(b) || b.n - a.n || a.name.localeCompare(b.name));
+}
+const n15Short = r => `${r.state} ${r.n}/${r.of}`, n15Cls = r => r.full || r.ready ? "up" : r.state === "Breakout" ? "warn" : "";
+const n15Miss = r => r.full ? "Matches your rules" : r.ready ? "Everything else is ready: wait for the breakout" : r.items.filter(i => i.ok !== true && !(r.state === "Basing" && i.k === "Breakout")).map(i => `${i.k}: ${i.text}`).join(" · ");
+function n15Tag(sym) {                                 // on a market's row: only a breakout, or a base with everything else ready
+  try { const r = N15.by[sym]; if (!n15Fresh(r) || !(r.state === "Breakout" || r.ready)) return "";
+    return ` <span class="tag ${r.full ? (r.dir === "Short" ? "short" : "long") + " trig" : ""}" title="${xEsc(n15Miss(r))}">NBB 15m ${r.dir === "Short" ? "▼" : "▲"} ${r.ready ? "base ready" : `${r.n}/${r.of}`}</span>`; } catch (e) { return ""; }
+}
+function n15ChecksHTML(r) {
+  if (!r) return `<p>Reading the 15m candles…</p>`; if (!r.items.length) return `<p><b>${r.state === "Closed" ? "Market closed" : "Not NBB"}</b></p><p class="meta">${xEsc(r.why || "")}</p>`;
+  return `<p><b>NBB on 15m: ${r.state.toLowerCase()}${r.dir ? " " + n15Side(r) : ""}</b> · ${r.n} of ${r.of} checks</p>
+    <ul class="obchk">${r.items.map(i => `<li class="${i.ok === true ? "ok" : i.ok === false ? "no" : ""}"><span aria-label="${i.ok === true ? "Passed" : i.ok === false ? "Failed" : "Waiting"}">${i.ok === true ? "✓" : i.ok === false ? "✗" : "…"}</span><span><b>${xEsc(i.k)}</b> ${xEsc(i.text)}</span></li>`).join("")}</ul>
+    ${r.entry != null && r.dir ? `<p>${r.state === "Basing" ? "If it breaks: " : ""}${n15Lv(r)}</p>` : ""}<p class="meta">${r.full ? "Matches your rules. " : ""}Not tested on 15m yet, so no odds.</p>`;
+}
+/* ---- the chart: the base boxed (15m and lower), and the header chip with the checks under it ---- */
+function n15ChartPaint(P, g, W, H) {
+  P.n15Drawn = null; const sym = chPS(P); if (!n15Ok(sym) || (typeof RP !== "undefined" && RP.on) || !n15Cfg().on || !(CH_IV[P.tf] <= N15_MS)) return;
+  const r = N15.by[sym]; if (!n15Fresh(r)) { n15Want(sym); return; } if (r.hi == null) return;
+  const Hm = P.oscL && P.oscL.length ? P.oscL[0].top * H - 4 : H, sh = P.feed && P.feed[0] === "t" ? dfShift(sym) : 0, half = (chX(P, P.t.at(-1)) - chX(P, P.t.at(-1) - CH_IV[P.tf])) / 2;
+  const x0 = chX(P, r.t0) - half, x1 = chX(P, r.t1 + N15_MS - CH_IV[P.tf]) + half, y0 = chY(P, r.hi + sh), y1 = chY(P, r.lo + sh); if (![x0, x1, y0, y1].every(isFinite) || x1 < 0 || x0 > W || y0 == null || y1 == null) return;
+  const col = r.full || r.ready ? "#22ab94" : r.state === "Breakout" ? "#e8b04a" : "#9a9ca1", txt = `NBB 15m · ${r.state}${r.dir ? " " + n15Side(r) : ""} · ${r.n}/${r.of}`;
+  g.save(); g.beginPath(); g.rect(0, 0, W, Hm); g.clip();
+  g.fillStyle = col + "1f"; g.strokeStyle = col; g.lineWidth = 1; g.setLineDash(r.state === "Missed" ? [4, 3] : []); g.fillRect(x0, y0, x1 - x0, y1 - y0); g.strokeRect(Math.round(x0) + .5, Math.round(y0) + .5, Math.round(x1 - x0), Math.round(y1 - y0)); g.setLineDash([]);
+  g.font = "600 11px " + chFont(); g.textBaseline = "bottom"; const w = g.measureText(txt).width; g.textAlign = "left"; g.fillStyle = col; const above = y0 > 18;
+  g.fillText(txt, Math.max(4, Math.min(x0, W - w - 6)), above ? y0 - 4 : y1 + 16); g.restore(); P.n15Drawn = { txt, x0, x1, y0, y1 };
+}
+function n15ChipPop() {
+  const pop = $("chN15Pop"), sym = CH.sym; if (!pop) return; const r = n15Fresh(N15.by[sym]) ? N15.by[sym] : null, on = n15Cfg().on;
+  pop.innerHTML = `${n15ChecksHTML(r)}<button class="btn sm" data-n15on aria-pressed="${on}">${on ? "Hide the box on the chart" : "Show the box on the chart"}</button>`;
+  pop.querySelector("[data-n15on]").onclick = () => { n15Set({ on: !on }); n15ChipPop(); if (typeof chDirty !== "undefined") chDirty = true; };
+}
+function n15ChipPlace() {                              // under the chip, kept inside the screen (fixed, like the sit-out chip)
+  const el = $("chN15"), pop = $("chN15Pop"); if (!el || !pop || pop.hidden) return; const b = el.getBoundingClientRect();
+  const st = document.body.classList.contains("phchart") && $("phStrip") ? $("phStrip").getBoundingClientRect() : null, L = st && st.width ? st.right + 8 : 8, w = Math.min(320, innerWidth - L - 8);      // phones: beside the drawing strip
+  pop.style.width = w + "px"; pop.style.left = Math.max(L, Math.min(b.left, innerWidth - w - 8)) + "px"; pop.style.top = Math.max(8, Math.min(b.bottom + 6, innerHeight - pop.offsetHeight - 8)) + "px";
+}
+function n15Chip() {
+  const el = $("chN15"), pop = $("chN15Pop"); if (!el) return; const sym = typeof CH !== "undefined" ? CH.sym : null;
+  if (!n15Ok(sym) || !authOn() || (typeof RP !== "undefined" && RP.on)) { el.hidden = true; if (pop) pop.hidden = true; return; }
+  const r = n15Fresh(N15.by[sym]) ? N15.by[sym] : null; el.hidden = false; el.className = "chday " + (r && r.items.length ? n15Cls(r) : "");
+  el.textContent = !r ? "NBB 15m …" : !r.items.length ? (r.state === "Closed" ? "NBB 15m: closed" : "Not NBB") : `NBB 15m: ${n15Short(r).toLowerCase()}`; el.title = r && r.why ? r.why : "The NBB pattern on 15m and your checks";
+  el.setAttribute("aria-expanded", String(!!pop && !pop.hidden)); el.onclick = ev => { ev.stopPropagation(); pop.hidden = !pop.hidden; el.setAttribute("aria-expanded", String(!pop.hidden)); if (!pop.hidden) { n15ChipPop(); n15ChipPlace(); } };
+  if (pop && !pop.hidden && !pop.contains(document.activeElement)) { n15ChipPop(); n15ChipPlace(); }
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") { const p = $("chN15Pop"); if (p && !p.hidden) { p.hidden = true; $("chN15").focus(); } } });
+document.addEventListener("click", e => { const p = $("chN15Pop"); if (p && !p.hidden && !p.contains(e.target) && e.target.isConnected && e.target !== $("chN15")) p.hidden = true; });
+/* ---- the Overview card ---- */
+function renderN15(now = Date.now()) {
+  const el = $("x15"); if (!el) return; const any = n15Rows().length > 0; el.hidden = !any; if (!any) return;
+  const L = n15List(), done = n15Rows().filter(r => n15Fresh(N15.by[r.symbol], now)).length, hrs = `${sessLbl(N15_HOURS[0], now)} – ${sessLbl(N15_HOURS[1], now)} PHT`;
+  const row = r => `<button class="fcrow n15row" data-n15="${xEsc(r.sym)}"><span class="rk">${r.full ? "✓" : ""}</span><span class="fcnm">${xEsc(r.name)}</span><span class="fcwhy">${xEsc(n15Miss(r))}</span><span class="fcsince">${biasTag(r.dir)} <span class="tdchip ${n15Cls(r)}">${n15Short(r)}</span></span></button>`;
+  const note = !n15Open(now) ? `Runs in Asia and London (${hrs}), on trading days.` : !done ? "Reading the 15m candles…" : !L.length ? "No base or breakout on 15m right now." : "";
+  el.innerHTML = `<div class="pbhead"><h2>NBB on 15m</h2><span class="meta">Your 7 checks, after every 15m close. Matches your rules; not tested odds.</span></div>${n15Open(now) && L.length ? `<div class="fctop">${L.slice(0, 8).map(row).join("")}</div>${L.length > 8 ? `<p class="meta">+${L.length - 8} more in the Desk's boards panel (NBB on 15m).</p>` : ""}` : ""}${note ? `<div class="empty">${note}</div>` : ""}`;
+  el.querySelectorAll("[data-n15]").forEach(b => b.onclick = () => openInCharts(b.dataset.n15));
+}
+function n15Views() {
+  try { if (typeof chDirty !== "undefined") chDirty = true; n15Chip(); if (page === "macroov") renderN15(); if (page === "macro") renderMacro();
+    if (typeof DK !== "undefined" && DK.panel === "boards" && DK.board === "nbb15" && dkOn()) dkPanelRender(); } catch (e) { console.warn("NBB on 15m couldn't redraw", e); }
+}
+let n15DrawnBar = 0;
+function n15Tick(now = Date.now()) {                   // every 5 seconds: the chart's market, the scan, and views that must drop an answer from an older candle
+  const bar = n15Bar(now); if (bar !== n15DrawnBar) { n15DrawnBar = bar; n15Views(); }
+  if (now - bar > 5e3 && !document.hidden && chOnScreen()) n15Want(CH.sym); n15Scan(now).catch(() => {});
+}
+setInterval(() => { try { n15Tick(); } catch (e) {} }, 5e3);
 function sitBoxLines(now = Date.now(), wins = sitWins(now)) {   // up to 4 lines: the box (or the break) for the markets you follow that are in a sit-out or opportunity day
   const seen = new Set(), ms = [], add = (sym, name) => { if (sym && !seen.has(sym)) { seen.add(sym); ms.push({ sym, name }); } };
   const F = typeof FC !== "undefined" ? FC : {};
@@ -16272,13 +16448,14 @@ DK_BIND.news = el => el.querySelectorAll("[data-ni]").forEach(a => a.onclick = e
 });
 /* ---- the Boards panel, Scanner hits in the drawer, and "Show beside a chart instead" ----
    Each board's rows come from the functions its page renders from, in the page's order. A click changes this tab's market; Ctrl/⌘-click opens a new chart tab. */
-const DK_BOARDS = [["day", "Day trade"], ["momentum", "Momentum"], ["swing", "Swing"], ["aots", "Trend starting"], ["xmomo", "Forex · metals · indices momentum"], ["pair", "Pair Picker"]].filter(b => CRYPTO_ON || b[0] !== "momentum");
+const DK_BOARDS = [["day", "Day trade"], ["momentum", "Momentum"], ["swing", "Swing"], ["aots", "Trend starting"], ["xmomo", "Forex · metals · indices momentum"], ["pair", "Pair Picker"], ["nbb15", "NBB on 15m"]].filter(b => CRYPTO_ON || b[0] !== "momentum");
 const DK_BESIDE = { day: "day", momentum: "momentum", swing: "swing", aots: "aots", macromomo: "xmomo", macropair: "pair" };   // board page → its board here
-const dkFxBoard = b => b === "xmomo" || b === "pair";
+const dkFxBoard = b => b === "xmomo" || b === "pair" || b === "nbb15";
 function dkBoardList(b, allFx) {                       // [{ sym, dir, r }] as the board's page shows them; null when its scan hasn't run (crypto scan, or the forex scan); allFx: Forex momentum's every class, not its page's tab
   const one = (sym, dir, r) => ({ sym, dir, r: r || rowOf(sym) }), stages = R => [...R.momentum, ...R.awaiting, ...R.breakout];
   if (dkFxBoard(b)) {
     if (!MACRO.rows.length) return null;
+    if (b === "nbb15") return n15List().map(x => ({ ...one(x.sym, x.dir), play: n15Short(x) + (x.full ? ": matches your rules" : x.ready ? ": base ready" : "") }));
     const rows = xRows();
     if (b === "xmomo") return X_CLASSES.filter(([k]) => allFx || XMOMO_TAB === "all" || XMOMO_TAB === k)   // renderXMomo: per asset class (the page's tab), each class's three stages
       .flatMap(([k]) => stages(xMomoRows(rows.filter(r => xClassOf(r) === k)))).map(x => one(x.r.symbol, x.m.dir, x.r));
@@ -16294,7 +16471,7 @@ function dkBoardList(b, allFx) {                       // [{ sym, dir, r }] as t
 }
 const dkDayUsed = r => r ? dayUsed(r.day, r.price) : null;
 function dkBoardRows(b, L = dkBoardList(b)) {         // the board's rows in compact form: market, direction, the play, day range used
-  return (L || []).map(x => { let play = ""; try { play = x.r ? coinPlay(x.r).short || "" : ""; } catch (e) {}
+  return (L || []).map(x => { let play = x.play || ""; try { if (!play) play = x.r ? coinPlay(x.r).short || "" : ""; } catch (e) {}
     const u = dkDayUsed(x.r); return { sym: x.sym, dir: x.dir, play, day: u ? `Day range ${u.pct}%` : "" }; });
 }
 function dkBoardNote(b, L) {                           // the plain note instead of rows, or ""

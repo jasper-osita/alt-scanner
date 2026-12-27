@@ -639,7 +639,7 @@ VALID_TOKENS = {"test-token"}                     # tokens the fake keeper also 
 def journal_state(rules_off=False):
     # rules_off: the journal's trading rules (pair risk, trades open, sessions) don't ask before orders, so a suite's order clicks don't depend on the hour it runs
     st = {"rules": {"pairRisk": 0, "maxOpen": 0, "sessions": [], "sitOut": True}, "_t": {"rules": 1}} if rules_off else {}
-    return {"pass": "correct horse 42", "gen": 0, "tokens": set(), "store": {"settings": st, "trades": {}, "days": {}, "open": {}, "cancelled": []},
+    return {"pass": "correct horse 42", "gen": 0, "tokens": set(), "store": {"settings": st, "trades": {}, "days": {}, "open": {}, "cancelled": []}, "pics": {}, "picdown": False,
             "puts": 0, "down": False, "reject": False, "calls": [], "bodies": [], "get_delay": 0, "put_delay": 0, "proxy401": False,
             "guard": {"rules": {}, "state": {}, "rev": 0, "beats": {}, "log": [], "redis": True}}
 def _jmerge(cur, fields, now):
@@ -679,6 +679,14 @@ async def route_journal(ctx, st):
             day_month = lambda k: time.strftime("%Y-%m", time.gmtime(int(k) * 86400))
             return await send(200, {"settings": S["settings"], "trades": {k: v for k, v in S["trades"].items() if v.get("month") in ms},
                                     "days": {k: v for k, v in S["days"].items() if day_month(k) in ms}, "open": S["open"], "cancelled": S["cancelled"]})
+        if a in ("picPut", "picGet", "picDel"):               # pictures in the notes, like api/journal.js
+            if st["picdown"]: return await route.abort()
+            if a == "picPut":
+                if not re.match(r"^[a-z0-9]{12,40}$", p.get("id") or "") or p.get("type") not in ("image/jpeg", "image/png", "image/webp") or len(p.get("data") or "") > 2 * 10**6: return await send(400, {"error": "That isn't a picture your journal can keep (JPEG, PNG or WebP, up to 1.5 MB)."})
+                st["pics"][p["id"]] = {"type": p["type"], "data": p["data"]}; return await send(200, {"ok": True})
+            if a == "picGet": return await (send(200, st["pics"][p["id"]]) if p.get("id") in st["pics"] else send(404, {"error": "This picture isn't in your journal."}))
+            for i in p.get("ids") or []: st["pics"].pop(i, None)
+            return await send(200, {"ok": True})
         G = st["guard"]
         if a == "renew": return await send(200, {"token": tk, "exp": now + 30 * 864 * 10**5})
         if a == "guardRev": return await send(200, {"rev": G["rev"]})

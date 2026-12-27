@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.26.2250">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.27.2006">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -170,7 +170,7 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;
   background:var(--pill);border:1px solid var(--accent);color:var(--text);padding:10px 16px;border-radius:8px;max-width:min(560px,92vw);font-size:14px;transition:opacity .2s,transform .2s;z-index:10}
-#toast.show{opacity:1;transform:translate(-50%,0)} #toast b{color:var(--strong)}
+#toast.show{opacity:1;transform:translate(-50%,0)} #toast.show button{pointer-events:auto} #toast b{color:var(--strong)}
 footer{margin-top:22px;color:var(--mute);font-size:12px;max-width:90ch;line-height:1.55}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:700px){.search{width:100%}.actions{margin-left:0}}
@@ -1466,6 +1466,19 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .jnpills{display:flex;flex-wrap:wrap;gap:6px}.jnpills button{border:1px solid var(--line);background:none;color:var(--text);border-radius:14px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer}
 .jnpills button.on{background:var(--accent);border-color:var(--accent);color:#fff}.jnpills button.hint{border-color:var(--amber);color:var(--amber)}.jnpills button.hint.on{color:#fff}
 @media (max-width:760px){.jnminis{grid-template-columns:minmax(0,1fr)}.jnhead .jnnav{margin-left:0}}
+.jnh3b,.jnpagew>h3{display:flex;align-items:center;justify-content:space-between;gap:8px}.jnedd{font-size:11px;font-style:normal;color:var(--amber);border-bottom:1px dotted}.jnlink{border:0;background:none;padding:0;font:inherit;color:var(--blue);cursor:pointer;text-decoration:underline}
+.jnpagew{margin:14px 0}.jntools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;position:sticky;top:0;z-index:3;background:var(--panel)}
+.jntools button{border:0;background:none;color:var(--text);font:inherit;font-size:12.5px;padding:5px 9px;border-radius:6px;cursor:pointer}.jntools button:hover{background:var(--hover)}.jnst{margin:0 6px 0 auto}
+.jned{border:1px solid var(--line);border-radius:0 0 10px 10px;padding:14px 18px 40px;min-height:220px;font-size:14.5px;line-height:1.6;color:var(--text);outline:none;overflow-wrap:anywhere;cursor:text}.jned:focus{border-color:var(--accent)}
+.jnl{position:relative;min-height:1.6em}.jnl[data-k=h]{font-size:17px;font-weight:650;color:var(--strong);margin:16px 0 4px}.jnl[data-k=h]:first-child{margin-top:0}.jnl[data-k=li],.jnl[data-k=ck]{padding-left:26px}
+.jnl[data-k=li]::before{content:"•";position:absolute;left:9px}.jnl[data-k=ck]::before{content:"";position:absolute;left:3px;top:.3em;width:14px;height:14px;border:1.5px solid var(--mute);border-radius:4px;box-sizing:border-box;cursor:pointer}
+.jnl[data-k=ck][data-d]::before{content:"✓";background:var(--accent);border-color:var(--accent);color:#fff;font-size:11px;line-height:12px;text-align:center}.jnl[data-k=ck][data-d]{color:var(--mute)}
+.jnl.mt[data-hint],.jnl.mt[data-k=h]{display:flow-root}.jnl.mt[data-hint]::before,.jnl.mt[data-k=h]::before{content:attr(data-hint);float:left;width:100%;margin-right:-100%;color:var(--mute);opacity:.75;pointer-events:none}.jnl.mt[data-k=h]::before{content:"Heading"}
+.jnfig{margin:10px 0;max-width:760px}.jnfig img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:var(--panel)}.jncapw{display:flex;gap:8px;margin-top:4px}.jncap{flex:1;min-width:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12.5px;padding:4px 2px}.jncap:focus{color:var(--text);outline:1px solid var(--line)}
+.chmod.chmbig{width:auto;max-width:96vw;max-height:96vh}.jnbig{overflow:auto;padding:0 12px 12px;display:grid;place-items:center}.jnbig img{max-width:100%;max-height:calc(96vh - 80px);display:block}
+.chmod.chmjn{width:min(480px,96vw);max-height:92vh}.chmod.chmjn.wide{width:min(760px,96vw)}.jnform .ctl{display:flex;gap:6px;flex-wrap:wrap}.jnform .ctl>*{min-width:0;flex:1 1 90px}.jnform .jned{min-height:160px}body.phone .jnpagew .jntools{top:calc(56px + env(safe-area-inset-top,0px))}.jnform .jntools{top:-12px}.jnform .jnrem{display:flex;gap:8px;align-items:center;margin-top:10px}.jnform .jnrem input{flex:none;margin:0;width:auto}
+.jnaddr{display:flex;gap:8px}.jnaddr input{flex:1;min-width:0}.jnminer{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+@media (max-width:760px){.jned{padding:12px 12px 40px;font-size:16px}.jntools button{padding:8px 9px}.chmod.chmjn,.chmod.chmbig,.chmod.chmjn.wide{width:100%;max-width:none;max-height:none}}
 .jnday{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:12px 0}.jnday>section{border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
 .jnday h3{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.jnday h3 .meta{font-weight:400}
 .jnq{font-size:10.5px;letter-spacing:.06em;color:var(--mute);margin:12px 0 5px;text-transform:uppercase}
@@ -3532,7 +3545,8 @@ function jnChecks(rec, rules) {                                 // the six plan 
   const stopWhen = r.stopSrc === "placed" || (r.stopSrc === "seen" && r.stopAt != null && isFinite(r.stopAt));   // typed in, or first seen late: when it was set isn't known
   const stopOk = r.stopSrc === "placed" || (stopWhen && isFinite(r.opened) && r.stopAt - r.opened <= 60e3);
   const out = [
-    st === undefined ? { k: "setup", ok: null, text: "Not seen open: setup unknown" }
+    r.setupBy === "you" && st !== undefined ? { k: "setup", ok: !!st && typeof st === "object", text: st && typeof st === "object" ? `Setup you set: ${st.model || "setup"}${st.grade ? ", " + st.grade + "-grade" : ""}` : "No setup (you set it)" }
+      : st === undefined ? { k: "setup", ok: null, text: "Not seen open: setup unknown" }
       : st === "unknown" ? { k: "setup", ok: null, text: "Scanner not running: setup unknown" }
       : st && typeof st === "object" ? { k: "setup", ok: true, text: `A scanner setup: ${st.model || "setup"}${st.grade ? ", " + st.grade + "-grade" : ""}` }
       : { k: "setup", ok: false, text: "No scanner setup" },
@@ -3554,7 +3568,7 @@ function jnChecks(rec, rules) {                                 // the six plan 
       : news.state === "careful" ? { k: "news", ok: false, text: `Placed in a careful window${news.why ? ` (${news.why})` : ""}` }
       : { k: "news", ok: true, text: "No sit-out or careful window" },
   ];
-  out.blank = st === undefined;                            // never seen open (opened and closed while The Finder was shut): no plan score, even after a typed stop
+  out.blank = st === undefined || !!r.unseen || !!r.hand;                            // never seen open (opened and closed while The Finder was shut): no plan score, even after a typed stop or a setup you set
   return out;
 }
 const jnPlanScore = checks => { if (checks && checks.blank) return { score: null, of: 0 }; const known = (checks || []).filter(c => c.ok !== null && c.ok !== undefined), n = known.length;
@@ -3572,6 +3586,51 @@ function jnStreak(daysDone, todayKey, isClosedDay = () => false) {   // days in 
   return n;
 }
 function jnClosedDay(k) { try { return holEntries(k, k).some(h => (h.mk === "US" || h.mk === "UK") && !h.half); } catch (e) { return false; } }   // a US or UK market holiday
+/* ---- notes pages, your edits on a trade, trades added by hand (spec 2026-12-27-journal-notes-design.md) ----
+   A page is a flat list of lines, never HTML: { k: "h" | "p" | "li" | "ck", x: [text | [text, "b" | "i" | "bi"]], d: ticked, hint: grey text while empty } or a picture { k: "pic", id, w, h, c } */
+const JN_PIC_ID = /^[a-z0-9]{12,40}$/, JN_PAGE_MAX = 20000, JN_PICS_MAX = 30;
+const JN_TPL = (() => { const h = t => ({ k: "h", x: [t] }), p = hint => ({ k: "p", x: [], hint }), ck = t => ({ k: "ck", x: [t] });
+  return { trade: [h("Pre-market"), p("Bias, levels, and the scenarios you planned (A, B)."), h("Entry"), ck("Plan written before the open"), ck("Price at a level I named"), ck("Sweep happened, CHoCH confirmed"), ck("Fixed risk, stop at structure, target set first"), p("Which scenario was it, and what did you actually see?"),
+      h("Exit"), p("Why did you get out? Did you touch the stop, target or size?"), h("Reflection"), p("Did the plan survive? What went well, and one thing to improve."), h("Hindsight"), p("What happened in one line, the best exit there was, and the tell to watch for next time.")],
+    day: [h("Today's market"), p("What moved, and what your markets did."), h("What I saw"), p("Setups taken, missed or skipped, and why."), h("For tomorrow"), p("Levels and markets to come back to.")] }; })();
+const jnLineText = b => (b.x || []).map(r => typeof r === "string" ? r : r[0]).join("");
+function jnBlocks(v) {                                          // saved lines → only what a page can hold; anything else is dropped
+  const out = [], txt = (s, n) => String(s).slice(0, n);
+  for (const b of Array.isArray(v) ? v.slice(0, 2000) : []) {
+    if (!b || typeof b !== "object") continue;
+    if (b.k === "pic") { if (typeof b.id === "string" && JN_PIC_ID.test(b.id)) out.push({ k: "pic", id: b.id, w: Math.max(1, Math.min(4000, Math.round(+b.w) || 16)), h: Math.max(1, Math.min(4000, Math.round(+b.h) || 9)), c: typeof b.c === "string" ? txt(b.c, 200) : "" }); continue; }
+    if (!["h", "p", "li", "ck"].includes(b.k)) continue;
+    const x = [];
+    for (const r of Array.isArray(b.x) ? b.x : []) {
+      const s = typeof r === "string" ? r : Array.isArray(r) && typeof r[0] === "string" ? r[0] : "", m = Array.isArray(r) && ["b", "i", "bi"].includes(r[1]) ? r[1] : ""; if (!s) continue;
+      const l = x[x.length - 1], lm = Array.isArray(l) ? l[1] : "";
+      if (l !== undefined && lm === m) { if (m) l[0] += s; else x[x.length - 1] = l + s; } else x.push(m ? [s, m] : s);
+    }
+    out.push({ k: b.k, x, ...(b.k === "ck" && b.d ? { d: true } : {}), ...(b.k === "p" && !x.length && typeof b.hint === "string" && b.hint ? { hint: txt(b.hint, 200) } : {}) });
+  }
+  return out;
+}
+const jnPageHas = v => jnBlocks(v).some(b => b.k === "pic" || (b.k === "ck" && b.d) || ((b.k === "p" || b.k === "li") && jnLineText(b).trim() !== ""));   // something of yours, not just the template
+const jnPageText = v => { const b = jnBlocks(v).find(b => (b.k === "p" || b.k === "li") && jnLineText(b).trim()); return b ? jnLineText(b).trim() : ""; };   // the first line you wrote
+const jnNoted = t => !!(t.why || t.next || (t.page ? jnPageHas(t.page) : t.notes) || (t.mistakes || []).length || (t.moods || []).length || (t.tags || []).length || t.stars);
+const jnCounts = t => !!t && !t.del && !(t.hand && !t.inc);         // in your results: every logged trade, and the hand-added ones you ticked
+const JN_EFF = new WeakMap(), jnEd = (t, k) => { const e = t && t["ed" + k[0].toUpperCase() + k.slice(1)]; return e && typeof e === "object" && "v" in e ? e : null; };
+function jnEff(t, id) {                                         // the trade as you corrected it; what was logged stays in t. .edited lists what you changed
+  if (!t) return t; const hit = JN_EFF.get(t); if (hit && hit.id === id) return hit;
+  const o = { ...t, id, edited: [] }, S = jnEd(t, "setup"), P = jnEd(t, "stop"), G = jnEd(t, "target"), N = jnEd(t, "session");
+  if (S) { o.setup = S.v; o.setupBy = "you"; if (t.setup === undefined) o.unseen = true; o.edited.push("setup"); }
+  const d1 = P ? Math.abs(t.entry - P.v) : 0, d0 = t.stop > 0 ? Math.abs(t.entry - t.stop) : 0, sg = t.dir === "sell" ? -1 : 1;
+  if (P && P.v > 0 && d1 > 0) {                                  // another stop = another risk, so R and how far it ran in R move with it
+    o.stop = P.v; o.stopSrc = t.stopSrc || "typed"; o.riskMoney = t.riskMoney > 0 && d0 > 0 ? t.riskMoney * d1 / d0 : null;
+    o.R = jnR(t.net, o.riskMoney); if (o.R == null) o.R = t.exit > 0 ? (t.exit - t.entry) * sg / d1 : null;
+    o.riskPct = t.riskPct != null && d0 > 0 ? t.riskPct * d1 / d0 : null; o.pairRiskPct = t.pairRiskPct != null && o.riskPct != null ? t.pairRiskPct - t.riskPct + o.riskPct : null;
+    o.mfeR = t.best > 0 ? (t.best - t.entry) * sg / d1 : null; o.maeR = t.worst > 0 ? Math.min(0, (t.worst - t.entry) * sg / d1) : null; o.kept = o.R == null ? null : jnKept(o.R, o.mfeR);
+    o.edited.push("stop");
+  }
+  if (G) { o.target = G.v; o.edited.push("target"); }
+  if (N) { o.session = N.v; o.edited.push("session"); }
+  JN_EFF.set(t, o); return o;
+}
 /* ---- reading the habits (journal): pure, so the pages and tests share them ---- */
 const JN_RULES_DEF = { pairRisk: 2, maxOpen: 2, sessions: ["Asia", "London"], sitOut: true };   // your rules until you change them
 const JN_DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -3625,9 +3684,8 @@ function jnHabits(trades, days, rules = JN_RULES_DEF, cancelled = [], now = Date
   row("click", "Placed after your rules asked", T.filter(t => t.askedOnce && t.askedOnce.placed), g => {
     const v = vs(g, others(g)), c = (cancelled || []).length;
     return { costR: v.costR, cost: v.cost, line: `${jnSg(jnSum(g.filter(jnRok), t => t.R))}R on these · You cancelled ${many(c, "time")}` }; });
-  const noted = t => !!(t.why || t.next || t.notes || (t.mistakes || []).length || (t.moods || []).length || t.stars);
   const done = {}; Object.entries(D).forEach(([k, d]) => { if (d && d.afterAt) done[k] = true; });
-  row("journal", "Journaling", T, g => ({ costR: 0, cost: 0, line: `Notes on ${Math.round(100 * g.filter(noted).length / g.length)}% of trades · review streak ${many(jnStreak(done, tdKey(now), jnClosedDay), "day")}` }));
+  row("journal", "Journaling", T, g => ({ costR: 0, cost: 0, line: `Notes on ${Math.round(100 * g.filter(jnNoted).length / g.length)}% of trades · review streak ${many(jnStreak(done, tdKey(now), jnClosedDay), "day")}` }));
   const rank = h => h.k === "journal" ? 2 : h.costR != null ? 0 : 1;
   return out.sort((a, b) => rank(a) - rank(b) || (a.costR || 0) - (b.costR || 0));
 }
@@ -3640,6 +3698,8 @@ function jnSplits(trades, by, days = {}) {                              // Break
     if (by === "dow") return [JN_DOW[new Date(jnTKey(t) * 864e5).getUTCDay()]];
     if (by === "riskBand") return [t.riskPct == null || !isFinite(t.riskPct) ? "Unknown" : t.riskPct < 1 ? "Under 1%" : t.riskPct <= 2 ? "1–2%" : "Over 2%"];
     if (by === "openBand") return [t.openAtEntry == null || !isFinite(t.openAtEntry) ? "Unknown" : t.openAtEntry + 1 >= 3 ? "3+" : String(t.openAtEntry + 1)];
+    if (by === "tag") return t.tags || [];
+    if (by === "mistake") return t.mistakes || [];
     if (by === "mood") return [...new Set([...(t.moods || []), ...(((days || {})[jnTKey(t)] || {}).feel || [])])];
     return [];
   };
@@ -5897,7 +5957,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.26.2250";
+const APP_VERSION = "2026.12.27.2006";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -16683,10 +16743,350 @@ function fcWeekLine(now = Date.now()) {                // Trading day, This week
 }
 function fcLineBind(el) { el.querySelectorAll("[data-fcs]").forEach(b => b.onclick = () => openChart(b.dataset.fcs)); el.querySelectorAll("[data-fcweek]").forEach(b => b.onclick = fcOpenCard); }
 </script>
+<script id="jnotes">/* ===================== Journal notes: pages with pictures, your edits, your own lists, trades added by hand =====================
+   Spec docs/superpowers/specs/2026-12-27-journal-notes-design.md. Runs before the journal script: nothing here touches JN until it's called.
+   Pictures JNP (one JSON per picture on the journal server, copies in finder-cache "scan": jn|pic|<id>, list and send queue jn|pics), the editor jneMake (a page = the lines core jnBlocks
+   describes; nothing saved or pasted is ever used as HTML), jnPageHTML/jnPageBind (a trade's or a day's page), jnTplDlg, jnListDlg, jnEditDlg, jnHandDlg. */
+const jnAll = (o = {}) => Object.entries(JN.trades).filter(([, t]) => t && !t.del && (o.hand ? true : jnCounts(t))).map(([id, t]) => jnEff(t, id));   // your trades as corrected; {hand: true} = with every hand-added one
+const jnRid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(16).padStart(2, "0")).join("");
+/* ---- pictures: shown at once, sent when there's a connection, deleted 30 s after they leave a page ---- */
+const JNP = { mem: new Map(), idx: {}, rd: null, busy: false, t: null, err: {} }, JNP_KEEP = 80, JNP_GRACE = 30e3;
+const jnpChanged = () => { try { window.dispatchEvent(new Event("jn-pic")); } catch (e) {} };
+function jnpReady() { return JNP.rd || (JNP.rd = jnIdbGet(["jn|pics"]).then(([x]) => { JNP.idx = { ...(x || {}), ...JNP.idx }; }, () => {})); }
+function jnpSaveIdx() { jnIdb("readwrite", st => st.put(JNP.idx, "jn|pics")).catch(() => {}); }
+function jnpStore(id, pic) { JNP.mem.set(id, pic); jnIdb("readwrite", st => st.put(pic, "jn|pic|" + id)).catch(() => {}); }
+function jnpWipe() { clearTimeout(JNP.t); Object.assign(JNP, { mem: new Map(), idx: {}, rd: null, busy: false, t: null, err: {} }); }
+function jnpQ(id, q) {                                    // "put" = send it; "del" = delete it soon; "keep" = it's back on a page (undo)
+  const x = JNP.idx[id];
+  if (q === "del") JNP.idx[id] = { ...(x || { at: Date.now(), up: true }), q: "del", due: Date.now() + JNP_GRACE };
+  else if (q === "put") JNP.idx[id] = { at: Date.now(), q: "put" };
+  else if (x && x.q === "del") { delete x.due; if (x.up) delete x.q; else x.q = "put"; }
+  else if (!x && JNP.mem.has(id)) { JNP.idx[id] = { at: Date.now(), q: "put" }; jnpStore(id, JNP.mem.get(id)); }
+  delete JNP.err[id]; jnpSaveIdx(); jnpPump(); jnpChanged();
+}
+async function jnpPump() {                                // one at a time; offline or a busy server → again in a minute
+  await jnpReady(); if (JNP.busy || !authOn()) return; JNP.busy = true; clearTimeout(JNP.t); let wait = null;
+  try {
+    for (;;) {
+      const now = Date.now(), all = Object.entries(JNP.idx).filter(([, x]) => x.q), hit = all.find(([, x]) => !(x.due > now));
+      if (!hit) { if (all.length) wait = Math.max(500, Math.min(...all.map(([, x]) => x.due)) - now); break; }
+      const [id, x] = hit;
+      if (x.q === "del") { await authApi("picDel", { ids: [id] }); if (JNP.idx[id] === x && x.q === "del") { delete JNP.idx[id]; jnIdb("readwrite", st => st.delete("jn|pic|" + id)).catch(() => {}); } else if (JNP.idx[id]) { JNP.idx[id].up = false; JNP.idx[id].q = "put"; } }
+      else {
+        let pic = JNP.mem.get(id); if (!pic) { try { [pic] = await jnIdbGet(["jn|pic|" + id]); } catch (e) {} }
+        if (!pic) delete JNP.idx[id];
+        else {
+          try { await authApi("picPut", { id, type: pic.type, data: pic.data }); x.up = true; }
+          catch (e) { if (e.status === 401 || !(e.status >= 400 && e.status < 500) || e.message === "Unknown action.") throw e; JNP.err[id] = e.message; }   // refused: it won't be taken later either. An older server ("Unknown action.") will
+          if (x.q === "put") delete x.q;
+        }
+      }
+      jnpSaveIdx(); jnpChanged();
+    }
+  } catch (e) { wait = e.status === 401 ? null : 60e3; }
+  JNP.busy = false; if (wait != null) JNP.t = setTimeout(jnpPump, wait); jnpChanged();
+}
+function jnpPrune() {                                     // the device keeps the latest pictures; older ones come back from the server
+  const old = Object.entries(JNP.idx).filter(([, x]) => x.up && !x.q).sort((a, b) => b[1].at - a[1].at).slice(JNP_KEEP).map(([id]) => id); if (!old.length) return;
+  old.forEach(id => { delete JNP.idx[id]; JNP.mem.delete(id); }); jnIdb("readwrite", st => { old.forEach(id => st.delete("jn|pic|" + id)); st.put(JNP.idx, "jn|pics"); }).catch(() => {});
+}
+const jnpURL = p => `data:${p.type};base64,${p.data}`;
+async function jnpGet(id) {                               // memory, this device, then the journal server → a data: address
+  let p = JNP.mem.get(id); if (p) return jnpURL(p);
+  await jnpReady(); try { [p] = await jnIdbGet(["jn|pic|" + id]); } catch (e) {}
+  if (p) JNP.mem.set(id, p);
+  else {
+    const j = await authApi("picGet", { id }); p = { type: String(j.type), data: String(j.data) };
+    if (!/^image\/(jpeg|png|webp)$/.test(p.type) || !/^[A-Za-z0-9+/=]+$/.test(p.data)) throw new Error("This picture can't be shown.");
+    JNP.idx[id] = { at: Date.now(), up: true }; jnpStore(id, p); jnpSaveIdx(); jnpPrune();
+  }
+  return jnpURL(p);
+}
+async function jnpShrink(src, w, h) {                     // a drawable → { w, h, type, data }: longest side 1600, about 500 KB
+  const top = Math.max(w, h); let last = null;
+  for (const side of [1600, 1280, 1000]) {
+    const f = Math.min(1, side / top), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(w * f)); cv.height = Math.max(1, Math.round(h * f));
+    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, cv.width, cv.height);
+    for (const q of [.88, .75, .6]) {
+      let b = await new Promise(r => cv.toBlob(r, "image/webp", q)); if (!b || b.type !== "image/webp") b = await new Promise(r => cv.toBlob(r, "image/jpeg", q));   // Safari can't write WebP
+      if (!b) throw new Error("no picture"); last = { b, w: cv.width, h: cv.height }; if (b.size <= 5e5) break;
+    }
+    if (last.b.size <= 5e5) break;
+  }
+  const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(last.b); });
+  return { w: last.w, h: last.h, type: last.b.type, data: url.slice(url.indexOf(",") + 1) };
+}
+function jnpNew(p, c = "") { const id = jnRid(); jnpStore(id, { type: p.type, data: p.data }); jnpQ(id, "put"); return { k: "pic", id, w: p.w, h: p.h, c }; }
+async function jnpFile(file) {                            // a pasted, dropped or picked file → a picture line
+  let bmp; try { bmp = await createImageBitmap(file); } catch (e) { throw new Error("The Finder can't read this picture. Try a JPEG or PNG."); }
+  try { return jnpNew(await jnpShrink(bmp, bmp.width, bmp.height)); } finally { bmp.close && bmp.close(); }
+}
+async function jnpChart(svg, cap) {                       // the trade's chart (an SVG styled by the page) → a picture
+  const [, , W, H] = svg.getAttribute("viewBox").split(" ").map(Number), c = svg.cloneNode(true), k = 2;
+  c.setAttribute("xmlns", "http://www.w3.org/2000/svg"); c.setAttribute("width", W * k); c.setAttribute("height", H * k);
+  const st = document.createElementNS("http://www.w3.org/2000/svg", "style"); st.textContent = "text{font:11px system-ui,sans-serif;fill:var(--mute)}text.lbl{fill:var(--strong)}"; c.prepend(st);
+  const xml = new XMLSerializer().serializeToString(c).replace(/var\((--[\w-]+)\)/g, (m, n) => cssVar(n) || "#888"), im = new Image();
+  im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml); await im.decode();
+  const cv = document.createElement("canvas"); cv.width = W * k; cv.height = H * k; const g = cv.getContext("2d"); g.fillStyle = cssVar("--panel") || "#131722"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
+  return jnpNew(await jnpShrink(cv, cv.width, cv.height), cap);
+}
+function jnpBig(id, cap) {                                // the picture, as big as the screen allows
+  const box = chModal(`<div class="chmh"><h3>${jnEsc(cap || "Picture")}</h3><button class="chx" data-close aria-label="Close">${chIco("x", 16)}</button></div><div class="jnbig"><img alt="${jnEsc(cap || "Picture from your notes")}"></div>`, "chmbig");
+  box.querySelector("[data-close]").onclick = chModalClose; jnpGet(id).then(u => { box.querySelector("img").src = u; }, () => {});
+}
+/* ---- the editor: one line = one element of .jned. o = { key, load() → lines, save(lines), pics, chart() → picture line } ---- */
+const JNE = new Map(), JNE_H = new Map();                 // the editors on screen by key; each page's undo steps, kept while the app is open
+const jnInline = b => (b.x || []).map(r => { const s = jnEsc(typeof r === "string" ? r : r[0]), m = typeof r === "string" ? "" : r[1]; return (m.includes("b") ? "<b>" : "") + (m.includes("i") ? "<i>" : "") + s + (m.includes("i") ? "</i>" : "") + (m.includes("b") ? "</b>" : ""); }).join("");
+const jnLineHTML = b => b.k === "pic"
+  ? `<figure class="jnfig" contenteditable="false" data-pic="${b.id}" data-w="${b.w}" data-h="${b.h}"><img width="${b.w}" height="${b.h}" alt="${jnEsc(b.c || "Picture")}"><p class="meta" hidden></p><div class="jncapw"><input class="jncap" type="text" maxlength="200" placeholder="Add a caption" aria-label="Caption" value="${jnEsc(b.c)}"><button class="btn sm" data-picdel>Delete</button></div></figure>`
+  : `<div class="jnl${jnLineText(b) ? "" : " mt"}" data-k="${b.k}"${b.d ? ' data-d="1"' : ""}${b.hint ? ` data-hint="${jnEsc(b.hint)}"` : ""}>${jnInline(b) || "<br>"}</div>`;
+function jneRead(root) {                                  // the page on screen → lines
+  const out = [];
+  const runs = (n, b, i, x) => { for (const c of n.childNodes) {
+    if (c.nodeType === 3) { const s = c.data.replace(/\u00a0/g, " ").replace(/[\n\u200b]/g, ""); if (s) x.push(b || i ? [s, (b ? "b" : "") + (i ? "i" : "")] : s); }
+    else if (c.nodeType === 1) runs(c, b || /^(B|STRONG)$/.test(c.tagName) || +(c.style && c.style.fontWeight) >= 600, i || /^(I|EM)$/.test(c.tagName), x); } return x; };
+  for (const c of root.childNodes) {
+    if (c.nodeType === 1 && c.dataset.pic) { const cap = c.querySelector(".jncap"); out.push({ k: "pic", id: c.dataset.pic, w: +c.dataset.w, h: +c.dataset.h, c: cap ? cap.value.trim() : "" }); }
+    else if (c.nodeType === 1 && c.tagName !== "BR") out.push({ k: c.dataset.k || "p", x: runs(c, false, false, []), d: c.dataset.d === "1", hint: c.dataset.hint });
+    else if (c.nodeType === 3 && c.data.trim()) out.push({ k: "p", x: [c.data] });
+  }
+  return jnBlocks(out);
+}
+function jneMake(host, o) {
+  const was = JNE.get(o.key); if (was) was.commit();
+  const E = { key: o.key, dirty: false, t: null, note: "", range: null };
+  host.innerHTML = `<div class="jntools" role="toolbar" aria-label="Notes">
+      <button data-e="h">Heading</button><button data-e="b" aria-label="Bold"><b>B</b></button><button data-e="i" aria-label="Italic"><i>I</i></button><button data-e="li">List</button><button data-e="ck">Checkbox</button>
+      ${o.pics ? `<button data-e="pic">Add picture</button>` : ""}${o.chart ? `<button data-e="chart">Add this chart</button>` : ""}<button data-e="undo">Undo</button><button data-e="redo">Redo</button><span class="meta jnst" role="status"></span></div>
+    <div class="jned" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Your notes"></div>${o.pics ? `<input type="file" accept="image/*" multiple hidden>` : ""}`;
+  const root = host.querySelector(".jned"), file = host.querySelector("input[type=file]"), st = host.querySelector(".jnst"), J = JSON.stringify;
+  const lineOf = n => { while (n && n.parentNode !== root) n = n.parentNode; return n; };
+  const sel = () => { const s = getSelection(); return s && s.rangeCount && root.contains(s.anchorNode) ? s : null; };
+  const caret = () => { const s = sel(); if (!s) return null; const l = lineOf(s.focusNode); if (!l || !l.classList || !l.classList.contains("jnl")) return null;
+    const r = document.createRange(); r.setStart(l, 0); r.setEnd(s.focusNode, s.focusOffset); return [[...root.children].indexOf(l), r.toString().length]; };
+  const setCaret = c => { if (!c) return; let l = root.children[Math.min(c[0], root.children.length - 1)]; if (!l) return; if (!l.classList.contains("jnl")) l = l.nextElementSibling || l.previousElementSibling || l;
+    let n = c[1], at = null; const w = document.createTreeWalker(l, NodeFilter.SHOW_TEXT); while (w.nextNode()) { at = w.currentNode; if (n <= at.data.length) break; n -= at.data.length; }
+    const s = getSelection(), r = document.createRange(); if (at) r.setStart(at, Math.min(n, at.data.length)); else r.setStart(l, 0); r.collapse(true); s.removeAllRanges(); s.addRange(r); };
+  const focus = () => { if (sel()) return; root.focus({ preventScroll: true }); const r = E.range; if (r && root.contains(r.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); } else setCaret([root.children.length - 1, 1e9]); };
+  const pics = () => root.querySelectorAll("figure[data-pic]").forEach(f => { const im = f.querySelector("img"), m = f.querySelector("p"); if (im.src) return;
+    const p = JNP.mem.get(f.dataset.pic); if (p) { im.src = jnpURL(p); return; }
+    jnpGet(f.dataset.pic).then(u => { im.src = u; im.hidden = false; m.hidden = true; }, e => { im.hidden = true; m.hidden = false; m.textContent = e.status === 404 ? "This picture isn't in your journal yet. The device it was added on may still be sending it." : "Couldn't load this picture. It will try again when you open the page."; }); });
+  const draw = v => { v = jnBlocks(v); if (!v.length || v.at(-1).k === "pic") v.push({ k: "p", x: [] }); root.innerHTML = v.map(jnLineHTML).join(""); pics(); };
+  const tidy = () => { [...root.childNodes].forEach(c => {     // what the browser left behind, back to one element per line
+      if (c.nodeType === 1 && (c.classList.contains("jnl") || c.dataset.pic)) { if (c.classList.contains("jnl")) { if (!c.firstChild) c.appendChild(document.createElement("br")); c.classList.toggle("mt", !c.textContent); if (!c.dataset.k) c.dataset.k = "p"; } return; }
+      const l = document.createElement("div"); l.className = "jnl"; l.dataset.k = "p"; const at = caret(); c.replaceWith(l); if (c.nodeType !== 1 || c.tagName !== "BR") l.appendChild(c); else l.appendChild(document.createElement("br")); l.classList.toggle("mt", !l.textContent); if (!at && document.activeElement === root) setCaret([[...root.children].indexOf(l), 1e9]); });
+    if (!root.querySelector(".jnl")) { root.insertAdjacentHTML("beforeend", jnLineHTML({ k: "p", x: [] })); if (document.activeElement === root) setCaret([root.children.length - 1, 0]); } };
+  const say = () => { const q = o.pics ? [...root.querySelectorAll("[data-pic]")].map(f => f.dataset.pic) : [], bad = q.find(id => JNP.err[id]), n = q.filter(id => (JNP.idx[id] || {}).q === "put").length;
+    st.textContent = E.note || (bad ? "A picture wasn't saved: " + JNP.err[bad] : !o.status ? "" : E.dirty ? "Saving…" : o.status(n) || ""); };
+  const hist = () => JNE_H.get(o.key);
+  const step = typing => { const v = J(jneRead(root)), H = hist(), top = H.a[H.i], now = Date.now(); if (top.v === v) return false;
+    if (typing && H.typ && now - H.at < 700 && H.i === H.a.length - 1 && H.i > 0) H.a[H.i] = { v, c: caret() };
+    else { H.a.length = H.i + 1; H.a.push({ v, c: caret() }); if (H.a.length > 100) H.a.shift(); H.i = H.a.length - 1; }
+    H.typ = !!typing; H.at = now; return true; };
+  const changed = typing => { if (!step(typing)) return; E.note = ""; E.dirty = true; clearTimeout(E.t); E.t = setTimeout(E.commit, 800); say(); };
+  const go = d => { const H = hist(), n = H.i + d; if (n < 0 || n >= H.a.length) return; H.i = n; H.typ = false; const s = H.a[n], c = s.c || caret(); draw(JSON.parse(s.v)); root.focus({ preventScroll: true }); setCaret(c || [0, 0]);
+    E.dirty = true; clearTimeout(E.t); E.t = setTimeout(E.commit, 800); say(); };
+  E.lines = () => jneRead(root); E.root = root; E.say = say; E.pics = pics;
+  E.commit = () => { clearTimeout(E.t); if (!E.dirty) return; E.dirty = false; o.save(jneRead(root)); say(); };
+  const room = () => JN_PAGE_MAX - root.textContent.length, full = () => { E.note = `This page is full (${JN_PAGE_MAX.toLocaleString("en-US")} characters).`; say(); };
+  const lines = () => { const s = sel(); if (!s) return []; const r = s.getRangeAt(0), a = lineOf(r.startContainer), b = lineOf(r.endContainer), k = [...root.children]; return k.slice(k.indexOf(a), k.indexOf(b) + 1).filter(l => l.classList.contains("jnl")); };
+  const kind = (l, k) => { l.dataset.k = k; if (k !== "ck") delete l.dataset.d; if (k !== "p") delete l.dataset.hint; };
+  const split = () => { let s = sel(); if (!s) return; if (!s.isCollapsed) { document.execCommand("delete"); tidy(); s = sel(); if (!s) return; }
+    const l = lineOf(s.anchorNode); if (!l || !l.classList.contains("jnl")) return;
+    if (!l.textContent && (l.dataset.k === "li" || l.dataset.k === "ck")) { kind(l, "p"); changed(); return; }
+    const r = document.createRange(); r.setStart(s.anchorNode, s.anchorOffset); r.setEnd(l, l.childNodes.length); const n = document.createElement("div"); n.className = "jnl"; n.dataset.k = l.dataset.k === "h" ? "p" : l.dataset.k; n.appendChild(r.extractContents());
+    [l, n].forEach(x => { if (!x.textContent) x.innerHTML = "<br>"; }); l.after(n); tidy(); setCaret([[...root.children].indexOf(n), 0]); n.scrollIntoView({ block: "nearest" }); changed(); };
+  const cut = (x, at) => { const a = [], b = []; for (const r of x) { const s = typeof r === "string" ? r : r[0], w = t => typeof r === "string" ? t : [t, r[1]]; if (s.length <= at) a.push(r); else { if (at > 0) a.push(w(s.slice(0, at))); b.push(w(s.slice(Math.max(0, at)))); } at -= s.length; } return [a, b]; };
+  const pasteText = text => { focus(); const s = sel(); if (s && !s.isCollapsed) { document.execCommand("delete"); tidy(); }
+    let t = String(text).replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n"); const left = room(); let over = false; if (t.length > left) { t = t.slice(0, Math.max(0, left)); over = true; } if (!t) { if (over) full(); return; }
+    const v = jneRead(root), c = caret() || [v.length - 1, 1e9], L = v[c[0]] && v[c[0]].k !== "pic" ? v[c[0]] : { k: "p", x: [] }, [a, b] = cut(L.x, c[1]);
+    const read = (s, bare) => { let m; return (m = s.match(/^#{1,6} +(.*)$/)) ? { k: "h", x: [m[1]] } : (m = s.match(/^\s*(?:[-*•] *)?\[( |x|X)?\] *(.*)$/)) ? { k: "ck", x: [m[2]], d: /x/i.test(m[1] || "") } : (m = s.match(/^\s*[-*•] +(.*)$/)) ? { k: "li", x: [m[1]] } : { k: bare || "p", x: [s] }; };
+    const N = t.split("\n").map((x, i) => i || !a.length ? read(x, i ? "p" : L.k) : { ...L, x: [...a, x] }), at = [c[0] + N.length - 1, jnLineText(N.at(-1)).length]; N.at(-1).x = [...N.at(-1).x, ...b];
+    v.splice(c[0], 1, ...N); draw(v); setCaret(at); changed(); if (over) full(); };
+  E.addPic = (b, after) => {                              // after = the line you were on; else the end of the page
+    const l = after && after.parentNode === root ? after : root.lastElementChild, h = jnLineHTML(b);
+    if (l && l.classList.contains("jnl") && !l.textContent && !l.dataset.hint && l.dataset.k === "p") l.insertAdjacentHTML("beforebegin", h); else if (l) l.insertAdjacentHTML("afterend", h); else root.innerHTML = h;
+    const f = root.querySelector(`[data-pic="${b.id}"]`); if (!f.nextElementSibling || !f.nextElementSibling.classList.contains("jnl")) f.insertAdjacentHTML("afterend", jnLineHTML({ k: "p", x: [] })); pics(); changed(); };
+  const late = b => { const live = JNE.get(o.key); if (root.isConnected) return false; if (live && live !== E && live.root.isConnected) live.addPic(b); else o.save([...o.load(), b]); return true; };   // the page was redrawn or left meanwhile
+  const add = async make => { const s = sel(), l = s ? lineOf(s.focusNode) : E.range ? lineOf(E.range.startContainer) : null;
+    if (root.querySelectorAll("[data-pic]").length >= JN_PICS_MAX) { E.note = `A page holds up to ${JN_PICS_MAX} pictures.`; say(); return; }
+    E.note = "Adding the picture…"; say(); try { const b = await make(); E.note = ""; if (!late(b)) E.addPic(b, l); } catch (e) { E.note = e && /Finder|chart/.test(e.message) ? e.message : "Couldn't add this picture."; } say(); };
+  E.files = async fs => { for (const f of fs) await add(() => jnpFile(f)); };
+  root.addEventListener("beforeinput", e => {
+    if (e.target !== root) return; const ty = e.inputType, s = sel();
+    if (ty === "insertParagraph" || ty === "insertLineBreak") { e.preventDefault(); split(); return; }
+    if (ty === "historyUndo" || ty === "historyRedo") { e.preventDefault(); go(ty === "historyUndo" ? -1 : 1); return; }
+    if (ty === "insertFromPaste" || ty === "insertFromDrop" || (/^format/.test(ty) && !/^format(Bold|Italic)$/.test(ty))) { e.preventDefault(); return; }
+    if (/^insert/.test(ty) && s && s.isCollapsed && !e.isComposing && room() < (e.data || " ").length) { e.preventDefault(); full(); return; }
+    if (s && s.isCollapsed && /^delete/.test(ty)) { const c = caret(), l = lineOf(s.focusNode); if (!c || !l) return; const back = /Backward/.test(ty);
+      if (back && c[1] === 0) { if (l.dataset.k !== "p") { e.preventDefault(); kind(l, "p"); tidy(); changed(); } else if (l.previousElementSibling && l.previousElementSibling.dataset.pic) { e.preventDefault(); if (!l.textContent && l.nextElementSibling) { const n = [...root.children].indexOf(l); l.remove(); setCaret([n, 0]); changed(); } } }
+      else if (!back && c[1] >= l.textContent.length && l.nextElementSibling && l.nextElementSibling.dataset.pic) e.preventDefault(); }
+  });
+  root.addEventListener("input", e => { if (e.target !== root) { changed(true); return; } if (!e.isComposing) { tidy(); if (/^delete/.test(e.inputType || "") && root.children.length === 1 && !root.textContent) kind(root.firstElementChild, "p");   // cleared: a plain line again
+      if (e.inputType === "insertText" && /^[ \u00a0]$/.test(e.data || "")) { const c = caret(), l = c && root.children[c[0]], m = l && l.dataset.k === "p" && l.textContent.slice(0, c[1]).replace(/\u00a0/g, " ").match(/^(#{1,3}|[-*]|\[ ?\]) $/);   // "# ", "- " and "[] " at the start of a line
+        if (m) { const v = jneRead(root), [, b] = cut(v[c[0]].x, m[0].length); v[c[0]] = { k: m[1][0] === "#" ? "h" : m[1][0] === "[" ? "ck" : "li", x: b }; draw(v); setCaret([c[0], 0]); changed(); return; } } }
+    changed(e.inputType === "insertText" || e.inputType === "insertCompositionText" || /^deleteContent/.test(e.inputType || "")); });
+  root.addEventListener("compositionend", () => { tidy(); changed(true); });
+  root.addEventListener("paste", e => { if (e.target.closest && e.target.closest(".jncap")) return; e.preventDefault(); const d = e.clipboardData, t = d.getData("text/plain"), fs = [...d.files].filter(f => /^image\//.test(f.type));
+    if (fs.length && o.pics && !t.trim()) E.files(fs); else if (t) pasteText(t); });
+  root.addEventListener("dragover", e => { if (o.pics && e.dataTransfer && [...e.dataTransfer.types].includes("Files")) e.preventDefault(); });
+  root.addEventListener("drop", e => { e.preventDefault(); const fs = [...((e.dataTransfer || {}).files || [])].filter(f => /^image\//.test(f.type)); if (o.pics && fs.length) { e.stopPropagation(); E.files(fs); } });
+  root.addEventListener("keydown", e => { if (e.target !== root) { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } return; } const k = (e.key || "").toLowerCase(), md = (e.ctrlKey || e.metaKey) && !e.altKey;
+    if (md && k === "z") { e.preventDefault(); e.stopPropagation(); go(e.shiftKey ? 1 : -1); } else if (md && k === "y") { e.preventDefault(); e.stopPropagation(); go(1); }
+    else if (md && k === "enter") { e.preventDefault(); lines().filter(l => l.dataset.k === "ck").forEach(tick); } });
+  const tick = l => { if (l.dataset.d) delete l.dataset.d; else l.dataset.d = "1"; changed(); };
+  root.addEventListener("click", e => { const f = e.target.closest("[data-pic]");
+    if (f) { if (e.target.closest("[data-picdel]")) { f.remove(); tidy(); changed(); chToast("Picture deleted.", () => { const L = JNE.get(o.key); if (L) L.undo(); }); } else if (e.target.tagName === "IMG") jnpBig(f.dataset.pic, f.querySelector(".jncap").value); return; }
+    const l = e.target.closest(".jnl"); if (l && l.dataset.k === "ck" && e.clientX - l.getBoundingClientRect().left < 26) tick(l); });
+  E.undo = () => go(-1);
+  root.addEventListener("focusout", () => { const s = sel(); if (s) E.range = s.getRangeAt(0).cloneRange(); setTimeout(() => { if (!root.contains(document.activeElement)) E.commit(); }, 0); });
+  const tools = host.querySelector(".jntools"); tools.addEventListener("mousedown", e => { if (e.target.closest("button")) e.preventDefault(); });   // the caret stays where it is
+  tools.addEventListener("click", e => { const b = e.target.closest("[data-e]"); if (!b) return; const k = b.dataset.e;
+    if (k === "undo" || k === "redo") { go(k === "undo" ? -1 : 1); return; } if (k === "pic") { file.click(); return; } if (k === "chart") { add(o.chart); return; }
+    focus(); if (k === "b" || k === "i") { document.execCommand("styleWithCSS", false, false); document.execCommand(k === "b" ? "bold" : "italic"); changed(); return; }
+    const L = lines(), all = L.length && L.every(l => l.dataset.k === k); L.forEach(l => kind(l, all ? "p" : k)); tidy(); changed(); });
+  if (file) file.addEventListener("change", () => { const fs = [...file.files]; file.value = ""; E.files(fs); });
+  draw(o.load()); { const v = J(jneRead(root)), H = hist(); if (!H || H.a[H.i].v !== v) JNE_H.set(o.key, { a: [{ v, c: null }], i: 0, typ: false, at: 0 }); }   // another device's text: the old steps no longer fit
+  JNE.set(o.key, E); say(); return E;
+}
+function jneCommitAll() { JNE.forEach(E => { try { E.commit(); } catch (e) {} }); }
+function jnLeave() { const a = document.activeElement, el = $("jnPage"); jneCommitAll(); if (a && el && el.contains(a) && a !== document.body) a.blur(); jneCommitAll(); }   // before another trade, day or list is drawn
+window.addEventListener("pagehide", jneCommitAll);        // before the journal's own (it hands over what's waiting)
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") jneCommitAll(); });
+["jn-change", "jn-pic"].forEach(n => window.addEventListener(n, () => JNE.forEach((E, k) => { if (E.root.isConnected) E.say(); else if (!E.dirty) JNE.delete(k); })));
+const jneShown = () => { if (typeof page === "undefined" || page !== "journal" || $("chModBg")) return null; return [...JNE.values()].find(E => E.root.isConnected && E.files && /^(trades|days):/.test(E.key)) || null; };
+document.addEventListener("paste", e => { const a = e.target, E = jneShown(); if (!E || (a && a.closest && a.closest("input, textarea, select, [contenteditable]"))) return;       // a screenshot pasted anywhere on the page goes at the end of the notes
+  const fs = [...((e.clipboardData || {}).files || [])].filter(f => /^image\//.test(f.type)); if (fs.length) { e.preventDefault(); E.files(fs); } });
+["dragover", "drop"].forEach(n => document.addEventListener(n, e => { if (e.defaultPrevented || !e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return; const E = jneShown(); if (!E) return;
+  e.preventDefault(); if (n === "drop") { const fs = [...e.dataTransfer.files].filter(f => /^image\//.test(f.type)); if (fs.length) E.files(fs); } }));
+window.addEventListener("online", () => { if (authOn()) jnpPump(); });
+/* ---- a trade's or a day's page ---- */
+const jnTpl = w => { const v = JN.settings[w === "days" ? "tplDay" : "tplTrade"]; return Array.isArray(v) ? jnBlocks(v) : JN_TPL[w === "days" ? "day" : "trade"]; };
+const jnPageOf = (w, id) => { const r = (JN[w] || {})[id] || {}; return Array.isArray(r.page) ? jnBlocks(r.page) : [...(w === "trades" && r.notes ? String(r.notes).split("\n").map(s => ({ k: "p", x: [s] })) : []), ...jnTpl(w)]; };
+const jnPicIds = v => jnBlocks(v).filter(b => b.k === "pic").map(b => b.id);
+function jnPageSave(w, id, v) {
+  const was = jnPicIds(((JN[w] || {})[id] || {}).page), is = jnPicIds(v); jnPut(w, id, { page: v });
+  was.filter(x => !is.includes(x)).forEach(x => jnpQ(x, "del")); is.filter(x => !was.includes(x)).forEach(x => jnpQ(x, "keep"));
+}
+const jnPageHTML = w => `<div class="jnpagew"><h3>${w === "days" ? "Notes for this day" : "Notes"} <button class="btn sm" data-jntpl="${w}">Change the starting template</button></h3><div class="jnpage"></div></div>`;
+function jnPageBind(el, w, id, chart) {
+  const h = el.querySelector(".jnpage"); if (!h) return;
+  jneMake(h, { key: w + ":" + id, pics: true, chart, load: () => jnPageOf(w, id), save: v => jnPageSave(w, id, v),
+    status: n => JN.err ? "Kept on this device. " + JN.err : JN.q[w][id] || JN.flushing ? "Saving…" : n ? `Sending ${n} picture${n === 1 ? "" : "s"}…` : Array.isArray(((JN[w] || {})[id] || {}).page) ? "Saved" : "" });
+  el.querySelectorAll("[data-jntpl]").forEach(b => b.onclick = () => jnTplDlg(b.dataset.jntpl));
+}
+function jnDlg(title, body, foot, cls = "") {             // a dialog in the app's own style, with Close
+  const box = chModal(`<div class="chmh"><h3>${jnEsc(title)}</h3><button class="chx" data-close aria-label="Close">${chIco("x", 16)}</button></div><div class="chmb jnform">${body}</div><div class="chmf">${foot}</div>`, "chmjn " + cls);
+  box.querySelectorAll("[data-close]").forEach(b => b.onclick = chModalClose); return box;
+}
+function jnTplDlg(w) {                                    // hints are edited as plain lines, so what you write on a plain line becomes a hint
+  const key = w === "days" ? "tplDay" : "tplTrade", show = v => v.map(b => b.k === "p" && b.hint ? { k: "p", x: [b.hint] } : b);
+  const box = jnDlg(w === "days" ? "Template for a day" : "Template for a trade", `<p class="meta">New pages start with this. Plain lines show as grey hints until you write there. Pages you've already written in don't change.</p><div class="jnpage"></div>`,
+    `<button class="btn sm" id="jnTplDef">Back to the default</button><span style="flex:1"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="jnTplOk">Save</button>`, "wide");
+  JNE_H.delete("tpl"); JNE.delete("tpl"); const E = jneMake(box.querySelector(".jnpage"), { key: "tpl", load: () => show(jnTpl(w)), save() {} });
+  $("jnTplOk").onclick = () => { const v = E.lines().filter(b => jnLineText(b).trim()).map(b => b.k === "p" ? { k: "p", x: [], hint: jnLineText(b).trim().slice(0, 200) } : { k: b.k, x: b.x }); E.dirty = false; chModalClose(); jnPut("settings", null, { [key]: v }); chToast("Template saved."); };
+  $("jnTplDef").onclick = () => { E.dirty = false; chModalClose(); jnPut("settings", null, { [key]: null }); chToast("Back to the default template."); };
+}
+/* ---- your own tags, mistakes and moods ---- */
+const JN_LISTS = { tags: ["myTags", "Your tags", "e.g. A+ setup"], mistakes: ["myMistakes", "Mistakes", "e.g. Entered early"], moods: ["myMoods", "How you felt", "e.g. Rushed"] };
+const jnMine = k => (Array.isArray(JN.settings[JN_LISTS[k][0]]) ? JN.settings[JN_LISTS[k][0]] : []).filter(x => typeof x === "string");
+const jnBuiltIn = k => k === "mistakes" ? JN_MISTAKES : k === "moods" ? JN_MOODS : [];
+const jnOptions = (k, on) => [...new Set([...jnBuiltIn(k), ...jnMine(k), ...(on || [])])];
+function jnListDlg(k, id) {                               // add one (it's ticked on this trade), or take your own ones off the list
+  const [key, title, ph] = JN_LISTS[k], t = () => JN.trades[id] || {};
+  const box = jnDlg(title, `<div class="jnaddr"><input type="text" id="jnNew" maxlength="30" placeholder="${ph}" aria-label="New"><button class="btn primary" id="jnNewOk">Add</button></div><p class="meta" id="jnNewMsg"></p><div id="jnMineL"></div>`, `<span style="flex:1"></span><button class="btn" data-close>Done</button>`);
+  const draw = () => { const m = jnMine(k); $("jnMineL").innerHTML = m.length ? m.map(x => `<div class="jnminer"><span>${jnEsc(x)}</span><button class="btn sm" data-rm="${jnEsc(x)}">Remove</button></div>`).join("") + `<p class="meta">Removing one takes it off the list. Trades that have it keep it.</p>` : `<p class="meta">Nothing of your own yet.</p>`;
+    $("jnMineL").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { jnPut("settings", null, { [key]: jnMine(k).filter(x => x !== b.dataset.rm) }); draw(); }); };
+  const add = () => { const i = $("jnNew"), v = i.value.replace(/\s+/g, " ").trim(), msg = $("jnNewMsg"); if (!v) return; msg.textContent = "";
+    const have = jnOptions(k, t()[k]).find(x => x.toLowerCase() === v.toLowerCase()), name = have || v;
+    if (!have && jnMine(k).length >= 40) { msg.textContent = "The list holds 40. Remove one first."; return; }
+    if (!jnBuiltIn(k).includes(name) && !jnMine(k).includes(name)) jnPut("settings", null, { [key]: [...jnMine(k), name] });
+    if (!(t()[k] || []).includes(name)) jnPut("trades", id, { [k]: [...(t()[k] || []), name] }); i.value = ""; i.focus(); draw(); };
+  $("jnNewOk").onclick = add; $("jnNew").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); add(); } }); draw(); $("jnNew").focus();
+}
+/* ---- edit the details ---- */
+const jnSetSel = (cur, first = "") => {                   // the setup choice: none, the scanner's models, yours, or your own words
+  const names = [...new Set(["NBB", "V-Trade", ...(typeof MYM !== "undefined" ? MYM.map(m => m.name) : [])])], m = cur && typeof cur === "object" ? cur.model || "" : "", own = m && !names.includes(m), g = (cur && cur.grade) || "";
+  const o = (v, l, on) => `<option value="${jnEsc(v)}" ${on ? "selected" : ""}>${jnEsc(l)}</option>`;
+  return `<span class="ctl"><select id="jfSet" aria-label="Setup">${first}${o("-", "None", cur === null)}${names.map(n => o("m:" + n, n, n === m)).join("")}${o("own", "Something else…", own)}</select>
+    <input type="text" id="jfSetOwn" maxlength="40" placeholder="Name it" aria-label="Setup name" value="${own ? jnEsc(m) : ""}" ${own ? "" : "hidden"}><select id="jfGrade" aria-label="Grade" ${m ? "" : "hidden"}>${o("", "No grade", !g)}${["A", "B", "C"].map(x => o(x, x + "-grade", x === g)).join("")}</select></span>`; };
+const jnSetBind = () => { $("jfSet").onchange = () => { const v = $("jfSet").value; $("jfSetOwn").hidden = v !== "own"; $("jfGrade").hidden = !(v === "own" || v.startsWith("m:")); if (v === "own") $("jfSetOwn").focus(); }; };
+const jnSetRead = () => { const v = $("jfSet").value, n = v === "own" ? $("jfSetOwn").value.trim() : v.startsWith("m:") ? v.slice(2) : ""; return v === "?" ? undefined : n ? { model: n, grade: $("jfGrade").value || null } : null; };
+const jnNum = v => { const s = String(v).replace(/[,\s]/g, "").replace("−", "-"); return s === "" ? null : /^[-+]?\d*\.?\d+$/.test(s) ? +s : NaN; };
+const jnSideMsg = (what, dir, entry) => `A ${dir === "sell" ? "sell" : "buy"}'s ${what} sits ${(what === "stop") === (dir !== "sell") ? "below" : "above"} the entry (${jnPx(entry)}).`;
+const jnSessOpts = cur => [...SESS_NAMES.map(x => x[0]), "Off-hours"].map(n => `<option ${n === cur ? "selected" : ""}>${jnEsc(n)}</option>`).join("");
+const jnLogged = (t, k) => k === "setup" ? t.setup === undefined ? "not seen" : jnSetupText(t.setup) : k === "session" ? t.session || "not known" : t[k] > 0 ? jnPx(t[k]) : "none";
+function jnEditDlg(id) {
+  const raw = JN.trades[id]; if (!raw) return; if (raw.hand) return jnHandDlg(id);
+  const t = jnEff(raw, id), row = (k, l, c) => `<div class="chsr"><label for="jf${l}">${l}</label>${c}</div>${t.edited.includes(k) ? `<p class="meta">Logged: ${jnEsc(jnLogged(raw, k))} · <button class="jnlink" data-back="${k}">Use what was logged</button></p>` : ""}`;
+  const box = jnDlg("Edit the details", `${row("setup", "Set", jnSetSel(t.setup, t.setup === undefined || t.setup === "unknown" ? `<option value="?" selected>Not known</option>` : "")).replace('<label for="jfSet">Set</label>', '<label for="jfSet">Setup</label>')}
+      ${row("stop", "Stop", `<span class="ctl"><input type="text" inputmode="decimal" id="jfStop" value="${t.stop > 0 ? t.stop : ""}"></span>`)}
+      ${row("target", "Target", `<span class="ctl"><input type="text" inputmode="decimal" id="jfTarget" value="${t.target > 0 ? t.target : ""}"></span>`)}
+      ${row("session", "Session", `<span class="ctl"><select id="jfSession">${t.session ? "" : `<option value="" selected>Not known</option>`}${jnSessOpts(t.session)}</select></span>`)}
+      <p class="meta" id="jfMsg" role="alert"></p><p class="meta">The entry, exit, size and profit come from your broker and stay as they are. A different stop changes the risk and the R.</p>`,
+    `<span style="flex:1"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="jfOk">Save</button>`);
+  jnSetBind(); const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), up = k => "ed" + k[0].toUpperCase() + k.slice(1);
+  const after = f => { chModalClose(); if (Object.keys(f).length) { jnPut("trades", id, f); JNC.forEach((o, k) => { if (k.startsWith(id + "|")) JNC.delete(k); }); } };
+  box.querySelectorAll("[data-back]").forEach(b => b.onclick = () => after({ [up(b.dataset.back)]: null }));
+  $("jfOk").onclick = () => {
+    const msg = m => { $("jfMsg").textContent = m; }, stop = jnNum($("jfStop").value), tgt = jnNum($("jfTarget").value), buy = t.dir !== "sell";
+    if (stop != null && (!(stop > 0) || (t.entry > 0 && (buy ? stop >= t.entry : stop <= t.entry)))) return msg(jnSideMsg("stop", t.dir, t.entry));
+    if (tgt != null && (!(tgt > 0) || (t.entry > 0 && (buy ? tgt <= t.entry : tgt >= t.entry)))) return msg(jnSideMsg("target", t.dir, t.entry));
+    if ($("jfSet").value === "own" && !$("jfSetOwn").value.trim()) return msg("Name the setup, or pick one from the list.");
+    const f = {}, set = (k, v, was) => { if (same(v, t[k])) return; f[up(k)] = same(v, was) ? null : { v }; };
+    const S = jnSetRead(); if (S !== undefined) set("setup", S, raw.setup && typeof raw.setup === "object" ? { model: raw.setup.model, grade: raw.setup.grade || null } : raw.setup);
+    if (S && t.setup && typeof t.setup === "object" && S.model === t.setup.model && (S.grade || null) === (t.setup.grade || null)) delete f.edSetup;
+    if (stop != null) set("stop", stop, raw.stop); else if (raw.edStop) f.edStop = null;
+    if (tgt != null) set("target", tgt, raw.target); else if (raw.edTarget) f.edTarget = null;
+    if ($("jfSession").value) set("session", $("jfSession").value, raw.session);
+    after(f);
+  };
+}
+/* ---- trades added by hand: backtests, other brokers ---- */
+const jnLocal = ms => ms ? new Date(ms + PHT_MS).toISOString().slice(0, 16) : "", jnFromLocal = v => { const x = Date.parse(v + "Z"); return isFinite(x) ? x - PHT_MS : null; };
+function jnHandDlg(id = null) {
+  const t = (id && JN.trades[id]) || {}, val = k => t[k] != null && isFinite(t[k]) ? t[k] : "", row = (f, l, c, sub = "") => `<div class="chsr"><label for="${f}">${l}</label><span class="ctl">${c}</span></div>${sub}`;
+  const inp = (f, v, ph = "") => `<input type="text" inputmode="decimal" id="${f}" value="${jnEsc(v)}" placeholder="${ph}">`;
+  let mk = []; try { mk = chCatList("all").slice(0, 400).map(chName); } catch (e) {}
+  jnDlg(id ? "Edit this trade" : "Add a trade", `<datalist id="jhMk">${[...new Set(mk)].map(n => `<option value="${jnEsc(n)}">`).join("")}</datalist>
+      ${row("jhSym", "Market", `<input type="text" id="jhSym" list="jhMk" maxlength="40" value="${jnEsc(t.name || "")}" placeholder="e.g. Gold" autocomplete="off">`)}
+      ${row("jhDir", "Side", `<select id="jhDir"><option value="buy">Buy</option><option value="sell" ${t.dir === "sell" ? "selected" : ""}>Sell</option></select>`)}
+      ${row("jhOpen", "Opened (PHT)", `<input type="datetime-local" id="jhOpen" value="${jnLocal(t.opened)}">`)}${row("jhClose", "Closed (PHT)", `<input type="datetime-local" id="jhClose" value="${jnLocal(t.closed)}">`)}
+      ${row("jhEntry", "Entry", inp("jhEntry", val("entry")))}${row("jhExit", "Exit", inp("jhExit", val("exit")))}${row("jhStop", "Stop", inp("jhStop", val("stop")))}${row("jhTarget", "Target", inp("jhTarget", val("target"), "Optional"))}
+      ${row("jhR", "Result in R", inp("jhR", t.rTyped ? val("R") : "", "Worked out from the prices"))}${row("jhNet", "Profit or loss", inp("jhNet", val("net"), "Optional"))}
+      ${row("jfSet", "Setup", jnSetSel(t.setup === undefined ? null : t.setup).replace(/^<span class="ctl">|<\/span>$/g, ""))}
+      ${row("jhSrc", "Where it's from", `<input type="text" id="jhSrc" maxlength="40" value="${jnEsc(t.src || "")}" placeholder="e.g. Backtest">`)}
+      <label class="jnrem"><input type="checkbox" id="jhInc" ${t.inc ? "checked" : ""}> Count it in my live results</label><p class="meta" id="jhMsg" role="alert"></p>`,
+    `${id ? `<button class="btn" id="jhDel">Delete</button>` : ""}<span style="flex:1"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="jhOk">${id ? "Save" : "Add"}</button>`);
+  jnSetBind();
+  $("jhOk").onclick = () => {
+    const msg = m => { $("jhMsg").textContent = m; }, N = Object.fromEntries(["Entry", "Exit", "Stop", "Target", "R", "Net"].map(k => [k, jnNum($("jh" + k).value)])), name = $("jhSym").value.trim(), dir = $("jhDir").value, sg = dir === "sell" ? -1 : 1;
+    const opened = jnFromLocal($("jhOpen").value), closed = jnFromLocal($("jhClose").value);
+    if (!name) return msg("Which market was it?"); if (!opened || !closed) return msg("Add when it opened and when it closed."); if (closed < opened) return msg("It can't close before it opened."); if (opened > Date.now() + 864e5) return msg("That date is in the future.");
+    const wrong = Object.entries(N).find(([k, v]) => v != null && (!isFinite(v) || (!/^(R|Net)$/.test(k) && v <= 0))); if (wrong) return msg(`Check the ${{ R: "result", Net: "profit or loss" }[wrong[0]] || wrong[0].toLowerCase()}: it needs to be a number.`);
+    if (N.Entry && N.Stop && (N.Stop - N.Entry) * sg >= 0) return msg(jnSideMsg("stop", dir, N.Entry)); if (N.Entry && N.Target && (N.Target - N.Entry) * sg <= 0) return msg(jnSideMsg("target", dir, N.Entry));
+    if ($("jfSet").value === "own" && !$("jfSetOwn").value.trim()) return msg("Name the setup, or pick one from the list.");
+    const R = N.R != null ? N.R : N.Entry && N.Exit && N.Stop ? (N.Exit - N.Entry) * sg / Math.abs(N.Entry - N.Stop) : null; if (R == null && N.Net == null) return msg("Add the result: R, the profit or loss, or the entry, exit and stop.");
+    let sym = name === t.name ? t.sym : null; if (!sym) { try { sym = chCmpSym(name); } catch (e) {} } sym = sym || name.toUpperCase();
+    const f = { hand: true, venue: "me", live: true, sym, name, dir, opened, closed, entry: N.Entry, exit: N.Exit, stop: N.Stop, target: N.Target, R, rTyped: N.R != null, net: N.Net, setup: jnSetRead(), session: sessNameAt(opened), src: $("jhSrc").value.trim(), inc: $("jhInc").checked,
+      best: null, bestAt: null, worst: null, worstAt: null, mfeR: null, maeR: null, kept: null, ranFail: !(sym.startsWith("CT:") && N.Entry), month: jnMonth(closed) };
+    let to = id; chModalClose();
+    if (!id || t.month !== f.month) { to = "me:" + jnRid(); if (id) { const { _t, ...old } = t; jnPut("trades", to, { ...old, ...f }); jnHandGone(id); } else jnPut("trades", to, f); }   // a trade is filed under its month: another month = a new record
+    else jnPut("trades", id, f);
+    JNC.forEach((o, k) => { if (k.startsWith(to + "|")) JNC.delete(k); }); delete JW.ranTries[to]; if (!f.ranFail) { if (!JW.ran.includes(to)) JW.ran.push(to); jnRanPump(); }
+    if (to !== id || JNV.view !== id) jnOpenTrade(to); else renderJournal();
+  };
+  const d = $("jhDel"); if (d) d.onclick = () => { if (!d.dataset.sure) { d.dataset.sure = "1"; d.textContent = "Delete for good?"; return; } chModalClose(); jneCommitAll(); jnPicIds(t.page).forEach(x => jnpQ(x, "del")); JNE.delete("trades:" + id); jnHandGone(id); JNV.view = ""; renderJournal(); chToast("Trade deleted."); };
+}
+function jnHandGone(id) {                                 // emptied and marked, so another device's older copy can't bring it back
+  const t = JN.trades[id]; if (!t || !t.hand) return; const f = { del: Date.now() }; Object.keys(t).forEach(k => { if (!["_t", "month", "hand", "del"].includes(k)) f[k] = null; }); jnPut("trades", id, f);
+}
+</script>
 <script id="journal">/* ===================== Journal: your trades and days, kept on your journal server (api/journal.js) and cached here ===================== */
 const JN_REM_DEF = { before: { on: false, at: "07:45" }, after: { on: false, at: "18:30" } };
 const jnQEmpty = () => ({ trades: {}, days: {}, settings: null, open: {}, cancelled: [] });
 const JN = { settings: {}, trades: {}, days: {}, open: {}, cancelled: [], loaded: new Set(), q: jnQEmpty(), qAt: 0, err: "", flushT: null, retryT: null, cacheT: null, dirtyM: new Set(), flushing: null };
+const JN_LATE = "finder-jn-late";                         // edits made in the last moment before the page closed
 const jnClone = o => JSON.parse(JSON.stringify(o == null ? null : o));
 const jnRules = () => ({ ...JN_RULES_DEF, ...(JN.settings.rules || {}) });
 const jnRem = () => { const r = JN.settings.reminders || {}; return { before: { ...JN_REM_DEF.before, ...(r.before || {}) }, after: { ...JN_REM_DEF.after, ...(r.after || {}) } }; };
@@ -16749,8 +17149,10 @@ async function jnLoad(months = []) {                      // this month and the 
     ms.forEach(r => r && jnTake(r, false));
     if (queue && !JN.qAt) { jnQAdd(JN.q, queue); JN.qAt = Date.now(); jnTake(JN.q, false); }
   } catch (e) {}
+  try { const late = JSON.parse(localStorage.getItem(JN_LATE) || "null"); localStorage.removeItem(JN_LATE); if (late) { jnQAdd(JN.q, { ...jnQEmpty(), ...late }); JN.qAt = JN.qAt || Date.now(); jnTake(late, false); jnCacheSave(); } } catch (e) {}
   fresh.forEach(m => JN.loaded.add(m)); jnChanged();
   if (jnQSize(JN.q)) jnFlush();
+  jnpPump();
   try {
     const j = await authApi("get", { months: want });
     jnTake(j, true); JN.err = ""; JN.getAt = Date.now();
@@ -16785,10 +17187,10 @@ async function jnFlush() {                                // one put with everyt
   clearTimeout(JN.flushT); JN.flushT = null;
   if (JN.flushing) return JN.flushing;
   if (!authOn() || !jnQSize(JN.q)) return;
-  const batch = JN.q; JN.q = jnQEmpty();
+  const batch = JN.q; JN.q = jnQEmpty(); JN.sent = batch;
   JN.flushing = (async () => {
     try {
-      await authApi("put", batch);
+      await authApi("put", batch); if (!jnQSize(JN.q)) { try { localStorage.removeItem(JN_LATE); } catch (e) {} }
       JN.qAt = jnQSize(JN.q) ? Date.now() : 0; JN.err = ""; clearTimeout(JN.retryT); JN.retryT = null;
     } catch (e) {
       if (e.status === 401) return;                       // logged out (authApi did it)
@@ -16797,7 +17199,7 @@ async function jnFlush() {                                // one put with everyt
       JN.err = "Not saved yet: you're offline. It saves when you're back.";
       clearTimeout(JN.retryT); JN.retryT = setTimeout(jnFlush, 60e3);
     } finally {
-      JN.flushing = null; jnCacheSave(); jnChanged();
+      JN.flushing = null; JN.sent = null; jnCacheSave(); jnChanged();
       if (authOn() && jnQSize(JN.q) && !JN.retryT && !JN.flushT) JN.flushT = setTimeout(jnFlush, 5000);   // edits made while this save was on its way
     }
   })();
@@ -16805,8 +17207,9 @@ async function jnFlush() {                                // one put with everyt
 }
 function jnBeacon() {                                     // leaving the page: hand over what's waiting (the cache keeps it too until a save succeeds)
   try {
-    if (!authOn() || !jnQSize(JN.q)) return;
-    const a = authGet(), body = JSON.stringify({ action: "put", token: a.token, ...JN.q });
+    const q = JN.sent ? jnQAdd(jnClone(JN.sent), JN.q) : JN.q; if (!authOn() || !jnQSize(q)) return;      // also a save that's still on its way
+    try { localStorage.setItem(JN_LATE, JSON.stringify(q)); } catch (e) {}      // the hand-over can fail (offline, a long page) and the cache can't finish while a page closes: sent when the app opens again
+    const a = authGet(), body = JSON.stringify({ action: "put", token: a.token, ...q });
     const ok = navigator.sendBeacon && navigator.sendBeacon(jnApiUrl(), new Blob([body], { type: "text/plain" }));
     if (!ok) fetch(jnApiUrl(), { method: "POST", headers: { "Content-Type": "text/plain" }, body, keepalive: true }).catch(() => {});
   } catch (e) {}
@@ -16814,6 +17217,7 @@ function jnBeacon() {                                     // leaving the page: h
 function jnWipe() {                                       // Log out: forget the journal on this device
   clearTimeout(JN.flushT); clearTimeout(JN.retryT); clearTimeout(JN.cacheT);
   Object.assign(JN, { settings: {}, trades: {}, days: {}, open: {}, cancelled: [], loaded: new Set(), q: jnQEmpty(), qAt: 0, err: "", flushT: null, retryT: null, cacheT: null, dirtyM: new Set() });
+  JNE.clear(); JNE_H.clear(); jnpWipe(); try { localStorage.removeItem(JN_LATE); } catch (e) {}
   try { jnIdb("readwrite", st => st.delete(IDBKeyRange.bound("jn|", "jn|￿"))).catch(() => {}); } catch (e) {}
 }
 /* ---- seeing trades: what opens (every 15 s), what closed (deals and MEXC history), and how far each ran ---- */
@@ -16831,12 +17235,12 @@ function jnPositions() {                                   // every real open tr
       const td = p.tradeData || {}, x = CTT.byId[td.symbolId] || CTT.byId[+td.symbolId] || {}, name = x.symbolName || "#" + td.symbolId;
       const id = jnTradeId("ct", CTT.live, CTT.acct.ctidTraderAccountId, p.positionId);
       out.push({ id, venue: "ct", live: !!CTT.live, acct: String(CTT.acct.ctidTraderAccountId), sym: name, key: jnKey(name), name: trName("CT:" + name), dir: +td.tradeSide === 1 || td.tradeSide === "BUY" ? "buy" : "sell",
-        opened: +td.openTimestamp || JW.seenAt[id] || (JW.seenAt[id] = now), entry: +p.price, volume: +td.volume, stop: +p.stopLoss || null, symId: td.symbolId });
+        opened: +td.openTimestamp || JW.seenAt[id] || (JW.seenAt[id] = now), entry: +p.price, volume: +td.volume, stop: +p.stopLoss || null, target: +p.takeProfit || null, symId: td.symbolId });
     });
     if (typeof mxtOn === "function" && mxtOn()) MXT.positions.forEach(p => {
       const sym = String(p.symbol).replace("_", ""), id = jnTradeId("mx", true, "futures", p.positionId);
       out.push({ id, venue: "mx", live: true, acct: "futures", sym, key: jnKey(sym), name: sym, dir: +p.positionType === 1 ? "buy" : "sell", mxSym: p.symbol,
-        opened: +p.createTime || JW.seenAt[id] || (JW.seenAt[id] = now), entry: +p.holdAvgPrice || +p.openAvgPrice, volume: +p.holdVol, stop: +p.stopLossPrice || null });
+        opened: +p.createTime || JW.seenAt[id] || (JW.seenAt[id] = now), entry: +p.holdAvgPrice || +p.openAvgPrice, volume: +p.holdVol, stop: +p.stopLossPrice || null, target: +p.takeProfitPrice || null });
     });
   } catch (e) {}
   return out;
@@ -16919,7 +17323,7 @@ function jnSeeOpen() {                                     // new positions → 
         const T0 = +p.opened || now, placed = !!(pl && !first), quick = placed || (!first && now - p.opened <= 60e3), f = {}, t = {};
         const put = (k, v, at) => { if (v === null || v === undefined) return; f[k] = v; t[k] = at; };
         [["sym", scanSym], ["name", p.name], ["venue", p.venue], ["live", p.live], ["acct", p.acct], ["dir", p.dir], ["opened", p.opened], ["entry", p.entry], ["volume", p.volume],
-         ["session", sessNameAt(p.opened)]].forEach(([k, v]) => put(k, v, T0));
+         ["session", sessNameAt(p.opened)], ["target", p.target]].forEach(([k, v]) => put(k, v, T0));
         if (p.stop) { put("stop", p.stop, T0); const at = placed ? T0 : quick ? T0 - 1 : T0 - 2;
           put("stopSrc", placed ? "placed" : "seen", at); if (quick) put("stopAt", placed ? pl.at : now, at); }   // a late look: when the stop was set isn't known
         const late = quick ? T0 : T0 - 1;                  // counts taken at the look, not at the open
@@ -16933,6 +17337,7 @@ function jnSeeOpen() {                                     // new positions → 
         const risk = jnRiskMoney(p.sym, p.venue, cur.entry, p.stop, cur.volume), bal = cur.balance || jnBalance(p.venue);
         jnPut("open", p.id, { stop: p.stop, stopAt: now, stopSrc: "seen", riskMoney: risk, riskPct: risk != null && bal ? risk / bal * 100 : null });
       } else if (p.stop && cur.stop && !cur.stopMoved && (p.dir === "buy" ? p.stop < cur.stop : p.stop > cur.stop)) jnPut("open", p.id, { stopMoved: true });
+      if (cur && p.target && !cur.target) jnPut("open", p.id, { target: p.target });
     }
     const gone = Object.keys(JN.open).some(id => jnReadable(id) && !ps.some(p => p.id === id));   // only trades this device can read
     if (gone) jnSyncClosed(90, true);
@@ -16967,7 +17372,7 @@ async function jnSyncClosed(days = 90, force = false) {   // closed trades since
       if (JN.open[r.id]) jnPut("open", r.id, null);
       if (!JW.ran.includes(r.id)) JW.ran.push(r.id); read[r.src]++;
     }
-    Object.entries(JN.trades).forEach(([id, t]) => { if (t.closed && t.best == null && !t.ranFail && !JW.ran.includes(id)) JW.ran.push(id); });   // retries
+    Object.entries(JN.trades).forEach(([id, t]) => { if (t && t.closed && t.best == null && !t.ranFail && !JW.ran.includes(id)) JW.ran.push(id); });   // retries
     const marks = Object.fromEntries(Object.entries(read).filter(([, n]) => n).map(([k]) => ["synced:" + k, now]));
     if (Object.keys(marks).length) jnPut("settings", null, marks);
     JW.syncedAt = now; jnRanPump();
@@ -17004,10 +17409,10 @@ setInterval(() => { if (authOn() && (jnPositions().length || Object.keys(JN.open
 setTimeout(() => { if (authOn()) jnSyncClosed(); }, 20e3);       // on start, once the trading connections had time to open
 /* ---- the Journal page (journal); #journal/<trade id> one trade, #journal/day the daily journal ---- */
 const JNV_KEY = "finder-jn-view", JN_RANGES = [["week", "Week"], ["month", "Month"], ["3m", "3 months"], ["all", "All"]];
-const JN_SPLITS = [["session", "Session"], ["setup", "Setup"], ["market", "Market"], ["dow", "Day"], ["riskBand", "Risk"], ["openBand", "Open trades"], ["mood", "How you felt"]];
+const JN_SPLITS = [["session", "Session"], ["setup", "Setup"], ["market", "Market"], ["dow", "Day"], ["riskBand", "Risk"], ["openBand", "Open trades"], ["mood", "How you felt"], ["tag", "Your tags"], ["mistake", "Mistakes"]];
 const JNV = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem(JNV_KEY) || "{}") || {}; } catch (e) {}
-  return { range: JN_RANGES.some(r => r[0] === v.range) ? v.range : "month", live: v.live !== false, split: JN_SPLITS.some(x => x[0] === v.split) ? v.split : "session", only: null, view: "", day: null }; })();
-function jnSaveView() { try { localStorage.setItem(JNV_KEY, JSON.stringify({ range: JNV.range, live: JNV.live, split: JNV.split })); } catch (e) {} }
+  return { range: JN_RANGES.some(r => r[0] === v.range) ? v.range : "month", live: v.live !== false, hand: v.hand === true, split: JN_SPLITS.some(x => x[0] === v.split) ? v.split : "session", only: null, view: "", day: null }; })();
+function jnSaveView() { try { localStorage.setItem(JNV_KEY, JSON.stringify({ range: JNV.range, live: JNV.live, hand: JNV.hand, split: JNV.split })); } catch (e) {} }
 const jnEsc = v => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const JN_SUB = {};                                        // the trade page (trade) and the daily journal (day) draw themselves in here
 function jnRangeMonths(range, now = Date.now()) {         // the months a range needs loaded (a week can start in last month)
@@ -17020,11 +17425,12 @@ function jnInRange(t, range, now = Date.now()) {
   if (range === "week") { const wd = (new Date(kn * 864e5).getUTCDay() + 6) % 7; return k >= kn - wd && k <= kn; }   // since this week's Monday (session clock)
   const ms = range === "month" ? [jnDayMonth(kn)] : jnRangeMonths("3m", now); return ms.includes(jnDayMonth(k));
 }
-function jnView() { return jnFilter(Object.values(JN.trades).filter(t => t && t.closed && jnInRange(t, JNV.range)), { live: JNV.live }); }   // the trades the page shows, oldest first
+const jnShown = () => JNV.hand ? jnAll({ hand: true }).filter(t => t.hand && t.closed) : jnFilter(jnAll().filter(t => t.closed), { live: JNV.live });   // Live, Demo, or the ones you added by hand
+function jnView() { return jnFilter(jnShown().filter(t => jnInRange(t, JNV.range))); }   // the trades the page shows, oldest first
 function jnHashNow() { const h = "#journal" + (JNV.view ? "/" + encodeURIComponent(JNV.view) : ""); if (page === "journal" && location.hash !== h) history.replaceState(history.state, "", h); }
-function jnRoute(sub) { if (sub === "day") jnOpenDay(); else if (sub) jnOpenTrade(sub); else { JNV.view = ""; goPage("journal"); renderJournal(); } }
-function jnOpenTrade(id) { JNV.view = String(id); if (page !== "journal") goPage("journal"); renderJournal(); window.scrollTo(0, 0); }
-function jnOpenDay(key) { JNV.view = "day"; JNV.day = key != null ? +key : null; if (page !== "journal") goPage("journal"); renderJournal(); window.scrollTo(0, 0); }
+function jnRoute(sub) { if (sub === "day") jnOpenDay(); else if (sub) jnOpenTrade(sub); else { jnLeave(); JNV.view = ""; goPage("journal"); renderJournal(); } }
+function jnOpenTrade(id) { jnLeave(); JNV.view = String(id); if (page !== "journal") goPage("journal"); renderJournal(); window.scrollTo(0, 0); }
+function jnOpenDay(key) { jnLeave(); JNV.view = "day"; JNV.day = key != null ? +key : null; if (page !== "journal") goPage("journal"); renderJournal(); window.scrollTo(0, 0); }
 function jnTileHTML(l, v, sub, cls) { return `<div class="tile jntile"><div class="jnlbl">${l}</div><div class="jnval ${cls || ""}">${v}</div><div class="jnsub">${sub || "&nbsp;"}</div></div>`; }
 const jnR1 = x => x == null || !isFinite(x) ? "—" : jnSg(x) + "R", jnCls = x => x > 0 ? "up" : x < 0 ? "dn" : "";
 const jnMoney = x => x == null || !isFinite(x) ? "" : (x >= 0 ? "+" : "−") + Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });   // in the account's currency
@@ -17041,7 +17447,7 @@ function jnCalHTML() {                                    // this trading month,
   const kn = tdKey(Date.now()), mon = jnDayMonth(kn), keys = [];
   let k = kn; while (jnDayMonth(k - 1) === mon) k--;
   for (let d = k; jnDayMonth(d) === mon; d++) keys.push(d);
-  const R = {}; Object.values(JN.trades).forEach(t => { if (t && t.closed && !!t.live === !!JNV.live && jnRok(t)) { const d = jnTKey(t); R[d] = (R[d] || 0) + t.R; } });
+  const R = {}; jnShown().forEach(t => { if (jnRok(t)) { const d = jnTKey(t); R[d] = (R[d] || 0) + t.R; } });
   const pad = (new Date(keys[0] * 864e5).getUTCDay() + 6) % 7, done = {}; Object.entries(JN.days).forEach(([d, v]) => { if (v && v.afterAt) done[d] = true; });
   const streak = jnDayStreak(), nm = new Date(keys[0] * 864e5).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   return `<h3>${nm}</h3><div class="jncal">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => `<span>${d}</span>`).join("")}${"<span></span>".repeat(pad)}
@@ -17064,7 +17470,7 @@ function jnSaveRules() {
 }
 function jnTradeRow(t, R) {
   const sc = jnScore(t, R), d = new Date(jnAt(t) + PHT_MS), fl = [];
-  if (!jnRok(t)) fl.push("No stop"); if (t.stopMoved) fl.push("Stop moved"); if (t.askedOnce && t.askedOnce.placed) fl.push("Asked once more"); if (t.setup === null) fl.push("No setup");
+  if (t.hand && !JNV.hand) fl.push("By hand"); if (!jnRok(t) && !t.hand) fl.push("No stop"); if (t.stopMoved) fl.push("Stop moved"); if (t.askedOnce && t.askedOnce.placed) fl.push("Asked once more"); if (t.setup === null && !t.hand) fl.push("No setup");
   return `<tr data-jt="${jnEsc(t.id)}"><td>${d.toISOString().slice(5, 10).replace("-", "/")} ${d.toISOString().slice(11, 16)}</td><td class="l"><b>${jnEsc(t.name || t.sym)}</b></td>
     <td class="l ${t.dir === "buy" ? "up" : "dn"}">${t.dir === "buy" ? "Buy" : "Sell"}</td><td class="${jnCls(t.R)}">${jnRok(t) ? jnSg(t.R) + "R" : `<span class="mute">${jnMoney(t.net)}</span>`}</td>
     <td>${sc == null ? "—" : sc}</td><td class="l"><span class="jnflag">${fl.join(" · ")}</span></td></tr>`;
@@ -17074,7 +17480,7 @@ function renderJournal() {
   const el = $("jnPage"); if (!el) return;
   if (!authOn()) { el.innerHTML = ""; return; }
   jnHashNow();
-  if (JNV.view) { const a = document.activeElement; if (a && el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.dataset.jnkeep !== "0") return;   // don't redraw under what you're typing
+  if (JNV.view) { const a = document.activeElement; if (a && el.contains(a) && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) && a.dataset.jnkeep !== "0") return;   // don't redraw under what you're typing
     const f = JN_SUB[JNV.view === "day" ? "day" : "trade"]; if (f) { try { f(el); return; } catch (e) {} }
     el.innerHTML = `<div class="momohead"><button class="btn sm" data-jnback>‹ Journal</button></div><div class="empty">Loading…</div>`; jnBind(el); return; }
   const need = jnRangeMonths(JNV.range).filter(m => !JN.loaded.has(m) && !JNA.asked.has(m));
@@ -17085,8 +17491,9 @@ function renderJournal() {
   const H = jnHabits(all, JN.days, R, JN.cancelled), W = jnWorking(all, R), sp = jnSplits(all, JNV.split, JN.days);
   const seg = (attr, items, cur) => `<span class="calviews" role="group">${items.map(([k, l]) => `<button data-${attr}="${k}" class="${String(k) === String(cur) ? "on" : ""}" aria-pressed="${String(k) === String(cur)}">${l}</button>`).join("")}</span>`;
   el.innerHTML = `<div class="momohead"><h2>Journal</h2><span class="meta">${jnEsc(JN.err)}</span>
-      <span class="calbtns">${seg("jnrange", JN_RANGES, JNV.range)}${seg("jnlive", [["1", "Live"], ["0", "Demo"]], JNV.live ? "1" : "0")}
+      <span class="calbtns">${seg("jnrange", JN_RANGES, JNV.range)}${seg("jnlive", [["1", "Live"], ["0", "Demo"], ["h", "By hand"]], JNV.hand ? "h" : JNV.live ? "1" : "0")}<button class="btn sm" data-jnadd>+ Add a trade</button>
       <button class="btn sm" data-jnauth>Logged in · ${left} day${left === 1 ? "" : "s"} left</button></span></div>
+    ${JNV.hand ? `<p class="meta">Trades you added yourself. They stay out of your live results unless you tick "Count it in my live results".</p>` : ""}
     <div class="jntiles">
       ${jnTileHTML("NET RESULT", jnR1(s.netR), jnMoney(s.net), jnCls(s.netR))}
       ${jnTileHTML("WIN RATE", s.winRate == null ? "—" : Math.round(s.winRate * 100) + "%", `${s.n} trade${s.n === 1 ? "" : "s"}`)}
@@ -17103,19 +17510,20 @@ function renderJournal() {
       <tbody>${sp.map(x => `<tr><td>${jnEsc(x.label)}</td><td>${x.n}</td><td>${Math.round(x.winRate * 100)}%</td><td class="${jnCls(x.avgR)}">${jnR1(x.avgR)}</td><td class="${jnCls(x.totR)}">${jnR1(x.totR)}</td></tr>`).join("")}</tbody></table></div>
     <h3 style="margin-top:14px">Trades</h3>${only ? `<div class="jnonly">Showing ${list.length} trade${list.length === 1 ? "" : "s"}: <b>${jnEsc(only.title)}</b> <button class="btn sm" data-jnall>Show all</button></div>` : ""}
     ${list.length ? `<div class="tablewrap"><table class="jntbl" id="jnTrades"><thead><tr><th>Date (PHT)</th><th class="l">Market</th><th class="l">Side</th><th>R</th><th>Plan</th><th class="l">Flags</th></tr></thead>
-      <tbody>${list.slice().reverse().map(t => jnTradeRow(t, R)).join("")}</tbody></table></div>` : `<table id="jnTrades"></table><div class="empty">No trades yet in this range.</div>`}
+      <tbody>${list.slice().reverse().map(t => jnTradeRow(t, R)).join("")}</tbody></table></div>` : `<table id="jnTrades"></table><div class="empty">No trades yet in this range.${JNV.hand ? " Add a backtest or a trade from another broker with + Add a trade." : ""}</div>`}
     <div style="margin-top:14px">${jnRulesHTML()}</div>`;
   jnBind(el);
 }
 function jnBind(el) {
   el.querySelectorAll("[data-jnrange]").forEach(b => b.onclick = () => { JNV.range = b.dataset.jnrange; JNV.only = null; jnSaveView(); renderJournal(); });
-  el.querySelectorAll("[data-jnlive]").forEach(b => b.onclick = () => { JNV.live = b.dataset.jnlive === "1"; JNV.only = null; jnSaveView(); renderJournal(); });
+  el.querySelectorAll("[data-jnlive]").forEach(b => b.onclick = () => { JNV.hand = b.dataset.jnlive === "h"; if (!JNV.hand) JNV.live = b.dataset.jnlive === "1"; JNV.only = null; jnSaveView(); renderJournal(); });
   el.querySelectorAll("[data-jnsplit]").forEach(b => b.onclick = () => { JNV.split = b.dataset.jnsplit; jnSaveView(); renderJournal(); });
   el.querySelectorAll("[data-jnh]").forEach(b => b.onclick = () => { const h = jnHabits(jnView(), JN.days, jnRules(), JN.cancelled).find(x => x.k === b.dataset.jnh); if (!h || !h.ids || !h.ids.length) return; JNV.only = { title: h.title, ids: h.ids }; renderJournal(); const t = $("jnTrades"); if (t) t.scrollIntoView({ block: "nearest" }); });
   el.querySelectorAll("[data-jnall]").forEach(b => b.onclick = () => { JNV.only = null; renderJournal(); });
   el.querySelectorAll("tr[data-jt]").forEach(r => r.onclick = () => jnOpenTrade(r.dataset.jt));
   el.querySelectorAll("[data-jnday]").forEach(b => b.onclick = () => jnOpenDay());
-  el.querySelectorAll("[data-jnback]").forEach(b => b.onclick = () => { JNV.view = ""; renderJournal(); });
+  el.querySelectorAll("[data-jnback]").forEach(b => b.onclick = () => { jnLeave(); JNV.view = ""; renderJournal(); });
+  el.querySelectorAll("[data-jnadd]").forEach(b => b.onclick = () => jnHandDlg());
   el.querySelectorAll("[data-jnauth]").forEach(b => b.onclick = () => authMenu(b));
   const rl = el.querySelector("#jnRules"); if (rl) rl.addEventListener("change", () => { jnSaveRules(); renderJournal(); });
 }
@@ -17133,6 +17541,7 @@ function jnCandles(trade, tf) {                           // → [[t, o, h, l, c
   const iv = JN_TF[tf] || tf, ms = jnIvMs(tf), from = trade.opened - 130 * ms, to = Math.min(Date.now(), (trade.closed || Date.now()) + 16 * ms);
   const n = Math.min(1500, Math.ceil((to - from) / ms) + 2), o = {};
   o.p = (async () => {
+    if (trade.hand && !String(trade.sym).startsWith("CT:")) throw new Error("only for markets your broker has");
     if (trade.venue === "mx") return (await mxKlinesF(String(trade.sym).replace(/^MX:/, ""), iv, from, to)).map(r => r.slice(0, 5));
     const k = await ctKlines(String(trade.sym).startsWith("CT:") ? trade.sym : "CT:" + trade.sym, iv, n, true, to);
     return k.t.map((x, i) => [x, k.o[i], k.h[i], k.l[i], k.c[i]]);
@@ -17194,7 +17603,7 @@ function jnHeld(t) { if (!t.opened || !t.closed) return "—"; const m = Math.ro
   return d ? `${d} d ${h} h` : h ? `${h} h ${m % 60} min` : `${m} min`; }
 function jnSetupText(st) { return st === "unknown" ? "Scanner not running" : st && typeof st === "object" ? `${st.model || "Setup"}${st.grade ? ", " + st.grade + "-grade" : ""}` : "None"; }
 function jnGotOut(t) {                                     // How you got out: best, worst, kept, and the sentence
-  const kept = jnAvg(Object.values(JN.trades).filter(x => x && x.closed && x.kept != null && isFinite(x.kept)).map(x => x.kept));
+  const kept = jnAvg(jnAll().filter(x => x.closed && x.kept != null && isFinite(x.kept)).map(x => x.kept));
   if (t.best == null) return `<div class="empty">${t.ranFail ? "Couldn't load the candles for this trade." : "Working out how far it ran…"}</div>`;
   const pc = x => x == null || !isFinite(x) ? "—" : Math.round(x * 100) + "%";
   let say = t.kept != null ? `You kept ${pc(t.kept)} of the best move.` : "With no stop, the R of the move isn't known.";
@@ -17207,21 +17616,26 @@ function jnGotOut(t) {                                     // How you got out: b
 function renderJnTrade(id, el = $("jnPage")) {
   if (!el) return;
   const t0 = JN.trades[id];
+  if (t0 && t0.del) { el.innerHTML = `<div class="momohead"><button class="btn sm" data-jnback>‹ Journal</button></div><div class="empty">You deleted this trade.</div>`; jnBind(el); return; }
   if (!t0) { if (!JNA.asked.has("all")) { JNA.asked.add("all"); jnLoad(jnRangeMonths("all")); }
     el.innerHTML = `<div class="momohead"><button class="btn sm" data-jnback>‹ Journal</button></div><div class="empty">Looking for this trade in your journal…</div>`; jnBind(el); return; }
-  const t = { ...t0, id };
+  const t = jnEff(t0, id);
   if (JNT.cur !== id) { JNT.cur = id; JNT.ran = true; }
-  const R = jnRules(), sc = jnPlanScore(jnChecks(t, R)), ord = Object.entries(JN.trades).filter(([, x]) => x && x.closed).sort((a, b) => a[1].closed - b[1].closed).map(([k]) => k), at = ord.indexOf(id);
+  const R = jnRules(), sc = jnPlanScore(jnChecks(t, R)), ord = jnAll({ hand: true }).filter(x => x.closed && !!x.hand === !!t.hand).sort((a, b) => a.closed - b.closed).map(x => x.id), at = ord.indexOf(id);
   const prev = at > 0 ? ord[at - 1] : null, next = at >= 0 && at < ord.length - 1 ? ord[at + 1] : null;
-  const venue = t.venue === "mx" ? "MEXC futures" : `cTrader ${t.live ? "live" : "demo"}${t.acct ? " · " + t.acct : ""}`;
-  const res = t.R != null && isFinite(t.R) ? `<b class="${jnCls(t.R)}">${jnSg(t.R)}R</b> <span class="meta">${jnMoney(t.net)}</span>` : `<b class="${jnCls(t.net)}">${jnMoney(t.net)}</b> <span class="meta">no stop: R not known</span>`;
+  const venue = t.hand ? `${t.src || "Added by hand"}${t.inc ? " · counted in your live results" : " · not in your results"}` : t.venue === "mx" ? "MEXC futures" : `cTrader ${t.live ? "live" : "demo"}${t.acct ? " · " + t.acct : ""}`;
+  const res = t.R != null && isFinite(t.R) ? `<b class="${jnCls(t.R)}">${jnSg(t.R)}R</b> <span class="meta">${jnMoney(t.net)}</span>` : `<b class="${jnCls(t.net)}">${jnMoney(t.net)}</b> ${t.hand ? "" : `<span class="meta">no stop: R not known</span>`}`;
   const seg = (attr, cur, extra = "") => `<span class="calviews" role="group">${Object.keys(JN_TF).map(l => `<button data-${attr}="${l}" ${extra} class="${l === cur ? "on" : ""}" aria-pressed="${l === cur}">${l}</button>`).join("")}</span>`;
   const news = t.news && t.news.state ? `${t.news.state === "sit" ? "Sit-out" : "Careful"}${t.news.label ? ": " + t.news.label : ""}` : t.news === undefined ? "Not known" : "Clear";
   const kv = [["Setup", jnSetupText(t.setup)], ["Session", t.session || "Not known"], ["Risk", t.riskPct != null ? `${(+t.riskPct).toFixed(2)}% of the account${t.pairRiskPct != null ? ` · ${(+t.pairRiskPct).toFixed(2)}% on the pair` : ""}` : "Not known"],
+    ["Stop", t.stop > 0 ? jnPx(t.stop) : "None known"], ["Target", t.target > 0 ? jnPx(t.target) + (t.stop > 0 && t.entry > 0 && t.stop !== t.entry ? ` · ${(Math.abs(t.target - t.entry) / Math.abs(t.entry - t.stop)).toFixed(1)}R planned` : "") : "None known"],
     ["Size", t.volume ? (t.venue === "mx" ? `${t.volume} contracts` : `${(t.volume / 100).toLocaleString("en-US")} units`) : "—"],
     ["Trades open at entry", t.openAtEntry != null ? (t.openAtEntry ? `${t.openAtEntry} other${t.openAtEntry === 1 ? "" : "s"}` : "None other") : "Not known"],
     ["Moving averages", t.aots === true ? "Beyond the 20/50/100, stacked (AOTS)" : t.aots === false ? "Not stacked" : "Not known"], ["News", news], ["Held", jnHeld(t)]];
-  const mis = t.mistakes || [], moods = t.moods || [];
+  const mis = t.mistakes || [], edK = { Setup: "setup", Session: "session", Stop: "stop", Target: "target" };
+  if (t.hand) kv.splice(0, kv.length, ...kv.filter(([a]) => ["Setup", "Session", "Stop", "Target", "Held"].includes(a)));
+  const pills = k => { const on = t[k] || []; return `<div class="jnpills">${jnOptions(k, on).map(m => { const hint = k === "mistakes" && m === "Moved my stop" && t.stopMoved;
+    return `<button data-${{ mistakes: "jnmis", moods: "jnmood", tags: "jntag" }[k]}="${jnEsc(m)}" class="${on.includes(m) ? "on" : ""} ${hint ? "hint" : ""}" aria-pressed="${on.includes(m)}" ${hint ? 'title="Your stop moved further away while this trade was open"' : ""}>${jnEsc(m)}</button>`; }).join("")}<button data-jnmore="${k}">+ Add</button></div>`; };
   el.innerHTML = `<div class="jnhead"><button class="btn sm" data-jnback>‹ Journal</button><h2>${jnEsc(t.name || t.sym)}</h2>
       <b class="${t.dir === "buy" ? "up" : "dn"}">${t.dir === "buy" ? "Buy" : "Sell"}</b> ${res} <span class="jnchip">Plan ${sc.score == null ? "—" : sc.score}</span>
       <span class="meta">${t.opened ? phtDay(t.opened) + " · " + phtHM(t.opened) : ""}${t.closed ? " → " + phtHM(t.closed) : ""} PHT · ${jnEsc(venue)}</span>
@@ -17230,17 +17644,18 @@ function renderJnTrade(id, el = $("jnPage")) {
     <div class="jnsvg" id="jnMain"></div><p class="jntfread" id="jnMainRead"></p>
     <h3 style="margin-top:14px">Other timeframes</h3>
     <div class="jnminis">${JNT.minis.map((m, i) => `<div class="jnmini"><div class="jnbar"><span class="jnminit">${m}</span>${seg("jnmini", m, "").replace(/data-jnmini="([^"]+)"/g, `data-jnmini="${i}" data-tf="$1"`)}</div><div class="jnsvg" id="jnMini${i}"></div><div class="jntfread"></div></div>`).join("")}</div>
-    <div class="jngrid"><div><h3>How you got out</h3>${jnGotOut(t)}<p class="meta" id="jnBand"></p></div><div><h3>Logged for you</h3><div class="jnkv">${kv.map(([a, b]) => `<span>${a}</span><span>${jnEsc(b)}</span>`).join("")}</div></div></div>
+    <div class="jngrid"><div><h3>How you got out</h3>${jnGotOut(t)}<p class="meta" id="jnBand"></p></div><div><h3 class="jnh3b">${t.hand ? "Details" : "Logged for you"} <button class="btn sm" id="jnEdit">${t.hand ? "Edit or delete" : "Edit"}</button></h3><div class="jnkv">${kv.map(([a, b]) => `<span>${a}</span><span>${jnEsc(b)}${t.edited.includes(edK[a]) ? ` <i class="jnedd" title="Logged: ${jnEsc(jnLogged(t0, edK[a]))}">edited</i>` : ""}</span>`).join("")}</div></div></div>
     <div class="jngrid"><div><h3>Plan check</h3><ul class="jnchecks">${jnChecks(t, R).map(c => `<li><b class="${c.ok === true ? "up" : c.ok === false ? "dn" : ""}">${c.ok === true ? "✓" : c.ok === false ? "✕" : "–"}</b>${jnEsc(c.text)}</li>`).join("")}</ul>
         <p class="meta">${sc.score == null ? "No score yet" : `Score ${sc.score}${sc.of < 6 ? ` · score from ${sc.of} checks` : ""}`}</p></div>
-      <div class="jnnotes"><h3>Your notes on this trade</h3>
-        ${!(t.stop > 0) ? `<label for="jnStop">What was your stop?</label><input type="text" inputmode="decimal" id="jnStop" data-jnkeep="0" placeholder="The price you'd have been out at"><div class="meta" id="jnStopMsg"></div>` : ""}
+      <div class="jnnotes"><h3>Quick notes</h3>
+        ${!(t.stop > 0) && !t.hand ? `<label for="jnStop">What was your stop?</label><input type="text" inputmode="decimal" id="jnStop" data-jnkeep="0" placeholder="The price you'd have been out at"><div class="meta" id="jnStopMsg"></div>` : ""}
         <label for="jnWhy">Why you took it</label><input type="text" id="jnWhy" value="${jnEsc(t.why || "")}" maxlength="300">
         <label for="jnNext">Next time, I'll</label><input type="text" id="jnNext" value="${jnEsc(t.next || "")}" maxlength="300">
-        <label>Mistakes</label><div class="jnpills">${JN_MISTAKES.map(m => `<button data-jnmis="${m}" class="${mis.includes(m) ? "on" : ""} ${m === "Moved my stop" && t.stopMoved ? "hint" : ""}" aria-pressed="${mis.includes(m)}" ${m === "Moved my stop" && t.stopMoved ? 'title="Your stop moved further away while this trade was open"' : ""}>${m}</button>`).join("")}</div>
-        <label>How you felt</label><div class="jnpills">${JN_MOODS.map(m => `<button data-jnmood="${m}" class="${moods.includes(m) ? "on" : ""}" aria-pressed="${moods.includes(m)}">${m}</button>`).join("")}</div>
-        <label>Your rating</label><div class="jnpills">${[1, 2, 3, 4, 5].map(n => `<button data-jnstar="${n}" class="${t.stars >= n ? "on" : ""}" aria-label="${n} of 5">★</button>`).join("")}</div>
-        <label for="jnNotes">Anything else (optional)</label><textarea id="jnNotes" rows="3" maxlength="2000">${jnEsc(t.notes || "")}</textarea></div></div>`;
+        <label>Mistakes</label>${pills("mistakes")}
+        <label>How you felt</label>${pills("moods")}
+        <label>Your tags</label>${pills("tags")}
+        <label>Your rating</label><div class="jnpills">${[1, 2, 3, 4, 5].map(n => `<button data-jnstar="${n}" class="${t.stars >= n ? "on" : ""}" aria-label="${n} of 5">★</button>`).join("")}</div></div></div>
+    ${jnPageHTML("trades")}`;
   jnBind(el);
   if (typeof dfBandFor === "function") dfBandFor(t).then(w => { const b = el.querySelector("#jnBand"); if (b && w) b.textContent = "Exit vs the day's band: " + w; }).catch(() => {});
   jnDrawChart($("jnMain"), t, JNT.tf, { ran: JNT.ran }, k => { const r = $("jnMainRead"); if (r) r.textContent = jnTfRead(k, t); });
@@ -17252,7 +17667,12 @@ function renderJnTrade(id, el = $("jnPage")) {
   $("jnRan").onclick = () => { JNT.ran = !JNT.ran; renderJnTrade(id, el); };
   $("jnOnChart").onclick = () => { try { goPage("charts"); twShow({ venue: t.venue === "mx" ? "MEXC" : "cTrader", sym: String(t.sym).replace(/^(CT|MX):/, ""), dir: t.dir === "buy" ? "Buy" : "Sell",
     entry: t.entry, close: t.exit, opened: t.opened, closed: t.closed, net: t.net }, "hist"); } catch (e) {} };
-  ["why", "next", "notes"].forEach(f => { const i = $("jn" + f[0].toUpperCase() + f.slice(1)); if (i) i.addEventListener("change", () => put({ [f]: i.value.trim() })); });
+  if (t.hand && !String(t.sym).startsWith("CT:")) $("jnOnChart").hidden = true;
+  $("jnEdit").onclick = () => jnEditDlg(id);
+  jnPageBind(el, "trades", id, () => { const svg = document.querySelector("#jnMain svg"); if (!svg) throw new Error("The chart hasn't loaded yet."); return jnpChart(svg, `${t.name || t.sym} ${JNT.tf} · ${t.dir === "sell" ? "Sell" : "Buy"}${jnRok(t) ? " " + jnSg(t.R) + "R" : ""}`); });
+  el.querySelectorAll("[data-jnmore]").forEach(b => b.onclick = () => jnListDlg(b.dataset.jnmore, id));
+  el.querySelectorAll("[data-jntag]").forEach(b => b.onclick = () => put({ tags: tog(JN.trades[id].tags || [], b.dataset.jntag) }));
+  ["why", "next"].forEach(f => { const i = $("jn" + f[0].toUpperCase() + f.slice(1)); if (i) i.addEventListener("change", () => put({ [f]: i.value.trim() })); });
   el.querySelectorAll("[data-jnmis]").forEach(b => b.onclick = () => put({ mistakes: tog(JN.trades[id].mistakes || [], b.dataset.jnmis) }));
   el.querySelectorAll("[data-jnmood]").forEach(b => b.onclick = () => put({ moods: tog(JN.trades[id].moods || [], b.dataset.jnmood) }));
   el.querySelectorAll("[data-jnstar]").forEach(b => b.onclick = () => { const n = +b.dataset.jnstar; put({ stars: JN.trades[id].stars === n ? null : n }); });
@@ -17301,11 +17721,11 @@ function renderJnDay(key, el = $("jnPage")) {
   if (!JNA.asked.has("days")) { JNA.asked.add("days"); const ms = [...new Set([jnDayMonth(aKey), jnDayMonth(yKey), jnDayMonth(bKey)])]; if (ms.some(m => !JN.loaded.has(m))) jnLoad(ms); }
   const focus = jnFocusMk(), mks = Array.isArray(Bd.markets) ? Bd.markets : focus.map(x => x.sym), mkName = s => (focus.find(x => x.sym === s) || {}).name || trName(s);
   const shown = [...new Set([...focus.map(x => x.sym), ...mks])], news = jnNewsFor(bKey);
-  const tr = Object.values(JN.trades).filter(t => t && t.closed && jnTKey(t) === aKey && !!t.live === !!JNV.live), rs = tr.filter(jnRok);
+  const tr = jnAll().filter(t => t.closed && jnTKey(t) === aKey && !!t.live === !!JNV.live), rs = tr.filter(jnRok);
   const sc = tr.map(t => jnScore(t, R)).filter(x => x != null), asked = tr.filter(t => t.askedOnce && t.askedOnce.placed).length, canc = (JN.cancelled || []).filter(c => +c.day === aKey).length;
   const pills = (attr, list, cur, multi) => `<div class="jnpills">${list.map(v => { const on = multi ? (cur || []).includes(v) : cur === v; return `<button data-${attr}="${jnEsc(v)}" class="${on ? "on" : ""}" aria-pressed="${on}">${jnEsc(v)}</button>`; }).join("")}</div>`;
   const stars = (attr, n) => `<div class="jnpills">${[1, 2, 3, 4, 5].map(i => `<button data-${attr}="${i}" class="${n >= i ? "on" : ""}" aria-label="${i} of 5">★</button>`).join("")}</div>`;
-  const rem = jnRem(), reads = (() => { try { return jnNoteReads(JN.days, Object.values(JN.trades).filter(t => t && t.closed), R) || []; } catch (e) { return []; } })(), streak = jnDayStreak(now);
+  const rem = jnRem(), reads = (() => { try { return jnNoteReads(JN.days, jnAll().filter(t => t.closed), R) || []; } catch (e) { return []; } })(), streak = jnDayStreak(now);
   const tile = (k, l, v, cls) => `<div class="tile jntile" data-jnafter="${k}"><div class="jnlbl">${l}</div><div class="jnval ${cls || ""}">${v}</div></div>`;
   const netR = jnSum(rs, t => t.R);
   el.innerHTML = `<div class="jnhead"><button class="btn sm" data-jnback>‹ Journal</button><h2>Daily journal · ${jnDayName(aKey)}</h2>
@@ -17330,11 +17750,12 @@ function renderJnDay(key, el = $("jnPage")) {
         <div class="jnq"><label for="jnWell">What went well</label></div><div class="jnnotes"><input type="text" id="jnWell" maxlength="300" value="${jnEsc(A.well || "")}"></div>
         <div class="jnq"><label for="jnFix">One thing to fix tomorrow</label> <span class="meta" style="text-transform:none;letter-spacing:0">shows at the top tomorrow</span></div><div class="jnnotes"><input type="text" id="jnFix" maxlength="200" value="${jnEsc(A.fix || "")}"></div>
         <div class="jnq">Rate how well you traded, not what you made</div>${stars("jndstar", A.stars || 0)}</section></div>
+    ${jnPageHTML("days")}
     <div class="jngrid"><div><h3>Reminders</h3><p class="meta">Off unless you switch them on. Sent to the bell, and to your phone if Telegram is on.</p>
         <div class="jnrem"><label><input type="checkbox" id="jnRemB" ${rem.before.on ? "checked" : ""}> Before you trade at</label><input type="time" id="jnRemBAt" value="${jnEsc(rem.before.at)}">
           <label><input type="checkbox" id="jnRemA" ${rem.after.on ? "checked" : ""}> After you trade at</label><input type="time" id="jnRemAAt" value="${jnEsc(rem.after.at)}"></div><p class="meta">Times are PHT.</p></div>
       <div><h3>What your notes are telling you</h3>${reads.length ? `<ul class="jnchecks">${reads.map(x => `<li>${jnEsc(x)}</li>`).join("")}</ul>` : `<p class="meta">Keep going: this fills in after a week of notes.</p>`}</div></div>`;
-  jnBind(el);
+  jnBind(el); jnPageBind(el, "days", String(aKey));
   const tog = (a, v) => a.includes(v) ? a.filter(x => x !== v) : [...a, v], cur = () => JN.days[bKey] || {};
   el.querySelectorAll("[data-jndgo]").forEach(b => b.onclick = () => jnOpenDay(+b.dataset.jndgo >= tdKey(Date.now()) ? null : +b.dataset.jndgo));
   el.querySelectorAll("[data-jnfeel]").forEach(b => b.onclick = () => jnPutDay(bKey, "before", { feel: tog(cur().feel || [], b.dataset.jnfeel) }));
@@ -17367,7 +17788,10 @@ function jnRemTick(now = Date.now()) {                     // once a minute: a b
 setInterval(() => jnRemTick(), 60e3);
 
 $("authJournalCard").innerHTML = authCardHTML("Your journal is private");
-window.addEventListener("jn-change", () => { if (page === "journal") renderJournal(); });
+let jnDown = false, jnLate = false;                       // a save on leaving a field redraws the page: not before the click that left it has landed
+window.addEventListener("pointerdown", () => { jnDown = true; }, true);
+["pointerup", "pointercancel"].forEach(n => window.addEventListener(n, () => setTimeout(() => { jnDown = false; if (jnLate) { jnLate = false; if (page === "journal") renderJournal(); } }, 0), true));
+window.addEventListener("jn-change", () => { if (jnDown) { jnLate = true; return; } if (page === "journal") renderJournal(); });
 if (window.__jnBoot) { JNV.view = window.__jnBoot === "day" ? "day" : window.__jnBoot; delete window.__jnBoot; if (page === "journal") renderJournal(); }
 else if (page === "journal") renderJournal();
 window.addEventListener("online", () => { if (jnQSize(JN.q)) jnFlush(); });
@@ -17906,9 +18330,9 @@ function phBoards() {                                  // the boards, as a sheet
 }
 function phBoardsClose() { const s = $("phBoards"); if (s) s.hidden = true; phLayerOff("boards"); }
 /* Journal: today's P&L, the review streak, the last 30 days' R; the no-note reminder; today's trades; What's working; Daily journal */
-const phJnNoted = t => !!(t.why || t.next || t.notes || (t.mistakes || []).length || (t.moods || []).length || t.stars);   // as jnHabits counts a note
+const phJnNoted = jnNoted;                             // as jnHabits counts a note
 function phJnData(now = Date.now()) {                  // money, R, plan days and What's working follow the journal's Live/Demo choice (JNV.live); today's list shows both
-  const k = tdKey(now), R = jnRules(), all = Object.values(JN.trades).filter(t => t && (t.opened || t.closed)), mine = jnFilter(all.filter(t => t.closed), { live: JNV.live });
+  const k = tdKey(now), R = jnRules(), all = jnAll().filter(t => t.opened || t.closed), mine = jnFilter(all.filter(t => t.closed), { live: JNV.live });
   const today = all.filter(t => jnTKey(t) === k).sort((a, b) => jnAt(b) - jnAt(a)), shut = mine.filter(t => tdKey(t.closed) === k);
   const m30 = mine.filter(t => t.closed > now - 30 * 864e5);
   return { R, today, live: JNV.live, net: shut.some(t => t.net != null && isFinite(t.net)) ? jnSum(shut, t => t.net) : null, s30: jnStats(m30, R), work: jnWorking(m30, R), plan: jnPlanDays(mine, R, now),
@@ -17918,7 +18342,7 @@ function phJnRowHTML(t, R) {
   let sc = null; try { sc = jnScore(t, R); } catch (e) {}
   const buy = t.dir === "buy", res = jnRok(t) ? `<b class="${jnCls(t.R)}">${jnSg(t.R)}R</b>` : t.closed ? `<b class="${jnCls(t.net)}">${jnMoney(t.net) || "—"}</b>` : `<b>Open</b>`;
   const sub = [t.setup !== undefined ? jnSetupText(t.setup) : "", sc != null ? `plan ${sc}` : "", t.live ? "" : "Demo"].filter(Boolean).join(" · ");
-  const note = String(t.why || t.notes || t.next || "").trim();
+  const note = String(t.why || jnPageText(t.page) || t.notes || t.next || "").trim() || (jnNoted(t) ? "Notes added" : "");
   return `<button class="phjnrow" data-jt="${phEsc(t.id)}"><span class="phjnr1"><span class="phside ${buy ? "buy" : "sell"}">${buy ? "Buy" : "Sell"}</span><b class="phjnm">${phEsc(t.name || t.sym || "")}${t.session ? " · " + phEsc(t.session) : ""}</b>${res}</span>
     ${sub ? `<span class="phjnr2">${phEsc(sub)}</span>` : ""}<span class="phjnr3${note || !t.closed ? "" : " nonote"}">${note ? phEsc(note) : t.closed ? "No note yet" : "Still open"}</span></button>`;
 }
@@ -18425,7 +18849,7 @@ function phTrOrdHTML(r) {
     <span class="phtrm"><span class="phtrl1"><b>${nm}</b><span class="phtrsd ${buy ? "buy" : "sell"}">${phEsc(`${r.dir} ${String(r.type).toLowerCase()} ${phTrLots(r)}`)}</span></span><span class="phtrl2">${p.l2}</span><span class="phtrl3"${p.l3 ? "" : " hidden"}>${p.l3}</span></span>
     <button class="phpill" data-tra="cancel" aria-label="Cancel the ${nm} order"${phTrBusy(phTrKey(r)) ? " disabled" : ""}>Cancel</button></div></div>`;
 }
-function phTrHist(now = Date.now()) { return Object.values((typeof JN !== "undefined" && JN.trades) || {}).filter(t => t && t.closed && now - t.closed < 7 * 864e5).sort((a, b) => b.closed - a.closed).slice(0, 40); }
+function phTrHist(now = Date.now()) { return (typeof JN !== "undefined" ? jnAll() : []).filter(t => t.closed && !t.hand && now - t.closed < 7 * 864e5).sort((a, b) => b.closed - a.closed).slice(0, 40); }
 function phTrHistHTML(t) {
   const buy = t.dir === "buy", noted = phJnNoted(t), net = t.net != null && isFinite(t.net) ? +t.net : null;
   let when = ""; try { when = new Date(t.closed).toLocaleString("en-US", { timeZone: "Asia/Manila", weekday: "short", hour: "numeric", minute: "2-digit" }); } catch (e) {}

@@ -1,7 +1,7 @@
 // A small JSON store over the project's private Vercel Blob store, or Upstash Redis when that is connected (same env vars as the
 // keeper). read(path) → {v, etag}; write(path, v, etag) → false on a conflict (etag: only if unchanged, "new": only if absent,
 // undefined: always); change(path, fn) = read-modify-write until nobody else wrote in between; count/uncount = expiring
-// attempt counters. Blob uses create-only and ETag writes; Redis keeps a _rev number inside the JSON and swaps with a Lua script.
+// attempt counters; del(path) = gone (missing is fine). picStores() = where pictures go: Blob first (Redis is for small values), then Redis. Blob uses create-only and ETag writes; Redis keeps a _rev number inside the JSON and swaps with a Lua script.
 const HOUR = 3600e3;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const storeErr = () => new Error("store");
@@ -37,7 +37,7 @@ function redisStore(url, token, prefix, old) {            // old: the Blob store
     const rev = etag === "new" ? 0 : +etag || 0, body = v && typeof v === "object" && !Array.isArray(v) ? { ...v, _rev: rev + 1 } : v;
     return (await R("EVAL", CAS, 1, prefix + path, rev, JSON.stringify(body))) === 1;
   };
-  return { kind: "redis", read, write, change: retry(read, write),
+  return { kind: "redis", read, write, change: retry(read, write), del: path => R("DEL", prefix + path),
     count: async k => { await R("SET", prefix + fkey(k), "0", "EX", HOUR / 1000, "NX"); return R("INCR", prefix + fkey(k)); },
     uncount: k => R("DECR", prefix + fkey(k)) };
 }
@@ -57,16 +57,19 @@ function blobStore(prefix) {
     catch (e) { if (e && (e.name === "BlobPreconditionFailedError" || /exist/i.test(e.message || ""))) return false; throw storeErr(); }
   };
   const change = retry(read, write), fpath = k => fkey(k) + ".json";
-  return { kind: "blob", read, write, change,
+  const del = async path => { try { await B.del(prefix + path); } catch (e) { if (!e || e.name !== "BlobNotFoundError") throw storeErr(); } };
+  return { kind: "blob", read, write, change, del,
     count: async k => { const n = await change(fpath(k), v => v && v.until > Date.now() ? { n: v.n + 1, until: v.until } : { n: 1, until: Date.now() + HOUR }); return n ? n.n : Infinity; },
     uncount: k => change(fpath(k), v => v && v.until > Date.now() ? { n: Math.max(0, v.n - 1), until: v.until } : { n: 0, until: Date.now() + HOUR }) };
 }
 
+const conf = () => ({ url: process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL, token: process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN,
+  blob: process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN });
 function storeFor(prefix = "journal/") {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL, token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-  const blob = process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN;
+  const { url, token, blob } = conf();
   if (url && token) return redisStore(url, token, prefix, blob ? blobStore(prefix) : null);
   if (blob) return blobStore(prefix);
   return null;
 }
-module.exports = { storeFor };
+function picStores(prefix = "journal/pics/") { const { url, token, blob } = conf(); return [blob ? blobStore(prefix) : null, url && token ? redisStore(url, token, prefix, null) : null].filter(Boolean); }
+module.exports = { storeFor, picStores };

@@ -4,10 +4,12 @@
 // put {trades?, days?, settings?, open?, cancelled?} (one batched write path). Records merge field by field: each keeps
 // _t {field: ms}, and an incoming field wins when its time is the same or newer, so two devices editing different fields of
 // the same trade both keep their edit. Files live under journal/ in the keeper's store: settings.json, open.json
-// ({open, cancelled}), trades-YYYY-MM.json and days-YYYY-MM.json, auth/gen.json. Nothing secret is logged.
+// ({open, cancelled}), pics/<id>.json (one picture from the notes: picPut {id, type, data}, picGet {id}, picDel {ids}), trades-YYYY-MM.json and days-YYYY-MM.json, auth/gen.json. Nothing secret is logged.
 const { samePass, signToken, readToken, okOrigin } = require("./_lib/auth.js");
-const { storeFor } = require("./_lib/store.js");
+const { storeFor, picStores } = require("./_lib/store.js");
 const TRIES = 10, ALL_TRIES = 100, MAX_BODY = 1e6, MAX_CANCELLED = 500;
+const PIC_ID = /^[a-z0-9]{12,40}$/, PIC_MAX = 1.5e6, PIC_HEAD = { "image/jpeg": b => b.toString("hex", 0, 3) === "ffd8ff", "image/png": b => b.toString("hex", 0, 8) === "89504e470d0a1a0a",
+  "image/webp": b => b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP" };
 const MONTH = /^\d{4}-\d{2}$/;
 const fail = (code, msg) => Object.assign(new Error(msg), { code });
 const obj = v => v && typeof v === "object" && !Array.isArray(v);
@@ -175,6 +177,23 @@ module.exports = async (req, res) => {
       }));
       const done = await Promise.all(jobs);
       if (done.some(x => x === null)) throw fail(503, "busy");
+      return send(200, { ok: true });
+    }
+    if (p.action === "picPut") {                                        // what a file is comes from its first bytes, not from what the request calls it
+      if (!PIC_ID.test(p.id || "")) return send(400, { error: "The picture has no id." });
+      const ok = Object.prototype.hasOwnProperty.call(PIC_HEAD, p.type) && typeof p.data === "string" && p.data.length <= PIC_MAX * 4 / 3 + 4 && /^[A-Za-z0-9+/]+={0,2}$/.test(p.data) && Buffer.from(p.data, "base64");
+      if (!ok || ok.length > PIC_MAX || !PIC_HEAD[p.type](ok)) return send(400, { error: "That isn't a picture your journal can keep (JPEG, PNG or WebP, up to 1.5 MB)." });
+      await picStores()[0].write(p.id + ".json", { type: p.type, data: p.data });
+      return send(200, { ok: true });
+    }
+    if (p.action === "picGet") {
+      if (!PIC_ID.test(p.id || "")) return send(400, { error: "The picture has no id." });
+      for (const s of picStores()) { const v = (await s.read(p.id + ".json")).v; if (obj(v) && v.data) return send(200, { type: v.type, data: v.data }); }
+      return send(404, { error: "This picture isn't in your journal." });
+    }
+    if (p.action === "picDel") {
+      const ids = (Array.isArray(p.ids) ? p.ids : []).filter(x => PIC_ID.test(x)).slice(0, 100);
+      await Promise.all(picStores().flatMap(s => ids.map(x => s.del(x + ".json"))));
       return send(200, { ok: true });
     }
     return send(400, { error: "Unknown action." });

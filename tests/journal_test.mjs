@@ -32,6 +32,7 @@ globalThis.fetch = async (url, opts = {}) => {
 };
 let BL = new Map(), etagN = 0;
 const fakeBlob = {
+  async del(p) { W.all++; for (const k of [].concat(p)) BL.delete(k); },
   async get(p) { RD.n++; await new Promise(r => setTimeout(r, Math.random() * 3)); const e = BL.get(p); return e ? { statusCode: 200, stream: new Blob([e.v]).stream(), blob: { etag: e.etag } } : null; },
   async put(p, body, o) {
     await new Promise(r => setTimeout(r, Math.random() * 3)); const e = BL.get(p);
@@ -257,6 +258,46 @@ t("MOVE_TO_REDIS", async () => {                        // journal and guard dat
   env({ KV_REST_API_URL: REDIS, KV_REST_API_TOKEN: "redis-token", BLOB_STORE_ID: "store_test", FINDER_PASS: PASS }); m = load(); tk = await login(m);
   r = await call(m, { action: "guardGet", token: tk }); expect(r.status === 200 && r.body.rules && r.body.rules.c1 && r.body.rules.c1.acctId === 4242, `guardGet after Redis → ${r.raw}`);
   expect([...DB.keys()].some(k => k.startsWith("journal/")), "nothing copied into Redis");
+});
+
+/* ---- pictures in the notes ---- */
+const JPG = (n = 64) => { const b = Buffer.alloc(n, 7); b[0] = 0xff; b[1] = 0xd8; b[2] = 0xff; return b.toString("base64"); }, PID = "abcdef123456abcd";
+const picKeys = () => [...DB.keys(), ...BL.keys()].filter(k => k.includes("/pics/"));
+t("PIC_ROUNDTRIP", async () => {
+  full(); const m = load(), tk = await login(m), data = JPG();
+  let r = await call(m, { action: "picPut", token: tk, id: PID, type: "image/jpeg", data }); expect(r.status === 200 && r.body.ok, `put → ${r.status} ${r.raw}`);
+  r = await call(m, { action: "picPut", token: tk, id: PID, type: "image/jpeg", data }); expect(r.status === 200, `sent twice → ${r.status} ${r.raw}`);
+  r = await call(m, { action: "picGet", token: tk, id: PID }); expect(r.status === 200 && r.body.type === "image/jpeg" && r.body.data === data, `get → ${r.status} ${r.raw.slice(0, 80)}`);
+  r = await call(m, { action: "picGet", token: tk, id: "nosuchpicture1234" }); expect(r.status === 404, `missing → ${r.status}`);
+});
+t("PIC_AUTH", async () => {
+  full(); const m = load(), tk = await login(m); await call(m, { action: "picPut", token: tk, id: PID, type: "image/jpeg", data: JPG() });
+  for (const action of ["picPut", "picGet", "picDel"]) { const r = await call(m, { action, id: PID, ids: [PID], type: "image/jpeg", data: JPG() }); expect(r.status === 401, `${action} without a login → ${r.status}`); }
+  expect(picKeys().length === 1, "the picture is still there");
+});
+t("PIC_BAD", async () => {
+  full(); const m = load(), tk = await login(m), bad = async (o, why) => { const r = await call(m, { action: "picPut", token: tk, id: PID, type: "image/jpeg", data: JPG(), ...o }); expect(r.status === 400, `${why} → ${r.status} ${r.raw}`); };
+  await bad({ type: "image/svg+xml", data: Buffer.from("<svg onload=alert(1)>").toString("base64") }, "svg");
+  await bad({ data: Buffer.from("<html><script>1</script>").toString("base64") }, "a page called a jpeg");
+  await bad({ type: "image/png" }, "a jpeg called a png"); await bad({ id: "../settings" }, "a path as the id"); await bad({ id: "" }, "no id");
+  await bad({ data: JPG(1.6e6) }, "too big"); await bad({ data: 5 }, "not text"); await bad({ data: "%%%%" }, "not base64");
+  expect(!picKeys().length, "nothing stored");
+});
+t("PIC_DEL", async () => {
+  full(); const m = load(), tk = await login(m), b = "bbbbbbbbbbbb2222";
+  for (const id of [PID, b]) await call(m, { action: "picPut", token: tk, id, type: "image/jpeg", data: JPG() });
+  let r = await call(m, { action: "picDel", token: tk, ids: [PID, "../settings", "nosuchpicture1234"] }); expect(r.status === 200, `del → ${r.status} ${r.raw}`);
+  r = await call(m, { action: "picGet", token: tk, id: PID }); expect(r.status === 404, `deleted → ${r.status}`);
+  r = await call(m, { action: "picGet", token: tk, id: b }); expect(r.status === 200, `the other one → ${r.status}`);
+});
+t("PIC_BLOB_FIRST", async () => {                        // both stores connected: pictures go to Blob; ones saved in Redis before are still found and deleted
+  if (BACKEND !== "redis") return;
+  full(); let m = load(), tk = await login(m); await call(m, { action: "picPut", token: tk, id: PID, type: "image/jpeg", data: JPG() }); expect([...DB.keys()].some(k => k.includes("/pics/")), "Redis only → in Redis");
+  env({ KV_REST_API_URL: REDIS, KV_REST_API_TOKEN: "redis-token", BLOB_STORE_ID: "store_test", FINDER_PASS: PASS }); m = load(); tk = await login(m);
+  await call(m, { action: "picPut", token: tk, id: "cccccccccccc3333", type: "image/jpeg", data: JPG() });
+  expect([...BL.keys()].some(k => k.includes("cccccccccccc3333")) && ![...DB.keys()].some(k => k.includes("cccccccccccc3333")), "the new one isn't in Blob only");
+  let r = await call(m, { action: "picGet", token: tk, id: PID }); expect(r.status === 200, `old one → ${r.status}`);
+  await call(m, { action: "picDel", token: tk, ids: [PID] }); r = await call(m, { action: "picGet", token: tk, id: PID }); expect(r.status === 404, `old one deleted → ${r.status}`);
 });
 
 const okOn = { redis: new Set(), blob: new Set() };

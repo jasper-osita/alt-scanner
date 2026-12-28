@@ -33,6 +33,8 @@ t("STEPS_DEFAULT", () => { const f = need("jnStepsFor");
   expect(J(f("NBB", {}, []).map(s => s.text)) === J(["1H trend stacked my way", "Clean sideways base, 6 to 24 candles", "Strong candle closed out of the base", "Stop beyond the far side of the base"]));
   expect(J(f("V-Trade", {}, []).map(s => s.text)) === J(["Drive, small, then strong reversal candle", "Sits at a swept level or deep pullback", "With the 1H trend"]));
   expect(J(f("Sweep", {}, [{ name: "Sweep", rules: ["Asia high taken", "Back inside"] }]).map(s => s.text)) === J(["Asia high taken", "Back inside"]) && J(f("Gone", {}, [])) === "[]"); });
+t("WHOLE", () => { const f = need("jnWhole"), D = [{ positionId: 1, volume: 100 }, { positionId: 2, volume: 100 }, { positionId: 3, volume: 60 }, { positionId: 3, volume: 40 }], R = (pid, vol, close, net, closed) => ({ pid: String(pid), vol, close, net, closed, entry: 1, opened: 5 });
+  const r = f([R(1, 25, 2, 10, 10), R(1, 75, 4, -4, 20), R(2, 50, 2, 3, 9), R(3, 100, 2, 1, 9), R(4, 10, 2, 1, 9)], D); expect(J(r.map(x => [x.pid, x.vol, x.close, x.net, x.closed, x.part])) === J([["1", 100, 3.5, 6, 20, false], ["2", 50, 2, 3, 9, true], ["3", 100, 2, 1, 9, false], ["4", 10, 2, 1, 9, false]]), J(r)); });
 t("STEPS_ONCE", () => { const r = need("jnStepsFor")("Sweep", {}, [{ name: "Sweep", rules: ["A", "B", "A"] }]); expect(r.length === 2 && new Set(r.map(s => s.id)).size === 2, J(r)); });
 t("CK_SCORE", () => { const s = need("JN_STEPS").NBB, ids = s.map(x => x.id), T = ck => need("jnCk")({ setup: { model: "NBB" }, ck }, s);
   expect(T({}).pct === null && T({}).band === null, "nothing answered: no score");

@@ -674,11 +674,12 @@ async def route_journal(ctx, st):
         if a == "logoutAll":
             st["gen"] += 1; VALID_TOKENS.discard("test-token"); [VALID_TOKENS.discard(t) for t in st["tokens"]]; return await send(200, {"ok": True})
         if a == "get":
-            if st["get_delay"]: await asyncio.sleep(st["get_delay"])
             ms = set(p.get("months") or [])
             day_month = lambda k: time.strftime("%Y-%m", time.gmtime(int(k) * 86400))
-            return await send(200, {"settings": S["settings"], "trades": {k: v for k, v in S["trades"].items() if v.get("month") in ms},
-                                    "days": {k: v for k, v in S["days"].items() if day_month(k) in ms}, "open": S["open"], "cancelled": S["cancelled"]})
+            out = json.loads(json.dumps({"settings": S["settings"], "trades": {k: v for k, v in S["trades"].items() if v.get("month") in ms},
+                                         "days": {k: v for k, v in S["days"].items() if day_month(k) in ms}, "open": S["open"], "cancelled": S["cancelled"]}))
+            if st["get_delay"]: await asyncio.sleep(st["get_delay"])      # a slow answer: what was there when it was asked
+            return await send(200, out)
         if a in ("picPut", "picGet", "picDel"):               # pictures in the notes, like api/journal.js
             if st["picdown"]: return await route.abort()
             if a == "picPut":

@@ -220,7 +220,7 @@ async def part4(b):
     await flush(pg); check("CK_CLEAR: with every answer taken back the trade keeps nothing", not T[A].get("ck") and not T[A].get("ckSteps"), T[A])
     await pg.click("[data-jnck='nbb1']"); await pg.click("[data-jnck='nbb2']"); await pg.click("[data-jnck='nbb2']"); await flush(pg); t = T[A]; before = await E(CK)
     check("CK_SAVED: answers and the steps used are on the trade", t.get("ck") == {"nbb1": True, "nbb2": False} and t["ckSteps"]["m"] == "NBB" and len(t["ckSteps"]["s"]) == 4 and before[:2] == ["1/2", "amber"], [t.get("ck"), t.get("ckSteps"), before])
-    await E("() => { jnPut('settings', null, { setupSteps: { NBB: [{ id: 'x1', text: 'Only step' }] } }); jnChanged(); }"); await asyncio.sleep(0.2); r = await E(CK)
+    await E("() => { jnPut('settings', null, { 'steps:NBB': [{ id: 'x1', text: 'Only step' }] }); jnChanged(); }"); await asyncio.sleep(0.2); r = await E(CK)
     check("STEPS_KEPT: changing NBB's steps later leaves this trade's list and score", r == before, [r, before])
     await page(pg, N); r0 = await E("() => document.getElementById('jnCk').textContent"); await pg.click("#jnCkPick"); await pg.select_option("#jfSet", "m:V-Trade"); await pg.click("#jfOk"); await asyncio.sleep(0.3); r1 = await E(CK)
     check("NO_SETUP: no setup → 'Pick a setup and its steps show here', and picking one brings its steps", "Pick a setup and its steps show here" in r0 and r1[2] == 3, [r0, r1])
@@ -231,7 +231,7 @@ async def part4(b):
     await pg.click("[data-rk='r1']"); await pg.click("[data-rk='r3']"); await pg.click("[data-rk='r3']"); await flush(pg); asked = await E("() => document.querySelectorAll('dialog[open], .chmod').length")
     check("RULES: tapped rules are saved, kept or broken, and nothing asks", T[A].get("rulesKept") == {"r1": True, "r3": False} and asked == 0, [T[A].get("rulesKept"), asked])
     r = await E("async () => { const real = ruleGate; return String(real).includes('rulesKept') || String(real).includes('jnMyRules'); }"); check("RULES_NO_GATE: the order check doesn't look at your written rules", r is False, r)
-    await E("() => { jnPut('settings', null, { setupSteps: { 'V-Trade': [{ id: 'h1', text: '<img src=x onerror=1>', hint: '&gt;<img src=x>' }] }, myRules: [{ id: 'h2', text: '<img src=x>' }] }); jnChanged(); }"); await page(pg, N)
+    await E("() => { jnPut('settings', null, { 'steps:V-Trade': [{ id: 'h1', text: '<img src=x onerror=1>', hint: '&gt;<img src=x>' }], myRules: [{ id: 'h2', text: '<img src=x>' }] }); jnChanged(); }"); await page(pg, N)
     imgs = await E("() => document.querySelectorAll('#jnCk img, #jnTaps img').length"); tx = await E("() => document.getElementById('jnCk').textContent"); check("ESC: a step named <img onerror> shows as text", imgs == 0 and "<img src=x onerror=1>" in tx, [imgs, tx]); await ctx.close()
 
     fresh(); jst = journal_state(); ctx, pg = await open_app(b, jst); E = pg.evaluate; O = add_pos(7401); await see(pg); await E("id => { jnRecPut(id, { edSetup: { v: { model: 'NBB' } } }); }", O); await page(pg, O)
@@ -251,7 +251,7 @@ async def part5(b):
     id0 = (await E("() => jnStepsFor('NBB', JN.settings, MYM)[0].id")); await pg.fill(q("NBB", 1, "[data-f=text]"), "1H trend stacked my way (all three)"); await pg.keyboard.press("Tab"); await asyncio.sleep(0.2)
     await pg.fill("[data-set='NBB'] [data-new]", "New first"); await pg.keyboard.press("Enter"); await asyncio.sleep(0.2); foc = await E("() => document.activeElement.hasAttribute('data-new')")
     for i in (5, 4, 3, 2): await pg.click(q("NBB", i, "[data-up]")); await asyncio.sleep(0.1)
-    await pg.click(q("NBB", 3, "[data-rm]")); await asyncio.sleep(0.1); await pg.click(q("NBB", 3, "[data-rm]")); await flush(pg); id1 = (S["settings"].get("setupSteps") or {}).get("NBB", [{}, {}])[1].get("id")
+    await pg.click(q("NBB", 3, "[data-rm]")); await asyncio.sleep(0.1); await pg.click(q("NBB", 3, "[data-rm]")); await flush(pg); id1 = (S["settings"].get("steps:NBB") or [{}, {}])[1].get("id")
     await pg.reload(); await wait(pg, "() => typeof JN !== 'undefined' && JN.getAt > 0 && document.querySelectorAll('#jnPage [data-set]').length === 3"); texts = await E(TX, "NBB")
     check("EDIT: add, reword, move and remove a step; saved and there after a reload", texts == ["New first", "1H trend stacked my way (all three)", "Stop beyond the far side of the base"] and foc, [texts, foc]); check("ID_STAYS: a reworded step keeps its id", id0 == id1 == "nbb1", [id0, id1])
     await pg.click("[data-set='NBB'] [data-def]"); await asyncio.sleep(0.2); n = len(await E(TX, "NBB")); check("DEFAULTS: Back to the default steps brings the four back", n == 4, n)
@@ -291,6 +291,54 @@ async def part6(b):
     await E("() => phJnOpen('setups')"); await asyncio.sleep(0.4); r = await E("() => [document.querySelectorAll('#jnPage .jnset').length, document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll('.jnstep .btn')].filter(b => b.getBoundingClientRect().height < 41.5).length, Math.min(...[...document.querySelectorAll('.jnstep [data-f=text]')].map(i => i.getBoundingClientRect().width))]")
     if SHOTS: await pg.screenshot(path=SHOTS + "/ph5.png"); await pg.set_viewport_size({"width": 1400, "height": 1000}); await asyncio.sleep(0.6); await E("() => jnRoute('setups')"); await asyncio.sleep(0.4); await pg.screenshot(path=SHOTS + "/sets.png")
     check("PHONE_SETUPS: setups and rules fit the phone", r[0] == 3 and r[1] <= 0 and r[2] == 0 and r[3] > 280, r); await ctx.close()
+
+async def part7(b):
+    print("7) two devices, half closes, slow saves"); fresh(); jst = journal_state(); c1, pg = await open_app(b, jst); E = pg.evaluate; S = jst["store"]
+    T = add_pos(8001); await see(pg); await flush(pg); c2, p2 = await open_app(b, jst, broker=False); await page(p2, T)
+    await p2.fill("#jnWhy", "Written on the phone"); await p2.keyboard.press("Tab"); await clear(p2); await p2.keyboard.type("Long note"); await flush(p2); known = await E("id => JN.open[id].why || null", T)
+    await wait(pg, "() => !JW.syncing"); await close_pos(pg, 8001); await wait(pg, "() => !JW.syncing"); await flush(pg); t = S["trades"].get(T) or {}
+    check("OTHER_DEVICE_NOTE: written on the phone, closed on the Mac that hadn't read it: it's on the closed trade", known is None and t.get("closed") and t.get("why") == "Written on the phone" and (t.get("page") or [{}])[0].get("x") == ["Long note"] and T not in S["open"], [known, t.get("why"), t.get("page"), list(S["open"])])
+
+    T = add_pos(8002); await see(pg); await flush(pg); await reread(p2); await p2.evaluate("id => jnRecPut(id, { why: 'Late phone' })", T); await flush(p2)
+    S["trades"][T] = {**{k: v for k, v in S["open"][T].items() if k not in ("why", "_t")}, "closed": int(time.time() * 1000), "exit": 1.081, "net": 5, "month": time.strftime("%Y-%m", time.gmtime(time.time() + 8 * 3600)), "_t": {k: v for k, v in S["open"][T]["_t"].items() if k != "why"}}; del S["open"][T]
+    await reread(p2); await flush(p2); check("DELETED_MEANWHILE: the open record was removed with a note in it: this device's copy puts the note on the trade", S["trades"][T].get("why") == "Late phone", S["trades"][T].get("why")); CT_TRADE["pos"].clear(); await reread(pg); await see(pg)
+
+    T = add_pos(8003); await see(pg); await flush(pg); await reread(p2); await p2.evaluate("id => jnRecPut(id, { why: 'While you were offline' })", T); await flush(p2); await wait(pg, "() => !JW.syncing")
+    jst["down"] = True; await close_pos(pg, 8003); await wait(pg, "() => !JW.syncing"); await flush(pg); still = await E("id => [!!(JN.trades[id] || {}).closed, !!JN.q.open && JN.q.open[id] === null]", T)
+    jst["down"] = False; await flush(pg); await reread(pg); await flush(pg); t = S["trades"].get(T) or {}
+    check("CLOSED_OFFLINE: the server couldn't be read at the close: nothing is deleted unread, and the note joins once it's back", still == [True, False] and t.get("closed") and t.get("why") == "While you were offline" and T not in S["open"], [still, t.get("why"), list(S["open"])]); await c2.close()
+
+    T = add_pos(8004); await see(pg); await flush(pg); await got(pg, T, "shotsIn", 60); await sent(pg); await page(pg, T); await clear(pg); await pg.keyboard.type("My note"); await E("() => { jneCommitAll(); document.activeElement.blur(); }")
+    jst["put_delay"] = 1.5; await reread(pg); r = await E("() => document.querySelector('.jned').textContent"); jst["put_delay"] = 0; await asyncio.sleep(1.8); await pg.click(".jned"); await pg.keyboard.press("Control+End"); await pg.keyboard.type(" more"); await flush(pg)
+    check("SLOW_SAVE: a read that overlaps a save keeps what you just wrote, and typing on adds to it", r == "My note" and S["open"][T]["page"][0]["x"] == ["My note more"], [r, S["open"][T].get("page")])
+    jst["get_delay"] = 1; await E("id => { window.__p = jnLoad(); setTimeout(() => { jnRecPut(id, { why: 'During the read' }); jnFlush(); }, 200); }", T); await E("() => window.__p"); r = await E("id => jnRec(id).why", T); jst["get_delay"] = 0
+    check("SAVED_DURING_READ: written and saved while a read was under way: it stays on the page", r == "During the read", r)
+    CT_TRADE["pos"].clear(); T = add_pos(8005); jst["get_delay"] = 1; await E("() => { window.__p = jnLoad(); }"); await asyncio.sleep(0.3); await see(pg); await E("() => { jnFlush(); return window.__p; }"); jst["get_delay"] = 0; r = await E("id => [!!JN.open[id], jnKind(id), !!JN.trades[id]]", T); await got(pg, T, "shotsIn", 60); await flush(pg); r2 = await E("id => [jnKind(id), !!JN.trades[id]]", T)
+    check("NEW_DURING_READ: a trade that opens while a read is under way stays open, and its pictures don't make it a closed one", r == [True, "open", False] and r2 == ["open", False], [r, r2])
+
+    p = next(x for x in CT_TRADE["pos"] if x["positionId"] == 8005); o0 = p["tradeData"]["openTimestamp"]; await wait(pg, "() => !JW.syncing")
+    deals(8005, o0, int(time.time() * 1000), vol=5000000, gross=15000, out=1.084); CT_TRADE["deals"][-2]["volume"] = 10000000; p["tradeData"]["volume"] = 5000000
+    await E("async () => { await cttRefresh(); await jnSyncClosed(90, true); jnSeeOpen(); }"); await flush(pg); r = [T in S["open"], bool((S["trades"].get(T) or {}).get("closed")), await E("id => !!jnRec(id).shotsOut || SHT.q.includes(id)", T)]
+    check("HALF_CLOSE: half closed, the rest still running: the trade stays open", r == [True, False, False], r)
+    r = await E("async () => { const P = CTT.positions; CTT.positions = []; await jnSyncClosed(90, true); CTT.positions = P; return 1; }"); r = await E("id => !!(JN.trades[id] || {}).closed", T); check("HALF_CLOSE_BLIND: also before the open positions have loaded", r is False, r)
+    await wait(pg, "() => !JW.syncing"); CT_TRADE["pos"].remove(p); CT_TRADE["deals"].append({"dealId": 80059, "positionId": 8005, "symbolId": SID("EURUSD"), "volume": 5000000, "tradeSide": 2, "executionPrice": 1.082, "executionTimestamp": int(time.time() * 1000), "closePositionDetail": {"entryPrice": 1.08, "grossProfit": 10000, "swap": 0, "commission": 0, "balance": 1, "closedVolume": 5000000, "moneyDigits": 2}})
+    await E("async () => { await cttRefresh(); await jnSyncClosed(90, true); }"); await flush(pg); t = S["trades"].get(T) or {}
+    check("HALF_THEN_REST: once the rest closes it's one trade with both halves", t.get("net") == 250 and abs((t.get("exit") or 0) - 1.083) < 1e-9 and t.get("volume") == 10000000 and T not in S["open"], [t.get("net"), t.get("exit"), t.get("volume"), list(S["open"])])
+
+    # the first half closed long before the window that is read again
+    now = int(time.time() * 1000); O = deals(8006, now - 9 * H1, now - 8 * H1, vol=5000000, gross=15000, out=1.084); CT_TRADE["deals"][-2]["volume"] = 10000000; deals(8006, 0, now, vol=5000000, gross=-5000, out=1.079); CT_TRADE["deals"].pop(-2); CT_TRADE["deals"][-1]["dealId"] = 80069
+    await E("async now => { jnPut('settings', null, { ['synced:' + jnSrcKey('ct')]: now - 60000 }); TW.dealsC = null; await jnSyncClosed(90, true); }", now); await flush(pg); t = S["trades"].get(O) or {}
+    check("HALF_LONG_AGO: a first half closed before the last check still counts", t.get("net") == 100 and t.get("volume") == 10000000, [t.get("net"), t.get("volume")])
+
+    CT_TRADE["pos"].clear(); await reread(pg); await E("() => { SHT.wait = 100; window.__k = ctKlines; ctKlines = async () => { throw new Error('timeout'); }; }"); T = add_pos(8007); await see(pg); await wait(pg, "() => SHT.err.size > 0", 20); await E("() => { ctKlines = window.__k; }"); await wait(pg, "() => !JW.syncing"); await close_pos(pg, 8007); ok = await got(pg, T, "shotsOut", 60); a = await E("id => !!jnRec(id).shotsIn", T)
+    check("ERR_THEN_CLOSE: the entry pictures failed, prices are back at the close: both sets are drawn", ok and a, [ok, a])
+    r = await E("""async id => { SHT.err.set('x', Date.now() - 31 * 60e3); const f = SHT.err.has('x'); jnPut('open', 'x', { sym: 'CT:EURUSD', name: 'EUR/USD', venue: 'mx', opened: Date.now(), entry: 1 }); shWant('x'); const g = SHT.err.has('x'); jnPut('open', 'x', null); return [f, g]; }""", T); check("ERR_AGAIN: half an hour later it tries again by itself", r == [True, False], r)
+    await c1.close()
+
+    jst = journal_state(); S = jst["store"]; c1, a = await open_app(b, jst, broker=False); await flush(a); c2, z = await open_app(b, jst, broker=False)
+    await a.evaluate("() => jnSetSave('NBB', [{ id: 'n1', text: 'My NBB step' }])"); await flush(a); await z.evaluate("() => jnSetSave('V-Trade', [{ id: 'v1', text: 'My V step' }])"); await flush(z); await reread(a)
+    r = await a.evaluate("() => ['NBB', 'V-Trade'].map(m => jnStepsFor(m, JN.settings, MYM).map(s => s.text))"); check("TWO_SETUPS: NBB edited on one device, V-Trade on another: both edits stay", r == [["My NBB step"], ["My V step"]], r)
+    g = await a.evaluate("() => { const g = JN.getAt; jnWipe(); return [g > 0, JN.getAt]; }"); check("WIPE_READ: after a log-out the journal counts as not read yet, so an own model isn't saved over the others", g == [True, 0], g); await c1.close(); await c2.close()
 
 PARTS = {k: v for k, v in list(globals().items()) if re.match(r"part\d+$", k)}
 async def main():

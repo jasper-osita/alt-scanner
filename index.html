@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.28.1510">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.28.1540">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -3667,8 +3667,14 @@ const JN_STEPS = {
   "V-Trade": [{ id: "vt1", text: "Drive, small, then strong reversal candle", hint: "The third one closes past the middle of the drive" }, { id: "vt2", text: "Sits at a swept level or deep pullback", hint: "Not in the middle of a range" },
     { id: "vt3", text: "With the 1H trend", hint: "A re-entry, not a call on the top or bottom" }] };
 const JN_MYRULES = [{ id: "r1", text: "Only A-grade setups" }, { id: "r2", text: "No trade after two losses in a day" }, { id: "r3", text: "Never move the stop further away" }];
+function jnWhole(rows, deals) {                                 // closing deals → one row per position: both halves of a trade closed in two goes together. part = less closed than was opened: still running
+  const inn = {}, by = new Map(); for (const d of deals || []) if (!d.closePositionDetail) inn[d.positionId] = (inn[d.positionId] || 0) + (+d.filledVolume || +d.volume || 0);
+  for (const x of rows || []) { const c = by.get(x.pid); if (!c) { by.set(x.pid, { ...x }); continue; }
+    const v = c.vol + x.vol, w = (a, b) => v > 0 ? (a * c.vol + b * x.vol) / v : b; c.entry = w(c.entry, x.entry); c.close = w(c.close, x.close); c.vol = v; c.net += x.net; c.closed = Math.max(c.closed, x.closed); if (x.opened) c.opened = c.opened ? Math.min(c.opened, x.opened) : x.opened; }
+  return [...by.values()].map(c => ({ ...c, part: inn[c.pid] > 0 && c.vol < inn[c.pid] * .999 }));
+}
 function jnStepsFor(model, settings, mine) {                     // a setup's steps: yours, else the defaults; your own models: their Rules lines
-  const own = (mine || []).find(m => m.name === model), set = ((settings || {}).setupSteps || {})[model];
+  const own = (mine || []).find(m => m.name === model), set = (settings || {})["steps:" + model];
   if (own) return [...new Set(own.rules || [])].map(text => ({ id: "m" + jnHash(text), text }));
   return Array.isArray(set) ? set : JN_STEPS[model] || [];
 }
@@ -6020,7 +6026,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.28.1510";
+const APP_VERSION = "2026.12.28.1540";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -16812,15 +16818,14 @@ function fcLineBind(el) { el.querySelectorAll("[data-fcs]").forEach(b => b.oncli
    describes; nothing saved or pasted is ever used as HTML), jnPageHTML/jnPageBind (a trade's or a day's page), jnTplDlg, jnListDlg, jnEditDlg, jnHandDlg. */
 const jnAll = (o = {}) => Object.entries(JN.trades).filter(([, t]) => t && !t.del && (o.hand ? true : jnCounts(t))).map(([id, t]) => jnEff(t, id));   // your trades as corrected; {hand: true} = with every hand-added one
 /* A trade's page can belong to an open trade (JN.open) or a closed one (JN.trades): what you write goes through these, which look at the moment of saving */
-const jnKind = id => !JN.trades[id] && JN.open[id] ? "open" : "trades", jnRec = id => JN.trades[id] || JN.open[id], jnRecPut = (id, f) => jnPut(jnKind(id), id, f);
+const jnDone = t => !!t && !!(t.closed || t.hand || t.del), jnKind = id => !jnDone(JN.trades[id]) && JN.open[id] ? "open" : "trades", jnRec = id => jnKind(id) === "open" ? JN.open[id] : JN.trades[id], jnRecPut = (id, f) => { if (jnRec(id)) jnPut(jnKind(id), id, f); };
 const JN_MINE = ["page", "why", "next", "mistakes", "moods", "tags", "stars", "conf", "confWhy", "ck", "ckSteps", "rulesKept", "edSetup", "edSession", "shotsIn"];   // what can be written on an open trade besides the broker's own figures
-function jnLateNotes() {                                  // written on an open trade after another device closed it: it joins the closed trade, field by field, the newer edit winning
-  for (const [id, o] of Object.entries(JN.open)) {
-    const t = JN.trades[id]; if (!t || !t.closed) continue; const f = {}, ts = {}, at = o._t || {};
-    JN_MINE.forEach(k => { if (o[k] !== undefined && !((t._t || {})[k] >= (at[k] || 1))) { f[k] = o[k]; ts[k] = at[k] || 1; } });
-    if (Object.keys(f).length) jnPut("trades", id, { ...f, _t: ts }); jnPut("open", id, null);
-  }
+function jnCarry(id, o) {                                 // what you wrote on the open record o joins the closed trade, field by field, the newer edit winning
+  const t = JN.trades[id], f = {}, ts = {}, at = o._t || {}; if (!t || !t.closed) return false;
+  JN_MINE.forEach(k => { if (o[k] !== undefined && !((t._t || {})[k] >= (at[k] || 1))) { f[k] = o[k]; ts[k] = at[k] || 1; } });
+  if (Object.keys(f).length) jnPut("trades", id, { ...f, _t: ts }); return true;
 }
+function jnLateNotes() { for (const [id, o] of Object.entries(JN.open)) if (jnCarry(id, o)) jnPut("open", id, null); }   // written on an open trade after another device closed it
 const jnRid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(16).padStart(2, "0")).join("");
 /* ---- pictures: shown at once, sent when there's a connection, deleted 30 s after they leave a page ---- */
 const JNP = { gen: 0, mem: new Map(), idx: {}, rd: null, busy: false, t: null, err: {} }, JNP_KEEP = 80, JNP_GRACE = 30e3;
@@ -17163,7 +17168,7 @@ function jnHandGone(id) {                                 // emptied and marked,
 <script id="journal">/* ===================== Journal: your trades and days, kept on your journal server (api/journal.js) and cached here ===================== */
 const JN_REM_DEF = { before: { on: false, at: "07:45" }, after: { on: false, at: "18:30" } };
 const jnQEmpty = () => ({ trades: {}, days: {}, settings: null, open: {}, cancelled: [] });
-const JN = { settings: {}, trades: {}, days: {}, open: {}, cancelled: [], loaded: new Set(), q: jnQEmpty(), qAt: 0, err: "", flushT: null, retryT: null, cacheT: null, dirtyM: new Set(), flushing: null };
+const JN = { settings: {}, trades: {}, days: {}, open: {}, openAt: {}, getAt: 0, cancelled: [], loaded: new Set(), q: jnQEmpty(), qAt: 0, err: "", flushT: null, retryT: null, cacheT: null, dirtyM: new Set(), flushing: null };
 const JN_LATE = "finder-jn-late";                         // edits made in the last moment before the page closed
 const jnClone = o => JSON.parse(JSON.stringify(o == null ? null : o));
 const jnRules = () => ({ ...JN_RULES_DEF, ...(JN.settings.rules || {}) });
@@ -17205,15 +17210,18 @@ function jnCacheSave() {                                  // a moment after edit
       if (jnQSize(JN.q)) st.put(JN.q, "jn|queue"); else st.delete("jn|queue"); }).catch(() => {});
   }, 300);
 }
-function jnTake(src, fromServer) {                        // fold loaded data into JN without losing edits still waiting to be sent
+function jnTake(src, fromServer, t0 = 0) {                        // fold loaded data into JN without losing edits still waiting to be sent
   for (const [id, t] of Object.entries(src.trades || {})) JN.trades[id] = jnMerge(JN.trades[id], t);
   for (const [k, d] of Object.entries(src.days || {})) JN.days[k] = jnMerge(JN.days[k], d);
   if (src.settings) JN.settings = jnMerge(JN.settings, src.settings);
   if (src.open) {                                         // the server's list is the truth for what's open; edits still waiting go on top
     const put = (k, v) => { if (v === null) delete JN.open[k]; else JN.open[k] = jnMerge(JN.open[k], v); };
-    if (fromServer) JN.open = {};
-    Object.entries(src.open).forEach(([k, v]) => put(k, v));
-    if (fromServer) Object.entries(JN.q.open).forEach(([k, v]) => put(k, v));
+    if (!fromServer) Object.entries(src.open).forEach(([k, v]) => put(k, v));
+    else {                                                // changed here since the read began, or still on its way: this device's own copy counts
+      const was = JN.open, mine = k => JN.openAt[k] >= t0 || k in JN.q.open || !!(JN.sent && k in JN.sent.open); JN.open = {};
+      Object.entries(src.open).forEach(([k, v]) => { if (was[k] || !mine(k)) JN.open[k] = jnMerge(was[k], v); });
+      Object.entries(was).forEach(([k, v]) => { if (JN.open[k]) return; if (mine(k)) JN.open[k] = v; else jnCarry(k, v); });   // gone from the server: another device closed it, perhaps without having read your last note
+    }
   }
   if (Array.isArray(src.cancelled)) JN.cancelled = jnUniq(fromServer ? [...src.cancelled, ...JN.q.cancelled] : [...src.cancelled, ...JN.cancelled]);
 }
@@ -17229,12 +17237,12 @@ async function jnLoad(months = []) {                      // this month and the 
   } catch (e) {}
   try { const late = JSON.parse(localStorage.getItem(JN_LATE) || "null"); localStorage.removeItem(JN_LATE); if (late) { jnQAdd(JN.q, { ...jnQEmpty(), ...late }); JN.qAt = JN.qAt || Date.now(); jnTake(late, false); jnCacheSave(); } } catch (e) {}
   fresh.forEach(m => JN.loaded.add(m)); jnChanged();
-  if (jnQSize(JN.q)) jnFlush();
-  jnpPump();
+  jnpPump(); if (jnQSize(JN.q) || JN.flushing) await jnFlush(); if (!authOn()) return;      // what's waiting goes first, so the read has it
+  const t0 = Date.now(), old = Object.values(JN.open).flatMap(o => [jnMonth(+o.opened || t0), jnMonth((+o.opened || t0) + 28 * 864e5)]).filter(m => m < jnMonth(t0)), ask = [...new Set([...want, ...old.sort().slice(-4)])];   // an open trade may have closed in any month since: its notes need the closed one
   try {
-    const j = await authApi("get", { months: want });
-    jnTake(j, true); JN.err = ""; JN.getAt = Date.now();
-    jnLateNotes(); mymMerge(); want.forEach(m => JN.dirtyM.add(m)); jnCacheSave(); jnChanged(); shCatchUp();
+    const j = await authApi("get", { months: ask }); if (!authOn()) return;
+    jnTake(j, true, t0); ask.forEach(m => { if (!want.includes(m)) { JN.loaded.add(m); want.push(m); } }); JN.err = ""; JN.getAt = Date.now();
+    jnLateNotes(); mymMerge(); want.forEach(m => JN.dirtyM.add(m)); jnCacheSave(); jnChanged(); shCatchUp(); return true;
   } catch (e) { JN.err = e.status ? e.message : "Couldn't reach your journal: showing what this device saved."; jnChanged(); }
 }
 function jnChanged() { try { window.dispatchEvent(new Event("jn-change")); } catch (e) {} }    // the journal pages redraw on this
@@ -17243,12 +17251,12 @@ function jnPut(kind, id, fields) {                        // change the journal 
     if (!authOn()) return;
     const now = Date.now();
     if (kind === "cancelled") { const c = { ...fields, at: fields.at || now }; JN.cancelled.push(c); JN.q.cancelled.push(c); }
-    else if (kind === "open" && fields === null) { delete JN.open[id]; JN.q.open[id] = null; }
+    else if (kind === "open" && fields === null) { JN.openAt[id] = now; delete JN.open[id]; JN.q.open[id] = null; }
     else {
       const given = fields._t || {}, f = { ...fields, _t: Object.fromEntries(Object.keys(fields).filter(k => k !== "_t").map(k => [k, +given[k] || now])) };   // a caller may stamp a field with when it was true
       if (kind === "settings") { JN.settings = jnMerge(JN.settings, f); JN.q.settings = JN.q.settings ? jnMerge(JN.q.settings, f) : f; }
       else if (kind === "trades" || kind === "days" || kind === "open") {
-        const cur = JN[kind][id];
+        const cur = JN[kind][id]; if (kind === "open") JN.openAt[id] = now;
         if (kind === "trades" && !(cur && cur.month) && !f.month) { f.month = jnMonth(fields.opened || fields.closed || now); f._t.month = now; }
         JN[kind][id] = jnMerge(cur, f);
         const q = JN.q[kind][id]; JN.q[kind][id] = q ? jnMerge(q, f) : f;
@@ -17294,7 +17302,7 @@ function jnBeacon() {                                     // leaving the page: h
 }
 function jnWipe() {                                       // Log out: forget the journal on this device
   clearTimeout(JN.flushT); clearTimeout(JN.retryT); clearTimeout(JN.cacheT);
-  Object.assign(JN, { settings: {}, trades: {}, days: {}, open: {}, cancelled: [], loaded: new Set(), q: jnQEmpty(), qAt: 0, err: "", flushT: null, retryT: null, cacheT: null, dirtyM: new Set() });
+  Object.assign(JN, { settings: {}, trades: {}, days: {}, open: {}, openAt: {}, getAt: 0, cancelled: [], loaded: new Set(), q: jnQEmpty(), qAt: 0, err: "", flushT: null, retryT: null, cacheT: null, dirtyM: new Set() });
   JNE.forEach(E => { clearTimeout(E.t); E.dirty = false; }); JNE.clear(); JNE_H.clear(); shWipe(); jnpWipe(); try { localStorage.removeItem(JN_LATE); } catch (e) {}
   try { jnIdb("readwrite", st => st.delete(IDBKeyRange.bound("jn|", "jn|￿"))).catch(() => {}); } catch (e) {}
 }
@@ -17430,13 +17438,18 @@ async function jnSyncClosed(days = 90, force = false) {   // closed trades since
     const open = jnPositions(), missing = v => Object.keys(JN.open).some(id => id.startsWith(v + ":") && jnReadable(id) && !open.some(p => p.id === id));
     const rows = [], read = {};
     if (typeof CTT !== "undefined" && CTT.state === "ready" && CTT.acct) { const k = jnSrcKey("ct"); read[k] = 0;
-      (await twDealRows(await twDeals(since(k), force || missing("ct")))).forEach(r => rows.push({ ...r, v: "ct", src: k, id: jnTradeId("ct", CTT.live, CTT.acct.ctidTraderAccountId, r.pid) })); }
+      const tid = pid => jnTradeId("ct", CTT.live, CTT.acct.ctidTraderAccountId, pid), isNew = r => { const t = JN.trades[tid(r.pid)]; return !(t && t.closed >= r.closed - 1000); };
+      let D = await twDeals(since(k), force || missing("ct")), L = jnWhole(await twDealRows(D), D); const blind = L.filter(r => isNew(r) && !r.opened);   // opened before this window: an earlier half may have closed before it too
+      if (blind.length) { D = await twDeals(Math.min(since(k), ...blind.map(r => Math.max(now - days * 864e5, (+(JN.open[tid(r.pid)] || {}).opened || 0) - 60e3))), true); L = jnWhole(await twDealRows(D), D); }
+      L.forEach(r => { if (!r.part) rows.push({ ...r, v: "ct", src: k, id: tid(r.pid) }); }); }
     if (mxtOn()) { read.mx = 0; twMxRows(await twMxHist(force || missing("mx")), since("mx")).forEach(r => rows.push({ ...r, v: "mx", src: "mx", id: jnTradeId("mx", true, "futures", r.pid) })); }
     const need = [...new Set(rows.filter(r => r.closed).map(r => jnMonth(r.closed)))].filter(m => !JN.loaded.has(m));
     if (need.length) await jnLoad(need);                // a trade filed under a month not loaded yet (last month's tail): see it before deciding it's new
+    const live = new Set(jnPositions().map(p => p.id)), fresh = r => r.closed && !live.has(r.id) && !(JN.trades[r.id] && JN.trades[r.id].closed >= r.closed - 1000);   // part closed and still running: not a closed trade yet
+    const sure = !rows.some(fresh) || await jnLoad();   // what another device wrote on it comes first; the server can't be read now: nothing is deleted until it can
     for (const r of rows) {
-      if (!r.closed || (JN.trades[r.id] && JN.trades[r.id].closed)) continue;
-      const src = JN.open[r.id] || {}, ts = src._t || {}, o = { ...src }; delete o._t;
+      if (!fresh(r)) continue;
+      const src = JN.open[r.id] || JN.trades[r.id] || {}, ts = src._t || {}, o = { ...src }; delete o._t;
       const dir = /^(buy|long)$/i.test(r.dir) ? "buy" : "sell", ccy = r.v === "mx" ? "USDT" : (CTT.info || {}).ccy || "USD";
       const opened = r.opened && (!o.opened || r.opened < o.opened) ? r.opened : o.opened || r.opened || null;
       const f = {}, t = {}, put = (k, v, at) => { if (v === null || v === undefined) return; f[k] = v; t[k] = at; };   // nothing unknown is sent: another device may know it
@@ -17447,13 +17460,13 @@ async function jnSyncClosed(days = 90, force = false) {   // closed trades since
       put("closed", r.closed, now); put("exit", r.close || null, now); put("net", r.net, now); put("ccy", ccy, now);
       put("R", jnR(r.net, o.riskMoney), +ts.riskMoney || now); put("month", jnMonth(r.closed), now);
       jnPut("trades", r.id, { ...f, _t: t });
-      if (JN.open[r.id]) jnPut("open", r.id, null);
-      if (!JW.ran.includes(r.id)) JW.ran.push(r.id); shWant(r.id); read[r.src]++;
+      if (JN.open[r.id] && sure) jnPut("open", r.id, null);
+      if (!JW.ran.includes(r.id)) JW.ran.push(r.id); shAnew(r.id); shWant(r.id); read[r.src]++;
     }
     Object.entries(JN.trades).forEach(([id, t]) => { if (t && t.closed && t.best == null && !t.ranFail && !JW.ran.includes(id)) JW.ran.push(id); });   // retries
     const marks = Object.fromEntries(Object.entries(read).filter(([, n]) => n).map(([k]) => ["synced:" + k, now]));
     if (Object.keys(marks).length) jnPut("settings", null, marks);
-    jnLateNotes(); JW.syncedAt = now; jnRanPump();
+    if (sure) jnLateNotes(); JW.syncedAt = now; jnRanPump();
   } catch (e) {} finally { JW.syncing = false; }
 }
 async function jnRanCandles(t) {                          // candles over the trade: 1m, or 5m when it ran longer than 3 days → [[t, o, h, l, c]]
@@ -17555,7 +17568,7 @@ function jnTradeRow(t, R) {
     <td>${sc == null ? "—" : sc}</td><td class="l"><span class="jnflag">${fl.join(" · ")}</span></td></tr>`;
 }
 function jnOpenListHTML() {                               // the trades that are open now, each with its page
-  const L = Object.entries(JN.open).filter(([id, o]) => o && o.sym && !JN.trades[id] && !!o.live === JNV.live).sort((a, b) => (b[1].opened || 0) - (a[1].opened || 0)); if (!L.length) return "";
+  const L = Object.entries(JN.open).filter(([id, o]) => o && o.sym && !jnDone(JN.trades[id]) && !!o.live === JNV.live).sort((a, b) => (b[1].opened || 0) - (a[1].opened || 0)); if (!L.length) return "";
   return `<div id="jnOpenNow"><h3 style="margin-top:14px">Open now</h3><div class="tablewrap"><table class="jntbl"><tbody>${L.map(([id, o]) => `<tr data-jt="${jnEsc(id)}"><td>${phtDay(o.opened)} ${phtHM(o.opened)}</td><td class="l"><b>${jnEsc(o.name || o.sym)}</b></td>
     <td class="l ${o.dir === "buy" ? "up" : "dn"}">${o.dir === "buy" ? "Buy" : "Sell"}</td><td data-jnlivef="${jnEsc(id)}">${jnLiveHTML(id)}</td></tr>`).join("")}</tbody></table></div></div>`;
 }
@@ -17816,7 +17829,7 @@ function renderJnTrade(id, el = $("jnPage")) {
   });
 }
 JN_SUB.trade = el => renderJnTrade(JNV.view, el);
-/* ---- setups and rules (#journal/setups): the steps each setup's checklist shows, and your written rules. NBB and V-Trade steps: settings.setupSteps; your own models: their Rules lines (MYM); rules: settings.myRules ---- */
+/* ---- setups and rules (#journal/setups): the steps each setup's checklist shows, and your written rules. NBB and V-Trade steps: settings["steps:<name>"], one field each, so two devices can each change one; your own models: their Rules lines (MYM); rules: settings.myRules ---- */
 const JN_SETMAX = 12, JN_STEPLEN = 80;
 const jnSetups = () => [...Object.keys(JN_STEPS).map(m => ({ m })), ...MYM.map(x => ({ m: x.name, own: x }))];
 function jnSetList(set) { return set === "rules" ? jnMyRules() : jnStepsFor(set, JN.settings, MYM); }
@@ -17824,7 +17837,7 @@ function jnSetSave(set, list) {
   const own = MYM.findIndex(x => x.name === set);
   if (set === "rules") jnPut("settings", null, { myRules: list });
   else if (own >= 0) { MYM[own] = { ...MYM[own], rules: [...new Set(list.map(x => x.text))], at: Date.now() }; mymSave(); }
-  else jnPut("settings", null, { setupSteps: { ...(JN.settings.setupSteps || {}), [set]: list } });
+  else jnPut("settings", null, { ["steps:" + set]: list });
   jnChanged();
 }
 function renderJnSetups(el) {
@@ -17834,7 +17847,7 @@ function renderJnSetups(el) {
   el.innerHTML = `<div class="jnhead"><button class="btn sm" data-jnback>‹ Journal</button><h2>Setups and rules</h2><button class="btn sm" id="jnAddSetup">+ Add a setup</button></div>
     <p class="meta">These steps show as the checklist on a trade with that setup. Trades you already ticked keep the steps they had.</p><div class="jnsets">
     ${jnSetups().map(({ m, own }) => `<section class="jnset" data-set="${jnEsc(m)}"><h3>${jnEsc(m)}${own ? ` <span class="meta">your own setup, the same list as its rules in the Model Guide</span>` : ""}</h3>${rows(m, jnSetList(m), !own)}
-      ${own ? `<button class="btn sm" data-guide>Open in the Model Guide</button>` : (JN.settings.setupSteps || {})[m] ? `<button class="btn sm" data-def>Back to the default steps</button>` : ""}</section>`).join("")}
+      ${own ? `<button class="btn sm" data-guide>Open in the Model Guide</button>` : JN.settings["steps:" + m] ? `<button class="btn sm" data-def>Back to the default steps</button>` : ""}</section>`).join("")}
     <section class="jnset" id="jnMyRules" data-list="rules"><h3>Your rules</h3><p class="meta">On each trade you tap which ones you kept. They remind you, and never stop an order.</p>${rows("rules", jnMyRules())}</section></div>`;
   jnBind(el); $("jnAddSetup").onclick = () => { jnLeave(); JNV.view = ""; goPage("guide"); $("gAdd").click(); };
   el.querySelectorAll(".jnset").forEach(box => {
@@ -17845,7 +17858,7 @@ function renderJnSetups(el) {
     box.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { const l = L(), n = at(b); if (n >= 0) { l.splice(n, 1); jnSetSave(set, l); } });
     const nw = box.querySelector("[data-new]"), add = () => { const v = nw.value.trim().replace(/\s+/g, " "); if (!v) return; const l = L(); nw.value = ""; if (l.length < JN_SETMAX && !l.some(s => s.text === v)) jnSetSave(set, [...l, { id: "s" + jnRid(), text: v }]); };
     if (nw) { nw.addEventListener("change", add); nw.addEventListener("keydown", e => { if (e.key !== "Enter") return; e.preventDefault(); nw.blur(); setTimeout(() => { const n = [...document.querySelectorAll("#jnPage .jnset")].find(x => (x.dataset.list || x.dataset.set) === set), i = n && n.querySelector("[data-new]"); if (i) i.focus(); }, 0); }); }   // Enter adds it and waits for the next one
-    const df = box.querySelector("[data-def]"); if (df) df.onclick = () => { const o = { ...JN.settings.setupSteps }; delete o[set]; jnPut("settings", null, { setupSteps: o }); jnChanged(); };
+    const df = box.querySelector("[data-def]"); if (df) df.onclick = () => { jnPut("settings", null, { ["steps:" + set]: null }); jnChanged(); };
     const g = box.querySelector("[data-guide]"); if (g) g.onclick = () => { const m = MYM.find(x => x.name === set); jnLeave(); JNV.view = ""; if (m) { guideEdit = null; guideSel = "my:" + m.id; } goPage("guide"); renderGuide(true); };
   });
 }
@@ -17967,14 +17980,16 @@ if (authOn()) jnLoad();
    Spec docs/superpowers/specs/2026-12-28-journal-capture-review-design.md. Drawn from the broker's candles, cut at the entry (shotsIn) or the exit (shotsOut) by core jnCutAt, so nothing
    from later is ever in them. Asked for by jnSeeOpen and jnSyncClosed (shWant); shCatchUp fills in what was missed while The Finder was closed (30 days back, not before settings.shotsFrom). */
 const SH_TF = { m15: ["15m", 900e3, "M15"], h1: ["1h", 3600e3, "H1"], h4: ["4h", 144e5, "H4"] }, SH_DAYS = 30 * 864e5;
-const SHT = { q: [], on: new Set(), tries: {}, err: new Set(), t: null, poll: 15e3, wait: 60e3, gen: 0 };
+const SHT = { q: [], on: new Set(), tries: {}, err: new Map(), again: 30 * 60e3, t: null, poll: 15e3, wait: 60e3, gen: 0 };
 const SH_SETS = [["shotsIn", "in"], ["shotsOut", "out"]];
 function shDue(id) {                                      // which sets this trade still needs: ["in", "out"]
   const t = jnRec(id), from = +JN.settings.shotsFrom || 0; if (!t || t.hand || t.del || !(t.opened > 0) || !(t.entry > 0) || !from) return [];
   const end = t.closed || Date.now(); if (end < from || end < Date.now() - SH_DAYS) return [];
   return SH_SETS.filter(([f, s]) => !t[f] && (s === "in" || (t.closed && t.exit > 0))).map(x => x[1]);
 }
-function shWant(id) { if (authOn() && !SHT.q.includes(id) && !SHT.on.has(id) && !SHT.err.has(id) && shDue(id).length) SHT.q.push(id); shPump(); }
+function shAnew(id) { SHT.err.delete(id); delete SHT.tries[id]; }
+function shWant(id) { if (SHT.err.has(id) && Date.now() - SHT.err.get(id) > SHT.again) shAnew(id);      // half an hour after giving up it may try again
+  if (authOn() && !SHT.q.includes(id) && !SHT.on.has(id) && !SHT.err.has(id) && shDue(id).length) SHT.q.push(id); shPump(); }
 const shReady = id => String(id).startsWith("mx:") || (typeof CT !== "undefined" && CT.state === "ready" && !!CT.acct && (chCS().feedFollow === false || String(CT.acct.ctidTraderAccountId) === String(id).split(":")[2]));   // prices from the trade's own account; pinned prices (Chart settings) are what there is
 function shPump() {                                       // two trades at a time, newest first; a trade whose prices aren't connected yet waits its turn
   clearTimeout(SHT.t); if (!authOn()) return; const at = id => { const t = jnRec(id) || {}; return t.closed || t.opened || 0; };
@@ -17991,17 +18006,17 @@ async function shTake(id, gen) {
     }
     delete SHT.tries[id];
   } catch (e) {
-    if (SHT.gen !== gen) return; const n = SHT.tries[id] = (SHT.tries[id] || 0) + 1;
-    if (n >= 3) { SHT.err.add(id); setTimeout(jnChanged, 0); } else setTimeout(() => { if (SHT.gen === gen) shWant(id); }, SHT.wait);
+    if (SHT.gen !== gen) return; if (!shReady(id)) { SHT.q.push(id); return; } const n = SHT.tries[id] = (SHT.tries[id] || 0) + 1;
+    if (n >= 3) { SHT.err.set(id, Date.now()); setTimeout(jnChanged, 0); } else setTimeout(() => { if (SHT.gen === gen) shWant(id); }, SHT.wait);
   } finally { if (SHT.gen === gen) { SHT.on.delete(id); if (shDue(id).length && !SHT.tries[id]) shWant(id); else shPump(); } }   // it closed while its entry pictures were being drawn: the close set next
 }
-function shAgain(id) { SHT.err.delete(id); delete SHT.tries[id]; shWant(id); jnChanged(); }
+function shAgain(id) { shAnew(id); shWant(id); jnChanged(); }
 function shCatchUp() {                                    // after each read of the journal
   const S = JN.settings, now = Date.now(); if (!authOn() || !JN.getAt) return; if (!(+S.shotsFrom > 0)) { jnPut("settings", null, { shotsFrom: now }); return; }
   const need = [now - SH_DAYS, now - SH_DAYS / 2].filter(x => x + SH_DAYS / 2 > S.shotsFrom).map(jnMonth).filter(m => !JN.loaded.has(m)); if (need.length) { jnLoad(need); return; }   // last month's trades too
   [...Object.keys(JN.open), ...Object.keys(JN.trades)].forEach(shWant);
 }
-function shWipe() { clearTimeout(SHT.t); Object.assign(SHT, { q: [], on: new Set(), tries: {}, err: new Set(), t: null, gen: SHT.gen + 1 }); }
+function shWipe() { clearTimeout(SHT.t); Object.assign(SHT, { q: [], on: new Set(), tries: {}, err: new Map(), t: null, gen: SHT.gen + 1 }); }
 async function shCandles(t, at, px) {                     // { m15, h1, h4 }: enough before the entry for the 100 average and 60 candles, the last one as it stood at `at`
   const mx = t.venue === "mx", sym = mx ? String(t.sym).replace(/^MX:/, "") : String(t.sym).startsWith("CT:") ? t.sym : "CT:" + t.sym, K = {};
   const get = async (iv, ms, n) => { if (mx) return (await mxKlinesF(sym, iv, at - n * ms, at)).map(r => r.slice(0, 5)); const k = await ctKlines(sym, iv, n, true, at); return k.t.map((x, i) => [x, k.o[i], k.h[i], k.l[i], k.c[i]]); };

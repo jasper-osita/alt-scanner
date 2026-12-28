@@ -3631,6 +3631,46 @@ function jnEff(t, id) {                                         // the trade as 
   if (N) { o.session = N.v; o.edited.push("session"); }
   JN_EFF.set(t, o); return o;
 }
+/* ---- pictures and checklists (spec 2026-12-28-journal-capture-review-design.md): pure ---- */
+function jnCutAt(k, fine, ms, at, px) {                          // candles as they stood at `at`: the one still open is rebuilt from its own open, the 1-minute candles closed by then, and the price px
+  const out = (k || []).filter(c => c[0] + ms <= at), f = (k || []).find(c => c[0] <= at && c[0] + ms > at); if (!f) return out;
+  const m = (fine || []).filter(c => c[0] >= f[0] && c[0] + 60e3 <= at), last = px > 0 ? px : m.length ? m[m.length - 1][4] : f[1];
+  out.push([f[0], f[1], Math.max(f[1], last, ...m.map(c => c[2])), Math.min(f[1], last, ...m.map(c => c[3])), last]); return out;
+}
+function jnShotView(k, at0, before = 60, most = 400) {           // the candles a picture shows, with the 20/50/100 for each
+  let e = 0; k.forEach((c, i) => { if (c[0] <= at0) e = i; });
+  const from = Math.max(0, e - before, k.length - most), ma = {};
+  for (const n of [20, 50, 100]) { let s = 0; ma[n] = k.map((c, i) => { s += c[4] - (i >= n ? k[i - n][4] : 0); return i + 1 >= n ? s / n : null; }).slice(from); }
+  return { k: k.slice(from), ma };
+}
+const jnHash = (s, seed = 0) => {                                // 53 bits, base 36
+  let a = 0xdeadbeef ^ seed, b = 0x41c6ce57 ^ seed; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36).padStart(11, "0"); };
+const jnShotId = (id, set, tf) => jnHash(String(id), 1) + jnHash(String(id), 2) + set + tf;   // the same on every device, so two devices write one picture
+const jnDrawnBy = (id, at) => { const t = /^[0-9a-z]{8,}$/.test(id || "") ? parseInt(id.slice(0, 8), 36) : 0; return t > 1.5e12 && t <= at; };   // chUid starts with the time it was drawn
+const JN_STEPS = {
+  "NBB": [{ id: "nbb1", text: "1H trend stacked my way", hint: "The 20, 50 and 100 in order, price on the right side of them" }, { id: "nbb2", text: "Clean sideways base, 6 to 24 candles", hint: "No taller than about 2.5 times a normal candle" },
+    { id: "nbb3", text: "Strong candle closed out of the base", hint: "A body at least 1.5 times the base's average" }, { id: "nbb4", text: "Stop beyond the far side of the base", hint: "Not tightened to fit a bigger size" }],
+  "V-Trade": [{ id: "vt1", text: "Drive, small, then strong reversal candle", hint: "The third one closes past the middle of the drive" }, { id: "vt2", text: "Sits at a swept level or deep pullback", hint: "Not in the middle of a range" },
+    { id: "vt3", text: "With the 1H trend", hint: "A re-entry, not a call on the top or bottom" }] };
+const JN_MYRULES = [{ id: "r1", text: "Only A-grade setups" }, { id: "r2", text: "No trade after two losses in a day" }, { id: "r3", text: "Never move the stop further away" }];
+function jnStepsFor(model, settings, mine) {                     // a setup's steps: yours, else the defaults; your own models: their Rules lines
+  const own = (mine || []).find(m => m.name === model), set = ((settings || {}).setupSteps || {})[model];
+  if (own) return (own.rules || []).map(text => ({ id: "m" + jnHash(text), text }));
+  return Array.isArray(set) ? set : JN_STEPS[model] || [];
+}
+function jnCk(t, steps) {                                        // the checklist as shown: Claude's answers with yours on top. Score = done ÷ answered
+  const m = t.setup && typeof t.setup === "object" ? t.setup.model : null, keep = t.ckSteps && t.ckSteps.m === m && Array.isArray(t.ckSteps.s) ? t.ckSteps.s : steps || [];
+  const mine = t.ck || {}, rv = (t.rv && t.rv.steps) || {};
+  const rows = keep.map(s => { const you = typeof mine[s.id] === "boolean", c = rv[s.id]; return { ...s, v: you ? mine[s.id] : c === "yes" ? true : c === "no" ? false : null, by: you ? "you" : c === "yes" || c === "no" ? "claude" : null }; });
+  const of = rows.filter(r => r.v !== null).length, done = rows.filter(r => r.v).length, x = of ? done / of : null;
+  return { m, rows, done, of, pct: x == null ? null : Math.round(x * 100), band: x == null ? null : x >= .8 ? "green" : x >= .5 ? "amber" : "red" };
+}
+function jnModelsMerge(journal, device) {                        // your own models from two places: one per name, the newer edit wins, a tie keeps the journal's
+  const out = new Map(); for (const m of [...(journal || []), ...(device || [])]) { if (!m || !m.name) continue; const k = m.name.trim().toLowerCase(), c = out.get(k); if (!c || (+m.at || 0) > (+c.at || 0)) out.set(k, m); }
+  return [...out.values()];
+}
 /* ---- reading the habits (journal): pure, so the pages and tests share them ---- */
 const JN_RULES_DEF = { pairRisk: 2, maxOpen: 2, sessions: ["Asia", "London"], sitOut: true };   // your rules until you change them
 const JN_DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

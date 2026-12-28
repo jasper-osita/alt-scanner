@@ -178,6 +178,8 @@ async def ready(pg, secs=150):
         if await pg.evaluate("() => !document.getElementById('runBtn').disabled && document.getElementById('copyBtn').disabled === false"):
             # the real calendar must not decide a test: no sit-out windows unless a test brings the real function back (window.__sitReal)
             await pg.evaluate("() => { window.__sitReal = window.__sitReal || window.sitWins; window.sitWins = () => []; }")
+            # NBB on 15m runs by the clock (Asia and London): off unless a test brings it back (window.__n15Real)
+            await pg.evaluate("() => { window.__n15Real = window.__n15Real || { want: window.n15Want, scan: window.n15Scan }; window.n15Want = () => {}; window.n15Scan = async () => {}; }")
             return True
         await __import__("asyncio").sleep(0.5)
     return False

@@ -207,7 +207,7 @@ async def part3(b):
     add_pos(7301, px=px, opened=at); await see(pg); await asyncio.sleep(0.3); await pg.evaluate("() => authLogout()"); await asyncio.sleep(3); left = await pg.evaluate("async () => [Object.keys(JNP.idx).length, JNP.mem.size, SHT.q.length, SHT.on.size]")
     check("LOG_OUT: logging out mid-capture writes nothing", jst["pics"] == {} and left == [0, 0, 0, 0], [list(jst["pics"]), left]); await ctx.close()
 
-CK = "() => { const e = document.getElementById('jnCk'); return e ? [e.dataset.score || '', e.dataset.band || '', e.querySelectorAll('[data-ck]').length] : null; }"
+CK = "() => { const e = document.getElementById('jnCk'); return e ? [e.dataset.score || '', e.dataset.band || '', e.querySelectorAll('[data-jnck]').length] : null; }"
 async def part4(b):
     print("4) checklist, confidence, feelings and rules"); fresh(); now = int(time.time() * 1000); DAY = 24 * H1; ID = lambda n: "ct:demo:777:%d" % n
     jst = journal_state(); S = jst["store"]; S["settings"].update({"shotsFrom": now, "myMoods": ["Mine", "fomo"]}); A, N = ID(1), ID(2)
@@ -215,10 +215,10 @@ async def part4(b):
     ctx, pg = await open_app(b, jst, broker=False); E = pg.evaluate; await page(pg, A); T = S["trades"]
     if not await E(CK): check("the checklist is on the page", False); await ctx.close(); return
     seq = []
-    for _ in range(3): await pg.click("[data-ck='nbb1']"); seq.append((await E(CK))[:2])
+    for _ in range(3): await pg.click("[data-jnck='nbb1']"); seq.append((await E(CK))[:2])
     check("CK_TAP: a step goes done, missed, blank; the score follows", seq == [["1/1", "green"], ["0/1", "red"], ["", ""]], seq)
     await flush(pg); check("CK_CLEAR: with every answer taken back the trade keeps nothing", not T[A].get("ck") and not T[A].get("ckSteps"), T[A])
-    await pg.click("[data-ck='nbb1']"); await pg.click("[data-ck='nbb2']"); await pg.click("[data-ck='nbb2']"); await flush(pg); t = T[A]; before = await E(CK)
+    await pg.click("[data-jnck='nbb1']"); await pg.click("[data-jnck='nbb2']"); await pg.click("[data-jnck='nbb2']"); await flush(pg); t = T[A]; before = await E(CK)
     check("CK_SAVED: answers and the steps used are on the trade", t.get("ck") == {"nbb1": True, "nbb2": False} and t["ckSteps"]["m"] == "NBB" and len(t["ckSteps"]["s"]) == 4 and before[:2] == ["1/2", "amber"], [t.get("ck"), t.get("ckSteps"), before])
     await E("() => { jnPut('settings', null, { setupSteps: { NBB: [{ id: 'x1', text: 'Only step' }] } }); jnChanged(); }"); await asyncio.sleep(0.2); r = await E(CK)
     check("STEPS_KEPT: changing NBB's steps later leaves this trade's list and score", r == before, [r, before])
@@ -235,9 +235,47 @@ async def part4(b):
     imgs = await E("() => document.querySelectorAll('#jnCk img, #jnTaps img').length"); tx = await E("() => document.getElementById('jnCk').textContent"); check("ESC: a step named <img onerror> shows as text", imgs == 0 and "<img src=x onerror=1>" in tx, [imgs, tx]); await ctx.close()
 
     fresh(); jst = journal_state(); ctx, pg = await open_app(b, jst); E = pg.evaluate; O = add_pos(7401); await see(pg); await E("id => { jnRecPut(id, { edSetup: { v: { model: 'NBB' } } }); }", O); await page(pg, O)
-    await pg.click("[data-ck='nbb1']"); await pg.click("[data-jnconf='medium']"); await pg.fill("#jnConfWhy", "Ok"); await pg.keyboard.press("Tab"); await pg.click("[data-rk='r2']"); await pg.click("[data-jnmood='Patient']"); await flush(pg)
+    await pg.click("[data-jnck='nbb1']"); await pg.click("[data-jnconf='medium']"); await pg.fill("#jnConfWhy", "Ok"); await pg.keyboard.press("Tab"); await pg.click("[data-rk='r2']"); await pg.click("[data-jnmood='Patient']"); await flush(pg)
     K = ["ck", "ckSteps", "conf", "confWhy", "rulesKept", "moods"]; a = [jst["store"]["open"][O].get(k) for k in K]; await close_pos(pg, 7401); await flush(pg); z = [jst["store"]["trades"][O].get(k) for k in K]
     check("OPEN_TOO: all of it works on an open trade and is there after the close", a == z and a[0] == {"nbb1": True} and a[2:] == ["medium", "Ok", {"r2": True}, ["Patient"]], [a, z]); await ctx.close()
+
+MODEL = lambda name, rules=(), id=None, **k: {"id": id or name.lower(), "name": name, "icon": "", "tf": "5m", "what": "", "rules": list(rules), "trade": "", "notes": "", **k}
+NAMES = "() => MYM.map(m => m.name).sort()"
+async def part5(b):
+    print("5) setups and rules, your own models on every device"); fresh(); now = int(time.time() * 1000); jst = journal_state(); S = jst["store"]; S["settings"]["shotsFrom"] = now; A = "ct:demo:777:1"; S["trades"][A] = past(1, now - 25 * H1, now - 24 * H1, setup={"model": "Sweep"})
+    ctx, pg = await open_app(b, jst, broker=False, storage={"finder-my-models": json.dumps([MODEL("Sweep", ["Asia high taken", "Back inside"])])}); E = pg.evaluate
+    if not await E("() => !!document.getElementById('jnSetups')"): check("the Setups and rules button is there", False); await ctx.close(); return
+    await pg.click("#jnSetups"); await asyncio.sleep(0.3); SET = "() => [...document.querySelectorAll('#jnPage [data-set]')].map(e => [e.dataset.set, e.querySelectorAll('[data-step]').length])"; TX = "s => [...document.querySelectorAll(`#jnPage [data-set='${s}'] [data-step] [data-f=text]`)].map(e => e.value)"
+    r = [await E("() => location.hash"), await E(SET), len(await E("() => [...document.querySelectorAll('#jnMyRules [data-step]')]"))]; check("PAGE: NBB, V-Trade and your own model with their steps, and your three rules", r == ["#journal/setups", [["NBB", 4], ["V-Trade", 3], ["Sweep", 2]], 3], r)
+    q = lambda s, i, x: f"#jnPage [data-set='{s}'] [data-step]:nth-of-type({i}) {x}"
+    id0 = (await E("() => jnStepsFor('NBB', JN.settings, MYM)[0].id")); await pg.fill(q("NBB", 1, "[data-f=text]"), "1H trend stacked my way (all three)"); await pg.keyboard.press("Tab"); await asyncio.sleep(0.2)
+    await pg.fill("[data-set='NBB'] [data-new]", "New first"); await pg.keyboard.press("Enter"); await asyncio.sleep(0.2); foc = await E("() => document.activeElement.hasAttribute('data-new')")
+    for i in (5, 4, 3, 2): await pg.click(q("NBB", i, "[data-up]")); await asyncio.sleep(0.1)
+    await pg.click(q("NBB", 3, "[data-rm]")); await asyncio.sleep(0.1); await pg.click(q("NBB", 3, "[data-rm]")); await flush(pg); id1 = (S["settings"].get("setupSteps") or {}).get("NBB", [{}, {}])[1].get("id")
+    await pg.reload(); await wait(pg, "() => typeof JN !== 'undefined' && JN.getAt > 0 && document.querySelectorAll('#jnPage [data-set]').length === 3"); texts = await E(TX, "NBB")
+    check("EDIT: add, reword, move and remove a step; saved and there after a reload", texts == ["New first", "1H trend stacked my way (all three)", "Stop beyond the far side of the base"] and foc, [texts, foc]); check("ID_STAYS: a reworded step keeps its id", id0 == id1 == "nbb1", [id0, id1])
+    await pg.click("[data-set='NBB'] [data-def]"); await asyncio.sleep(0.2); n = len(await E(TX, "NBB")); check("DEFAULTS: Back to the default steps brings the four back", n == 4, n)
+    await pg.fill("#jnMyRules [data-new]", "Only two trades a day"); await pg.keyboard.press("Enter"); await asyncio.sleep(0.2); await flush(pg); await page(pg, A); r = await E("() => document.getElementById('jnTaps').textContent"); check("RULES_EDIT: a new rule shows on the trade page", "Only two trades a day" in r, r[:300])
+    r = await E("() => [...document.querySelectorAll('[data-jnck]')].map(e => e.textContent)"); check("OWN_ON_TRADE: a trade with your own model shows its rules as steps", [x.strip() for x in r] == ["Asia high taken", "Back inside"], r)
+    await E("() => jnRoute('setups')"); await pg.fill("[data-set='Sweep'] [data-new]", "Stop past the high"); await pg.keyboard.press("Enter"); await asyncio.sleep(0.2); await E("() => { goPage('guide'); guideSel = 'my:sweep'; renderGuide(true); }"); guide = await E("() => [...document.querySelectorAll('#guide .gcol ul li')].map(x => x.textContent)")
+    await pg.click("#gEdit"); await pg.fill("#gfRules", "Asia high taken\nBack inside\nBack inside\nLess is more"); await pg.click("#gfSave"); await E("() => jnRoute('setups')"); await asyncio.sleep(0.2); steps = await E(TX, "Sweep")
+    check("OWN: a step added to your own model is a rule line in the Model Guide, and the other way round", guide == ["Asia high taken", "Back inside", "Stop past the high"] and steps == ["Asia high taken", "Back inside", "Less is more"], [guide, steps]); await flush(pg)
+    r = await E("() => { goPage('guide'); guideSel = 'NBB'; document.getElementById('gAdd').click(); return document.querySelector('#guide .pbh3').textContent; }"); check("GUIDE_SAYS: logged in, the form says every device has it", "the same on every device you log in to" in r, r)
+    await E("() => jnRoute('setups')"); await pg.click("#jnAddSetup"); await asyncio.sleep(0.2); r = await E("() => [page, !!document.getElementById('gfName')]"); check("ADD_SETUP: opens the Model Guide's form", r == ["guide", True], r); await ctx.close()
+
+    jst = journal_state(); S = jst["store"]; c1, p1 = await open_app(b, jst, broker=False, storage={"finder-my-models": json.dumps([MODEL("Sweep", ["a"])])}); await flush(p1)
+    c2, p2 = await open_app(b, jst, broker=False, storage={"finder-my-models": json.dumps([MODEL("Fade", ["b"]), MODEL("sweep", ["other"], id="zz")])}); await flush(p2); await reread(p1); a, z = await p1.evaluate(NAMES), await p2.evaluate(NAMES)
+    check("MODELS_MOVE: two devices with different own models end with both on both, once each", a == z == ["Fade", "Sweep"], [a, z, S["settings"].get("myModels")])
+    await reread(p1); await reread(p2); n = await p1.evaluate("() => jnQSize(JN.q)"); check("MODELS_QUIET: nothing left to send once both agree", n == 0, n)
+    # an edit made while the journal wasn't there (logged out): kept in the browser only
+    await p2.evaluate("""() => { const i = MYM.findIndex(m => m.name === 'Fade'), g = JN.getAt; JN.getAt = 0; MYM[i] = { ...MYM[i], what: 'newer', at: Date.now() }; mymSave(); JN.getAt = g; }"""); await reread(p2); await flush(p2); await reread(p1)
+    what = await p1.evaluate("() => MYM.find(m => m.name === 'Fade').what"); check("MODELS_LOGGED_OUT: a model edited while logged out keeps the edit after logging in", what == "newer", what)
+    p2.on("dialog", lambda d: asyncio.ensure_future(d.accept())); await p2.evaluate("() => { goPage('guide'); guideSel = 'my:' + MYM.find(m => /sweep/i.test(m.name)).id; renderGuide(true); }"); await p2.click("#gDel"); await flush(p2); await reread(p1); await flush(p1); await reread(p2)
+    a, z = await p1.evaluate(NAMES), await p2.evaluate(NAMES); check("MODELS_DELETE: deleted on one device, gone on the other after it loads", a == z == ["Fade"], [a, z])
+    await p1.evaluate("() => { goPage('guide'); guideSel = 'my:' + MYM[0].id; renderGuide(true); }"); await p1.click("#gEdit"); await p1.fill("#gfName", "Fade the open"); await p1.click("#gfSave"); await flush(p1); await reread(p2); await flush(p2); await reread(p1); a, z = await p1.evaluate(NAMES), await p2.evaluate(NAMES)
+    check("MODELS_RENAME: a renamed model isn't there twice", a == z == ["Fade the open"], [a, z])
+    await p1.click("#gAdd"); await p1.fill("#gfName", "Sweep"); await p1.click("#gfSave"); await flush(p1); await reread(p2); z = await p2.evaluate(NAMES); check("MODELS_AGAIN: a deleted name can be used again", z == ["Fade the open", "Sweep"], z)
+    await c1.close(); await c2.close()
 
 PARTS = {k: v for k, v in list(globals().items()) if re.match(r"part\d+$", k)}
 async def main():

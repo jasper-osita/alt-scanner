@@ -33,6 +33,7 @@ t("STEPS_DEFAULT", () => { const f = need("jnStepsFor");
   expect(J(f("NBB", {}, []).map(s => s.text)) === J(["1H trend stacked my way", "Clean sideways base, 6 to 24 candles", "Strong candle closed out of the base", "Stop beyond the far side of the base"]));
   expect(J(f("V-Trade", {}, []).map(s => s.text)) === J(["Drive, small, then strong reversal candle", "Sits at a swept level or deep pullback", "With the 1H trend"]));
   expect(J(f("Sweep", {}, [{ name: "Sweep", rules: ["Asia high taken", "Back inside"] }]).map(s => s.text)) === J(["Asia high taken", "Back inside"]) && J(f("Gone", {}, [])) === "[]"); });
+t("STEPS_ONCE", () => { const r = need("jnStepsFor")("Sweep", {}, [{ name: "Sweep", rules: ["A", "B", "A"] }]); expect(r.length === 2 && new Set(r.map(s => s.id)).size === 2, J(r)); });
 t("CK_SCORE", () => { const s = need("JN_STEPS").NBB, ids = s.map(x => x.id), T = ck => need("jnCk")({ setup: { model: "NBB" }, ck }, s);
   expect(T({}).pct === null && T({}).band === null, "nothing answered: no score");
   const r = T({ [ids[0]]: true, [ids[1]]: true, [ids[2]]: false }); expect(r.done === 2 && r.of === 3 && r.pct === 67 && r.band === "amber", J(r));

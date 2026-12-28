@@ -1463,6 +1463,9 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .jnkv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:13px}.jnkv>span:nth-child(odd){color:var(--mute)}
 .jnchecks{list-style:none;padding:0;margin:0;font-size:13px}.jnchecks li{padding:3px 0}.jnchecks b{display:inline-block;width:18px}
 .jnnotes label{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 3px}.jnnotes input[type=text],.jnnotes textarea{width:100%;box-sizing:border-box}
+.jnsets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start}.jnset{border:1px solid var(--line);border-radius:10px;padding:12px}.jnset h3{margin:0 0 8px}
+.jnstep{display:flex;gap:4px;align-items:flex-start;margin-bottom:8px}.jnstepf{flex:1;min-width:0;display:grid;gap:3px}.jnset input{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);font:inherit;font-size:13px}.jnset .jnhint{font-size:12px;padding:4px 9px;color:var(--mute);border-color:transparent;background:none}.jnset .jnhint:hover,.jnset .jnhint:focus{border-color:var(--line)}.jnstepn{margin-bottom:8px}
+@media (max-width:760px){.jnstep .btn{min-width:38px;min-height:42px}.jnset input{font-size:16px}}
 .jntaps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:6px}.jntap{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--text);font:inherit;font-size:13px;cursor:pointer}
 .jntap i{flex:none;width:18px;height:18px;border:1px solid var(--mute);border-radius:5px;display:grid;place-items:center;font-style:normal;font-size:12px;line-height:1}.jntap small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.jntap em{font-style:normal;color:var(--red)}
 .jntap.yes{border-color:var(--green)}.jntap.yes i{border-color:var(--green);color:var(--green)}.jntap.no{border-color:var(--red)}.jntap.no i{border-color:var(--red);color:var(--red)}.jntap:hover{border-color:var(--mute)}
@@ -3666,7 +3669,7 @@ const JN_STEPS = {
 const JN_MYRULES = [{ id: "r1", text: "Only A-grade setups" }, { id: "r2", text: "No trade after two losses in a day" }, { id: "r3", text: "Never move the stop further away" }];
 function jnStepsFor(model, settings, mine) {                     // a setup's steps: yours, else the defaults; your own models: their Rules lines
   const own = (mine || []).find(m => m.name === model), set = ((settings || {}).setupSteps || {})[model];
-  if (own) return (own.rules || []).map(text => ({ id: "m" + jnHash(text), text }));
+  if (own) return [...new Set(own.rules || [])].map(text => ({ id: "m" + jnHash(text), text }));
   return Array.isArray(set) ? set : JN_STEPS[model] || [];
 }
 function jnCk(t, steps) {                                        // the checklist as shown: Claude's answers with yours on top. Score = done ÷ answered
@@ -5366,10 +5369,21 @@ function modelTag(m, short) {
   return `<span class="tag ${cls} ${m.trig ? "trig" : ""}" title="${m.state}${m.note ? " · " + m.note.replace(/"/g, "'") : ""}">${M.icon} ${m.model}${short ? "" : " · " + m.state}</span>`;
 }
 const modelCount = (key, trigOnly) => data ? data.all.filter(r => (r.models || []).some(m => m.model === key && (!trigOnly || m.trig))).length : null;
-/* ---- your own models: added in the Model Guide, kept in this browser. The scanner doesn't look for them; their rules are your checklist ---- */
+/* ---- your own models: added in the Model Guide, kept in this browser and, once you're logged in, in the journal's settings (myModels), so every device has them. The scanner doesn't look for them; their rules are your checklist ---- */
 const MYM_KEY = "finder-my-models";
 let MYM = (() => { try { const v = JSON.parse(localStorage.getItem(MYM_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } })();
-const mymSave = () => { try { localStorage.setItem(MYM_KEY, JSON.stringify(MYM)); } catch (e) {} };
+const MYM_GONE = "finder-my-models-gone";           // the ones you deleted or renamed: { name, at, del: true }, so another device's copy doesn't bring them back
+const mymKeep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const mymGone = () => { try { const v = JSON.parse(localStorage.getItem(MYM_GONE)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+const mymDrop = name => mymKeep(MYM_GONE, [...mymGone(), { name, at: Date.now(), del: true }]);
+const mymSave = () => { mymKeep(MYM_KEY, MYM); mymMerge(); };
+const mymWhere = () => typeof authOn === "function" && authOn() ? "the same on every device you log in to" : "kept in this browser until you log in";
+function mymMerge() {                              // this browser's models and the journal's: one per name, the newer edit wins. After each read of the journal and each change here
+  if (typeof JN === "undefined" || !authOn() || !(JN.getAt > 0)) return; const J = Array.isArray(JN.settings.myModels) ? JN.settings.myModels : [];
+  const all = jnModelsMerge(J, [...mymGone(), ...MYM]).map(m => m.del ? m : { ...m, rules: Array.isArray(m.rules) ? m.rules : [] }), mine = all.filter(m => !m.del);
+  mymKeep(MYM_GONE, all.filter(m => m.del)); if (JSON.stringify(all) !== JSON.stringify(J)) jnPut("settings", null, { myModels: all });
+  if (JSON.stringify(mine) !== JSON.stringify(MYM)) { MYM = mine; mymKeep(MYM_KEY, MYM); if (String(guideSel).startsWith("my:") && !mymGet(guideSel)) guideSel = "NBB"; if (page === "guide") renderGuide(); }
+}
 const mymGet = key => String(key || "").startsWith("my:") ? MYM.find(m => "my:" + m.id === key) || null : null;
 const gEsc = v => String(v == null ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let guideEdit = null;                              // the model you're adding or editing ({ id, name, … }), or null
@@ -5392,7 +5406,7 @@ function renderMyGuide() {
   const el = $("guide"), e = guideEdit, m = e || mymGet(guideSel);
   if (e) {
     el.innerHTML = guideChips() + `
-    <h3 class="pbh3">${mymGet("my:" + e.id) ? "Edit your model" : "Add your own model"} <span class="meta">kept in this browser · the scanner doesn't look for it</span></h3>
+    <h3 class="pbh3">${mymGet("my:" + e.id) ? "Edit your model" : "Add your own model"} <span class="meta">${mymWhere()} · the scanner doesn't look for it</span></h3>
     <div class="gform">
       <label>Name<input id="gfName" maxlength="40" value="${gEsc(e.name)}" placeholder="e.g. London sweep"></label>
       <label>Timeframe<input id="gfTf" maxlength="24" value="${gEsc(e.tf)}" placeholder="e.g. 5m, or 1H + 4H"></label>
@@ -5410,8 +5424,8 @@ function renderMyGuide() {
       const clash = name && (MODEL_KEYS.some(k => k.toLowerCase() === name.toLowerCase() || MODELS[k].name.toLowerCase() === name.toLowerCase())
         || MYM.some(x => x.id !== e.id && x.name.toLowerCase() === name.toLowerCase()));
       if (!name || clash) { $("gfMsg").innerHTML = `<span class="dn">${name ? "There's already a model with that name." : "Give it a name first."}</span>`; $("gfName").focus(); return; }
-      const next = { id: e.id, name, icon: v("gfIcon"), tf: v("gfTf"), what: v("gfWhat"), rules: v("gfRules").split("\n").map(x => x.trim()).filter(Boolean), trade: v("gfTrade"), notes: v("gfNotes") };
-      const i = MYM.findIndex(x => x.id === e.id); if (i >= 0) MYM[i] = next; else MYM.push(next);
+      const next = { id: e.id, name, icon: v("gfIcon"), tf: v("gfTf"), what: v("gfWhat"), rules: v("gfRules").split("\n").map(x => x.trim()).filter(Boolean), trade: v("gfTrade"), notes: v("gfNotes"), at: Date.now() };
+      const i = MYM.findIndex(x => x.id === e.id); if (i >= 0 && MYM[i].name.toLowerCase() !== name.toLowerCase()) mymDrop(MYM[i].name); if (i >= 0) MYM[i] = next; else MYM.push(next);
       mymSave(); guideEdit = null; guideSel = "my:" + next.id; renderGuide(true);
     };
     if (!e.name) $("gfName").focus();
@@ -5435,7 +5449,7 @@ function renderMyGuide() {
     </div>`;
   guideBindChips();
   $("gEdit").onclick = () => { guideEdit = { ...m, rules: [...m.rules] }; renderGuide(true); };
-  $("gDel").onclick = () => { if (!confirm(`Delete your model "${m.name}"?`)) return; MYM = MYM.filter(x => x.id !== m.id); mymSave(); guideSel = "NBB"; renderGuide(true); };
+  $("gDel").onclick = () => { if (!confirm(`Delete your model "${m.name}"?`)) return; mymDrop(m.name); MYM = MYM.filter(x => x.id !== m.id); mymSave(); guideSel = "NBB"; renderGuide(true); };
   $("gCopy").onclick = async () => { const t = mymText(m); try { await navigator.clipboard.writeText(t); toast("Model copied. Paste it to Claude."); } catch (x) { prompt("Copy this:", t); } };
 }
 function renderGuide(force) {
@@ -17220,7 +17234,7 @@ async function jnLoad(months = []) {                      // this month and the 
   try {
     const j = await authApi("get", { months: want });
     jnTake(j, true); JN.err = ""; JN.getAt = Date.now();
-    jnLateNotes(); want.forEach(m => JN.dirtyM.add(m)); jnCacheSave(); jnChanged(); shCatchUp();
+    jnLateNotes(); mymMerge(); want.forEach(m => JN.dirtyM.add(m)); jnCacheSave(); jnChanged(); shCatchUp();
   } catch (e) { JN.err = e.status ? e.message : "Couldn't reach your journal: showing what this device saved."; jnChanged(); }
 }
 function jnChanged() { try { window.dispatchEvent(new Event("jn-change")); } catch (e) {} }    // the journal pages redraw on this
@@ -17492,7 +17506,8 @@ function jnInRange(t, range, now = Date.now()) {
 const jnShown = () => JNV.hand ? jnAll({ hand: true }).filter(t => t.hand && t.closed) : jnFilter(jnAll().filter(t => t.closed), { live: JNV.live });   // Live, Demo, or the ones you added by hand
 function jnView() { return jnFilter(jnShown().filter(t => jnInRange(t, JNV.range))); }   // the trades the page shows, oldest first
 function jnHashNow() { const h = "#journal" + (JNV.view ? "/" + encodeURIComponent(JNV.view) : ""); if (page === "journal" && location.hash !== h) history.replaceState(history.state, "", h); }
-function jnRoute(sub) { if (sub === "day") jnOpenDay(); else if (sub) jnOpenTrade(sub); else { jnLeave(); JNV.view = ""; goPage("journal"); renderJournal(); } }
+function jnOpenSetups() { jnLeave(); JNV.view = "setups"; if (page !== "journal") goPage("journal"); renderJournal(); window.scrollTo(0, 0); }
+function jnRoute(sub) { if (sub === "day") jnOpenDay(); else if (sub === "setups") jnOpenSetups(); else if (sub) jnOpenTrade(sub); else { jnLeave(); JNV.view = ""; goPage("journal"); renderJournal(); } }
 function jnOpenTrade(id) { jnLeave(); JNV.view = String(id); if (page !== "journal") goPage("journal"); renderJournal(); window.scrollTo(0, 0); }
 function jnOpenDay(key) { jnLeave(); JNV.view = "day"; JNV.day = key != null ? +key : null; if (page !== "journal") goPage("journal"); renderJournal(); window.scrollTo(0, 0); }
 function jnTileHTML(l, v, sub, cls) { return `<div class="tile jntile"><div class="jnlbl">${l}</div><div class="jnval ${cls || ""}">${v}</div><div class="jnsub">${sub || "&nbsp;"}</div></div>`; }
@@ -17551,7 +17566,7 @@ function renderJournal() {
   jnHashNow();
   if (JNV.view) { const a = document.activeElement; if (a && el.contains(a) && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) && a.dataset.jnkeep !== "0") { JNV.skip = true; return; }   // don't redraw under what you're typing: once you leave the field (below)
     JNV.skip = false;
-    const f = JN_SUB[JNV.view === "day" ? "day" : "trade"]; if (f) { try { f(el); return; } catch (e) {} }
+    const f = JN_SUB[["day", "setups"].includes(JNV.view) ? JNV.view : "trade"]; if (f) { try { f(el); return; } catch (e) {} }
     el.innerHTML = `<div class="momohead"><button class="btn sm" data-jnback>‹ Journal</button></div><div class="empty">Loading…</div>`; jnBind(el); return; }
   const need = jnRangeMonths(JNV.range).filter(m => !JN.loaded.has(m) && !JNA.asked.has(m));
   if (need.length) { need.forEach(m => JNA.asked.add(m)); jnLoad(need); }
@@ -17561,7 +17576,7 @@ function renderJournal() {
   const H = jnHabits(all, JN.days, R, JN.cancelled), W = jnWorking(all, R), sp = jnSplits(all, JNV.split, JN.days);
   const seg = (attr, items, cur) => `<span class="calviews" role="group">${items.map(([k, l]) => `<button data-${attr}="${k}" class="${String(k) === String(cur) ? "on" : ""}" aria-pressed="${String(k) === String(cur)}">${l}</button>`).join("")}</span>`;
   el.innerHTML = `<div class="momohead"><h2>Journal</h2><span class="meta">${jnEsc(JN.err)}</span>
-      <span class="calbtns">${seg("jnrange", JN_RANGES, JNV.range)}${seg("jnlive", [["1", "Live"], ["0", "Demo"], ["h", "By hand"]], JNV.hand ? "h" : JNV.live ? "1" : "0")}<button class="btn sm" data-jnadd>+ Add a trade</button>
+      <span class="calbtns">${seg("jnrange", JN_RANGES, JNV.range)}${seg("jnlive", [["1", "Live"], ["0", "Demo"], ["h", "By hand"]], JNV.hand ? "h" : JNV.live ? "1" : "0")}<button class="btn sm" data-jnadd>+ Add a trade</button><button class="btn sm" id="jnSetups">Setups and rules</button>
       <button class="btn sm" data-jnauth>Logged in · ${left} day${left === 1 ? "" : "s"} left</button></span></div>
     ${JNV.hand ? `<p class="meta">Trades you added yourself. They stay out of your live results unless you tick "Count it in my live results".</p>` : ""}
     <div class="jntiles">
@@ -17593,6 +17608,7 @@ function jnBind(el) {
   el.querySelectorAll("[data-jnall]").forEach(b => b.onclick = () => { JNV.only = null; renderJournal(); });
   el.querySelectorAll("tr[data-jt]").forEach(r => r.onclick = () => jnOpenTrade(r.dataset.jt));
   el.querySelectorAll("[data-jnday]").forEach(b => b.onclick = () => jnOpenDay());
+  if ($("jnSetups")) $("jnSetups").onclick = jnOpenSetups;
   el.querySelectorAll("[data-jnback]").forEach(b => b.onclick = () => { jnLeave(); JNV.view = ""; renderJournal(); });
   el.querySelectorAll("[data-jnadd]").forEach(b => b.onclick = () => jnHandDlg());
   el.querySelectorAll("[data-jnauth]").forEach(b => b.onclick = () => authMenu(b));
@@ -17705,7 +17721,7 @@ function jnCkHTML(t) {
   if (!c.m) return `<div id="jnCk">${head("")}<p class="meta">Pick a setup and its steps show here. <button class="btn sm" id="jnCkPick">Pick a setup</button></p></div>`;
   if (!c.rows.length) return `<div id="jnCk">${head("")}<p class="meta">This setup has no steps yet.</p></div>`;
   return `<div id="jnCk" data-score="${c.of ? `${c.done}/${c.of}` : ""}" data-band="${c.band || ""}">${head(c.of ? ` <span class="jnscore ${c.band}">${c.done} of ${c.of} · ${c.pct}%</span>` : "")}
-    <div class="jntaps">${c.rows.map(s => jnTapHTML("ck", s, s.v, "Done", "Missed")).join("")}</div><p class="meta">Tap once for done, twice for missed. Steps you leave blank don't count.</p></div>`;
+    <div class="jntaps">${c.rows.map(s => jnTapHTML("jnck", s, s.v, "Done", "Missed")).join("")}</div><p class="meta">Tap once for done, twice for missed. Steps you leave blank don't count.</p></div>`;
 }
 const JN_CONF = [["high", "High"], ["medium", "Medium"], ["low", "Low"]];
 function jnTapsHTML(t) {
@@ -17716,7 +17732,7 @@ function jnTapsHTML(t) {
 }
 function jnTapsBind(el, id) {
   if ($("jnCkPick")) $("jnCkPick").onclick = () => jnEditDlg(id);
-  el.querySelectorAll("[data-ck]").forEach(b => b.onclick = () => { const c = jnCkOf(jnEff(jnRec(id), id)), ids = new Set(c.rows.map(r => r.id)), ck = Object.fromEntries(Object.entries(jnTap3(jnRec(id).ck, b.dataset.ck)).filter(([k]) => ids.has(k)));
+  el.querySelectorAll("[data-jnck]").forEach(b => b.onclick = () => { const c = jnCkOf(jnEff(jnRec(id), id)), ids = new Set(c.rows.map(r => r.id)), ck = Object.fromEntries(Object.entries(jnTap3(jnRec(id).ck, b.dataset.jnck)).filter(([k]) => ids.has(k)));
     jnRecPut(id, Object.keys(ck).length ? { ck, ckSteps: { m: c.m, s: c.rows.map(({ id, text, hint }) => ({ id, text, ...(hint ? { hint } : {}) })) } } : { ck: null, ckSteps: null }); });   // the steps as they are now stay with the trade
   el.querySelectorAll("[data-rk]").forEach(b => b.onclick = () => { const k = jnTap3(jnRec(id).rulesKept, b.dataset.rk); jnRecPut(id, { rulesKept: Object.keys(k).length ? k : null }); });
   el.querySelectorAll("[data-jnconf]").forEach(b => b.onclick = () => jnRecPut(id, { conf: jnRec(id).conf === b.dataset.jnconf ? null : b.dataset.jnconf }));
@@ -17800,6 +17816,40 @@ function renderJnTrade(id, el = $("jnPage")) {
   });
 }
 JN_SUB.trade = el => renderJnTrade(JNV.view, el);
+/* ---- setups and rules (#journal/setups): the steps each setup's checklist shows, and your written rules. NBB and V-Trade steps: settings.setupSteps; your own models: their Rules lines (MYM); rules: settings.myRules ---- */
+const JN_SETMAX = 12, JN_STEPLEN = 80;
+const jnSetups = () => [...Object.keys(JN_STEPS).map(m => ({ m })), ...MYM.map(x => ({ m: x.name, own: x }))];
+function jnSetList(set) { return set === "rules" ? jnMyRules() : jnStepsFor(set, JN.settings, MYM); }
+function jnSetSave(set, list) {
+  const own = MYM.findIndex(x => x.name === set);
+  if (set === "rules") jnPut("settings", null, { myRules: list });
+  else if (own >= 0) { MYM[own] = { ...MYM[own], rules: [...new Set(list.map(x => x.text))], at: Date.now() }; mymSave(); }
+  else jnPut("settings", null, { setupSteps: { ...(JN.settings.setupSteps || {}), [set]: list } });
+  jnChanged();
+}
+function renderJnSetups(el) {
+  const rows = (set, list, hints) => `${list.map((s, i) => `<div class="jnstep" data-step="${jnEsc(s.id)}"><span class="jnstepf"><input type="text" data-f="text" aria-label="${set === "rules" ? "Rule" : "Step"} ${i + 1}" maxlength="${Math.max(JN_STEPLEN, s.text.length)}" value="${jnEsc(s.text)}">${hints ? `<input type="text" data-f="hint" class="jnhint" aria-label="What step ${i + 1} means" placeholder="What it means (optional)" maxlength="${Math.max(120, (s.hint || "").length)}" value="${jnEsc(s.hint || "")}">` : ""}</span>
+      <button class="btn sm" data-up aria-label="Move up" title="Move up" ${i ? "" : "disabled"}>↑</button><button class="btn sm" data-dn aria-label="Move down" title="Move down" ${i < list.length - 1 ? "" : "disabled"}>↓</button><button class="btn sm" data-rm aria-label="Remove" title="Remove">✕</button></div>`).join("")}
+    ${list.length < JN_SETMAX ? `<div class="jnstepn"><input type="text" data-new maxlength="${JN_STEPLEN}" placeholder="${set === "rules" ? "Add a rule" : "Add a step"}, then press Enter" aria-label="${set === "rules" ? "Add a rule" : "Add a step"}"></div>` : `<p class="meta">${JN_SETMAX} is the most a list can hold.</p>`}`;
+  el.innerHTML = `<div class="jnhead"><button class="btn sm" data-jnback>‹ Journal</button><h2>Setups and rules</h2><button class="btn sm" id="jnAddSetup">+ Add a setup</button></div>
+    <p class="meta">These steps show as the checklist on a trade with that setup. Trades you already ticked keep the steps they had.</p><div class="jnsets">
+    ${jnSetups().map(({ m, own }) => `<section class="jnset" data-set="${jnEsc(m)}"><h3>${jnEsc(m)}${own ? ` <span class="meta">your own setup, the same list as its rules in the Model Guide</span>` : ""}</h3>${rows(m, jnSetList(m), !own)}
+      ${own ? `<button class="btn sm" data-guide>Open in the Model Guide</button>` : (JN.settings.setupSteps || {})[m] ? `<button class="btn sm" data-def>Back to the default steps</button>` : ""}</section>`).join("")}
+    <section class="jnset" id="jnMyRules" data-list="rules"><h3>Your rules</h3><p class="meta">On each trade you tap which ones you kept. They remind you, and never stop an order.</p>${rows("rules", jnMyRules())}</section></div>`;
+  jnBind(el); $("jnAddSetup").onclick = () => { jnLeave(); JNV.view = ""; goPage("guide"); $("gAdd").click(); };
+  el.querySelectorAll(".jnset").forEach(box => {
+    const set = box.dataset.list || box.dataset.set, L = () => jnSetList(set).slice(), at = b => L().findIndex(s => s.id === b.closest("[data-step]").dataset.step);
+    box.querySelectorAll("[data-f]").forEach(i => i.addEventListener("change", () => { const l = L(), n = at(i), v = i.value.trim().replace(/\s+/g, " "); if (n < 0) return; if (i.dataset.f === "text" && !v) { i.value = l[n].text; return; } l[n] = { ...l[n], [i.dataset.f]: v }; if (!l[n].hint) delete l[n].hint; jnSetSave(set, l); }));
+    const mv = d => b => b.onclick = () => { const l = L(), n = at(b); if (n < 0 || !l[n + d]) return; [l[n], l[n + d]] = [l[n + d], l[n]]; jnSetSave(set, l); };
+    box.querySelectorAll("[data-up]").forEach(mv(-1)); box.querySelectorAll("[data-dn]").forEach(mv(1));
+    box.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { const l = L(), n = at(b); if (n >= 0) { l.splice(n, 1); jnSetSave(set, l); } });
+    const nw = box.querySelector("[data-new]"), add = () => { const v = nw.value.trim().replace(/\s+/g, " "); if (!v) return; const l = L(); nw.value = ""; if (l.length < JN_SETMAX && !l.some(s => s.text === v)) jnSetSave(set, [...l, { id: "s" + jnRid(), text: v }]); };
+    if (nw) { nw.addEventListener("change", add); nw.addEventListener("keydown", e => { if (e.key !== "Enter") return; e.preventDefault(); nw.blur(); setTimeout(() => { const n = [...document.querySelectorAll("#jnPage .jnset")].find(x => (x.dataset.list || x.dataset.set) === set), i = n && n.querySelector("[data-new]"); if (i) i.focus(); }, 0); }); }   // Enter adds it and waits for the next one
+    const df = box.querySelector("[data-def]"); if (df) df.onclick = () => { const o = { ...JN.settings.setupSteps }; delete o[set]; jnPut("settings", null, { setupSteps: o }); jnChanged(); };
+    const g = box.querySelector("[data-guide]"); if (g) g.onclick = () => { const m = MYM.find(x => x.name === set); jnLeave(); JNV.view = ""; if (m) { guideEdit = null; guideSel = "my:" + m.id; } goPage("guide"); renderGuide(true); };
+  });
+}
+JN_SUB.setups = el => renderJnSetups(el);
 /* ---- the daily journal (#journal/day): Before you trade, After you trade, reminders, what your notes say ---- */
 const JN_FEEL = ["Rested", "Tired", "Calm", "Stressed", "Rushed", "Bored"], JN_STUCK = ["Yes", "Mostly", "No"], JN_DID = ["Yes", "Partly", "No"], JN_REM_K = "finder-jn-rem";
 function jnDayStreak(now = Date.now()) { const d = {}; Object.entries(JN.days).forEach(([k, v]) => { if (v && v.afterAt) d[k] = true; }); return jnStreak(d, tdKey(now), jnClosedDay); }

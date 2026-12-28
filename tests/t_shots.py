@@ -277,6 +277,21 @@ async def part5(b):
     await p1.click("#gAdd"); await p1.fill("#gfName", "Sweep"); await p1.click("#gfSave"); await flush(p1); await reread(p2); z = await p2.evaluate(NAMES); check("MODELS_AGAIN: a deleted name can be used again", z == ["Fade the open", "Sweep"], z)
     await c1.close(); await c2.close()
 
+async def part6(b):
+    print("6) the phone"); fresh(); jst = journal_state(); ctx, pg = await open_app(b, jst, phone=True); E = pg.evaluate; O = add_pos(7501); await see(pg); await E("id => jnRecPut(id, { edSetup: { v: { model: 'NBB' } } })", O); await got(pg, O, "shotsIn", 60)
+    await E("() => { phTab('watch'); phChartOpen('CT:EURUSD'); }"); await asyncio.sleep(1.5); await E("() => { const b = [...document.querySelectorAll('button')].find(b => b.offsetParent && b.id === 'phChMore' || b.dataset.phhub !== undefined); if (b) b.click(); else phSheet('hub'); }"); await asyncio.sleep(0.5)
+    await pg.get_by_text("Journal this trade", exact=True).first.click(timeout=5000); await wait(pg, "() => !!document.getElementById('jnCk')", 8)
+    await pg.locator("[data-jnconf='high']").tap(); await pg.locator("[data-jnck='nbb1']").tap(); await pg.locator("[data-rk='r1']").tap(); await asyncio.sleep(0.3)
+    r = await E("id => { const o = jnRec(id), S = '#jnCk button, #jnTaps .jnpills button, #jnTaps .jntap, #jnShots button'; return { id: JNV.view, conf: o.conf, ck: o.ck, rk: o.rulesKept, scroll: document.documentElement.scrollWidth - innerWidth, n: document.querySelectorAll(S).length, small: [...document.querySelectorAll(S)].filter(b => b.offsetParent && b.getBoundingClientRect().height < 41.5).map(b => b.textContent.trim() + ' ' + b.getBoundingClientRect().height) }; }", O)
+    check("PHONE: from the chart's 'Journal this trade' to an open trade's page, taps work, no sideways scroll", r["id"] == O and r["conf"] == "high" and r["ck"] == {"nbb1": True} and r["rk"] == {"r1": True} and r["scroll"] <= 0 and r["n"] > 20 and r["small"] == [], r)
+    if SHOTS: await wait(pg, "() => [...document.querySelectorAll('#jnShots img')].filter(i => i.naturalWidth > 0).length === 3", 8); await pg.locator("#jnShots").scroll_into_view_if_needed(); await pg.screenshot(path=SHOTS + "/ph1.png"); await pg.locator("#jnCk").scroll_into_view_if_needed(); await pg.screenshot(path=SHOTS + "/ph2.png"); await pg.locator("#jnTaps").scroll_into_view_if_needed(); await pg.screenshot(path=SHOTS + "/ph3.png")
+    await pg.locator("#jnShots [data-shot]").first.tap(); await wait(pg, "() => { const i = document.querySelector('.jnbig img'); return i && i.naturalWidth > 0; }", 5); await asyncio.sleep(0.3); w = await E("() => { const i = document.querySelector('.jnbig img'); return !!i && i.getBoundingClientRect().width >= innerWidth * 0.8 && document.documentElement.scrollWidth <= innerWidth; }")
+    if SHOTS: await pg.screenshot(path=SHOTS + "/ph4.png")
+    await pg.go_back(); await asyncio.sleep(0.5); still = await E("id => !document.querySelector('.jnbig') && JNV.view === id && page === 'journal'", O); check("PHONE_BIG: a picture opens full width and Back closes only the picture", [w, still] == [True, True], [w, still])
+    await E("() => phJnOpen('setups')"); await asyncio.sleep(0.4); r = await E("() => [document.querySelectorAll('#jnPage .jnset').length, document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll('.jnstep .btn')].filter(b => b.getBoundingClientRect().height < 41.5).length, Math.min(...[...document.querySelectorAll('.jnstep [data-f=text]')].map(i => i.getBoundingClientRect().width))]")
+    if SHOTS: await pg.screenshot(path=SHOTS + "/ph5.png"); await pg.set_viewport_size({"width": 1400, "height": 1000}); await asyncio.sleep(0.6); await E("() => jnRoute('setups')"); await asyncio.sleep(0.4); await pg.screenshot(path=SHOTS + "/sets.png")
+    check("PHONE_SETUPS: setups and rules fit the phone", r[0] == 3 and r[1] <= 0 and r[2] == 0 and r[3] > 280, r); await ctx.close()
+
 PARTS = {k: v for k, v in list(globals().items()) if re.match(r"part\d+$", k)}
 async def main():
     serve(); want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

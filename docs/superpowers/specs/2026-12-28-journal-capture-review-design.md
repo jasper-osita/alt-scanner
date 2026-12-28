@@ -1,6 +1,6 @@
 # Journal: trades captured with pictures, reviewed by Claude, a few notes from you
 
-Status: approved by Jas on 28 Dec 2026. Builds on `2026-12-11-trading-journal-design.md` and `2026-12-27-journal-notes-design.md`. It replaces one line of the first: "No AI analysis".
+Status: approved by Jas on 28 Dec 2026; part 1 built (capture and your side, sections 1 and 2). Builds on `2026-12-11-trading-journal-design.md` and `2026-12-27-journal-notes-design.md`. It replaces one line of the first: "No AI analysis".
 Mockup: https://claude.ai/artifact/ENRmkS7X5Nu3tmmQ9Fc3cv (private to Jas).
 
 ## Why

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.27.2006">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.28.1510">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -1464,8 +1464,8 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .jnchecks{list-style:none;padding:0;margin:0;font-size:13px}.jnchecks li{padding:3px 0}.jnchecks b{display:inline-block;width:18px}
 .jnnotes label{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 3px}.jnnotes input[type=text],.jnnotes textarea{width:100%;box-sizing:border-box}
 .jnsets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start}.jnset{border:1px solid var(--line);border-radius:10px;padding:12px}.jnset h3{margin:0 0 8px}
-.jnstep{display:flex;gap:4px;align-items:flex-start;margin-bottom:8px}.jnstepf{flex:1;min-width:0;display:grid;gap:3px}.jnset input{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);font:inherit;font-size:13px}.jnset .jnhint{font-size:12px;padding:4px 9px;color:var(--mute);border-color:transparent;background:none}.jnset .jnhint:hover,.jnset .jnhint:focus{border-color:var(--line)}.jnstepn{margin-bottom:8px}
-@media (max-width:760px){.jnstep .btn{min-width:38px;min-height:42px}.jnset input{font-size:16px}}
+.jnstep{display:flex;gap:4px;align-items:flex-start;margin-bottom:8px}.jnstepf{flex:1;min-width:0;display:grid;gap:3px}.jnset input{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);font:inherit;font-size:13px}#jnPage .jnset .jnhint{font-size:12px;padding:4px 9px;color:var(--mute);border-color:transparent;background:none}#jnPage .jnset .jnhint:hover,#jnPage .jnset .jnhint:focus{border-color:var(--line)}.jnstepn{margin-bottom:8px}
+@media (max-width:760px){.jnstep{flex-wrap:wrap;margin-bottom:12px}.jnstepf{flex:1 0 100%}.jnstep .btn{min-width:48px;min-height:42px}.jnset input{font-size:16px}}
 .jntaps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:6px}.jntap{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--text);font:inherit;font-size:13px;cursor:pointer}
 .jntap i{flex:none;width:18px;height:18px;border:1px solid var(--mute);border-radius:5px;display:grid;place-items:center;font-style:normal;font-size:12px;line-height:1}.jntap small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.jntap em{font-style:normal;color:var(--red)}
 .jntap.yes{border-color:var(--green)}.jntap.yes i{border-color:var(--green);color:var(--green)}.jntap.no{border-color:var(--red)}.jntap.no i{border-color:var(--red);color:var(--red)}.jntap:hover{border-color:var(--mute)}
@@ -6020,7 +6020,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.27.2006";
+const APP_VERSION = "2026.12.28.1510";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update

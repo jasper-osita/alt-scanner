@@ -16788,14 +16788,24 @@ function fcLineBind(el) { el.querySelectorAll("[data-fcs]").forEach(b => b.oncli
    Pictures JNP (one JSON per picture on the journal server, copies in finder-cache "scan": jn|pic|<id>, list and send queue jn|pics), the editor jneMake (a page = the lines core jnBlocks
    describes; nothing saved or pasted is ever used as HTML), jnPageHTML/jnPageBind (a trade's or a day's page), jnTplDlg, jnListDlg, jnEditDlg, jnHandDlg. */
 const jnAll = (o = {}) => Object.entries(JN.trades).filter(([, t]) => t && !t.del && (o.hand ? true : jnCounts(t))).map(([id, t]) => jnEff(t, id));   // your trades as corrected; {hand: true} = with every hand-added one
+/* A trade's page can belong to an open trade (JN.open) or a closed one (JN.trades): what you write goes through these, which look at the moment of saving */
+const jnKind = id => !JN.trades[id] && JN.open[id] ? "open" : "trades", jnRec = id => JN.trades[id] || JN.open[id], jnRecPut = (id, f) => jnPut(jnKind(id), id, f);
+const JN_MINE = ["page", "why", "next", "mistakes", "moods", "tags", "stars", "conf", "confWhy", "ck", "ckSteps", "rulesKept", "edSetup", "edSession", "shotsIn"];   // what can be written on an open trade besides the broker's own figures
+function jnLateNotes() {                                  // written on an open trade after another device closed it: it joins the closed trade, field by field, the newer edit winning
+  for (const [id, o] of Object.entries(JN.open)) {
+    const t = JN.trades[id]; if (!t || !t.closed) continue; const f = {}, ts = {}, at = o._t || {};
+    JN_MINE.forEach(k => { if (o[k] !== undefined && !((t._t || {})[k] >= (at[k] || 1))) { f[k] = o[k]; ts[k] = at[k] || 1; } });
+    if (Object.keys(f).length) jnPut("trades", id, { ...f, _t: ts }); jnPut("open", id, null);
+  }
+}
 const jnRid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(16).padStart(2, "0")).join("");
 /* ---- pictures: shown at once, sent when there's a connection, deleted 30 s after they leave a page ---- */
-const JNP = { mem: new Map(), idx: {}, rd: null, busy: false, t: null, err: {} }, JNP_KEEP = 80, JNP_GRACE = 30e3;
+const JNP = { gen: 0, mem: new Map(), idx: {}, rd: null, busy: false, t: null, err: {} }, JNP_KEEP = 80, JNP_GRACE = 30e3;
 const jnpChanged = () => { try { window.dispatchEvent(new Event("jn-pic")); } catch (e) {} };
 function jnpReady() { return JNP.rd || (JNP.rd = jnIdbGet(["jn|pics"]).then(([x]) => { JNP.idx = { ...(x || {}), ...JNP.idx }; }, () => {})); }
 function jnpSaveIdx() { jnIdb("readwrite", st => st.put(JNP.idx, "jn|pics")).catch(() => {}); }
 function jnpStore(id, pic) { JNP.mem.set(id, pic); jnIdb("readwrite", st => st.put(pic, "jn|pic|" + id)).catch(() => {}); }
-function jnpWipe() { clearTimeout(JNP.t); Object.assign(JNP, { mem: new Map(), idx: {}, rd: null, busy: false, t: null, err: {} }); }
+function jnpWipe() { clearTimeout(JNP.t); Object.assign(JNP, { gen: JNP.gen + 1, mem: new Map(), idx: {}, rd: null, busy: false, t: null, err: {} }); }
 function jnpQ(id, q) {                                    // "put" = send it; "del" = delete it soon; "keep" = it's back on a page (undo)
   const x = JNP.idx[id];
   if (q === "del") JNP.idx[id] = { ...(x || { at: Date.now(), up: true }), q: "del", due: Date.now() + JNP_GRACE };
@@ -16805,26 +16815,26 @@ function jnpQ(id, q) {                                    // "put" = send it; "d
   delete JNP.err[id]; jnpSaveIdx(); jnpPump(); jnpChanged();
 }
 async function jnpPump() {                                // one at a time; offline or a busy server → again in a minute
-  await jnpReady(); if (JNP.busy || !authOn()) return; JNP.busy = true; clearTimeout(JNP.t); let wait = null;
+  await jnpReady(); if (JNP.busy || !authOn()) return; JNP.busy = true; clearTimeout(JNP.t); let wait = null; const gen = JNP.gen;   // gen moves on when you log out: nothing still on its way is kept
   try {
     for (;;) {
       const now = Date.now(), all = Object.entries(JNP.idx).filter(([, x]) => x.q), hit = all.find(([, x]) => !(x.due > now));
       if (!hit) { if (all.length) wait = Math.max(500, Math.min(...all.map(([, x]) => x.due)) - now); break; }
       const [id, x] = hit;
-      if (x.q === "del") { await authApi("picDel", { ids: [id] }); if (JNP.idx[id] === x && x.q === "del") { delete JNP.idx[id]; jnIdb("readwrite", st => st.delete("jn|pic|" + id)).catch(() => {}); } else if (JNP.idx[id]) { JNP.idx[id].up = false; JNP.idx[id].q = "put"; } }
+      if (x.q === "del") { await authApi("picDel", { ids: [id] }); if (JNP.gen !== gen) return; if (JNP.idx[id] === x && x.q === "del") { delete JNP.idx[id]; jnIdb("readwrite", st => st.delete("jn|pic|" + id)).catch(() => {}); } else if (JNP.idx[id]) { JNP.idx[id].up = false; JNP.idx[id].q = "put"; } }
       else {
         let pic = JNP.mem.get(id); if (!pic) { try { [pic] = await jnIdbGet(["jn|pic|" + id]); } catch (e) {} }
         if (!pic) delete JNP.idx[id];
         else {
           try { await authApi("picPut", { id, type: pic.type, data: pic.data }); x.up = true; }
           catch (e) { if (e.status === 401 || !(e.status >= 400 && e.status < 500) || e.message === "Unknown action.") throw e; JNP.err[id] = e.message; }   // refused: it won't be taken later either. An older server ("Unknown action.") will
-          if (x.q === "put") delete x.q;
+          if (JNP.gen !== gen) return; if (x.q === "put") delete x.q;
         }
       }
       jnpSaveIdx(); jnpChanged();
     }
   } catch (e) { wait = e.status === 401 ? null : 60e3; }
-  JNP.busy = false; if (wait != null) JNP.t = setTimeout(jnpPump, wait); jnpChanged();
+  if (JNP.gen !== gen) return; JNP.busy = false; if (wait != null) JNP.t = setTimeout(jnpPump, wait); jnpChanged();
 }
 function jnpPrune() {                                     // the device keeps the latest pictures; older ones come back from the server
   const old = Object.entries(JNP.idx).filter(([, x]) => x.up && !x.q).sort((a, b) => b[1].at - a[1].at).slice(JNP_KEEP).map(([id]) => id); if (!old.length) return;
@@ -16832,12 +16842,14 @@ function jnpPrune() {                                     // the device keeps th
 }
 const jnpURL = p => `data:${p.type};base64,${p.data}`;
 async function jnpGet(id) {                               // memory, this device, then the journal server → a data: address
-  let p = JNP.mem.get(id); if (p) return jnpURL(p);
+  let p = JNP.mem.get(id); if (p) return jnpURL(p); const gen = JNP.gen;
   await jnpReady(); try { [p] = await jnIdbGet(["jn|pic|" + id]); } catch (e) {}
+  if (JNP.gen !== gen) throw new Error("logged out");
   if (p) JNP.mem.set(id, p);
   else {
     const j = await authApi("picGet", { id }); p = { type: String(j.type), data: String(j.data) };
     if (!/^image\/(jpeg|png|webp)$/.test(p.type) || !/^[A-Za-z0-9+/=]+$/.test(p.data)) throw new Error("This picture can't be shown.");
+    if (JNP.gen !== gen) throw new Error("logged out");
     JNP.idx[id] = { at: Date.now(), up: true }; jnpStore(id, p); jnpSaveIdx(); jnpPrune();
   }
   return jnpURL(p);
@@ -17002,17 +17014,18 @@ document.addEventListener("paste", e => { const a = e.target, E = jneShown(); if
 window.addEventListener("online", () => { if (authOn()) jnpPump(); });
 /* ---- a trade's or a day's page ---- */
 const jnTpl = w => { const v = JN.settings[w === "days" ? "tplDay" : "tplTrade"]; return Array.isArray(v) ? jnBlocks(v) : JN_TPL[w === "days" ? "day" : "trade"]; };
-const jnPageOf = (w, id) => { const r = (JN[w] || {})[id] || {}; return Array.isArray(r.page) ? jnBlocks(r.page) : [...(w === "trades" && r.notes ? String(r.notes).split("\n").map(s => ({ k: "p", x: [s] })) : []), ...jnTpl(w)]; };
+const jnPageRec = (w, id) => (w === "trades" ? jnRec(id) : (JN[w] || {})[id]) || {};
+const jnPageOf = (w, id) => { const r = jnPageRec(w, id); return Array.isArray(r.page) ? jnBlocks(r.page) : [...(w === "trades" && r.notes ? String(r.notes).split("\n").map(s => ({ k: "p", x: [s] })) : []), ...jnTpl(w)]; };
 const jnPicIds = v => jnBlocks(v).filter(b => b.k === "pic").map(b => b.id);
 function jnPageSave(w, id, v) {
-  const was = jnPicIds(((JN[w] || {})[id] || {}).page), is = jnPicIds(v); jnPut(w, id, { page: v });
+  const was = jnPicIds(jnPageRec(w, id).page), is = jnPicIds(v); jnPut(w === "trades" ? jnKind(id) : w, id, { page: v });
   was.filter(x => !is.includes(x)).forEach(x => jnpQ(x, "del")); is.filter(x => !was.includes(x)).forEach(x => jnpQ(x, "keep"));
 }
 const jnPageHTML = w => `<div class="jnpagew"><h3>${w === "days" ? "Notes for this day" : "Notes"} <button class="btn sm" data-jntpl="${w}">Change the starting template</button></h3><div class="jnpage"></div></div>`;
 function jnPageBind(el, w, id, chart) {
   const h = el.querySelector(".jnpage"); if (!h) return;
   jneMake(h, { key: w + ":" + id, pics: true, chart, load: () => jnPageOf(w, id), save: v => jnPageSave(w, id, v),
-    status: n => JN.err ? "Kept on this device. " + JN.err : JN.q[w][id] || JN.flushing ? "Saving…" : n ? `Sending ${n} picture${n === 1 ? "" : "s"}…` : Array.isArray(((JN[w] || {})[id] || {}).page) ? "Saved" : "" });
+    status: n => JN.err ? "Kept on this device. " + JN.err : JN.q[w === "trades" ? jnKind(id) : w][id] || JN.flushing ? "Saving…" : n ? `Sending ${n} picture${n === 1 ? "" : "s"}…` : Array.isArray(jnPageRec(w, id).page) ? "Saved" : "" });
   el.querySelectorAll("[data-jntpl]").forEach(b => b.onclick = () => jnTplDlg(b.dataset.jntpl));
 }
 function jnDlg(title, body, foot, cls = "") {             // a dialog in the app's own style, with Close
@@ -17033,7 +17046,7 @@ const jnMine = k => (Array.isArray(JN.settings[JN_LISTS[k][0]]) ? JN.settings[JN
 const jnBuiltIn = k => k === "mistakes" ? JN_MISTAKES : k === "moods" ? JN_MOODS : [];
 const jnOptions = (k, on) => [...new Set([...jnBuiltIn(k), ...jnMine(k), ...(on || [])])];
 function jnListDlg(k, id) {                               // add one (it's ticked on this trade), or take your own ones off the list
-  const [key, title, ph] = JN_LISTS[k], t = () => JN.trades[id] || {};
+  const [key, title, ph] = JN_LISTS[k], t = () => jnRec(id) || {};
   const box = jnDlg(title, `<div class="jnaddr"><input type="text" id="jnNew" maxlength="30" placeholder="${ph}" aria-label="New"><button class="btn primary" id="jnNewOk">Add</button></div><p class="meta" id="jnNewMsg"></p><div id="jnMineL"></div>`, `<span style="flex:1"></span><button class="btn" data-close>Done</button>`);
   const draw = () => { const m = jnMine(k); $("jnMineL").innerHTML = m.length ? m.map(x => `<div class="jnminer"><span>${jnEsc(x)}</span><button class="btn sm" data-rm="${jnEsc(x)}">Remove</button></div>`).join("") + `<p class="meta">Removing one takes it off the list. Trades that have it keep it.</p>` : `<p class="meta">Nothing of your own yet.</p>`;
     $("jnMineL").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { jnPut("settings", null, { [key]: jnMine(k).filter(x => x !== b.dataset.rm) }); draw(); }); };
@@ -17041,7 +17054,7 @@ function jnListDlg(k, id) {                               // add one (it's ticke
     const have = jnOptions(k, t()[k]).find(x => x.toLowerCase() === v.toLowerCase()), name = have || v;
     if (!have && jnMine(k).length >= 40) { msg.textContent = "The list holds 40. Remove one first."; return; }
     if (!jnBuiltIn(k).includes(name) && !jnMine(k).includes(name)) jnPut("settings", null, { [key]: [...jnMine(k), name] });
-    if (!(t()[k] || []).includes(name)) jnPut("trades", id, { [k]: [...(t()[k] || []), name] }); i.value = ""; i.focus(); draw(); };
+    if (!(t()[k] || []).includes(name)) jnRecPut(id, { [k]: [...(t()[k] || []), name] }); i.value = ""; i.focus(); draw(); };
   $("jnNewOk").onclick = add; $("jnNew").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); add(); } }); draw(); $("jnNew").focus();
 }
 /* ---- edit the details ---- */
@@ -17057,19 +17070,19 @@ const jnSideMsg = (what, dir, entry) => `A ${dir === "sell" ? "sell" : "buy"}'s 
 const jnSessOpts = cur => [...SESS_NAMES.map(x => x[0]), "Off-hours"].map(n => `<option ${n === cur ? "selected" : ""}>${jnEsc(n)}</option>`).join("");
 const jnLogged = (t, k) => k === "setup" ? t.setup === undefined ? "not seen" : jnSetupText(t.setup) : k === "session" ? t.session || "not known" : t[k] > 0 ? jnPx(t[k]) : "none";
 function jnEditDlg(id) {
-  const raw = JN.trades[id]; if (!raw) return; if (raw.hand) return jnHandDlg(id);
+  const raw = jnRec(id), open = jnKind(id) === "open"; if (!raw) return; if (raw.hand) return jnHandDlg(id);
   const t = jnEff(raw, id), row = (k, l, c) => `<div class="chsr"><label for="jf${l}">${l}</label>${c}</div>${t.edited.includes(k) ? `<p class="meta">Logged: ${jnEsc(jnLogged(raw, k))} · <button class="jnlink" data-back="${k}">Use what was logged</button></p>` : ""}`;
   const box = jnDlg("Edit the details", `${row("setup", "Set", jnSetSel(t.setup, t.setup === undefined || t.setup === "unknown" ? `<option value="?" selected>Not known</option>` : "")).replace('<label for="jfSet">Set</label>', '<label for="jfSet">Setup</label>')}
-      ${row("stop", "Stop", `<span class="ctl"><input type="text" inputmode="decimal" id="jfStop" value="${t.stop > 0 ? t.stop : ""}"></span>`)}
-      ${row("target", "Target", `<span class="ctl"><input type="text" inputmode="decimal" id="jfTarget" value="${t.target > 0 ? t.target : ""}"></span>`)}
+      ${open ? "" : row("stop", "Stop", `<span class="ctl"><input type="text" inputmode="decimal" id="jfStop" value="${t.stop > 0 ? t.stop : ""}"></span>`)
+        + row("target", "Target", `<span class="ctl"><input type="text" inputmode="decimal" id="jfTarget" value="${t.target > 0 ? t.target : ""}"></span>`)}
       ${row("session", "Session", `<span class="ctl"><select id="jfSession">${t.session ? "" : `<option value="" selected>Not known</option>`}${jnSessOpts(t.session)}</select></span>`)}
-      <p class="meta" id="jfMsg" role="alert"></p><p class="meta">The entry, exit, size and profit come from your broker and stay as they are. A different stop changes the risk and the R.</p>`,
+      <p class="meta" id="jfMsg" role="alert"></p><p class="meta">${open ? "The entry, stop, target and size come from your broker while the trade is open." : "The entry, exit, size and profit come from your broker and stay as they are. A different stop changes the risk and the R."}</p>`,
     `<span style="flex:1"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="jfOk">Save</button>`);
   jnSetBind(); const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), up = k => "ed" + k[0].toUpperCase() + k.slice(1);
-  const after = f => { chModalClose(); if (Object.keys(f).length) { jnPut("trades", id, f); JNC.forEach((o, k) => { if (k.startsWith(id + "|")) JNC.delete(k); }); } };
+  const after = f => { chModalClose(); if (Object.keys(f).length) { jnRecPut(id, f); JNC.forEach((o, k) => { if (k.startsWith(id + "|")) JNC.delete(k); }); } };
   box.querySelectorAll("[data-back]").forEach(b => b.onclick = () => after({ [up(b.dataset.back)]: null }));
   $("jfOk").onclick = () => {
-    const msg = m => { $("jfMsg").textContent = m; }, stop = jnNum($("jfStop").value), tgt = jnNum($("jfTarget").value), buy = t.dir !== "sell";
+    const msg = m => { $("jfMsg").textContent = m; }, val = k => $(k) ? jnNum($(k).value) : null, stop = val("jfStop"), tgt = val("jfTarget"), buy = t.dir !== "sell";
     if (stop != null && (!(stop > 0) || (t.entry > 0 && (buy ? stop >= t.entry : stop <= t.entry)))) return msg(jnSideMsg("stop", t.dir, t.entry));
     if (tgt != null && (!(tgt > 0) || (t.entry > 0 && (buy ? tgt <= t.entry : tgt >= t.entry)))) return msg(jnSideMsg("target", t.dir, t.entry));
     if ($("jfSet").value === "own" && !$("jfSetOwn").value.trim()) return msg("Name the setup, or pick one from the list.");
@@ -17196,7 +17209,7 @@ async function jnLoad(months = []) {                      // this month and the 
   try {
     const j = await authApi("get", { months: want });
     jnTake(j, true); JN.err = ""; JN.getAt = Date.now();
-    want.forEach(m => JN.dirtyM.add(m)); jnCacheSave(); jnChanged();
+    jnLateNotes(); want.forEach(m => JN.dirtyM.add(m)); jnCacheSave(); jnChanged();
   } catch (e) { JN.err = e.status ? e.message : "Couldn't reach your journal: showing what this device saved."; jnChanged(); }
 }
 function jnChanged() { try { window.dispatchEvent(new Event("jn-change")); } catch (e) {} }    // the journal pages redraw on this
@@ -17257,7 +17270,7 @@ function jnBeacon() {                                     // leaving the page: h
 function jnWipe() {                                       // Log out: forget the journal on this device
   clearTimeout(JN.flushT); clearTimeout(JN.retryT); clearTimeout(JN.cacheT);
   Object.assign(JN, { settings: {}, trades: {}, days: {}, open: {}, cancelled: [], loaded: new Set(), q: jnQEmpty(), qAt: 0, err: "", flushT: null, retryT: null, cacheT: null, dirtyM: new Set() });
-  JNE.clear(); JNE_H.clear(); jnpWipe(); try { localStorage.removeItem(JN_LATE); } catch (e) {}
+  JNE.forEach(E => { clearTimeout(E.t); E.dirty = false; }); JNE.clear(); JNE_H.clear(); jnpWipe(); try { localStorage.removeItem(JN_LATE); } catch (e) {}
   try { jnIdb("readwrite", st => st.delete(IDBKeyRange.bound("jn|", "jn|￿"))).catch(() => {}); } catch (e) {}
 }
 /* ---- seeing trades: what opens (every 15 s), what closed (deals and MEXC history), and how far each ran ---- */
@@ -17415,7 +17428,7 @@ async function jnSyncClosed(days = 90, force = false) {   // closed trades since
     Object.entries(JN.trades).forEach(([id, t]) => { if (t && t.closed && t.best == null && !t.ranFail && !JW.ran.includes(id)) JW.ran.push(id); });   // retries
     const marks = Object.fromEntries(Object.entries(read).filter(([, n]) => n).map(([k]) => ["synced:" + k, now]));
     if (Object.keys(marks).length) jnPut("settings", null, marks);
-    JW.syncedAt = now; jnRanPump();
+    jnLateNotes(); JW.syncedAt = now; jnRanPump();
   } catch (e) {} finally { JW.syncing = false; }
 }
 async function jnRanCandles(t) {                          // candles over the trade: 1m, or 5m when it ran longer than 3 days → [[t, o, h, l, c]]
@@ -17515,12 +17528,18 @@ function jnTradeRow(t, R) {
     <td class="l ${t.dir === "buy" ? "up" : "dn"}">${t.dir === "buy" ? "Buy" : "Sell"}</td><td class="${jnCls(t.R)}">${jnRok(t) ? jnSg(t.R) + "R" : `<span class="mute">${jnMoney(t.net)}</span>`}</td>
     <td>${sc == null ? "—" : sc}</td><td class="l"><span class="jnflag">${fl.join(" · ")}</span></td></tr>`;
 }
+function jnOpenListHTML() {                               // the trades that are open now, each with its page
+  const L = Object.entries(JN.open).filter(([id, o]) => o && o.sym && !JN.trades[id] && !!o.live === JNV.live).sort((a, b) => (b[1].opened || 0) - (a[1].opened || 0)); if (!L.length) return "";
+  return `<div id="jnOpenNow"><h3 style="margin-top:14px">Open now</h3><div class="tablewrap"><table class="jntbl"><tbody>${L.map(([id, o]) => `<tr data-jt="${jnEsc(id)}"><td>${phtDay(o.opened)} ${phtHM(o.opened)}</td><td class="l"><b>${jnEsc(o.name || o.sym)}</b></td>
+    <td class="l ${o.dir === "buy" ? "up" : "dn"}">${o.dir === "buy" ? "Buy" : "Sell"}</td><td data-jnlivef="${jnEsc(id)}">${jnLiveHTML(id)}</td></tr>`).join("")}</tbody></table></div></div>`;
+}
 const JNA = { asked: new Set() };
 function renderJournal() {
   const el = $("jnPage"); if (!el) return;
   if (!authOn()) { el.innerHTML = ""; return; }
   jnHashNow();
-  if (JNV.view) { const a = document.activeElement; if (a && el.contains(a) && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) && a.dataset.jnkeep !== "0") return;   // don't redraw under what you're typing
+  if (JNV.view) { const a = document.activeElement; if (a && el.contains(a) && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) && a.dataset.jnkeep !== "0") { JNV.skip = true; return; }   // don't redraw under what you're typing: once you leave the field (below)
+    JNV.skip = false;
     const f = JN_SUB[JNV.view === "day" ? "day" : "trade"]; if (f) { try { f(el); return; } catch (e) {} }
     el.innerHTML = `<div class="momohead"><button class="btn sm" data-jnback>‹ Journal</button></div><div class="empty">Loading…</div>`; jnBind(el); return; }
   const need = jnRangeMonths(JNV.range).filter(m => !JN.loaded.has(m) && !JNA.asked.has(m));
@@ -17548,6 +17567,7 @@ function renderJournal() {
     <h3>Break it down</h3><div class="pills" style="margin-top:0">${seg("jnsplit", JN_SPLITS, JNV.split)}</div>
     <div class="tablewrap"><table class="jntbl" id="jnSplit"><thead><tr><th>${jnEsc((JN_SPLITS.find(x => x[0] === JNV.split) || [])[1])}</th><th>Trades</th><th>Win rate</th><th>Average R</th><th>Total R</th></tr></thead>
       <tbody>${sp.map(x => `<tr><td>${jnEsc(x.label)}</td><td>${x.n}</td><td>${Math.round(x.winRate * 100)}%</td><td class="${jnCls(x.avgR)}">${jnR1(x.avgR)}</td><td class="${jnCls(x.totR)}">${jnR1(x.totR)}</td></tr>`).join("")}</tbody></table></div>
+    ${only || JNV.hand ? "" : jnOpenListHTML()}
     <h3 style="margin-top:14px">Trades</h3>${only ? `<div class="jnonly">Showing ${list.length} trade${list.length === 1 ? "" : "s"}: <b>${jnEsc(only.title)}</b> <button class="btn sm" data-jnall>Show all</button></div>` : ""}
     ${list.length ? `<div class="tablewrap"><table class="jntbl" id="jnTrades"><thead><tr><th>Date (PHT)</th><th class="l">Market</th><th class="l">Side</th><th>R</th><th>Plan</th><th class="l">Flags</th></tr></thead>
       <tbody>${list.slice().reverse().map(t => jnTradeRow(t, R)).join("")}</tbody></table></div>` : `<table id="jnTrades"></table><div class="empty">No trades yet in this range.${JNV.hand ? " Add a backtest or a trade from another broker with + Add a trade." : ""}</div>`}
@@ -17576,8 +17596,9 @@ function jntSave() { try { localStorage.setItem(JNT_KEY, JSON.stringify({ tf: JN
 const JN_MISTAKES = ["Closed too early", "Moved my stop", "Chased the entry", "Too big", "Revenge trade"], JN_MOODS = ["Calm", "Confident", "Nervous", "Bored", "Frustrated"];
 const JNC = new Map();                                    // candles per trade and timeframe, for this session: key → { p, k, err }
 function jnIvMs(tf) { const iv = JN_TF[tf] || tf; return (typeof MX_IVMS !== "undefined" && MX_IVMS[iv]) || CT_MS[iv] || 900e3; }
+const jncKey = (t, tf) => t.id + "|" + tf + (t.closed ? "" : "|" + Math.floor(Date.now() / 300e3));   // an open trade's candles are read again every 5 minutes, and once it closes
 function jnCandles(trade, tf) {                           // → [[t, o, h, l, c]]: 130 candles before the entry (the 20/50/100 need them), the trade, 15 after the exit
-  const key = trade.id + "|" + tf, hit = JNC.get(key); if (hit) return hit.p;
+  const key = jncKey(trade, tf), hit = JNC.get(key); if (hit) return hit.p;
   const iv = JN_TF[tf] || tf, ms = jnIvMs(tf), from = trade.opened - 130 * ms, to = Math.min(Date.now(), (trade.closed || Date.now()) + 16 * ms);
   const n = Math.min(1500, Math.ceil((to - from) / ms) + 2), o = {};
   o.p = (async () => {
@@ -17590,7 +17611,7 @@ function jnCandles(trade, tf) {                           // → [[t, o, h, l, c
 }
 const jnSma = (c, i, n) => { if (i + 1 < n) return null; let s = 0; for (let j = i - n + 1; j <= i; j++) s += c[j]; return s / n; };
 function jnEntryIdx(k, at) { let i = 0; for (let j = 0; j < k.length; j++) if (k[j][0] <= at) i = j; return i; }
-function jnVisible(k, trade) { const a = jnEntryIdx(k, trade.opened), b = jnEntryIdx(k, trade.closed || trade.opened); return k.slice(Math.max(0, a - 40), Math.min(k.length, b + 16)); }
+function jnVisible(k, trade) { const a = jnEntryIdx(k, trade.opened), b = jnEntryIdx(k, trade.closed || Date.now()); return k.slice(Math.max(0, a - 40), Math.min(k.length, b + 16)); }
 function jnTfRead(k, trade) {                             // one sentence: the 20/50/100 at the entry, and where in this view you came in
   try {
     if (!k || !k.length) return "";
@@ -17633,7 +17654,7 @@ function jnChart(el, o) {                                 // a read-only SVG of 
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${jnEsc((t.name || t.sym) + " trade chart")}" data-hi="${hi}" data-lo="${lo}" data-top="${T}" data-bot="${H - B}">${g}</svg>`;
 }
 function jnDrawChart(el, trade, tf, opts, after) {        // from the cache at once, else when the candles arrive
-  const hit = JNC.get(trade.id + "|" + tf);
+  const hit = JNC.get(jncKey(trade, tf));
   if (hit && hit.k) { jnChart(el, { k: hit.k, trade, tf, ...opts }); after && after(hit.k); return; }
   el.innerHTML = `<div class="empty">Loading candles…</div>`;
   jnCandles(trade, tf).then(k => { if (el.isConnected) { jnChart(el, { k, trade, tf, ...opts }); after && after(k); } },
@@ -17653,9 +17674,19 @@ function jnGotOut(t) {                                     // How you got out: b
     ${jnTileHTML("WORST IT GOT", t.maeR != null ? jnSg(t.maeR) + "R" : jnPx(t.worst), `${jnPx(t.worst)} · ${phtHM(t.worstAt)}`, "dn")}
     ${jnTileHTML("YOU KEPT", pc(t.kept), kept != null ? `your average is ${pc(kept)}` : "")}</div><p class="meta">${jnEsc(say)}</p>`;
 }
+function jnLive(id) {                                      // an open trade's result right now: { net, R } from the broker's own figure; null when this device can't see it
+  try {
+    if (!jnReadable(id)) return null; const pid = String(id).split(":").pop(), p = jnPositions().find(x => x.id === id); if (!p) return null;
+    const net = p.venue === "mx" ? mxtUpnl(MXT.positions.find(x => String(x.positionId) === pid)) : CTT.pnl[pid]; if (net == null || !isFinite(net)) return null;
+    return { net: +net, R: jnR(+net, (JN.open[id] || {}).riskMoney) };
+  } catch (e) { return null; }
+}
+const jnLiveHTML = id => { const v = jnLive(id); return !v ? `<span class="meta">${jnReadable(id) ? "Waiting for the live result" : "The live result shows on a device connected to this account"}</span>`
+  : v.R != null ? `<b class="${jnCls(v.R)}">${jnSg(v.R)}R</b> <span class="meta">${jnMoney(v.net)}</span>` : `<b class="${jnCls(v.net)}">${jnMoney(v.net)}</b> <span class="meta">no stop: R not known</span>`; };
+setInterval(() => { document.querySelectorAll("[data-jnlivef]").forEach(e => { const h = jnLiveHTML(e.dataset.jnlivef); if (e.innerHTML !== h) e.innerHTML = h; }); }, 5e3);
 function renderJnTrade(id, el = $("jnPage")) {
   if (!el) return;
-  const t0 = JN.trades[id];
+  const t0 = jnRec(id), open = jnKind(id) === "open";
   if (t0 && t0.del) { el.innerHTML = `<div class="momohead"><button class="btn sm" data-jnback>‹ Journal</button></div><div class="empty">You deleted this trade.</div>`; jnBind(el); return; }
   if (!t0) { if (!JNA.asked.has("all")) { JNA.asked.add("all"); jnLoad(jnRangeMonths("all")); }
     el.innerHTML = `<div class="momohead"><button class="btn sm" data-jnback>‹ Journal</button></div><div class="empty">Looking for this trade in your journal…</div>`; jnBind(el); return; }
@@ -17664,15 +17695,15 @@ function renderJnTrade(id, el = $("jnPage")) {
   const R = jnRules(), sc = jnPlanScore(jnChecks(t, R)), ord = jnAll({ hand: true }).filter(x => x.closed && !!x.hand === !!t.hand).sort((a, b) => a.closed - b.closed).map(x => x.id), at = ord.indexOf(id);
   const prev = at > 0 ? ord[at - 1] : null, next = at >= 0 && at < ord.length - 1 ? ord[at + 1] : null;
   const venue = t.hand ? `${t.src || "Added by hand"}${t.inc ? " · counted in your live results" : " · not in your results"}` : t.venue === "mx" ? "MEXC futures" : `cTrader ${t.live ? "live" : "demo"}${t.acct ? " · " + t.acct : ""}`;
-  const res = t.R != null && isFinite(t.R) ? `<b class="${jnCls(t.R)}">${jnSg(t.R)}R</b> <span class="meta">${jnMoney(t.net)}</span>` : `<b class="${jnCls(t.net)}">${jnMoney(t.net)}</b> ${t.hand ? "" : `<span class="meta">no stop: R not known</span>`}`;
+  const res = open ? `<span class="jnchip">Open now</span> <span id="jnLive" data-jnlivef="${jnEsc(id)}">${jnLiveHTML(id)}</span>` : t.R != null && isFinite(t.R) ? `<b class="${jnCls(t.R)}">${jnSg(t.R)}R</b> <span class="meta">${jnMoney(t.net)}</span>` : `<b class="${jnCls(t.net)}">${jnMoney(t.net)}</b> ${t.hand ? "" : `<span class="meta">no stop: R not known</span>`}`;
   const seg = (attr, cur, extra = "") => `<span class="calviews" role="group">${Object.keys(JN_TF).map(l => `<button data-${attr}="${l}" ${extra} class="${l === cur ? "on" : ""}" aria-pressed="${l === cur}">${l}</button>`).join("")}</span>`;
   const news = t.news && t.news.state ? `${t.news.state === "sit" ? "Sit-out" : "Careful"}${t.news.label ? ": " + t.news.label : ""}` : t.news === undefined ? "Not known" : "Clear";
   const kv = [["Setup", jnSetupText(t.setup)], ["Session", t.session || "Not known"], ["Risk", t.riskPct != null ? `${(+t.riskPct).toFixed(2)}% of the account${t.pairRiskPct != null ? ` · ${(+t.pairRiskPct).toFixed(2)}% on the pair` : ""}` : "Not known"],
     ["Stop", t.stop > 0 ? jnPx(t.stop) : "None known"], ["Target", t.target > 0 ? jnPx(t.target) + (t.stop > 0 && t.entry > 0 && t.stop !== t.entry ? ` · ${(Math.abs(t.target - t.entry) / Math.abs(t.entry - t.stop)).toFixed(1)}R planned` : "") : "None known"],
     ["Size", t.volume ? (t.venue === "mx" ? `${t.volume} contracts` : `${(t.volume / 100).toLocaleString("en-US")} units`) : "—"],
     ["Trades open at entry", t.openAtEntry != null ? (t.openAtEntry ? `${t.openAtEntry} other${t.openAtEntry === 1 ? "" : "s"}` : "None other") : "Not known"],
-    ["Moving averages", t.aots === true ? "Beyond the 20/50/100, stacked (AOTS)" : t.aots === false ? "Not stacked" : "Not known"], ["News", news], ["Held", jnHeld(t)]];
-  const mis = t.mistakes || [], edK = { Setup: "setup", Session: "session", Stop: "stop", Target: "target" };
+    ["Moving averages", t.aots === true ? "Beyond the 20/50/100, stacked (AOTS)" : t.aots === false ? "Not stacked" : "Not known"], ["News", news], ["Held", jnHeld(open ? { ...t, closed: Date.now() } : t)]];
+  const shut = !open && !t.hand && !(t.stop > 0) && t0.setup === undefined && t0.openAtEntry == null, edK = { Setup: "setup", Session: "session", Stop: "stop", Target: "target" };
   if (t.hand) kv.splice(0, kv.length, ...kv.filter(([a]) => ["Setup", "Session", "Stop", "Target", "Held"].includes(a)));
   const pills = k => { const on = t[k] || []; return `<div class="jnpills">${jnOptions(k, on).map(m => { const hint = k === "mistakes" && m === "Moved my stop" && t.stopMoved;
     return `<button data-${{ mistakes: "jnmis", moods: "jnmood", tags: "jntag" }[k]}="${jnEsc(m)}" class="${on.includes(m) ? "on" : ""} ${hint ? "hint" : ""}" aria-pressed="${on.includes(m)}" ${hint ? 'title="Your stop moved further away while this trade was open"' : ""}>${jnEsc(m)}</button>`; }).join("")}<button data-jnmore="${k}">+ Add</button></div>`; };
@@ -17680,15 +17711,16 @@ function renderJnTrade(id, el = $("jnPage")) {
       <b class="${t.dir === "buy" ? "up" : "dn"}">${t.dir === "buy" ? "Buy" : "Sell"}</b> ${res} <span class="jnchip">Plan ${sc.score == null ? "—" : sc.score}</span>
       <span class="meta">${t.opened ? phtDay(t.opened) + " · " + phtHM(t.opened) : ""}${t.closed ? " → " + phtHM(t.closed) : ""} PHT · ${jnEsc(venue)}</span>
       <span class="jnnav"><button class="btn sm" data-jnto="${jnEsc(prev || "")}" ${prev ? "" : "disabled"}>‹ Previous</button><button class="btn sm" data-jnto="${jnEsc(next || "")}" ${next ? "" : "disabled"}>Next ›</button></span></div>
-    <div class="jnbar">${seg("jntf", JNT.tf)}<button class="btn sm" id="jnRan" aria-pressed="${JNT.ran}">${JNT.ran ? "✓ " : ""}How far it ran</button><button class="btn sm" id="jnOnChart">Open on the chart</button></div>
+    ${shut ? `<p class="meta">The Finder was closed during this trade, so its stop and risk aren't known. Type your stop below and it works out the R.</p>` : ""}
+    <div class="jnbar">${seg("jntf", JNT.tf)}${open ? "" : `<button class="btn sm" id="jnRan" aria-pressed="${JNT.ran}">${JNT.ran ? "✓ " : ""}How far it ran</button>`}<button class="btn sm" id="jnOnChart">Open on the chart</button></div>
     <div class="jnsvg" id="jnMain"></div><p class="jntfread" id="jnMainRead"></p>
     <h3 style="margin-top:14px">Other timeframes</h3>
     <div class="jnminis">${JNT.minis.map((m, i) => `<div class="jnmini"><div class="jnbar"><span class="jnminit">${m}</span>${seg("jnmini", m, "").replace(/data-jnmini="([^"]+)"/g, `data-jnmini="${i}" data-tf="$1"`)}</div><div class="jnsvg" id="jnMini${i}"></div><div class="jntfread"></div></div>`).join("")}</div>
-    <div class="jngrid"><div><h3>How you got out</h3>${jnGotOut(t)}<p class="meta" id="jnBand"></p></div><div><h3 class="jnh3b">${t.hand ? "Details" : "Logged for you"} <button class="btn sm" id="jnEdit">${t.hand ? "Edit or delete" : "Edit"}</button></h3><div class="jnkv">${kv.map(([a, b]) => `<span>${a}</span><span>${jnEsc(b)}${t.edited.includes(edK[a]) ? ` <i class="jnedd" title="Logged: ${jnEsc(jnLogged(t0, edK[a]))}">edited</i>` : ""}</span>`).join("")}</div></div></div>
+    <div class="jngrid">${open ? "" : `<div><h3>How you got out</h3>${jnGotOut(t)}<p class="meta" id="jnBand"></p></div>`}<div><h3 class="jnh3b">${t.hand ? "Details" : "Logged for you"} <button class="btn sm" id="jnEdit">${t.hand ? "Edit or delete" : "Edit"}</button></h3><div class="jnkv">${kv.map(([a, b]) => `<span>${a}</span><span>${jnEsc(b)}${t.edited.includes(edK[a]) ? ` <i class="jnedd" title="Logged: ${jnEsc(jnLogged(t0, edK[a]))}">edited</i>` : ""}</span>`).join("")}</div></div></div>
     <div class="jngrid"><div><h3>Plan check</h3><ul class="jnchecks">${jnChecks(t, R).map(c => `<li><b class="${c.ok === true ? "up" : c.ok === false ? "dn" : ""}">${c.ok === true ? "✓" : c.ok === false ? "✕" : "–"}</b>${jnEsc(c.text)}</li>`).join("")}</ul>
         <p class="meta">${sc.score == null ? "No score yet" : `Score ${sc.score}${sc.of < 6 ? ` · score from ${sc.of} checks` : ""}`}</p></div>
       <div class="jnnotes"><h3>Quick notes</h3>
-        ${!(t.stop > 0) && !t.hand ? `<label for="jnStop">What was your stop?</label><input type="text" inputmode="decimal" id="jnStop" data-jnkeep="0" placeholder="The price you'd have been out at"><div class="meta" id="jnStopMsg"></div>` : ""}
+        ${!(t.stop > 0) && !t.hand && !open ? `<label for="jnStop">What was your stop?</label><input type="text" inputmode="decimal" id="jnStop" data-jnkeep="0" placeholder="The price you'd have been out at"><div class="meta" id="jnStopMsg"></div>` : ""}
         <label for="jnWhy">Why you took it</label><input type="text" id="jnWhy" value="${jnEsc(t.why || "")}" maxlength="300">
         <label for="jnNext">Next time, I'll</label><input type="text" id="jnNext" value="${jnEsc(t.next || "")}" maxlength="300">
         <label>Mistakes</label>${pills("mistakes")}
@@ -17697,25 +17729,25 @@ function renderJnTrade(id, el = $("jnPage")) {
         <label>Your rating</label><div class="jnpills">${[1, 2, 3, 4, 5].map(n => `<button data-jnstar="${n}" class="${t.stars >= n ? "on" : ""}" aria-label="${n} of 5">★</button>`).join("")}</div></div></div>
     ${jnPageHTML("trades")}`;
   jnBind(el);
-  if (typeof dfBandFor === "function") dfBandFor(t).then(w => { const b = el.querySelector("#jnBand"); if (b && w) b.textContent = "Exit vs the day's band: " + w; }).catch(() => {});
+  if (!open && typeof dfBandFor === "function") dfBandFor(t).then(w => { const b = el.querySelector("#jnBand"); if (b && w) b.textContent = "Exit vs the day's band: " + w; }).catch(() => {});
   jnDrawChart($("jnMain"), t, JNT.tf, { ran: JNT.ran }, k => { const r = $("jnMainRead"); if (r) r.textContent = jnTfRead(k, t); });
   JNT.minis.forEach((m, i) => { const box = $("jnMini" + i); jnDrawChart(box, t, m, { small: true }, k => { const r = box && box.nextElementSibling; if (r) r.textContent = jnTfRead(k, t) || "—"; }); });
-  const put = f => jnPut("trades", id, f), tog = (a, v) => a.includes(v) ? a.filter(x => x !== v) : [...a, v];
+  const put = f => jnRecPut(id, f), tog = (a, v) => a.includes(v) ? a.filter(x => x !== v) : [...a, v];
   el.querySelectorAll("[data-jntf]").forEach(b => b.onclick = () => { JNT.tf = b.dataset.jntf; jntSave(); renderJnTrade(id, el); });
   el.querySelectorAll("[data-jnmini]").forEach(b => b.onclick = () => { JNT.minis[+b.dataset.jnmini] = b.dataset.tf; jntSave(); renderJnTrade(id, el); });
   el.querySelectorAll("[data-jnto]").forEach(b => b.onclick = () => { if (b.dataset.jnto) jnOpenTrade(b.dataset.jnto); });
-  $("jnRan").onclick = () => { JNT.ran = !JNT.ran; renderJnTrade(id, el); };
+  if ($("jnRan")) $("jnRan").onclick = () => { JNT.ran = !JNT.ran; renderJnTrade(id, el); };
   $("jnOnChart").onclick = () => { try { goPage("charts"); twShow({ venue: t.venue === "mx" ? "MEXC" : "cTrader", sym: String(t.sym).replace(/^(CT|MX):/, ""), dir: t.dir === "buy" ? "Buy" : "Sell",
     entry: t.entry, close: t.exit, opened: t.opened, closed: t.closed, net: t.net }, "hist"); } catch (e) {} };
   if (t.hand && !String(t.sym).startsWith("CT:")) $("jnOnChart").hidden = true;
   $("jnEdit").onclick = () => jnEditDlg(id);
   jnPageBind(el, "trades", id, () => { const svg = document.querySelector("#jnMain svg"); if (!svg) throw new Error("The chart hasn't loaded yet."); return jnpChart(svg, `${t.name || t.sym} ${JNT.tf} · ${t.dir === "sell" ? "Sell" : "Buy"}${jnRok(t) ? " " + jnSg(t.R) + "R" : ""}`); });
   el.querySelectorAll("[data-jnmore]").forEach(b => b.onclick = () => jnListDlg(b.dataset.jnmore, id));
-  el.querySelectorAll("[data-jntag]").forEach(b => b.onclick = () => put({ tags: tog(JN.trades[id].tags || [], b.dataset.jntag) }));
+  el.querySelectorAll("[data-jntag]").forEach(b => b.onclick = () => put({ tags: tog(jnRec(id).tags || [], b.dataset.jntag) }));
   ["why", "next"].forEach(f => { const i = $("jn" + f[0].toUpperCase() + f.slice(1)); if (i) i.addEventListener("change", () => put({ [f]: i.value.trim() })); });
-  el.querySelectorAll("[data-jnmis]").forEach(b => b.onclick = () => put({ mistakes: tog(JN.trades[id].mistakes || [], b.dataset.jnmis) }));
-  el.querySelectorAll("[data-jnmood]").forEach(b => b.onclick = () => put({ moods: tog(JN.trades[id].moods || [], b.dataset.jnmood) }));
-  el.querySelectorAll("[data-jnstar]").forEach(b => b.onclick = () => { const n = +b.dataset.jnstar; put({ stars: JN.trades[id].stars === n ? null : n }); });
+  el.querySelectorAll("[data-jnmis]").forEach(b => b.onclick = () => put({ mistakes: tog(jnRec(id).mistakes || [], b.dataset.jnmis) }));
+  el.querySelectorAll("[data-jnmood]").forEach(b => b.onclick = () => put({ moods: tog(jnRec(id).moods || [], b.dataset.jnmood) }));
+  el.querySelectorAll("[data-jnstar]").forEach(b => b.onclick = () => { const n = +b.dataset.jnstar; put({ stars: jnRec(id).stars === n ? null : n }); });
   const si = $("jnStop"); if (si) si.addEventListener("change", () => {
     const v = parseFloat(String(si.value).replace(/,/g, "")), msg = $("jnStopMsg");
     if (!(v > 0) || !(t.entry > 0) || (t.dir === "buy" ? v >= t.entry : v <= t.entry)) { if (msg) msg.textContent = `A ${t.dir === "buy" ? "buy" : "sell"}'s stop sits ${t.dir === "buy" ? "below" : "above"} the entry (${jnPx(t.entry)}).`; return; }
@@ -17834,6 +17866,7 @@ window.addEventListener("pointerdown", () => { jnDown = true; }, true);
 window.addEventListener("jn-change", () => { if (jnDown) { jnLate = true; return; } if (page === "journal") renderJournal(); });
 if (window.__jnBoot) { JNV.view = window.__jnBoot === "day" ? "day" : window.__jnBoot; delete window.__jnBoot; if (page === "journal") renderJournal(); }
 else if (page === "journal") renderJournal();
+$("jnPage").addEventListener("focusout", () => setTimeout(() => { if (JNV.skip) jnChanged(); }, 0));   // e.g. the trade closed while you were typing
 window.addEventListener("online", () => { if (jnQSize(JN.q)) jnFlush(); });
 window.addEventListener("pagehide", jnBeacon);
 AUTH.hooks.push(on => { if (on && !JN.loaded.size) jnLoad(); });

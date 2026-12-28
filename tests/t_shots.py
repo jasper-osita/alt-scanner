@@ -102,6 +102,111 @@ async def part1(b):
     check("SHUT: a trade that opened and closed while The Finder was shut says what isn't known and asks for the stop", "The Finder was closed during this trade" in r and st, r[:200])
     await ctx.close()
 
+M1, H1, H4 = 60000, 3600000, 4 * 3600000
+def px_at(at, sym="EURUSD"): return next(x for x in reversed(candles(sym, "1m")) if x[0] + M1 <= at)[4]
+def mid_h4(): return (NOW // H4) * H4 - H4 + 100 * M1 + 20000          # 1 h 40 min 20 s into the last finished 4-hour candle
+SPY = """() => { window.__sv = []; const real = shSVG; shSVG = (t, set, tf, k, d) => { const s = real(t, set, tf, k, d), n = q => s.querySelectorAll(q).length;
+  window.__sv.push({ id: t.id, set, tf, last: k[k.length - 1], n: k.length, ma: n('.shma'), entry: n('.shentry'), stop: n('.shstop'), target: n('.shtarget'), exit: n('.shexit'), kinds: [...s.querySelectorAll('[data-shd]')].map(e => e.dataset.shd).sort(),
+    texts: [...s.querySelectorAll('text')].map(e => e.textContent) }); return s; }; }"""
+GOT = "(id, f) => { const r = jnRec(id); return !!(r && r[f]); }"
+async def got(pg, id, f, secs=20):
+    for _ in range(secs * 5):
+        if await pg.evaluate("([id, f]) => { const r = jnRec(id); return !!(r && r[f]); }", [id, f]): return True
+        await asyncio.sleep(0.2)
+    return False
+async def sent(pg): await wait(pg, "() => !Object.values(JNP.idx).some(x => x.q)", 10); await flush(pg)
+SLOTS = ["h1", "h4", "m15"]
+ids_of = lambda s: [s[k]["id"] for k in SLOTS if s and k in s]
+def draw(id_at, type, pts, **k): return {"id": b36(id_at) + "abcd", "type": type, "pts": pts, **k}
+def b36(n):
+    s = ""
+    while n: n, r = divmod(n, 36); s = "0123456789abcdefghijklmnopqrstuvwxyz"[r] + s
+    return s
+
+async def part2(b):
+    print("2) the pictures"); fresh(); jst = journal_state(); at = mid_h4(); px = round(px_at(at), 5); D = px * 0.01
+    pt = lambda t, p: {"t": t, "p": p}
+    dr = [draw(at - 5 * H1, "hline", [pt(at - 5 * H1, px * 1.002)]), draw(at - 5 * H1, "rect", [pt(at - 9 * H1, px * .998), pt(at - 2 * H1, px * 1.004)]), draw(at - 4 * H1, "fib", [pt(at - 8 * H1, px * .99), pt(at - 3 * H1, px * 1.01)]),
+          draw(at + 60000, "trend", [pt(at - 9 * H1, px), pt(at, px)]), draw(at - 5 * H1, "ray", [pt(at - 9 * H1, px), pt(at, px)], hid=True), draw(at - 5 * H1, "text", [pt(at - 9 * H1, px)], s={"txt": "note"})]
+    ctx, pg = await open_app(b, jst, storage={"finder-drawings": json.dumps({"CT:EURUSD": dr})}); E = pg.evaluate; await E("() => { if (typeof shSVG === 'function') (%s)(); }" % SPY)
+    O = add_pos(7101, px=px, sl=round(px - D, 5), tp=round(px + 2 * D, 5), opened=at); await see(pg); ok = await got(pg, O, "shotsIn"); await sent(pg)
+    o = jst["store"]["open"].get(O) or {}; si = o.get("shotsIn") or {}
+    check("IN: three pictures within seconds of the open", ok and sorted(k for k in si if k != "at") == SLOTS and all(i in jst["pics"] for i in ids_of(si)), o)
+    if not ok: await ctx.close(); return
+    sv = await E("() => window.__sv"); h4 = next(x for x in sv if x["tf"] == "h4"); start = at - 100 * M1 - 20000
+    fine = [x for x in candles("EURUSD", "1m") if x[0] >= start and x[0] + M1 <= at]; full = next(x for x in candles("EURUSD", "4h") if x[0] == start)
+    hi, lo = max([px, full[1]] + [x[2] for x in fine]), min([px, full[1]] + [x[3] for x in fine]); l = h4["last"]
+    check("IN_NO_FUTURE: the H4 picture's last candle stops at the entry", l[0] == start and l[2] <= hi + 1e-5 and l[3] >= lo - 1e-5 and abs(l[4] - px) < 1e-9 and (l[2] < full[2] - 1e-4 or l[3] > full[3] + 1e-4) and len(fine) > 90, [l, hi, lo, full, len(fine)])
+    check("IN_LAST: no picture has a candle from after the entry", all(x["last"][0] <= at and abs(x["last"][4] - px) < 1e-9 for x in sv), [x["last"] for x in sv])
+    sizes = [(len(jst["pics"][i]["data"]) * 3 // 4, si[k]["w"]) for k, i in zip(SLOTS, ids_of(si))]; print("      sizes:", sizes)
+    check("SIZE: each under 100 KB, 1200 wide or more", len(sizes) == 3 and all(z < 100_000 and w >= 1200 for z, w in sizes), sizes)
+    r = {k: h4[k] for k in ("ma", "entry", "stop", "target", "exit")}
+    check("DRAWN: averages, entry, stop and target are in it; no exit on the entry set", r == {"ma": 3, "entry": 1, "stop": 1, "target": 1, "exit": 0}, r)
+    kinds = next(x for x in sv if x["tf"] == "m15")["kinds"]; check("MY_DRAWINGS: line, box and fib from before the entry are in; a later line, a hidden one and a text are not", kinds == ["fib", "hline", "rect"], kinds)
+    if SHOTS:
+        import base64
+        for k, i in zip(SLOTS, ids_of(si)): open(SHOTS + "/in_%s.%s" % (k, jst["pics"][i]["type"].split("/")[1]), "wb").write(base64.b64decode(jst["pics"][i]["data"]))
+    await page(pg, O); await wait(pg, "() => [...document.querySelectorAll('#jnShots img')].filter(i => i.naturalWidth > 0).length === 3", 8)
+    r = await E("() => [document.querySelectorAll('#jnShots img').length, (document.getElementById('jnShots') || {}).textContent, document.querySelectorAll('.jned [data-pic]').length]")
+    check("SECTION: the page shows the three, outside the notes", r[0] == 3 and "When you got in" in (r[1] or "") and r[2] == 0, r)
+    if r[0]: await pg.click("#jnShots [data-shot]"); await asyncio.sleep(0.4); n = await E("() => document.querySelector('.jnbig img') ? document.querySelector('.jnbig img').src.length : 0"); check("BIG: a click opens it large", n > 1000, n); await E("() => chModalClose()")
+    before = si; await E("() => { window.__sv = []; }"); await close_pos(pg, 7101, out=round(px + D, 5)); ok = await got(pg, O, "shotsOut"); await sent(pg); t = jst["store"]["trades"][O]; sv = await E("() => window.__sv")
+    check("OUT: three more after the close, with the exit; the entry set is untouched", ok and t.get("shotsIn") == before and len(ids_of(t.get("shotsOut"))) == 3 and len(sv) == 3 and all(x["exit"] == 1 and x["set"] == "out" and abs(x["last"][4] - round(px + D, 5)) < 1e-9 for x in sv) and len(jst["pics"]) == 6, [sv, list(jst["pics"])])
+    await page(pg, O); await clear(pg); await flush(pg); await E("() => { Object.values(JNP.idx).forEach(x => { if (x.due) x.due = 1; }); return jnpPump(); }"); await asyncio.sleep(0.3)
+    check("NOT_IN_NOTES: clearing the page leaves them", len(jst["pics"]) == 6 and not [x for x in jst["store"]["trades"][O].get("page") or [] if x["k"] == "pic"], list(jst["pics"]))
+    if SHOTS: await wait(pg, "() => [...document.querySelectorAll('#jnShots img')].filter(i => i.naturalWidth > 0).length === 6", 8); await pg.screenshot(path=SHOTS + "/trade.png", full_page=True)
+    await ctx.close()
+
+    fresh(); jst = journal_state(); c1, p1 = await open_app(b, jst); c2, p2 = await open_app(b, jst); O = add_pos(7102, px=px, sl=round(px - D, 5), opened=at)
+    await asyncio.gather(see(p1), see(p2)); await got(p1, O, "shotsIn"); await got(p2, O, "shotsIn"); a, z = [ids_of(await p.evaluate("id => jnRec(id).shotsIn", O)) for p in (p1, p2)]; await sent(p1); await sent(p2)
+    check("TWO_DEVICES: both capture the same trade, one set of ids", len(a) == 3 and a == z and len(jst["pics"]) == 3, [a, z, list(jst["pics"])]); await c1.close(); await c2.close()
+
+def past(id, opened, closed, **k):
+    px = next((x for x in reversed(candles("EURUSD", "1h")) if x[0] <= opened), candles("EURUSD", "1h")[0])[4]
+    return {"sym": "CT:EURUSD", "name": "EUR/USD", "venue": "ct", "live": False, "acct": "777", "dir": "buy", "entry": round(px, 5), "exit": round(px * 1.002, 5), "volume": 1000000, "stop": round(px * .998, 5), "net": 20, "R": 1, "best": px, "worst": px, "bestAt": opened, "worstAt": opened,
+            "opened": opened, "closed": closed, "month": time.strftime("%Y-%m", time.gmtime((closed + 8 * H1) / 1000)), **k}
+async def part3(b):
+    print("3) catching up, and trouble"); now = int(time.time() * 1000); DAY = 24 * H1
+    fresh(); jst = journal_state(); S = jst["store"]; S["settings"]["shotsFrom"] = now - 40 * DAY; ID = lambda n: "ct:demo:777:%d" % n
+    S["trades"][ID(1)] = past(1, now - 2 * DAY - H1, now - 2 * DAY); S["trades"][ID(2)] = past(2, now - 31 * DAY - H1, now - 31 * DAY); S["trades"][ID(3)] = past(3, now - 3 * DAY, now - 3 * DAY + H1, hand=True)
+    ctx, pg = await open_app(b, jst); await got(pg, ID(1), "shotsOut", 60); await asyncio.sleep(1); await sent(pg); n = lambda i: len(ids_of(S["trades"][ID(i)].get("shotsIn"))) + len(ids_of(S["trades"][ID(i)].get("shotsOut")))
+    r = {"recent": n(1), "old": n(2), "hand": n(3)}; check("CATCH_UP: closed 2 days ago while shut: both sets; 31 days ago or added by hand: none", r == {"recent": 6, "old": 0, "hand": 0}, r); await ctx.close()
+    jst = journal_state(); S = jst["store"]; S["trades"][ID(1)] = past(1, now - 2 * DAY - H1, now - 2 * DAY); ctx, pg = await open_app(b, jst); await asyncio.sleep(3); await flush(pg)
+    f = S["settings"].get("shotsFrom"); await page(pg, ID(1)); r = await pg.evaluate("() => !!document.getElementById('jnShots')")
+    check("BEFORE: trades from before the feature get none, and their page doesn't mention it", n(1) == 0 and f and abs(f - now) < 60000 and r is False, [n(1), f, r])
+    await pg.evaluate("() => jnLoad()"); await flush(pg); check("FROM_ONCE: the start mark is written once", S["settings"].get("shotsFrom") == f, [f, S["settings"].get("shotsFrom")]); await ctx.close()
+
+    jst = journal_state(); S = jst["store"]; S["settings"]["shotsFrom"] = now - 40 * DAY
+    for i in range(1, 6): S["trades"][ID(i)] = past(i, now - (10 - i) * DAY - H1, now - (10 - i) * DAY)
+    ctx, pg = await open_app(b, jst, init="window.__ord = []; window.__on = 0; window.__most = 0; const c = shCandles; shCandles = async (...a) => { __ord.push(a[0].id); __on++; __most = Math.max(__most, __on); try { return await c(...a); } finally { __on--; } };")
+    await got(pg, ID(1), "shotsOut", 110); r = await pg.evaluate("() => [window.__ord.slice(0, 2).sort(), window.__most, window.__ord.length]")
+    check("TWO_AT_A_TIME: newest first, never more than two trades at once", r == [[ID(4), ID(5)], 2, 10], r); await ctx.close()
+
+    fresh(); jst = journal_state(); ctx, pg = await open_app(b, jst); E = pg.evaluate; at = mid_h4(); px = round(px_at(at), 5); has = await E("() => typeof SHT === 'object'")
+    if not has: check("the pictures script is there", False); await ctx.close(); return
+    await E("() => { SHT.poll = 300; SHT.wait = 100; window.__st = 'connecting'; Object.defineProperty(CT, 'state', { get: () => window.__st, set: () => {}, configurable: true }); }"); O = add_pos(7201, px=px, sl=round(px * .99, 5), opened=at); await see(pg); await asyncio.sleep(1.2)
+    r = await E("id => [SHT.tries, !!jnRec(id).shotsIn]", O); await page(pg, O); say = await E("() => (document.getElementById('jnShots') || {}).textContent"); await E("() => { Object.defineProperty(CT, 'state', { value: 'ready', writable: true, configurable: true, enumerable: true }); }"); ok = await got(pg, O, "shotsIn", 10)
+    check("WAITS_FOR_PRICES: price connection down at the open → no try used, pictures arrive once it's back", r == [{}, False] and "Waiting for prices" in (say or "") and ok, [r, say, ok])
+    await E("() => { const a = CT.acct; window.__ac = a; Object.defineProperty(CT, 'acct', { get: () => ({ ...a, ctidTraderAccountId: 4242 }), set: () => {}, configurable: true }); }"); OA = add_pos(7204, px=px, sl=round(px * .99, 5), opened=at); await see(pg); await asyncio.sleep(2)
+    r = await E("id => [!!jnRec(id).shotsIn, SHT.tries[id] || 0, SHT.on.has(id), SHT.q.includes(id)]", OA); await E("() => { Object.defineProperty(CT, 'acct', { value: window.__ac, writable: true, configurable: true, enumerable: true }); }"); ok = await got(pg, OA, "shotsIn", 10)
+    check("OWN_ACCOUNT: prices connected to another account → waits for the trade's own", r == [False, 0, False, True] and ok, [r, ok])
+    r = await E("""async ([at, px, id]) => { const seen = [], real = shSVG; shSVG = (t, set, tf, k, d) => { seen.push([set, t.stop]); return real(t, set, tf, k, d); };
+      JN.settings.shotsFrom = at - 864e5; jnPut('trades', id, { sym: 'CT:EURUSD', name: 'EUR/USD', venue: 'ct', live: false, acct: '777', dir: 'buy', opened: at, closed: at + 1200e3, month: jnMonth(at), entry: px, exit: px * 1.001, stop: px * .99, edStop: { v: px * .98 } }); shWant(id);
+      for (let i = 0; i < 100 && !(jnRec(id) || {}).shotsOut; i++) await new Promise(r => setTimeout(r, 200)); shSVG = real; return seen.filter((x, i) => i % 3 === 0).map(([s, v]) => [s, Math.round(v / px * 1000)]); }""", [at, px, TID(7206)])
+    check("LOGGED_OR_YOURS: the entry pictures show the stop as logged, the close ones yours", r == [["in", 990], ["out", 980]], [r])
+    await E("() => { window.__k = ctKlines; ctKlines = async () => { throw new Error('no bars'); }; }"); O2 = add_pos(7202, px=px, sl=round(px * .99, 5), opened=at); await see(pg); await page(pg, O2)
+    await wait(pg, "() => /Couldn't draw the pictures/.test((document.getElementById('jnShots') || {}).textContent || '')", 10); r1 = await E("() => (document.getElementById('jnShots') || {}).textContent"); tr = await E("id => SHT.tries[id]", O2)
+    await E("() => { ctKlines = window.__k; }"); bt = await E("() => { const b = document.querySelector('#jnShots [data-shtry]'); if (b) b.click(); return !!b; }"); ok = await got(pg, O2, "shotsIn", 10)
+    check("GIVES_UP_NICELY: no candles three times → says so with Try again, and Try again works", "Couldn't draw the pictures" in (r1 or "") and tr == 3 and bt and ok, [r1, tr, bt, ok])
+    await sent(pg); base = len(jst["pics"]); jst["picdown"] = True; O3 = add_pos(7203, px=px, sl=round(px * .99, 5), opened=at); await see(pg); await got(pg, O3, "shotsIn"); await page(pg, O3)
+    await wait(pg, "() => [...document.querySelectorAll('#jnShots img')].filter(i => i.naturalWidth > 0).length === 3", 6); shown = await E("() => [...document.querySelectorAll('#jnShots img')].filter(i => i.naturalWidth > 0).length"); n0 = len(jst["pics"]) - base
+    jst["picdown"] = False; await E("() => jnpPump()"); await sent(pg); n1 = len(jst["pics"]) - base
+    check("OFFLINE: the journal server is away → the pictures show here and are sent later", [shown, n0, n1] == [3, 0, 3], [shown, n0, n1]); await ctx.close()
+
+    fresh(); jst = journal_state(); ctx, pg = await open_app(b, jst); await pg.evaluate("() => { const k = ctKlines; ctKlines = async (...a) => { const r = await k(...a); await new Promise(z => setTimeout(z, 600)); return r; }; }")
+    add_pos(7301, px=px, opened=at); await see(pg); await asyncio.sleep(0.3); await pg.evaluate("() => authLogout()"); await asyncio.sleep(3); left = await pg.evaluate("async () => [Object.keys(JNP.idx).length, JNP.mem.size, SHT.q.length, SHT.on.size]")
+    check("LOG_OUT: logging out mid-capture writes nothing", jst["pics"] == {} and left == [0, 0, 0, 0], [list(jst["pics"]), left]); await ctx.close()
+
 PARTS = {k: v for k, v in list(globals().items()) if re.match(r"part\d+$", k)}
 async def main():
     serve(); want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

@@ -1475,6 +1475,10 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .jnl[data-k=ck][data-d]::before{content:"✓";background:var(--accent);border-color:var(--accent);color:#fff;font-size:11px;line-height:12px;text-align:center}.jnl[data-k=ck][data-d]{color:var(--mute)}
 .jnl.mt[data-hint],.jnl.mt[data-k=h]{display:flow-root}.jnl.mt[data-hint]::before,.jnl.mt[data-k=h]::before{content:attr(data-hint);float:left;width:100%;margin-right:-100%;color:var(--mute);opacity:.75;pointer-events:none}.jnl.mt[data-k=h]::before{content:"Heading"}
 .jnfig{margin:10px 0;max-width:760px}.jnfig img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:var(--panel)}.jncapw{display:flex;gap:8px;margin-top:4px}.jncap{flex:1;min-width:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12.5px;padding:4px 2px}.jncap:focus{color:var(--text);outline:1px solid var(--line)}
+#jnShots h4{margin:10px 0 6px;font-size:13px;color:var(--mute);font-weight:600}
+.shrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.shot{display:block;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel);color:var(--mute);cursor:zoom-in;text-align:left;font-size:12px}
+.shot img{display:block;width:100%;height:auto}.shot span{display:block;padding:5px 8px}.shot:hover,.shot:focus-visible{border-color:var(--blue)}
+@media (max-width:760px){.shrow{grid-template-columns:minmax(0,1fr)}}
 .chmod.chmbig{width:auto;max-width:96vw;max-height:96vh}.jnbig{overflow:auto;padding:0 12px 12px;display:grid;place-items:center}.jnbig img{max-width:100%;max-height:calc(96vh - 80px);display:block}
 .chmod.chmjn{width:min(480px,96vw);max-height:92vh}.chmod.chmjn.wide{width:min(760px,96vw)}.jnform .ctl{display:flex;gap:6px;flex-wrap:wrap}.jnform .ctl>*{min-width:0;flex:1 1 90px}.jnform .jned{min-height:160px}body.phone .jnpagew .jntools{top:calc(56px + env(safe-area-inset-top,0px))}.jnform .jntools{top:-12px}.jnform .jnrem{display:flex;gap:8px;align-items:center;margin-top:10px}.jnform .jnrem input{flex:none;margin:0;width:auto}
 .jnaddr{display:flex;gap:8px}.jnaddr input{flex:1;min-width:0}.jnminer{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
@@ -16854,33 +16858,35 @@ async function jnpGet(id) {                               // memory, this device
   }
   return jnpURL(p);
 }
-async function jnpShrink(src, w, h) {                     // a drawable → { w, h, type, data }: longest side 1600, about 500 KB
+async function jnpShrink(src, w, h, max = 5e5) {          // a drawable → { w, h, type, data }: longest side 1600, about 500 KB (max)
   const top = Math.max(w, h); let last = null;
   for (const side of [1600, 1280, 1000]) {
     const f = Math.min(1, side / top), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(w * f)); cv.height = Math.max(1, Math.round(h * f));
     const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, cv.width, cv.height);
     for (const q of [.88, .75, .6]) {
       let b = await new Promise(r => cv.toBlob(r, "image/webp", q)); if (!b || b.type !== "image/webp") b = await new Promise(r => cv.toBlob(r, "image/jpeg", q));   // Safari can't write WebP
-      if (!b) throw new Error("no picture"); last = { b, w: cv.width, h: cv.height }; if (b.size <= 5e5) break;
+      if (!b) throw new Error("no picture"); last = { b, w: cv.width, h: cv.height }; if (b.size <= max) break;
     }
-    if (last.b.size <= 5e5) break;
+    if (last.b.size <= max) break;
   }
   const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(last.b); });
   return { w: last.w, h: last.h, type: last.b.type, data: url.slice(url.indexOf(",") + 1) };
 }
-function jnpNew(p, c = "") { const id = jnRid(); jnpStore(id, { type: p.type, data: p.data }); jnpQ(id, "put"); return { k: "pic", id, w: p.w, h: p.h, c }; }
+function jnpPutAs(id, p) { jnpStore(id, { type: p.type, data: p.data }); jnpQ(id, "put"); return { id, w: p.w, h: p.h }; }
+function jnpNew(p, c = "") { return { k: "pic", ...jnpPutAs(jnRid(), p), c }; }
 async function jnpFile(file) {                            // a pasted, dropped or picked file → a picture line
   let bmp; try { bmp = await createImageBitmap(file); } catch (e) { throw new Error("The Finder can't read this picture. Try a JPEG or PNG."); }
   try { return jnpNew(await jnpShrink(bmp, bmp.width, bmp.height)); } finally { bmp.close && bmp.close(); }
 }
-async function jnpChart(svg, cap) {                       // the trade's chart (an SVG styled by the page) → a picture
+const jnpChart = async (svg, cap) => jnpNew(await jnpSvgPic(svg), cap);
+async function jnpSvgPic(svg, max) {                      // a chart (an SVG styled by the page) → { w, h, type, data }
   const [, , W, H] = svg.getAttribute("viewBox").split(" ").map(Number), c = svg.cloneNode(true), k = 2;
   c.setAttribute("xmlns", "http://www.w3.org/2000/svg"); c.setAttribute("width", W * k); c.setAttribute("height", H * k);
   const st = document.createElementNS("http://www.w3.org/2000/svg", "style"); st.textContent = "text{font:11px system-ui,sans-serif;fill:var(--mute)}text.lbl{fill:var(--strong)}"; c.prepend(st);
   const xml = new XMLSerializer().serializeToString(c).replace(/var\((--[\w-]+)\)/g, (m, n) => cssVar(n) || "#888"), im = new Image();
   im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml); await im.decode();
   const cv = document.createElement("canvas"); cv.width = W * k; cv.height = H * k; const g = cv.getContext("2d"); g.fillStyle = cssVar("--panel") || "#131722"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
-  return jnpNew(await jnpShrink(cv, cv.width, cv.height), cap);
+  return jnpShrink(cv, cv.width, cv.height, max);
 }
 function jnpBig(id, cap) {                                // the picture, as big as the screen allows
   const box = chModal(`<div class="chmh"><h3>${jnEsc(cap || "Picture")}</h3><button class="chx" data-close aria-label="Close">${chIco("x", 16)}</button></div><div class="jnbig"><img alt="${jnEsc(cap || "Picture from your notes")}"></div>`, "chmbig");
@@ -17209,7 +17215,7 @@ async function jnLoad(months = []) {                      // this month and the 
   try {
     const j = await authApi("get", { months: want });
     jnTake(j, true); JN.err = ""; JN.getAt = Date.now();
-    jnLateNotes(); want.forEach(m => JN.dirtyM.add(m)); jnCacheSave(); jnChanged();
+    jnLateNotes(); want.forEach(m => JN.dirtyM.add(m)); jnCacheSave(); jnChanged(); shCatchUp();
   } catch (e) { JN.err = e.status ? e.message : "Couldn't reach your journal: showing what this device saved."; jnChanged(); }
 }
 function jnChanged() { try { window.dispatchEvent(new Event("jn-change")); } catch (e) {} }    // the journal pages redraw on this
@@ -17270,7 +17276,7 @@ function jnBeacon() {                                     // leaving the page: h
 function jnWipe() {                                       // Log out: forget the journal on this device
   clearTimeout(JN.flushT); clearTimeout(JN.retryT); clearTimeout(JN.cacheT);
   Object.assign(JN, { settings: {}, trades: {}, days: {}, open: {}, cancelled: [], loaded: new Set(), q: jnQEmpty(), qAt: 0, err: "", flushT: null, retryT: null, cacheT: null, dirtyM: new Set() });
-  JNE.forEach(E => { clearTimeout(E.t); E.dirty = false; }); JNE.clear(); JNE_H.clear(); jnpWipe(); try { localStorage.removeItem(JN_LATE); } catch (e) {}
+  JNE.forEach(E => { clearTimeout(E.t); E.dirty = false; }); JNE.clear(); JNE_H.clear(); shWipe(); jnpWipe(); try { localStorage.removeItem(JN_LATE); } catch (e) {}
   try { jnIdb("readwrite", st => st.delete(IDBKeyRange.bound("jn|", "jn|￿"))).catch(() => {}); } catch (e) {}
 }
 /* ---- seeing trades: what opens (every 15 s), what closed (deals and MEXC history), and how far each ran ---- */
@@ -17385,7 +17391,7 @@ function jnSeeOpen() {                                     // new positions → 
         f.setup = setup; t.setup = setup === "unknown" ? T0 - 1 : T0;     // null = the scanner ran and had no setup: a real answer
         put("aots", row ? !!row.aots : null, T0); put("news", jnNewsAt(scanSym, p.opened), T0); put("focus", jnFocusOf(p.key), T0);
         if (pl && pl.asked) put("askedOnce", { rules: pl.asked, placed: true }, T0);
-        jnPut("open", p.id, { ...f, _t: t });
+        jnPut("open", p.id, { ...f, _t: t }); shWant(p.id);
       } else if (p.stop && !cur.stop) {                 // a stop added after the open
         const risk = jnRiskMoney(p.sym, p.venue, cur.entry, p.stop, cur.volume), bal = cur.balance || jnBalance(p.venue);
         jnPut("open", p.id, { stop: p.stop, stopAt: now, stopSrc: "seen", riskMoney: risk, riskPct: risk != null && bal ? risk / bal * 100 : null });
@@ -17423,7 +17429,7 @@ async function jnSyncClosed(days = 90, force = false) {   // closed trades since
       put("R", jnR(r.net, o.riskMoney), +ts.riskMoney || now); put("month", jnMonth(r.closed), now);
       jnPut("trades", r.id, { ...f, _t: t });
       if (JN.open[r.id]) jnPut("open", r.id, null);
-      if (!JW.ran.includes(r.id)) JW.ran.push(r.id); read[r.src]++;
+      if (!JW.ran.includes(r.id)) JW.ran.push(r.id); shWant(r.id); read[r.src]++;
     }
     Object.entries(JN.trades).forEach(([id, t]) => { if (t && t.closed && t.best == null && !t.ranFail && !JW.ran.includes(id)) JW.ran.push(id); });   // retries
     const marks = Object.fromEntries(Object.entries(read).filter(([, n]) => n).map(([k]) => ["synced:" + k, now]));
@@ -17714,6 +17720,7 @@ function renderJnTrade(id, el = $("jnPage")) {
     ${shut ? `<p class="meta">The Finder was closed during this trade, so its stop and risk aren't known. Type your stop below and it works out the R.</p>` : ""}
     <div class="jnbar">${seg("jntf", JNT.tf)}${open ? "" : `<button class="btn sm" id="jnRan" aria-pressed="${JNT.ran}">${JNT.ran ? "✓ " : ""}How far it ran</button>`}<button class="btn sm" id="jnOnChart">Open on the chart</button></div>
     <div class="jnsvg" id="jnMain"></div><p class="jntfread" id="jnMainRead"></p>
+    ${shHTML(t)}
     <h3 style="margin-top:14px">Other timeframes</h3>
     <div class="jnminis">${JNT.minis.map((m, i) => `<div class="jnmini"><div class="jnbar"><span class="jnminit">${m}</span>${seg("jnmini", m, "").replace(/data-jnmini="([^"]+)"/g, `data-jnmini="${i}" data-tf="$1"`)}</div><div class="jnsvg" id="jnMini${i}"></div><div class="jntfread"></div></div>`).join("")}</div>
     <div class="jngrid">${open ? "" : `<div><h3>How you got out</h3>${jnGotOut(t)}<p class="meta" id="jnBand"></p></div>`}<div><h3 class="jnh3b">${t.hand ? "Details" : "Logged for you"} <button class="btn sm" id="jnEdit">${t.hand ? "Edit or delete" : "Edit"}</button></h3><div class="jnkv">${kv.map(([a, b]) => `<span>${a}</span><span>${jnEsc(b)}${t.edited.includes(edK[a]) ? ` <i class="jnedd" title="Logged: ${jnEsc(jnLogged(t0, edK[a]))}">edited</i>` : ""}</span>`).join("")}</div></div></div>
@@ -17728,7 +17735,7 @@ function renderJnTrade(id, el = $("jnPage")) {
         <label>Your tags</label>${pills("tags")}
         <label>Your rating</label><div class="jnpills">${[1, 2, 3, 4, 5].map(n => `<button data-jnstar="${n}" class="${t.stars >= n ? "on" : ""}" aria-label="${n} of 5">★</button>`).join("")}</div></div></div>
     ${jnPageHTML("trades")}`;
-  jnBind(el);
+  jnBind(el); shBind(el, id);
   if (!open && typeof dfBandFor === "function") dfBandFor(t).then(w => { const b = el.querySelector("#jnBand"); if (b && w) b.textContent = "Exit vs the day's band: " + w; }).catch(() => {});
   jnDrawChart($("jnMain"), t, JNT.tf, { ran: JNT.ran }, k => { const r = $("jnMainRead"); if (r) r.textContent = jnTfRead(k, t); });
   JNT.minis.forEach((m, i) => { const box = $("jnMini" + i); jnDrawChart(box, t, m, { small: true }, k => { const r = box && box.nextElementSibling; if (r) r.textContent = jnTfRead(k, t) || "—"; }); });
@@ -17871,6 +17878,104 @@ window.addEventListener("online", () => { if (jnQSize(JN.q)) jnFlush(); });
 window.addEventListener("pagehide", jnBeacon);
 AUTH.hooks.push(on => { if (on && !JN.loaded.size) jnLoad(); });
 if (authOn()) jnLoad();
+</script>
+<script id="shots">/* ===================== Journal pictures: M15, H1 and H4 when a trade opens and again when it closes =====================
+   Spec docs/superpowers/specs/2026-12-28-journal-capture-review-design.md. Drawn from the broker's candles, cut at the entry (shotsIn) or the exit (shotsOut) by core jnCutAt, so nothing
+   from later is ever in them. Asked for by jnSeeOpen and jnSyncClosed (shWant); shCatchUp fills in what was missed while The Finder was closed (30 days back, not before settings.shotsFrom). */
+const SH_TF = { m15: ["15m", 900e3, "M15"], h1: ["1h", 3600e3, "H1"], h4: ["4h", 144e5, "H4"] }, SH_DAYS = 30 * 864e5;
+const SHT = { q: [], on: new Set(), tries: {}, err: new Set(), t: null, poll: 15e3, wait: 60e3, gen: 0 };
+const SH_SETS = [["shotsIn", "in"], ["shotsOut", "out"]];
+function shDue(id) {                                      // which sets this trade still needs: ["in", "out"]
+  const t = jnRec(id), from = +JN.settings.shotsFrom || 0; if (!t || t.hand || t.del || !(t.opened > 0) || !(t.entry > 0) || !from) return [];
+  const end = t.closed || Date.now(); if (end < from || end < Date.now() - SH_DAYS) return [];
+  return SH_SETS.filter(([f, s]) => !t[f] && (s === "in" || (t.closed && t.exit > 0))).map(x => x[1]);
+}
+function shWant(id) { if (authOn() && !SHT.q.includes(id) && !SHT.on.has(id) && !SHT.err.has(id) && shDue(id).length) SHT.q.push(id); shPump(); }
+const shReady = id => String(id).startsWith("mx:") || (typeof CT !== "undefined" && CT.state === "ready" && !!CT.acct && (chCS().feedFollow === false || String(CT.acct.ctidTraderAccountId) === String(id).split(":")[2]));   // prices from the trade's own account; pinned prices (Chart settings) are what there is
+function shPump() {                                       // two trades at a time, newest first; a trade whose prices aren't connected yet waits its turn
+  clearTimeout(SHT.t); if (!authOn()) return; const at = id => { const t = jnRec(id) || {}; return t.closed || t.opened || 0; };
+  SHT.q.sort((a, b) => at(b) - at(a));
+  while (SHT.on.size < 2) { const i = SHT.q.findIndex(shReady); if (i < 0) break; const [id] = SHT.q.splice(i, 1); SHT.on.add(id); shTake(id, SHT.gen); }
+  if (SHT.q.length) SHT.t = setTimeout(shPump, SHT.poll);
+}
+async function shTake(id, gen) {
+  try {
+    for (const set of shDue(id)) {
+      const raw = jnRec(id), t = set === "in" ? { ...raw, id } : jnEff(raw, id), at = set === "in" ? t.opened : t.closed, k = await shCandles(t, at, set === "in" ? t.entry : t.exit), draws = shDraws(t, at), out = { at: Date.now() };
+      for (const tf of Object.keys(SH_TF)) { const pic = await jnpSvgPic(shSVG(t, set, tf, k[tf], draws), 95e3); if (SHT.gen !== gen) return; out[tf] = jnpPutAs(jnShotId(id, set, tf), pic); }
+      jnRecPut(id, { [set === "in" ? "shotsIn" : "shotsOut"]: out });
+    }
+    delete SHT.tries[id];
+  } catch (e) {
+    if (SHT.gen !== gen) return; const n = SHT.tries[id] = (SHT.tries[id] || 0) + 1;
+    if (n >= 3) { SHT.err.add(id); setTimeout(jnChanged, 0); } else setTimeout(() => { if (SHT.gen === gen) shWant(id); }, SHT.wait);
+  } finally { if (SHT.gen === gen) { SHT.on.delete(id); if (shDue(id).length && !SHT.tries[id]) shWant(id); else shPump(); } }   // it closed while its entry pictures were being drawn: the close set next
+}
+function shAgain(id) { SHT.err.delete(id); delete SHT.tries[id]; shWant(id); jnChanged(); }
+function shCatchUp() {                                    // after each read of the journal
+  const S = JN.settings, now = Date.now(); if (!authOn() || !JN.getAt) return; if (!(+S.shotsFrom > 0)) { jnPut("settings", null, { shotsFrom: now }); return; }
+  const need = [now - SH_DAYS, now - SH_DAYS / 2].filter(x => x + SH_DAYS / 2 > S.shotsFrom).map(jnMonth).filter(m => !JN.loaded.has(m)); if (need.length) { jnLoad(need); return; }   // last month's trades too
+  [...Object.keys(JN.open), ...Object.keys(JN.trades)].forEach(shWant);
+}
+function shWipe() { clearTimeout(SHT.t); Object.assign(SHT, { q: [], on: new Set(), tries: {}, err: new Set(), t: null, gen: SHT.gen + 1 }); }
+async function shCandles(t, at, px) {                     // { m15, h1, h4 }: enough before the entry for the 100 average and 60 candles, the last one as it stood at `at`
+  const mx = t.venue === "mx", sym = mx ? String(t.sym).replace(/^MX:/, "") : String(t.sym).startsWith("CT:") ? t.sym : "CT:" + t.sym, K = {};
+  const get = async (iv, ms, n) => { if (mx) return (await mxKlinesF(sym, iv, at - n * ms, at)).map(r => r.slice(0, 5)); const k = await ctKlines(sym, iv, n, true, at); return k.t.map((x, i) => [x, k.o[i], k.h[i], k.l[i], k.c[i]]); };
+  for (const [tf, [iv, ms]] of Object.entries(SH_TF)) { K[tf] = await get(iv, ms, Math.min(600, 162 + Math.ceil((at - t.opened) / ms))); if (!K[tf].length) throw new Error("no candles"); }
+  const starts = Object.entries(SH_TF).map(([tf, [, ms]]) => { const c = K[tf].find(c => c[0] <= at && c[0] + ms > at); return c ? c[0] : at; }), from = Math.min(...starts);
+  const fine = at - from >= 60e3 ? await get("1m", 60e3, Math.ceil((at - from) / 60e3) + 1) : [];
+  for (const [tf, [, ms]] of Object.entries(SH_TF)) K[tf] = jnCutAt(K[tf], fine, ms, at, px);
+  return K;
+}
+const SH_KINDS = ["trend", "ray", "extl", "hline", "hray", "vline", "rect", "fib"];
+const shDraws = (t, at) => ((typeof CHD === "object" && CHD[t.sym]) || []).filter(d => d && !d.hid && SH_KINDS.includes(d.type) && Array.isArray(d.pts) && d.pts.length && jnDrawnBy(d.id, at));   // your own lines, boxes and fibs that were there by then
+function shSVG(t, set, tf, all, draws) {                  // one picture as an SVG element
+  const [, ms, label] = SH_TF[tf], { k, ma } = jnShotView(all, t.opened), n = k.length, W = 900, H = 480, L = 6, R = 92, T = 30, B = 24, out = set === "out", f1 = v => v.toFixed(1);
+  const hiK = Math.max(...k.map(c => c[2])), loK = Math.min(...k.map(c => c[3])), span = hiK - loK || hiK * .001, lv = [["shentry", t.entry, "Entry", "var(--blue)"], ["shstop", t.stop, "Stop", "var(--red)"], ["shtarget", t.target, "Target", "var(--green)"], ...(out ? [["shexit", t.exit, "Exit", "var(--strong)"]] : [])].filter(x => x[1] > 0);
+  const near = lv.filter(([, p]) => p <= hiK + 2 * span && p >= loK - 2 * span).map(x => x[1]);     // a far target doesn't squash the candles: its label sits at the edge
+  let hi = Math.max(hiK, ...near), lo = Math.min(loK, ...near); const pad = (hi - lo) * .05 || hi * .001; hi += pad; lo -= pad;
+  const cw = (W - L - R) / (n + 1.5), Y = v => T + (H - T - B) * (hi - v) / (hi - lo), I = at => { if (at <= k[0][0]) return (at - k[0][0]) / ms; let i = 0; for (let j = 0; j < n; j++) if (k[j][0] <= at) i = j; return i + (i === n - 1 ? (at - k[i][0]) / ms : Math.min(1, (at - k[i][0]) / ms)); }, X = at => L + I(at) * cw;
+  const x0 = Math.max(L, Math.min(X(t.opened), L + n * cw)), x1 = out ? Math.min(X(t.closed), L + n * cw) : L + n * cw, xR = W - R, col = c => /^#f{3}(f{3})?$/i.test(c || "") ? "var(--strong)" : jnEsc(c || "var(--mute)"), dash = ls => ls === 1 ? ' stroke-dasharray="2 3"' : ls ? ' stroke-dasharray="6 4"' : "";
+  const ln = (a, b, c, d, s, x = "") => `<line x1="${f1(a)}" y1="${f1(b)}" x2="${f1(c)}" y2="${f1(d)}" ${s}${x}/>`; let g = "";
+  [0, .25, .5, .75, 1].forEach(q => { const v = lo + pad + (hi - lo - 2 * pad) * q; g += ln(L, Y(v), xR, Y(v), 'stroke="var(--line)" stroke-width="1" opacity=".5"'); });
+  let D = ""; for (const d of draws || []) {
+    const s = chDS(d), c = col(s.c), st = `stroke="${c}" stroke-width="${Math.min(3, +s.w || 1)}"${dash(s.ls)}`, P = d.pts.map(p => [X(p.t), Y(p.p)]), [a, b] = P; let q = ""; if (P.some(p => !isFinite(p[0]) || !isFinite(p[1]))) continue;
+    if (d.type === "hline") q = ln(L, a[1], xR, a[1], st); else if (d.type === "hray") q = ln(a[0], a[1], xR, a[1], st); else if (d.type === "vline") q = ln(a[0], T, a[0], H - B, st); else if (!b) continue;
+    else if (d.type === "rect") { const xa = s.ext === "left" || s.ext === "both" ? L : Math.min(a[0], b[0]), xb = s.ext === "right" || s.ext === "both" ? xR : Math.max(a[0], b[0]); q = `<rect x="${f1(xa)}" y="${f1(Math.min(a[1], b[1]))}" width="${f1(Math.max(1, xb - xa))}" height="${f1(Math.max(1, Math.abs(a[1] - b[1])))}" fill="${c}" fill-opacity=".14" ${st}/>`; }
+    else if (d.type === "fib") { const p1 = s.rev ? d.pts[1].p : d.pts[0].p, p2 = s.rev ? d.pts[0].p : d.pts[1].p, xa = Math.min(a[0], b[0]), xb = s.ext === "right" || s.ext === "both" ? xR : Math.max(a[0], b[0], xa + 40);
+      chLvs({ s }, CH_FIBR_LV).forEach(l => { const y = Y(p2 + (p1 - p2) * l.v); q += ln(xa, y, xb, y, `stroke="${col(l.c)}" stroke-width="1" opacity=".8"`) + `<text x="${f1(Math.min(xb, xR) - 2)}" y="${f1(y - 3)}" text-anchor="end">${+l.v}</text>`; }); }
+    else { const dx = b[0] - a[0], m = dx ? (b[1] - a[1]) / dx : 0, far = (p, sg) => dx ? [p[0] + sg * 3000, p[1] + m * sg * 3000] : [p[0], p[1] + 3000 * Math.sign(b[1] - a[1] || 1) * sg], sg = Math.sign(dx) || 1, e = s.ext;
+      const from = e === "both" || (e === "left") ? far(a, dx ? -sg : -1) : a, to = e === "both" || e === "right" ? far(b, dx ? sg : 1) : b; q = ln(from[0], from[1], to[0], to[1], st); }
+    D += `<g data-shd="${d.type}">${q}</g>`;
+  }
+  g += `<g clip-path="url(#shc)">${D}`;
+  k.forEach((c, i) => { const x = L + (i + .5) * cw, u = c[4] >= c[1] ? "var(--green)" : "var(--red)", yo = Y(c[1]), yc = Y(c[4]); g += ln(x, Y(c[2]), x, Y(c[3]), `stroke="${u}" stroke-width="1"`) + `<rect x="${f1(x - cw * .35)}" y="${f1(Math.min(yo, yc))}" width="${f1(Math.max(1, cw * .7))}" height="${f1(Math.max(1, Math.abs(yc - yo)))}" fill="${u}"/>`; });
+  [[20, "#f23645"], [50, "#9c27b0"], [100, "#2962ff"]].forEach(([m, c]) => { const p = ma[m].map((v, i) => v == null ? "" : `${f1(L + (i + .5) * cw)},${f1(Y(v))}`).filter(Boolean); g += `<polyline class="shma" points="${p.join(" ")}" fill="none" stroke="${c}" stroke-width="1.4"/>`; });
+  g += ln(x0, T, x0, H - B, 'stroke="var(--blue)" stroke-width="1" opacity=".5" stroke-dasharray="3 4"');
+  lv.forEach(([cls, p, , c]) => { if (cls === "shexit") return; g += ln(x0, Y(p), xR, Y(p), `class="${cls}" stroke="${c}" stroke-width="1.5"`, cls === "shtarget" ? ' stroke-dasharray="6 4"' : ""); });
+  if (out) g += `<path d="M${f1(x0)},${f1(Y(t.entry))}L${f1(x1)},${f1(Y(t.exit))}" stroke="var(--strong)" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/><circle class="shexit" cx="${f1(x1)}" cy="${f1(Y(t.exit))}" r="5" fill="var(--strong)"/>`;
+  const up = t.dir !== "sell", yE = Y(t.entry); g += `<path d="M${f1(x0)},${f1(yE)}l-6,${up ? 12 : -12}h12z" fill="var(--blue)"/></g>`;
+  const lab = lv.map(([, p, w, c]) => ({ y: Math.max(T + 6, Math.min(H - B - 4, Y(p))), s: `${w} ${jnPx(p)}`, c })).sort((a, b) => a.y - b.y); lab.forEach((l, i) => { if (i) l.y = Math.max(l.y, lab[i - 1].y + 14); }); for (let i = lab.length - 1, m = H - B - 2; i >= 0; i--) { lab[i].y = Math.min(lab[i].y, m); m = lab[i].y - 14; }
+  lab.forEach(l => { g += `<text x="${xR + 6}" y="${f1(l.y + 4)}" style="fill:${l.c}">${l.s}</text>`; });
+  [0, .25, .5, .75, 1].forEach(q => { const v = lo + pad + (hi - lo - 2 * pad) * q, y = Y(v); if (lab.every(l => Math.abs(l.y - y) > 13)) g += `<text x="${xR + 6}" y="${f1(y + 4)}">${jnPx(v)}</text>`; });
+  for (let i = 0; i < 5; i++) { const j = Math.floor(n * (i + .1) / 5), c = k[j]; if (c) g += `<text x="${f1(L + j * cw)}" y="${H - 8}">${tf === "m15" ? phtDay(c[0]).slice(0, 3) + " " + phtHM(c[0]) : phtDay(c[0])}</text>`; }
+  const when = out ? t.closed : t.opened; g += `<text class="lbl" x="${L + 4}" y="19">${jnEsc(t.name || t.sym)} ${label} · ${up ? "Buy" : "Sell"} · ${out ? "closed" : "opened"} ${phtDay(when)} ${phtHM(when)} PHT</text><text x="${xR - 4}" y="19" text-anchor="end"><tspan style="fill:#f23645">20</tspan>  <tspan style="fill:#b45cc6">50</tspan>  <tspan style="fill:#5b84ff">100</tspan></text>`;
+  const e = document.createElement("div"); e.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><clipPath id="shc"><rect x="${L}" y="${T}" width="${xR - L}" height="${H - T - B}"/></clipPath>${g}</svg>`; return e.firstChild;
+}
+/* ---- the section on a trade's page ---- */
+function shHTML(t) {
+  const due = shDue(t.id); if (!t.shotsIn && !t.shotsOut && !due.length) return "";
+  const row = ([f, set], title) => { const s = t[f]; if (!s && !due.includes(set)) return "";
+    const say = SHT.err.has(t.id) ? `Couldn't draw the pictures. <button class="btn sm" data-shtry>Try again</button>` : shReady(t.id) ? "Drawing the pictures…" : "Waiting for prices from your broker. A device connected to it draws the pictures.";
+    return `<h4>${title}</h4>${s ? `<div class="shrow">${Object.entries(SH_TF).filter(([k]) => s[k] && /^[a-z0-9]{12,40}$/.test(s[k].id)).map(([k, x]) => { const p = JNP.mem.get(s[k].id), cap = `${jnEsc(t.name || t.sym)} ${x[2]}, ${set === "in" ? "when you got in" : "when it closed"}`;
+      return `<button class="shot" data-shot="${s[k].id}" data-cap="${cap}" title="Click for the big picture"><img width="${+s[k].w || 1600}" height="${+s[k].h || 853}" alt="${cap}"${p ? ` src="${jnpURL(p)}"` : ""}><span>${x[2]}</span></button>`; }).join("")}</div>` : `<p class="meta">${say}</p>`}`; };
+  return `<div id="jnShots"><h3 style="margin-top:14px">Captured for you</h3>${row(SH_SETS[0], "When you got in")}${row(SH_SETS[1], "When it closed")}</div>`;
+}
+function shBind(el, id) {
+  el.querySelectorAll("[data-shot]").forEach(b => { const im = b.querySelector("img"); b.onclick = () => jnpBig(b.dataset.shot, b.dataset.cap);
+    if (!im.src) jnpGet(b.dataset.shot).then(u => { im.src = u; }, e => { b.querySelector("span").textContent += e.status === 404 ? ": still on its way from the device that drew it" : ": couldn't load it"; }); });
+  el.querySelectorAll("[data-shtry]").forEach(b => b.onclick = () => shAgain(id));
+}
 </script>
 <script id="phone">/* ===================== Phone layout (≤ 760 px): a floating bar with five tabs, each with its own screen and back stack =====================
    Spec docs/superpowers/specs/2026-12-17-phone-layout-design.md. Layout and navigation only: every page, chart, ticket and trading call is the existing one.

@@ -1463,6 +1463,11 @@ dialog#fbDlg:focus{outline:none}dialog#fbDlg::backdrop{background:rgba(6,7,8,.62
 .jnkv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:13px}.jnkv>span:nth-child(odd){color:var(--mute)}
 .jnchecks{list-style:none;padding:0;margin:0;font-size:13px}.jnchecks li{padding:3px 0}.jnchecks b{display:inline-block;width:18px}
 .jnnotes label{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 3px}.jnnotes input[type=text],.jnnotes textarea{width:100%;box-sizing:border-box}
+.jntaps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:6px}.jntap{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.jntap i{flex:none;width:18px;height:18px;border:1px solid var(--mute);border-radius:5px;display:grid;place-items:center;font-style:normal;font-size:12px;line-height:1}.jntap small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.jntap em{font-style:normal;color:var(--red)}
+.jntap.yes{border-color:var(--green)}.jntap.yes i{border-color:var(--green);color:var(--green)}.jntap.no{border-color:var(--red)}.jntap.no i{border-color:var(--red);color:var(--red)}.jntap:hover{border-color:var(--mute)}
+.jnscore{font-size:12.5px;margin-left:6px}.jnscore.green{color:var(--green)}.jnscore.amber{color:var(--amber)}.jnscore.red{color:var(--red)}
+@media (max-width:760px){.jntap,#jnTaps .jnpills button{min-height:42px}}
 .jnpills{display:flex;flex-wrap:wrap;gap:6px}.jnpills button{border:1px solid var(--line);background:none;color:var(--text);border-radius:14px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer}
 .jnpills button.on{background:var(--accent);border-color:var(--accent);color:#fff}.jnpills button.hint{border-color:var(--amber);color:var(--amber)}.jnpills button.hint.on{color:#fff}
 @media (max-width:760px){.jnminis{grid-template-columns:minmax(0,1fr)}.jnhead .jnnav{margin-left:0}}
@@ -17050,7 +17055,7 @@ function jnTplDlg(w) {                                    // hints are edited as
 const JN_LISTS = { tags: ["myTags", "Your tags", "e.g. A+ setup"], mistakes: ["myMistakes", "Mistakes", "e.g. Entered early"], moods: ["myMoods", "How you felt", "e.g. Rushed"] };
 const jnMine = k => (Array.isArray(JN.settings[JN_LISTS[k][0]]) ? JN.settings[JN_LISTS[k][0]] : []).filter(x => typeof x === "string");
 const jnBuiltIn = k => k === "mistakes" ? JN_MISTAKES : k === "moods" ? JN_MOODS : [];
-const jnOptions = (k, on) => [...new Set([...jnBuiltIn(k), ...jnMine(k), ...(on || [])])];
+const jnOptions = (k, on) => { const have = new Set(), sel = on || []; return [...jnBuiltIn(k), ...jnMine(k), ...sel].filter(x => { const l = String(x).toLowerCase(); if (have.has(l)) return false; have.add(l); return true; }).map(x => sel.includes(x) ? x : sel.find(y => String(y).toLowerCase() === String(x).toLowerCase()) || x); };   // the same word in other capitals once, as this trade has it
 function jnListDlg(k, id) {                               // add one (it's ticked on this trade), or take your own ones off the list
   const [key, title, ph] = JN_LISTS[k], t = () => jnRec(id) || {};
   const box = jnDlg(title, `<div class="jnaddr"><input type="text" id="jnNew" maxlength="30" placeholder="${ph}" aria-label="New"><button class="btn primary" id="jnNewOk">Add</button></div><p class="meta" id="jnNewMsg"></p><div id="jnMineL"></div>`, `<span style="flex:1"></span><button class="btn" data-close>Done</button>`);
@@ -17599,7 +17604,7 @@ const JNT = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem(JNT_K
   const ok = x => Object.prototype.hasOwnProperty.call(JN_TF, x);
   return { tf: ok(v.tf) ? v.tf : "15m", minis: Array.isArray(v.minis) && v.minis.length === 3 && v.minis.every(ok) ? v.minis : ["1H", "4H", "Daily"], ran: true, cur: null }; })();
 function jntSave() { try { localStorage.setItem(JNT_KEY, JSON.stringify({ tf: JNT.tf, minis: JNT.minis })); } catch (e) {} }
-const JN_MISTAKES = ["Closed too early", "Moved my stop", "Chased the entry", "Too big", "Revenge trade"], JN_MOODS = ["Calm", "Confident", "Nervous", "Bored", "Frustrated"];
+const JN_MISTAKES = ["Closed too early", "Moved my stop", "Chased the entry", "Too big", "Revenge trade"], JN_MOODS = ["Calm", "Confident", "Patient", "Disciplined", "Hesitant", "Nervous", "Anxious", "Bored", "Frustrated", "FOMO", "Revenge", "Greedy"];
 const JNC = new Map();                                    // candles per trade and timeframe, for this session: key → { p, k, err }
 function jnIvMs(tf) { const iv = JN_TF[tf] || tf; return (typeof MX_IVMS !== "undefined" && MX_IVMS[iv]) || CT_MS[iv] || 900e3; }
 const jncKey = (t, tf) => t.id + "|" + tf + (t.closed ? "" : "|" + Math.floor(Date.now() / 300e3));   // an open trade's candles are read again every 5 minutes, and once it closes
@@ -17690,6 +17695,33 @@ function jnLive(id) {                                      // an open trade's re
 const jnLiveHTML = id => { const v = jnLive(id); return !v ? `<span class="meta">${jnReadable(id) ? "Waiting for the live result" : "The live result shows on a device connected to this account"}</span>`
   : v.R != null ? `<b class="${jnCls(v.R)}">${jnSg(v.R)}R</b> <span class="meta">${jnMoney(v.net)}</span>` : `<b class="${jnCls(v.net)}">${jnMoney(v.net)}</b> <span class="meta">no stop: R not known</span>`; };
 setInterval(() => { document.querySelectorAll("[data-jnlivef]").forEach(e => { const h = jnLiveHTML(e.dataset.jnlivef); if (e.innerHTML !== h) e.innerHTML = h; }); }, 5e3);
+/* ---- your side of a trade: the setup's checklist, how sure you were, your written rules. One tap = done or kept, two = missed or broken, three = blank ---- */
+const jnMyRules = () => Array.isArray(JN.settings.myRules) ? JN.settings.myRules : JN_MYRULES;
+const jnCkOf = t => jnCk(t, jnStepsFor(t.setup && typeof t.setup === "object" ? t.setup.model : null, JN.settings, typeof MYM === "undefined" ? [] : MYM));
+const jnTap3 = (o, k) => { const n = { ...(o || {}) }; if (n[k] === true) n[k] = false; else if (n[k] === false) delete n[k]; else n[k] = true; return n; };
+const jnTapHTML = (attr, s, v, yes, no) => `<button class="jntap ${v === true ? "yes" : v === false ? "no" : ""}" data-${attr}="${jnEsc(s.id)}" aria-pressed="${v === true ? "true" : v === false ? "mixed" : "false"}" title="${v === true ? yes : v === false ? no : "Not answered"}"><i aria-hidden="true">${v === true ? "✓" : v === false ? "✕" : ""}</i><span>${jnEsc(s.text)}${v === false ? ` <em>${no.toLowerCase()}</em>` : ""}${s.hint ? `<small>${jnEsc(s.hint)}</small>` : ""}</span></button>`;
+function jnCkHTML(t) {
+  const c = jnCkOf(t), head = s => `<h3 style="margin-top:14px">Checklist${c.m ? ": " + jnEsc(c.m) : ""}${s}</h3>`;
+  if (!c.m) return `<div id="jnCk">${head("")}<p class="meta">Pick a setup and its steps show here. <button class="btn sm" id="jnCkPick">Pick a setup</button></p></div>`;
+  if (!c.rows.length) return `<div id="jnCk">${head("")}<p class="meta">This setup has no steps yet.</p></div>`;
+  return `<div id="jnCk" data-score="${c.of ? `${c.done}/${c.of}` : ""}" data-band="${c.band || ""}">${head(c.of ? ` <span class="jnscore ${c.band}">${c.done} of ${c.of} · ${c.pct}%</span>` : "")}
+    <div class="jntaps">${c.rows.map(s => jnTapHTML("ck", s, s.v, "Done", "Missed")).join("")}</div><p class="meta">Tap once for done, twice for missed. Steps you leave blank don't count.</p></div>`;
+}
+const JN_CONF = [["high", "High"], ["medium", "Medium"], ["low", "Low"]];
+function jnTapsHTML(t) {
+  const rk = t.rulesKept || {}, rules = jnMyRules();
+  return `<label>How sure were you?</label><div class="jnpills">${JN_CONF.map(([k, l]) => `<button data-jnconf="${k}" class="${t.conf === k ? "on" : ""}" aria-pressed="${t.conf === k}">${l}</button>`).join("")}</div>
+    <label for="jnConfWhy">What made you that sure</label><input type="text" id="jnConfWhy" value="${jnEsc(t.confWhy || "")}" maxlength="300">
+    ${rules.length ? `<label>Your rules</label><div class="jntaps">${rules.map(r => jnTapHTML("rk", r, rk[r.id], "Kept", "Broken")).join("")}</div>` : ""}`;
+}
+function jnTapsBind(el, id) {
+  if ($("jnCkPick")) $("jnCkPick").onclick = () => jnEditDlg(id);
+  el.querySelectorAll("[data-ck]").forEach(b => b.onclick = () => { const c = jnCkOf(jnEff(jnRec(id), id)), ids = new Set(c.rows.map(r => r.id)), ck = Object.fromEntries(Object.entries(jnTap3(jnRec(id).ck, b.dataset.ck)).filter(([k]) => ids.has(k)));
+    jnRecPut(id, Object.keys(ck).length ? { ck, ckSteps: { m: c.m, s: c.rows.map(({ id, text, hint }) => ({ id, text, ...(hint ? { hint } : {}) })) } } : { ck: null, ckSteps: null }); });   // the steps as they are now stay with the trade
+  el.querySelectorAll("[data-rk]").forEach(b => b.onclick = () => { const k = jnTap3(jnRec(id).rulesKept, b.dataset.rk); jnRecPut(id, { rulesKept: Object.keys(k).length ? k : null }); });
+  el.querySelectorAll("[data-jnconf]").forEach(b => b.onclick = () => jnRecPut(id, { conf: jnRec(id).conf === b.dataset.jnconf ? null : b.dataset.jnconf }));
+  const w = $("jnConfWhy"); if (w) w.addEventListener("change", () => jnRecPut(id, { confWhy: w.value.trim() }));
+}
 function renderJnTrade(id, el = $("jnPage")) {
   if (!el) return;
   const t0 = jnRec(id), open = jnKind(id) === "open";
@@ -17721,13 +17753,15 @@ function renderJnTrade(id, el = $("jnPage")) {
     <div class="jnbar">${seg("jntf", JNT.tf)}${open ? "" : `<button class="btn sm" id="jnRan" aria-pressed="${JNT.ran}">${JNT.ran ? "✓ " : ""}How far it ran</button>`}<button class="btn sm" id="jnOnChart">Open on the chart</button></div>
     <div class="jnsvg" id="jnMain"></div><p class="jntfread" id="jnMainRead"></p>
     ${shHTML(t)}
+    ${jnCkHTML(t)}
     <h3 style="margin-top:14px">Other timeframes</h3>
     <div class="jnminis">${JNT.minis.map((m, i) => `<div class="jnmini"><div class="jnbar"><span class="jnminit">${m}</span>${seg("jnmini", m, "").replace(/data-jnmini="([^"]+)"/g, `data-jnmini="${i}" data-tf="$1"`)}</div><div class="jnsvg" id="jnMini${i}"></div><div class="jntfread"></div></div>`).join("")}</div>
     <div class="jngrid">${open ? "" : `<div><h3>How you got out</h3>${jnGotOut(t)}<p class="meta" id="jnBand"></p></div>`}<div><h3 class="jnh3b">${t.hand ? "Details" : "Logged for you"} <button class="btn sm" id="jnEdit">${t.hand ? "Edit or delete" : "Edit"}</button></h3><div class="jnkv">${kv.map(([a, b]) => `<span>${a}</span><span>${jnEsc(b)}${t.edited.includes(edK[a]) ? ` <i class="jnedd" title="Logged: ${jnEsc(jnLogged(t0, edK[a]))}">edited</i>` : ""}</span>`).join("")}</div></div></div>
     <div class="jngrid"><div><h3>Plan check</h3><ul class="jnchecks">${jnChecks(t, R).map(c => `<li><b class="${c.ok === true ? "up" : c.ok === false ? "dn" : ""}">${c.ok === true ? "✓" : c.ok === false ? "✕" : "–"}</b>${jnEsc(c.text)}</li>`).join("")}</ul>
         <p class="meta">${sc.score == null ? "No score yet" : `Score ${sc.score}${sc.of < 6 ? ` · score from ${sc.of} checks` : ""}`}</p></div>
-      <div class="jnnotes"><h3>Quick notes</h3>
+      <div class="jnnotes" id="jnTaps"><h3>Your notes</h3>
         ${!(t.stop > 0) && !t.hand && !open ? `<label for="jnStop">What was your stop?</label><input type="text" inputmode="decimal" id="jnStop" data-jnkeep="0" placeholder="The price you'd have been out at"><div class="meta" id="jnStopMsg"></div>` : ""}
+        ${jnTapsHTML(t)}
         <label for="jnWhy">Why you took it</label><input type="text" id="jnWhy" value="${jnEsc(t.why || "")}" maxlength="300">
         <label for="jnNext">Next time, I'll</label><input type="text" id="jnNext" value="${jnEsc(t.next || "")}" maxlength="300">
         <label>Mistakes</label>${pills("mistakes")}
@@ -17735,7 +17769,7 @@ function renderJnTrade(id, el = $("jnPage")) {
         <label>Your tags</label>${pills("tags")}
         <label>Your rating</label><div class="jnpills">${[1, 2, 3, 4, 5].map(n => `<button data-jnstar="${n}" class="${t.stars >= n ? "on" : ""}" aria-label="${n} of 5">★</button>`).join("")}</div></div></div>
     ${jnPageHTML("trades")}`;
-  jnBind(el); shBind(el, id);
+  jnBind(el); shBind(el, id); jnTapsBind(el, id);
   if (!open && typeof dfBandFor === "function") dfBandFor(t).then(w => { const b = el.querySelector("#jnBand"); if (b && w) b.textContent = "Exit vs the day's band: " + w; }).catch(() => {});
   jnDrawChart($("jnMain"), t, JNT.tf, { ran: JNT.ran }, k => { const r = $("jnMainRead"); if (r) r.textContent = jnTfRead(k, t); });
   JNT.minis.forEach((m, i) => { const box = $("jnMini" + i); jnDrawChart(box, t, m, { small: true }, k => { const r = box && box.nextElementSibling; if (r) r.textContent = jnTfRead(k, t) || "—"; }); });

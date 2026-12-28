@@ -207,6 +207,38 @@ async def part3(b):
     add_pos(7301, px=px, opened=at); await see(pg); await asyncio.sleep(0.3); await pg.evaluate("() => authLogout()"); await asyncio.sleep(3); left = await pg.evaluate("async () => [Object.keys(JNP.idx).length, JNP.mem.size, SHT.q.length, SHT.on.size]")
     check("LOG_OUT: logging out mid-capture writes nothing", jst["pics"] == {} and left == [0, 0, 0, 0], [list(jst["pics"]), left]); await ctx.close()
 
+CK = "() => { const e = document.getElementById('jnCk'); return e ? [e.dataset.score || '', e.dataset.band || '', e.querySelectorAll('[data-ck]').length] : null; }"
+async def part4(b):
+    print("4) checklist, confidence, feelings and rules"); fresh(); now = int(time.time() * 1000); DAY = 24 * H1; ID = lambda n: "ct:demo:777:%d" % n
+    jst = journal_state(); S = jst["store"]; S["settings"].update({"shotsFrom": now, "myMoods": ["Mine", "fomo"]}); A, N = ID(1), ID(2)
+    S["trades"][A] = past(1, now - DAY - H1, now - DAY, setup={"model": "NBB", "grade": "A"}); S["trades"][N] = past(2, now - DAY - 3 * H1, now - DAY - 2 * H1, setup=None)
+    ctx, pg = await open_app(b, jst, broker=False); E = pg.evaluate; await page(pg, A); T = S["trades"]
+    if not await E(CK): check("the checklist is on the page", False); await ctx.close(); return
+    seq = []
+    for _ in range(3): await pg.click("[data-ck='nbb1']"); seq.append((await E(CK))[:2])
+    check("CK_TAP: a step goes done, missed, blank; the score follows", seq == [["1/1", "green"], ["0/1", "red"], ["", ""]], seq)
+    await flush(pg); check("CK_CLEAR: with every answer taken back the trade keeps nothing", not T[A].get("ck") and not T[A].get("ckSteps"), T[A])
+    await pg.click("[data-ck='nbb1']"); await pg.click("[data-ck='nbb2']"); await pg.click("[data-ck='nbb2']"); await flush(pg); t = T[A]; before = await E(CK)
+    check("CK_SAVED: answers and the steps used are on the trade", t.get("ck") == {"nbb1": True, "nbb2": False} and t["ckSteps"]["m"] == "NBB" and len(t["ckSteps"]["s"]) == 4 and before[:2] == ["1/2", "amber"], [t.get("ck"), t.get("ckSteps"), before])
+    await E("() => { jnPut('settings', null, { setupSteps: { NBB: [{ id: 'x1', text: 'Only step' }] } }); jnChanged(); }"); await asyncio.sleep(0.2); r = await E(CK)
+    check("STEPS_KEPT: changing NBB's steps later leaves this trade's list and score", r == before, [r, before])
+    await page(pg, N); r0 = await E("() => document.getElementById('jnCk').textContent"); await pg.click("#jnCkPick"); await pg.select_option("#jfSet", "m:V-Trade"); await pg.click("#jfOk"); await asyncio.sleep(0.3); r1 = await E(CK)
+    check("NO_SETUP: no setup → 'Pick a setup and its steps show here', and picking one brings its steps", "Pick a setup and its steps show here" in r0 and r1[2] == 3, [r0, r1])
+    await page(pg, A); await pg.click("[data-jnconf='high']"); c1 = await E("id => jnRec(id).conf", A); await pg.click("[data-jnconf='high']"); c2 = await E("id => jnRec(id).conf || null", A); await pg.click("[data-jnconf='low']")
+    await pg.fill("#jnConfWhy", "Clean base"); await pg.keyboard.press("Tab"); await flush(pg); check("CONF: one of three, a second tap clears it; the why is saved", [c1, c2] == ["high", None] and T[A].get("conf") == "low" and T[A].get("confWhy") == "Clean base", [c1, c2, T[A].get("confWhy")])
+    m = await E("() => [...document.querySelectorAll('[data-jnmood]')].map(x => x.dataset.jnmood)")
+    check("MOODS: the longer list, your own ones kept, no doubles", "FOMO" in m and "Mine" in m and len(m) == 13 and len(m) == len({x.lower() for x in m}), m)
+    await pg.click("[data-rk='r1']"); await pg.click("[data-rk='r3']"); await pg.click("[data-rk='r3']"); await flush(pg); asked = await E("() => document.querySelectorAll('dialog[open], .chmod').length")
+    check("RULES: tapped rules are saved, kept or broken, and nothing asks", T[A].get("rulesKept") == {"r1": True, "r3": False} and asked == 0, [T[A].get("rulesKept"), asked])
+    r = await E("async () => { const real = ruleGate; return String(real).includes('rulesKept') || String(real).includes('jnMyRules'); }"); check("RULES_NO_GATE: the order check doesn't look at your written rules", r is False, r)
+    await E("() => { jnPut('settings', null, { setupSteps: { 'V-Trade': [{ id: 'h1', text: '<img src=x onerror=1>', hint: '&gt;<img src=x>' }] }, myRules: [{ id: 'h2', text: '<img src=x>' }] }); jnChanged(); }"); await page(pg, N)
+    imgs = await E("() => document.querySelectorAll('#jnCk img, #jnTaps img').length"); tx = await E("() => document.getElementById('jnCk').textContent"); check("ESC: a step named <img onerror> shows as text", imgs == 0 and "<img src=x onerror=1>" in tx, [imgs, tx]); await ctx.close()
+
+    fresh(); jst = journal_state(); ctx, pg = await open_app(b, jst); E = pg.evaluate; O = add_pos(7401); await see(pg); await E("id => { jnRecPut(id, { edSetup: { v: { model: 'NBB' } } }); }", O); await page(pg, O)
+    await pg.click("[data-ck='nbb1']"); await pg.click("[data-jnconf='medium']"); await pg.fill("#jnConfWhy", "Ok"); await pg.keyboard.press("Tab"); await pg.click("[data-rk='r2']"); await pg.click("[data-jnmood='Patient']"); await flush(pg)
+    K = ["ck", "ckSteps", "conf", "confWhy", "rulesKept", "moods"]; a = [jst["store"]["open"][O].get(k) for k in K]; await close_pos(pg, 7401); await flush(pg); z = [jst["store"]["trades"][O].get(k) for k in K]
+    check("OPEN_TOO: all of it works on an open trade and is there after the close", a == z and a[0] == {"nbb1": True} and a[2:] == ["medium", "Ok", {"r2": True}, ["Patient"]], [a, z]); await ctx.close()
+
 PARTS = {k: v for k, v in list(globals().items()) if re.match(r"part\d+$", k)}
 async def main():
     serve(); want = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)

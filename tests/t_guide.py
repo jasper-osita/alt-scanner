@@ -49,7 +49,7 @@ async def main():
         left = await q("() => [document.querySelectorAll('#guide .gchip.gmine').length, document.querySelector('#guide .gchip.on').dataset.m, JSON.parse(localStorage.getItem('finder-my-models')).length]")
         print("9) deleted:", left)
         if left != [0, "NBB", 0]: errs.append(f"delete failed: {left}")
-        await pg.set_viewport_size({"width": 390, "height": 800}); await pg.click("#gAdd"); await asyncio.sleep(0.2)
+        await pg.set_viewport_size({"width": 390, "height": 800}); await asyncio.sleep(1); await q("() => goPage('guide')"); await asyncio.sleep(0.3); await pg.click("#gAdd"); await asyncio.sleep(0.2)
         print("10) phone width, no sideways scroll:", await q("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"))
         print("errors:", errs or "none")
         await b.close()

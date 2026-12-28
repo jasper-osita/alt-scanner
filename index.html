@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Finder">
-<link rel="manifest" href="/manifest.webmanifest?v=2026.12.27.2006">
+<link rel="manifest" href="/manifest.webmanifest?v=2026.12.28.1106">
 <link rel="icon" href="/icons/finder-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icons/finder-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/finder-touch-180.png">
@@ -278,6 +278,7 @@ body.fopen .fpanel{display:block}
 .gcol p{margin:4px 0;font-size:13.5px;line-height:1.5}
 .gcol ul{margin:4px 0;padding-left:18px;font-size:13px;line-height:1.5}
 .gcol li{margin:2px 0}
+.gcol{min-width:0}.gstop{margin-top:16px;border-top:1px solid var(--line)}.stpwrap{overflow-x:auto;margin:6px 0}.stpwrap .jntbl{font-size:12.5px}.stpwrap .jntbl th{white-space:normal;vertical-align:bottom}.stpwrap .jntbl th.l{text-align:left}.stpwrap .jntbl td:first-child{white-space:normal;min-width:130px}.stpnow td{color:var(--strong);font-weight:600}
 .gnow{font-size:13px;color:var(--mute);margin-bottom:4px}
 .gnow b{color:var(--strong)}
 .gcol .mv{grid-template-columns:minmax(0,1fr) auto auto auto}
@@ -2577,6 +2578,75 @@ function detectModels(k1h, k4h, s1h, s4h, s1d, kd) {
 }
 
 
+/* ---- the stop test: past NBB and V-Trade signals replayed with different stops (pure; the Model Guide and tests/stop_test.mjs use it; test t_stops) ----
+   A signal is found by the live detectors on the same 400 closed candles the scan reads, entered at the close, and held until the stop, the target or 48 candles.
+   When one candle holds both the stop and the target, the stop counts first. Places were fixed before any result was seen: don't fit them to the history. */
+const STP_W = 400, STP_HOLD = 48;
+const STP_PLACES = { "NBB": [["now", "Beyond the far side of the base"], ["mid", "Middle of the base"], ["edge", "Just back inside the base"], ["same", "Same stop every time (1.5× ATR)"]],
+  "V-Trade": [["now", "Just beyond the V tip"], ["room", "Half an ATR more room"], ["same", "Same stop every time (1.5× ATR)"]] };
+const stpCost = g => g === "Crypto" ? 0.001 : /Forex|Indices|Bonds/.test(g) ? 0.0001 : 0.0002;      // spread and fees for the round trip, as a share of the price
+function stpSignals(K, maFn = ema) {                             // every fresh NBB and V-Trade signal → [{ model, dir, i, at, entry, stop, tp, rr, a, hi, lo }]
+  const out = [], { o, h, l, c } = K, n = c.length;
+  for (let i = STP_W - 1; i < n; i++) for (const d of [1, -1]) {
+    if (!(d * (c[i] - o[i]) > 0)) continue;
+    // cheap checks every real signal passes, so the full detectors run only where one is possible
+    let brk = true; for (let j = i - 6; j < i && brk; j++) if (d > 0 ? c[i] <= h[j] : c[i] >= l[j]) brk = false;
+    const v = d * (c[i - 2] - o[i - 2]) < 0 && Math.abs(c[i - 1] - o[i - 1]) <= 0.5 * Math.abs(c[i - 2] - o[i - 2]) && (d > 0 ? c[i] > h[i - 1] : c[i] < l[i - 1]);
+    if (!brk && !v) continue;
+    const a0 = i - STP_W + 1, k = { t: K.t.slice(a0, i + 1), o: o.slice(a0, i + 1), h: h.slice(a0, i + 1), l: l.slice(a0, i + 1), c: c.slice(a0, i + 1), qv: [] };
+    const a = atr(k.h, k.l, k.c).at(-1); if (!a) continue; const dir = d > 0 ? "Long" : "Short", kk = d > 0 ? k : mirror(k);
+    const add = m => { if (!m || !m.trig || m.bars) return; if (d < 0) m = unmirror(m); if (!(d * (m.entry - m.stop) > 0)) return;
+      out.push({ model: m.model, dir, i, at: k.t.at(-1) + 3600e3, entry: m.entry, stop: m.stop, tp: m.t2, rr: m.model === "NBB" ? 3 : 2, a, hi: m.zoneHi, lo: m.zoneLo }); };
+    if (brk) { const s = structure(k, maFn); if (s.dir === dir && FULL.includes(s.state)) add(nbbLong(kk, a)); }
+    if (v) add(vtradeLong(kk, a));
+  }
+  return out;
+}
+function stpAt(s, place) {                                       // where a signal's stop goes for one place
+  const d = s.dir === "Long" ? 1 : -1, edge = d > 0 ? s.hi : s.lo;
+  return place === "mid" ? (s.hi + s.lo) / 2 : place === "edge" ? edge - d * 0.1 * s.a : place === "room" ? s.stop - d * 0.5 * s.a : place === "same" ? s.entry - d * 1.5 * s.a : s.stop;
+}
+function stpRun(K, j, n, d, entry, stop, tp, cost = 0) {         // one trade over candles j … j+n−1 → { R, how, shaken, both }; null when the history ends first
+  if (j < 0 || j + n > K.c.length) return null; const risk = d * (entry - stop); if (!(risk > 0)) return null;
+  let px = K.c[j + n - 1], how = "time", x = j, both = false;
+  for (; x < j + n; x++) {
+    const sl = d > 0 ? K.l[x] <= stop : K.h[x] >= stop, hit = d > 0 ? K.h[x] >= tp : K.l[x] <= tp;
+    if (sl) { px = d * (K.o[x] - stop) < 0 ? K.o[x] : stop; how = "stop"; both = hit; break; }           // opened past the stop: out at the open
+    if (hit) { px = tp; how = "target"; break; }
+  }
+  let shaken = false; if (how === "stop") for (let y = x + 1; y < j + n; y++) if (d > 0 ? K.h[y] >= tp : K.l[y] <= tp) { shaken = true; break; }
+  return { R: (d * (px - entry) - cost * entry) / risk, how, shaken, both };
+}
+function stpTrades(K, sigs, cost = 0, F = null) {                // each signal under every place, with its own multiple as the target ("r") and with today's target price ("tp"). F = finer candles for the path
+  const out = []; let f = 0; const per = F ? Math.round(3600e3 / (F.t[1] - F.t[0])) : 1;
+  for (const s of sigs) {
+    const d = s.dir === "Long" ? 1 : -1; let P = K, j = s.i + 1;
+    if (F) { while (f < F.t.length && F.t[f] < s.at) f++; P = F; j = f; }
+    const r = {}; let ok = true;
+    for (const [p] of STP_PLACES[s.model]) { const st = stpAt(s, p), risk = d * (s.entry - st);
+      for (const m of p === "now" ? ["r"] : ["r", "tp"]) { const x = risk > 0 ? stpRun(P, j, STP_HOLD * per, d, s.entry, st, m === "r" ? s.entry + d * s.rr * risk : s.tp, cost) : null; if (!x) ok = false; else r[p + ":" + m] = x; } }
+    if (ok) out.push({ model: s.model, dir: s.dir, at: s.at, r });
+  }
+  return out;
+}
+const stpWeek = ms => Math.floor((ms / 864e5 + 3) / 7);           // Monday to Sunday: markets move together, so a week counts as one draw
+function stpMean(rows) {                                         // [{ at, v }] → the average and its standard error, by week
+  const n = rows.length; if (!n) return { n: 0, m: null, se: null }; const m = rows.reduce((s, x) => s + x.v, 0) / n, W = new Map();
+  rows.forEach(x => W.set(stpWeek(x.at), (W.get(stpWeek(x.at)) || 0) + x.v - m)); const g = W.size;
+  return { n, m, se: g > 1 ? Math.sqrt([...W.values()].reduce((s, v) => s + v * v, 0) * g / (g - 1)) / n : null };
+}
+function stpRead(trades, model) {                                // one model → a row per place and target, each against the stop you use now on the same signals
+  const T = trades.filter(t => t.model === model).sort((a, b) => a.at - b.at), half = T.length >> 1, avg = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+  return STP_PLACES[model].flatMap(([p, name]) => (p === "now" ? ["r"] : ["r", "tp"]).map(m => {
+    const k = p + ":" + m, X = T.map(t => t.r[k]), e = stpMean(T.map(t => ({ at: t.at, v: t.r[k].R }))), df = T.map(t => ({ at: t.at, v: t.r[k].R - t.r["now:r"].R })), D = stpMean(df);
+    const h = [avg(df.slice(0, half).map(x => x.v)), avg(df.slice(half).map(x => x.v))], st = X.filter(x => x.how === "stop").length;
+    const clear = p !== "now" && D.n >= 60 && D.se > 0 && Math.abs(D.m) > 2 * D.se && h[0] * D.m > 0 && h[1] * D.m > 0;      // twice the error, and the same way in both halves
+    const few = clear && (() => { const sg = Math.sign(D.m), E = stpMean([...df].sort((a, b) => sg * (b.v - a.v)).slice(Math.ceil(df.length / 100))); return !(sg * E.m > E.se); })();   // gone without its best 1% of trades: luck, not a rule
+    return { k, p, m, name, n: T.length, win: T.length ? X.filter(x => x.R > 0).length / X.length : null, avg: e.m, se: e.se, stopped: st, shaken: X.filter(x => x.shaken).length, both: X.filter(x => x.both).length,
+      diff: p === "now" ? 0 : D.m, dse: p === "now" ? null : D.se, halves: h, verdict: p === "now" ? "now" : few ? "few" : clear ? (D.m > 0 ? "better" : "worse") : "same" };
+  }));
+}
+
 const stDir = st => /^(Bull stack|Pullback in bull)$/.test(st) ? "Long" : /^(Bear stack|Pullback in bear)$/.test(st) ? "Short" : null;
 function levFrom(k15, levMax = 20) {
   const a = atr(k15.h, k15.l, k15.c).at(-1) || 0, stop = 1.5 * a / k15.c.at(-1);
@@ -3537,6 +3607,18 @@ function jnExcursion(k, dir, entry, risk, opened, closed) {     // the best and 
   const [b, w] = buy ? [hi, lo] : [lo, hi], best = buy ? b[2] : b[3], worst = buy ? w[3] : w[2], sg = buy ? 1 : -1, r = risk > 0 ? risk : null;
   return { best, bestAt: b[0], worst, worstAt: w[0], mfeR: r ? (best - entry) * sg / r : null, maeR: r ? Math.min(0, (worst - entry) * sg / r) : null };
 }
+const JN_AFT_N = 288;                                            // how long the journal follows price after a stop-out: 24 hours of trading, in 5-minute candles
+const jnTpOf = t => { const sg = t.dir === "sell" ? -1 : 1, d = Math.abs(t.entry - t.stop); return t.target > 0 && sg * (t.target - t.entry) > 0 ? t.target : d > 0 ? t.entry + sg * 2 * d : null; };   // your target, or +2R when none was set
+const jnStopped = t => !!t && !!t.closed && t.entry > 0 && t.stop > 0 && t.exit > 0 && (t.dir === "sell" ? -1 : 1) * (t.entry - t.stop) > 0 && (t.dir === "sell" ? -1 : 1) * (t.exit - t.stop) <= 0.1 * Math.abs(t.entry - t.stop);   // out at the stop you started with, or past it
+function jnAfter(k, t) {                                        // price after a stop-out, from candles [t, o, h, l, c] → { best, at, tp, hitAt, dip } (dip = the worst price before the target); null until the 24 hours are in
+  const use = (k || []).filter(c => c[0] >= t.closed).slice(0, JN_AFT_N), buy = t.dir !== "sell", tp = jnTpOf(t); if (use.length < JN_AFT_N || tp == null) return null;
+  let b = null, dip = null, hitAt = null;
+  for (const c of use) { const up = buy ? c[2] : c[3], dn = buy ? c[3] : c[2];
+    if (b == null || (buy ? up > b.p : up < b.p)) b = { p: up, at: c[0] };
+    if (hitAt == null) { if (dip == null || (buy ? dn < dip : dn > dip)) dip = dn; if (buy ? up >= tp : up <= tp) hitAt = c[0]; } }
+  return { best: b.p, at: b.at, tp, hitAt, dip };
+}
+const jnShaken = t => { if (!jnStopped(t) || !t.aft || !(t.aft.best > 0)) return null; const tp = jnTpOf(t); return tp == null ? null : t.dir === "sell" ? t.aft.best <= tp : t.aft.best >= tp; };   // true = stopped out, then price reached the target; null = not known
 const jnKept = (R, mfeR) => mfeR > 0 && isFinite(R) ? R / mfeR : null;
 const jnList = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 function jnChecks(rec, rules) {                                 // the six plan checks, in order: [{ k, ok: true | false | null (not known), text }]; .blank = no score
@@ -3674,6 +3756,8 @@ function jnHabits(trades, days, rules = JN_RULES_DEF, cancelled = [], now = Date
     const back = T.filter(t => t.mfeR >= 2 && jnRok(t) && t.R < 1);
     return { costR: jnSum(back, t => t.R - 1), cost: jnSum(back.filter(t => t.riskMoney > 0), t => (t.R - 1) * t.riskMoney), ids: back.map(t => t.id),
       line: `You keep ${Math.round(100 * jnAvg(g.map(t => t.kept)))}% of the best move on average` }; });
+  row("shaken", "Stopped out, then it worked", T.filter(t => jnShaken(t) != null), g => {      // no R figure: a wider stop would have cost more on the others
+    const s = g.filter(jnShaken); return { ids: s.map(t => t.id), line: `${s.length} of ${many(g.length, "stopped trade")} reached the target within 24 hours` }; });
   const lossClose = T.filter(t => t.closed && (t.net != null && isFinite(t.net) ? t.net < 0 : jnRok(t) && t.R < 0)).map(t => t.closed);
   const offList = t => { const d = D[jnTKey(t)]; return !!(d && Array.isArray(d.markets) && d.markets.length && !d.markets.map(jnMk).includes(jnMk(t.sym))); };
   const gamble = T.filter(t => t.setup === null || offList(t) || lossClose.some(c => c <= t.opened && t.opened - c <= 30 * 60e3));
@@ -5389,6 +5473,48 @@ function renderMyGuide() {
   $("gDel").onclick = () => { if (!confirm(`Delete your model "${m.name}"?`)) return; MYM = MYM.filter(x => x.id !== m.id); mymSave(); guideSel = "NBB"; renderGuide(true); };
   $("gCopy").onclick = async () => { const t = mymText(m); try { await navigator.clipboard.writeText(t); toast("Model copied. Paste it to Claude."); } catch (x) { prompt("Copy this:", t); } };
 }
+/* ---- the stop test (Model Guide): your markets' past NBB and V-Trade signals under different stops; rules in core: stpSignals, stpTrades, stpRead ---- */
+const STP_KEY = "finder-stop-test", STP = { busy: null, note: "", err: "", res: (() => { try { const v = JSON.parse(localStorage.getItem(STP_KEY) || "null"); return v && v.v === 1 && v.rows ? v : null; } catch (e) { return null; } })() };
+const stpAcct = () => CT.acct ? String(CT.acct.ctidTraderAccountId) : "";
+function stpLoad() {                                    // about two years of 1H candles per market on your watchlist (the candle cache keeps them), one market at a time
+  if (STP.busy) return STP.busy;
+  const draw = t => { STP.note = t; const el = $("gStop"); if (el && page === "guide") { el.innerHTML = stpHTML(); stpBind(); } };
+  STP.busy = (async () => {
+    STP.err = ""; const M = tdMarkets().filter(m => m.sym && String(m.sym).startsWith("CT:")), ac = stpAcct(), T = [], used = [], miss = [], by = new Map(xRows().map(r => [r.symbol, r]));
+    if (!M.length) throw new Error("Connect cTrader first: the test runs on your broker's prices.");
+    const maFn = $("maType").value === "sma" ? sma : ema;
+    for (let i = 0; i < M.length; i++) {
+      draw(`Testing ${M[i].name} (${i + 1} of ${M.length})…`); await sleep(20);
+      try { const K = await tdHist(M[i].sym); if (stpAcct() !== ac) throw Object.assign(new Error("Your prices moved to another account. Run it again."), { stop: true });
+        if (K.c.length < STP_W + STP_HOLD) { miss.push(M[i].name); continue; }
+        T.push(...stpTrades(K, stpSignals(K, maFn), stpCost((by.get(M[i].sym) || {}).group || ""))); used.push([M[i].name, K.t[0]]); }
+      catch (e) { if (e && e.stop) throw e; miss.push(M[i].name); }
+    }
+    if (!used.length) throw new Error("Couldn't read the candles for your markets. Try again in a minute.");
+    STP.res = { v: 1, at: Date.now(), acct: ac, from: Math.min(...used.map(x => x[1])), used: used.map(x => x[0]), miss, rows: Object.fromEntries(Object.keys(STP_PLACES).map(m => [m, stpRead(T, m)])) };
+    try { localStorage.setItem(STP_KEY, JSON.stringify(STP.res)); } catch (e) {}
+  })().catch(e => { STP.err = e && e.message || "The test didn't finish. Try again."; }).finally(() => { STP.busy = null; draw(""); });
+  draw("Starting…"); return STP.busy;
+}
+function stpSay(R, model) {                             // the answer in words
+  const now = R[0], best = R.filter(x => x.verdict === "better").sort((a, b) => b.diff - a.diff)[0], pc = (a, b) => b ? Math.round(100 * a / b) + "%" : "—";
+  if (now.n < 60) return `Only ${now.n} ${model} signals: too few to compare stops.`;
+  return (best ? `<b>${best.name}</b> did better: ${stpSg(best.diff)}R a trade${best.m === "tp" ? ", with the target kept where it is now" : ""}, in both halves of the history. One test isn't proof: try it on demo first.`
+    : "<b>Keep the stop you use now.</b> No other stop clearly beat it.") + ` Yours was hit on ${pc(now.stopped, now.n)} of signals, and ${pc(now.shaken, now.stopped)} of those went on to reach the target anyway.`;
+}
+const stpSg = x => x == null || !isFinite(x) ? "—" : (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(2);
+function stpHTML() {
+  const model = guideSel, head = `<h4>Which Stop Works Best</h4><p class="meta">Replays every past ${model} signal on your watchlist's markets with your stop and with others.</p>`;
+  const btn = `<button class="btn sm" id="gStopRun" ${STP.busy ? "disabled" : ""}>${STP.busy ? "Testing…" : STP.res ? "Run it again" : "Run the stop test"}</button> <span class="meta" aria-live="polite">${STP.busy ? gEsc(STP.note) : STP.err ? `<span class="dn">${gEsc(STP.err)}</span>` : ""}</span>`;
+  const S = STP.res, R = S && S.rows[model]; if (!R) return head + btn;
+  const mult = model === "NBB" ? "3R" : "2R", V = { now: "yours", better: '<span class="up">better</span>', worse: '<span class="dn">worse</span>', same: "no clear difference", few: "rests on a few trades" };
+  const old = S.acct !== stpAcct() && stpAcct() ? " · from another account's prices: run it again" : "";
+  return `${head}<p>${stpSay(R, model)}</p><div class="stpwrap"><table class="jntbl"><thead><tr><th>Stop</th><th>Target</th><th title="Average result per trade, in multiples of what that stop risked, after spread and fees">Per trade</th><th class="l">Against yours</th><th title="Closed in profit after costs">Won</th><th title="Stopped out, then price reached the target inside the same 48 candles">Stopped, then hit target</th></tr></thead><tbody>
+    ${R.map(x => `<tr class="${x.p === "now" ? "stpnow" : ""}"><td>${x.name}</td><td>${x.m === "tp" ? "Same price as now" : mult}</td><td>${stpSg(x.avg)}R</td><td class="l">${x.p === "now" || !x.n ? V[x.verdict] : `${stpSg(x.diff)}R · ${V[x.verdict]}`}</td><td>${x.n ? Math.round(100 * x.win) + "%" : "—"}</td><td>${x.stopped ? Math.round(100 * x.shaken / x.stopped) + "%" : "—"}</td></tr>`).join("")}</tbody></table></div>
+    <p class="meta">${R[0].n} signals on ${gEsc(S.used.join(", "))} since ${gEsc(stpMonth(S.from))} (hourly candles, every signal, not just A-grade). Closed after 48 candles if neither is hit; a candle holding both counts as the stop; typical spread and fees taken off.${S.miss.length ? ` Left out (no candles): ${gEsc(S.miss.join(", "))}.` : ""} Run ${gEsc(fmtPHT(new Date(S.at + PHT_MS)))}${old}.</p>${btn}`;
+}
+const stpMonth = ms => new Date(ms).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+function stpBind() { const b = $("gStopRun"); if (b) b.onclick = () => { stpLoad(); }; }
 function renderGuide(force) {
   if (guideEdit && $("gfName") && !force) return;       // you're typing a model: a new scan doesn't wipe it
   if (String(guideSel).startsWith("my:") && !mymGet(guideSel)) guideSel = "NBB";
@@ -5411,8 +5537,9 @@ function renderGuide(force) {
         ${data ? `<button class="btn sm" id="gShow">Show all ${guideSel} setups in the table</button>` : ""}
         <p class="meta gnote">Setups are found on candles, not confirmed trades. Confirm the trigger on your entry timeframe and run it through your Gate.</p>
       </div>
-    </div>`;
-  guideBindChips();
+    </div>
+    <div class="gcol gstop" id="gStop">${stpHTML()}</div>`;
+  guideBindChips(); stpBind();
   bindRows($("guide"));
   if ($("gShow")) $("gShow").onclick = () => {
     FS.filters = [{ kind: "model", model: guideSel, stage: "any", dir: "any" }]; FS.template = `${guideSel} setups`; FS.boards = false;
@@ -5957,7 +6084,7 @@ function initPanelExtras(r) {
 }
 
 /* ===================== Version + self-update ===================== */
-const APP_VERSION = "2026.12.27.2006";
+const APP_VERSION = "2026.12.28.1106";
 let updateReady = false;
 async function checkForUpdate() {
   if (location.protocol === "file:") return;                       // the standalone file can't self-update
@@ -17221,7 +17348,7 @@ function jnWipe() {                                       // Log out: forget the
   try { jnIdb("readwrite", st => st.delete(IDBKeyRange.bound("jn|", "jn|￿"))).catch(() => {}); } catch (e) {}
 }
 /* ---- seeing trades: what opens (every 15 s), what closed (deals and MEXC history), and how far each ran ---- */
-const JW = { placed: [], looked: false, syncing: false, syncedAt: 0, ran: [], ranBusy: 0, seenAt: {}, ranTries: {} };
+const JW = { placed: [], looked: false, syncing: false, syncedAt: 0, ran: [], ranBusy: 0, seenAt: {}, ranTries: {}, aftBusy: false, aftTries: {} };
 const jnKey = s => String(s || "").toUpperCase().replace(/^(CT|MX):/, "").replace(/[^A-Z0-9]/g, "");
 const jnPlacedLive = now => p => now - p.at < (p.pend ? 864e5 : 120e3);   // a market order fills at once; a limit or stop order can wait a day
 function jnPlaced(sym, o) {                               // an order sent from here: its stop was set at the order (for the next new position on sym)
@@ -17390,6 +17517,21 @@ async function jnCalcRan(id) {                             // how far the trade 
   if (!x) return;
   jnPut("trades", id, { ...x, kept: jnKept(t.R, x.mfeR) });
 }
+async function jnAftPump(now = Date.now()) {               // stopped-out trades whose 24 hours are over: did price reach the target afterwards? one at a time, 20 a pass
+  if (JW.aftBusy || !authOn() || !JN.loaded.size) return; JW.aftBusy = true;
+  try {
+    const L = Object.entries(JN.trades).map(([id, t]) => [id, t && !t.del ? jnEff(t, id) : null]).filter(([id, t]) => t && !t.aft && jnStopped(t) && now - t.closed >= 864e5 && (JW.aftTries[id] || 0) < 3).sort((a, b) => b[1].closed - a[1].closed).slice(0, 20);
+    for (const [id, t] of L) {
+      try {
+        const to = Math.min(now, t.closed + 5 * 864e5), n = Math.ceil((to - t.closed) / 300e3) + 2;      // up to 5 days back, so a weekend or a holiday in between doesn't cut it short
+        const k = t.venue === "mx" ? (await mxKlinesF(String(t.sym).replace(/^MX:/, ""), "5m", t.closed, Math.min(to, t.closed + 864e5 + 600e3))).map(r => r.slice(0, 5))
+          : await ctKlines(String(t.sym).startsWith("CT:") ? t.sym : "CT:" + t.sym, "5m", n, false, to).then(k => k.t.map((x, i) => [x, k.o[i], k.h[i], k.l[i], k.c[i]]));
+        const x = jnAfter(k, t); if (x) jnPut("trades", id, { aft: x }); else if (now - t.closed > 5 * 864e5) JW.aftTries[id] = 3;   // not in yet: the next pass; never complete: leave it
+      } catch (e) { JW.aftTries[id] = (JW.aftTries[id] || 0) + 1; }
+    }
+  } finally { JW.aftBusy = false; }
+}
+setTimeout(() => jnAftPump(), 40e3); setInterval(() => { if (document.visibilityState === "visible") jnAftPump(); }, 10 * 60e3);
 function jnRanPump() {                                     // at most 2 at a time; a failure waits for the next sync, 3 failures → ranFail
   while (JW.ranBusy < 2 && JW.ran.length) {
     const id = JW.ran.shift(); JW.ranBusy++;
@@ -17602,6 +17744,14 @@ function jnDrawChart(el, trade, tf, opts, after) {        // from the cache at o
 function jnHeld(t) { if (!t.opened || !t.closed) return "—"; const m = Math.round((t.closed - t.opened) / 60e3), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
   return d ? `${d} d ${h} h` : h ? `${h} h ${m % 60} min` : `${m} min`; }
 function jnSetupText(st) { return st === "unknown" ? "Scanner not running" : st && typeof st === "object" ? `${st.model || "Setup"}${st.grade ? ", " + st.grade + "-grade" : ""}` : "None"; }
+function jnAftSay(t) {                                     // after a stop-out: did price reach the target anyway?
+  const sh = jnShaken(t); if (sh == null) return jnStopped(t) && Date.now() - t.closed < 864e5 ? "Stopped out. Tomorrow this shows whether price reached your target afterwards." : "";
+  const own = t.target > 0 && jnTpOf(t) === t.target, what = own ? `your target of ${jnPx(t.target)}` : "+2R (you had no target)", a = t.aft;
+  if (!sh) return `Stopped out, and the stop did its job: price didn't reach ${what} in the next 24 hours of trading.`;
+  if (a.hitAt == null || a.tp !== jnTpOf(t)) return `Stopped out, then price reached ${what} within 24 hours of trading.`;
+  const d = Math.abs(t.entry - t.stop), past = t.dir === "sell" ? a.dip - t.stop : t.stop - a.dip;
+  return `Stopped out, then price reached ${what} ${jnHeld({ opened: t.closed, closed: a.hitAt })} later.${past > 0 ? ` It first went ${(past / d).toFixed(1)}R past your stop.` : " It never went past your stop again first."}`;
+}
 function jnGotOut(t) {                                     // How you got out: best, worst, kept, and the sentence
   const kept = jnAvg(jnAll().filter(x => x.closed && x.kept != null && isFinite(x.kept)).map(x => x.kept));
   if (t.best == null) return `<div class="empty">${t.ranFail ? "Couldn't load the candles for this trade." : "Working out how far it ran…"}</div>`;
@@ -17611,7 +17761,7 @@ function jnGotOut(t) {                                     // How you got out: b
   return `<div class="jntiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">
     ${jnTileHTML("BEST IT GOT", t.mfeR != null ? jnSg(t.mfeR) + "R" : jnPx(t.best), `${jnPx(t.best)} · ${phtHM(t.bestAt)}`, "up")}
     ${jnTileHTML("WORST IT GOT", t.maeR != null ? jnSg(t.maeR) + "R" : jnPx(t.worst), `${jnPx(t.worst)} · ${phtHM(t.worstAt)}`, "dn")}
-    ${jnTileHTML("YOU KEPT", pc(t.kept), kept != null ? `your average is ${pc(kept)}` : "")}</div><p class="meta">${jnEsc(say)}</p>`;
+    ${jnTileHTML("YOU KEPT", pc(t.kept), kept != null ? `your average is ${pc(kept)}` : "")}</div><p class="meta">${jnEsc(say)}</p>${jnAftSay(t) ? `<p class="meta" id="jnAft">${jnEsc(jnAftSay(t))}</p>` : ""}`;
 }
 function renderJnTrade(id, el = $("jnPage")) {
   if (!el) return;
